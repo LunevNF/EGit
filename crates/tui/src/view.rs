@@ -6,6 +6,7 @@ use crate::app::{
 use crate::i18n::Label as L;
 use chrono::{Local, NaiveDate};
 use egit_core::{shell::CLASSIC_THEMES, themes::EXTRA_THEMES, Commit};
+mod files;
 mod themes;
 use ratatui::{
     layout::{
@@ -347,37 +348,7 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
             );
             parts.push(clean(&suffix).fg(t.dim));
         }
-        Files if app.comparison.active() => {
-            let file = &app.patch.files[n];
-            parts.push(format!("{} ", file.code).fg(match file.code {
-                'A' => t.add,
-                'D' => t.del,
-                _ => t.warn,
-            }));
-            let added = format!(" +{} ", file.added);
-            let removed = format!("−{}", file.removed);
-            let available = w.saturating_sub(4 + added.len() + removed.chars().count());
-            parts.push(fit(&tail(&file.name, available), available).into());
-            parts.push(added.fg(t.add));
-            parts.push(removed.fg(t.del));
-        }
-        Files => {
-            let Some(r) = &app.repo else {
-                return Line::default();
-            };
-            let f = &r.files[n];
-            parts.push(if f.mode == "staged" {
-                "[x] ".fg(t.add)
-            } else {
-                "[ ] ".fg(t.dim)
-            });
-            parts.push(format!("{} ", f.code).fg(match f.code.as_str() {
-                "A" | "?" => t.add,
-                "D" | "U" => t.del,
-                _ => t.warn,
-            }));
-            parts.push(tail(&f.name, w.saturating_sub(7)).into());
-        }
+        Files => unreachable!("file views render multiple rows per entry"),
         Patch => {
             let line = &app.patch.lines[n];
             let (a, b) = app.patch.numbers.get(n).copied().unwrap_or_default();
@@ -536,6 +507,9 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
     let mut inside = block.inner(area);
     frame.render_widget(block, area);
     app.targets.push((area, Target::Focus(p)));
+    if p == Files {
+        files::toggle(frame, &mut app.targets, app.file_tree, area, t);
+    }
     if matches!(p, Projects | History) && inside.height > 1 {
         let [search, body] = Layout::vertical([Length(1), Min(0)]).areas(inside);
         inside = body;
@@ -834,6 +808,10 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
             );
         }
     }
+    if p == Files && len > 0 {
+        files::draw(frame, app, inside, t);
+        return;
+    }
     let page = inside.height as usize;
     app.page[idx] = page.max(1);
     let first = if p == Patch {
@@ -914,9 +892,6 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
             let hit = Rect::new(area.x + 1, area.y, 3, 1);
             if p == History {
                 app.targets.push((hit, Target::Pin(n)))
-            }
-            if p == Files && !app.comparison.active() {
-                app.targets.push((hit, Target::Check(n)))
             }
         }
         frame.render_widget(line, area);
@@ -1050,6 +1025,7 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
  G Git   S {}   F Git Flow   R PR/MR
  O {} / {}   T {}   F5 {}
  F6 GUI/TUI   {}    {}   F9 {}
+ F10 {} / {}
  Y Cherry-pick   W GUI   Q {}   Esc {}",
                 L::Projects,
                 L::Graph,
@@ -1076,6 +1052,8 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
                 L::AllThemes,
                 L::GitPath,
                 L::Language,
+                L::FileList,
+                L::FileTree,
                 L::Leave,
                 L::Reset
             ))

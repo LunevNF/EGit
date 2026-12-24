@@ -225,6 +225,15 @@ async function route(id) {
       detail();
       if (innerWidth <= 820) $('#details').scrollIntoView();
       return;
+    case 'fileLayout': {
+      const current = revision;
+      await setFileLayout(value);
+      if (current !== revision) return;
+      if (state.view === 'history') detail();
+      else openEditor();
+      $('[data-do="fileLayout:' + value + '"]')?.focus({ preventScroll: true });
+      return;
+    }
     case 'file':
       state.file = i;
       return state.view === 'history' ? showCommit() : openEditor();
@@ -411,6 +420,7 @@ function chooseTheme() {
 }
 async function start() {
   if (await syncLanguage()) return;
+  await loadFileLayout();
   applyTheme(prefs.theme);
   const transfer = sessionStorage.egitTransfer;
   sessionStorage.removeItem('egitTransfer');

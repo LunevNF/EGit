@@ -44,11 +44,11 @@ for (const [selector, token] of [
   assert.ok(block?.includes('height: var(--' + token + ');'), selector);
 }
 assert.ok(desktop.includes('grid-template-rows: var(--toolbar) var(--subbar) minmax(0, 1fr) var(--list-row);'));
-assert.ok(history.includes('grid-template-rows: var(--toolbar) minmax(0, 1fr) var(--control-height);'));
+assert.equal(px('titlebar'), 48);
 assert.ok(template('desktop.css').includes('grid-template-rows: ' + px('titlebar') + 'px minmax(0, 1fr) ' + px('statusbar') + 'px;'));
 assert.ok(template('desktop.css').includes('grid-template-rows: ' + values(desktop, 'toolbar')[0] +
   'px ' + values(desktop, 'subbar')[0] + 'px minmax(0, 1fr) ' + px('list-row') + 'px;'));
-assert.ok(template('history.css').includes('grid-template-rows: auto minmax(0, 1fr) ' + px('control-height') + 'px;'));
+assert.ok(template('history.css').includes('grid-template-rows: minmax(0, 1fr) ' + px('control-height') + 'px;'));
 assert.ok(history.includes('grid-template-columns: var(--choose-width) var(--cols);'));
 assert.ok(history.includes('grid-template-columns: var(--cols);'));
 assert.match(history, /\.commitMeta \.sha,\s*\.commitMeta small\s*\{[^}]*white-space: nowrap;[^}]*flex: none;/);
@@ -89,3 +89,16 @@ for (const w of [881, 900, 1090, 1091, 1280, 1281, 1366, 1400, 1401, 1490, 1491,
   assert.ok(w - rail - files >= 550, 'Reader at ' + w + 'px');
 }
 console.log('Desktop grid, prototype palette, typography and compact widths passed');
+
+const logo = ui('egit.svg');
+assert.equal(template('egit.svg'), logo);
+assert.ok(read('docs/media/explorer.svg').includes(logo.split('</title>')[1].split('</svg>')[0]));
+for (const html of [ui('index.html'), ui('terminal.html'), ...['index.html', 'terminal.html', 'shell.html'].map(template)]) {
+  assert.ok(html.includes('href="egit.svg"'));
+  assert.ok(html.includes('<img src="egit.svg" width="32" height="32" alt="">EGit'));
+}
+assert.match(history, /\.commitFiles\s*\{[^}]*overflow: auto/);
+assert.match(history, /#details #changed\s*\{[^}]*grid-template-rows: auto minmax\(0, 1fr\) auto/);
+assert.equal(ui('header.css'), template('header.css'));
+assert.match(ui('header.css'), /header \.brand\s*\{[^}]*flex: 0 0 var\(--side\)/);
+assert.ok(history.includes('grid-template-rows: minmax(0, 1fr) var(--control-height);'));

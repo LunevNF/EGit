@@ -75,6 +75,7 @@ async function advanced(kind, opts = {}) {
       }
     }, {once:true});
     $('#conflicted').value = file;
+    attachFilePicker($('#conflicted'));
     $('#conflicted').onchange = async (e) => {
       const next = e.target.value;
       rememberDraft();

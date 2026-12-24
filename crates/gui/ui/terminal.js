@@ -30,6 +30,8 @@ const empty = (path) => ({
   source: 'files',
   draft: '',
   comparison: [],
+  patchFolders: new Set(),
+  workFolders: new Set(),
 });
 // A catalog root can have hundreds of children. Only restore the selected path,
 // never a launch operation such as --stage, after a WebView reload.
@@ -212,36 +214,113 @@ function clearPair() {
   panel = 2;
   message(t('term.pairClosed'));
 }
+// View order is independent of the indices Git uses for staging and diff requests.
+let visibleFiles = [];
+function foldedFolders() {
+  return comparing() ? repo.patchFolders : repo.workFolders;
+}
+function fileEntries(files, tree) {
+  const root = { folders: new Map(), files: [] };
+  files.forEach((file, index) => {
+    const parts = file.path.split('/');
+    const name = parts.pop();
+    const directory = parts.join('/');
+    let group = root;
+    if (tree) {
+      for (const part of parts) {
+        if (!group.folders.has(part)) {
+          const path = group.path ? group.path + '/' + part : part;
+          group.folders.set(part, { name: part, path, folders: new Map(), files: [] });
+        }
+        group = group.folders.get(part);
+      }
+    }
+    group.files.push({ file, index, name, directory });
+  });
+  const result = [];
+  function visit(group, depth, parent) {
+    for (const folder of group.folders.values()) {
+      const expanded = !foldedFolders().has(folder.path);
+      const action = 'folder-' + result.length;
+      result.push({ action, name: folder.name, path: folder.path, expanded, depth, parent });
+      if (expanded) visit(folder, depth + 1, action);
+    }
+    for (const entry of group.files) {
+      const action = (comparing() ? 'patch-' : 'file-') + entry.index;
+      result.push({ ...entry, depth, parent, action });
+    }
+  }
+  visit(root, 0, '');
+  return result;
+}
+
+function renderFileRows(files, pair) {
+  const tree = localStorage.fileLayout === 'tree';
+  document.querySelectorAll('#fileToolbar button').forEach(el =>
+    el.setAttribute('aria-pressed', String(el.dataset.action === (tree ? 'layout-tree' : 'layout-list'))));
+  visibleFiles = fileEntries(files, tree);
+  const container = $('#files');
+  container.dataset.layout = tree ? 'tree' : 'list';
+  container.innerHTML = visibleFiles.map(({file, index, name, directory, path, action, expanded, depth}) => {
+    const indent = `style="--depth:${depth}"`;
+    if (!file) {
+      return `<button type="button" class="row folder" ${indent} data-action="${action}" aria-expanded="${expanded}" title="${escapeText(path)}"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M5 2l6 6-6 6"/></svg><span dir="auto">${escapeText(name)}</span></button>`;
+    }
+    const selected = index === (pair ? repo.patch : repo.file) ? ' selected' : '';
+    const staged = repo.staged.has(file);
+    const part = !pair && file.partial ? `<small>${t(staged ? 'term.indexPart' : 'term.workPart')}</small>` : '';
+    const dir = !tree && directory ? `<small dir="ltr">${escapeText(directory)}</small>` : '';
+    const label = `<span class="filename" title="${escapeText(file.path)}"><span dir="auto">${escapeText(name)}</span>${dir}</span>`;
+    const status = file.conflict ? '<b class="del">U</b>' : file.created ? '<b class="ok">A</b>' : file.deleted ? '<b class="del">D</b>' : '<b class="warn">M</b>';
+    if (pair) {
+      return `<button type="button" class="row file${selected}" ${indent} data-action="${action}">${status}${label}<small class="ok">+${file.added}</small><small class="del">−${file.removed}</small></button>`;
+    }
+    const toggleLabel = file.conflict ? t('term.resolve') + ': ' + file.path : t('term.toggleIndex', { path: file.path });
+    const toggle = `<button type="button" class="toggle ${staged ? 'ok' : 'muted'}" data-action="stage-${index}" aria-pressed="${staged}" aria-label="${escapeText(toggleLabel)}">${staged ? '[x]' : '[ ]'}</button>`;
+    return `<div class="row file${selected}" ${indent}>${toggle}${status}${button(action, label + part, 'clip')}</div>`;
+  }).join('') || '<p class="empty">' + t(pair ? 'term.same' : 'term.clean') + '</p>';
+}
 function renderPairFiles() {
   $('#fileMode').textContent = t('term.comparison');
-  const patches = repo.comparison;
-  $('#summary').textContent = t('term.files', { count: patches.length });
-  $('#files').innerHTML =
-    patches
-      .map((p, i) =>
-        button(
-          'patch-' + i,
-          `<b class="${p.created ? 'ok' : p.deleted ? 'del' : 'warn'}">${p.created ? 'A' : p.deleted ? 'D' : 'M'}</b><span title="${escapeText(p.path)}">${escapeText(p.path)}</span><small class="ok">+${p.added}</small><small class="del">−${p.removed}</small>`,
-          'row' + (repo.patch === i ? ' selected' : ''),
-        ),
-      )
-      .join('') || '<p class="empty">' + t('term.same') + '</p>';
+  $('#summary').textContent = t('term.files', { count: repo.comparison.length });
+  renderFileRows(repo.comparison, true);
   $('#stage').innerHTML = button('swap', 'X ' + t('term.swap')) + button('clear', t('term.exitKey'), 'primary');
 }
 function renderFiles() {
   if (comparing()) return renderPairFiles();
   $('#fileMode').textContent = t('term.changes');
   $('#summary').textContent = t(pro ? 'term.stagedCount' : 'term.selectedCount', { count: repo.files.length, selected: repo.staged.size });
-  $('#files').innerHTML =
-    repo.files
-      .map((id, i) => {
-        const staged = repo.staged.has(id);
-        return `<div class="row${i === repo.file ? ' selected' : ''}">${button('stage-' + i, staged ? '[x]' : '[ ]', staged ? 'ok' : 'muted')}<b class="${id.created ? 'ok' : 'warn'}">${id.created ? 'A' : id.deleted ? 'D' : 'M'}</b>${button('file-' + i, `<span title="${escapeText(id.path)}">${escapeText(id.path)}</span>` + (id.partial ? (staged ? ' ' + t('term.indexPart') : ' ' + t('term.workPart')) : ''), 'clip')}</div>`;
-      })
-      .join('') || '<p class="empty">' + t('term.clean') + '</p>';
+  renderFileRows(repo.files, false);
   $('#stage').innerHTML =
     button('all', repo.files.length && repo.files.length === repo.staged.size ? t('term.clearAll') : t('term.selectAll')) +
     button('save', t('term.commitCount', { count: repo.staged.size }), 'primary');
+}
+function revealFile() {
+  if (localStorage.fileLayout !== 'tree') return;
+  const file = comparing() ? repo.comparison[repo.patch] : repo.files[repo.file];
+  if (!file) return;
+  const folders = foldedFolders();
+  for (const path of folders) if (file.path.startsWith(path + '/')) folders.delete(path);
+}
+function focusEntry(action) {
+  const target = $('#files [data-action="' + action + '"]');
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'nearest' });
+}
+function navigateFiles(key, action) {
+  const current = visibleFiles.findIndex(entry => entry.action === action);
+  const row = visibleFiles[current];
+  if (!row) return;
+  const folder = !row.file;
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    const right = key === 'ArrowRight';
+    if (folder && row.expanded !== right) return trigger(action);
+    if (!right && row.parent) return focusEntry(row.parent);
+    if (right && !folder && comparing()) return trigger('nextPatch');
+    if (!right || !folder) return;
+  }
+  const next = visibleFiles[current + (key === 'ArrowUp' ? -1 : 1)];
+  if (next) return next.file ? trigger(next.action) : focusEntry(next.action);
 }
 const shortcuts = [
   ['/', 'find', t('term.find')],
@@ -308,9 +387,6 @@ function paint() {
   renderFiles();
   renderDiff();
   mark(panel);
-  document
-    .querySelectorAll('#files button[data-action^="stage"]')
-    .forEach((el, i) => el.setAttribute('aria-label', t('term.toggleIndex', { path: repo.files[i].path })));
 }
 function mark(n) {
   panel = n;
@@ -318,6 +394,10 @@ function mark(n) {
 }
 function focusPanel(n) {
   mark(n);
+  if (n === 3 && !visibleFiles.some(row => row.index === (comparing() ? repo.patch : repo.file))) {
+    revealFile();
+    renderFiles();
+  }
   if ((n === 2 || n === 3) && !comparing()) {
     repo.source = n === 2 ? 'log' : 'files';
     renderDiff();
@@ -492,6 +572,7 @@ async function renderDiff() {
         repo.requested = '';
       }
       if (repo.patch >= patches.length) repo.patch = 0;
+      if (panel === 4 || !visibleFiles.length) revealFile();
       renderPairFiles();
     }
     if (single && repo.patch >= patches.length) repo.patch = 0;
@@ -636,6 +717,23 @@ async function run(key) {
   if (op === 'palette' && taskBox.open) taskBox.close();
   const i = Number(index);
   if (op === 'cancel') return taskBox.close();
+  if (op === 'layout') {
+    await setFileLayout(index);
+    mark(3);
+    revealFile();
+    renderFiles();
+    $('#files .selected')?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (op === 'folder') {
+    const row = visibleFiles[i];
+    if (!row || row.file) return;
+    mark(3);
+    if (row.expanded) foldedFolders().add(row.path);
+    else foldedFolders().delete(row.path);
+    renderFiles();
+    return focusEntry(row.action);
+  }
   if (!memory.has(repo.path) && !['repo', 'find', 'help', 'init', 'server', 'focus', 'settings', 'palette'].includes(op))
     return message(t('term.selectProject'));
   if (comparing() && ['save', 'stage', 'all', 'file', 'pick', 'pull', 'fetch', 'push', 'publish', 'flow', 'review'].includes(op))
@@ -865,6 +963,21 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     return trigger('zoom');
   }
+  if (!zoom && e.target.matches('#files button')) {
+    const action = e.target.dataset.action;
+    if (e.key === ' ') {
+      if (action.startsWith('folder-') || action.startsWith('stage-')) return;
+      e.preventDefault();
+      if (!comparing() && action.startsWith('file-')) trigger(action.replace('file-', 'stage-'));
+      return;
+    }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown' ||
+        (localStorage.fileLayout === 'tree' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))) {
+      e.preventDefault();
+      mark(3);
+      return navigateFiles(e.key, action.replace('stage-', 'file-'));
+    }
+  }
   if (e.key === 'ArrowRight' && (comparing() || repo.source === 'log')) {
     e.preventDefault();
     return trigger('nextPatch');
@@ -886,15 +999,13 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     if (panel === 4) return;
     e.preventDefault();
-    const rows = [visibleRepos(), selectedCommits(), comparing() ? repo.comparison : repo.files][panel - 1];
+    if (panel === 3) return navigateFiles(e.key, comparing() ? 'patch-' + repo.patch : 'file-' + repo.file);
+    const rows = panel === 1 ? visibleRepos() : selectedCommits();
     if (!rows.length) return;
-    const current = [rows.indexOf(repo), rows.indexOf(currentCommit()), comparing() ? repo.patch : repo.file][
-      panel - 1
-    ];
+    const current = rows.indexOf(panel === 1 ? repo : currentCommit());
     const next = Math.max(0, Math.min(rows.length - 1, current + (e.key === 'ArrowDown' ? 1 : -1)));
     if (panel === 1) return trigger('repo-' + repos.indexOf(rows[next]));
-    if (panel === 2) return trigger('commit-' + repo.log.indexOf(rows[next]));
-    return trigger((comparing() ? 'patch-' : 'file-') + next);
+    return trigger('commit-' + repo.log.indexOf(rows[next]));
   }
   if (e.key === ' ' && panel === 2 && e.target.matches('button.commit')) {
     e.preventDefault();
@@ -914,6 +1025,7 @@ clock();
 setInterval(clock, 1000);
 async function start() {
   if (await syncLanguage(session)) return;
+  await loadFileLayout();
   $('#fileMode').textContent = t('term.changes');
   message(t('term.opening'));
   const picker = $('#theme');

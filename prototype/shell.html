@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="egit.svg" />
     <title>EGit - Контекстное меню</title>
     <link rel="stylesheet" href="shell.css" />
     <script src="catalog.js"></script>
@@ -10,20 +11,8 @@
   </head>
   <body>
     <header>
-      <a class="brand" href="index.html?repo=orbit-api"
-        ><svg
-          aria-hidden="true"
-          style="width: 32px; height: 32px"
-          viewBox="0 0 32 32"
-          fill="none"
-          stroke="var(--focus)"
-          stroke-width="3.6"
-          stroke-linecap="round"
-        >
-          <path d="M25 5H12Q5 5 5 12V20Q5 27 12 27H25M6 16H19" />
-          <circle cx="23" cy="16" r="3.5" /></svg
-        >EGit</a
-      >
+      <a class="brand" dir="ltr" href="index.html?repo=orbit-api"
+        ><img src="egit.svg" width="32" height="32" alt="">EGit</a>
       <nav aria-label="Интерфейс">
         <a href="index.html?repo=orbit-api"><span data-icon="window"></span>Клиент</a>
         <a href="terminal.html"><span data-icon="terminal"></span>Консоль</a>
@@ -35,7 +24,7 @@
       <div class="titlebar">
         <h1><span data-icon="folder"></span>Проводник</h1>
         <span class="hint">Нажмите правой кнопкой на файл, папку или фон</span>
-        <button id="folderMenu"><span data-icon="branch"></span>EGit для папки</button>
+        <button id="folderMenu"><span data-icon="egit"></span>EGit для папки</button>
       </div>
       <div class="toolbar">
         <button id="up" aria-label="На уровень выше" title="На уровень выше" data-icon="up"></button>

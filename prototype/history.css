@@ -4,7 +4,7 @@
 }
 .log {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) 36px;
+  grid-template-rows: minmax(0, 1fr) 36px;
   min-width: 0;
   --cols: 104px minmax(0, 1fr) 160px 88px 66px;
 }
@@ -158,6 +158,58 @@
 .historyHint kbd {
   margin: 0;
 }
+.timeline #details {
+  --inset: 20px;
+  --gap: 8px;
+  --gap-lg: 12px;
+  --gap-sm: 4px;
+  --control-height: 36px;
+  --field-radius: 6px;
+  --divider: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, max-content) minmax(190px, 1fr);
+  overflow: hidden;
+}
+.commitSummary {
+  overflow: auto;
+  max-height: 60vh;
+}
+.timeline #details #changed {
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--gap);
+  padding: var(--gap-lg) var(--inset);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.commitFiles {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  border: var(--divider);
+  border-radius: var(--field-radius);
+  padding: var(--gap-sm);
+}
+.commitActions {
+  display: flex;
+  gap: var(--gap);
+}
+.commitActions button {
+  height: var(--control-height);
+  padding-inline: var(--gap);
+  gap: var(--gap-sm);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.commitActions button:not(.symbol) {
+  flex: 1;
+}
+.commitActions .symbol {
+  flex: none;
+  border: var(--divider);
+}
 .pair {
   display: grid;
   gap: 13px;
@@ -300,6 +352,7 @@
     flex: none;
   }
   #details {
+    height: 65vh;
     flex: none;
   }
   .historyHint {

@@ -224,9 +224,18 @@ async function loadDetail(c, token, id) {
   const ids = files.map((_, n) => n);
   if (!ids.includes(state.file)) state.file = 0;
   $('#changed').innerHTML =
-    `<div class="row"><h3>${t('ui.fileCount',{count:ids.length})}</h3><span class="spacer"></span>${totals(ids)}</div>
-  <div>${fileList(ids)}</div>${ids.length ? btn('file:' + state.file, t('ui.openChanges'), 'file', 'outline') : ''}
-  ${btn('reviewNew', t('ui.createPr'), 'pr')}${state.pro ? btn('revert', t('ui.revertCommit'), 'back') : ''}`;
+    `<div class="row"><h3>${t('ui.fileCount',{count:ids.length})}</h3>${fileLayoutSwitch()}<span class="spacer"></span>${totals(ids)}</div>
+  <div class="commitFiles">${fileList(ids).html}</div>
+  <div class="commitActions">
+    ${ids.length ? btn('file:' + state.file, t('ui.diffAction'), 'file', 'primary') : ''}
+    ${btn('reviewNew', t('ui.createPr'), 'pr', 'outline')}
+    ${state.pro ? symbol('revert', t('ui.revertCommit'), 'back') : ''}
+  </div>`;
+  const list = $('#changed .commitFiles');
+  trackFolders(list);
+  const selected = $('#changed .selected');
+  if (list && selected && selected.offsetTop + selected.offsetHeight > list.clientHeight)
+    list.scrollTop = selected.offsetTop + selected.offsetHeight - list.clientHeight;
 }
 
 function ancestors(rows, hash) {
@@ -267,6 +276,12 @@ function rails(rows) {
     return `<svg class="rail" width="92" height="${height}" aria-hidden="true">${drawings[i]}<circle ${center} r="${radius}" fill="var(--bg)" stroke="${color}" stroke-width="${dense ? 1.8 : 2.6}"/>${dot}</svg>`;
   });
 }
+function resizeHistorySearch() {
+  const input = $('#needle');
+  if (input) input.placeholder = innerWidth <= 1100 ? t('ui.search') : input.title;
+}
+window.addEventListener?.('resize', resizeHistorySearch);
+
 function historyView() {
   const filter = state.filter;
   if (state.historyFile)
@@ -282,21 +297,33 @@ function historyView() {
     );
   const all = entries();
   $('#body').className = 'timeline';
-  $('#body').innerHTML = `<section class="log">
+  $('#historyBar').innerHTML = `
  <div class="historyTools">
- <h2>${t('ui.history')}</h2><span class="count" id="matches"></span>
+ <h2>${t('ui.history')}</h2>
  <select aria-label="${t('ui.historyBranch')}" id="scope"><option value="">${t('ui.allBranches')}</option>${all
    .filter((c) => c.ref)
    .map((c) => '<option value="' + esc(c.hash) + '">' + esc(c.ref) + '</option>')
    .join('')}</select>
  <label class="findLog">${icon('search')}<input type="search" aria-label="${t('ui.searchHistory')}" id="needle" placeholder="${t('ui.messageAuthorShaPath')}" value="${esc(filter)}"></label>
- </div>
- <div class="scroll"><div class="logHead"><span>A/B</span><span>${t('ui.graph')}</span><span>${t('ui.commit')}</span><span>${t('ui.author')}</span><span>SHA</span><span>${t('ui.date')}</span></div><div id="rows"></div></div>
+ </div>`;
+  $('#body').innerHTML = `<section class="log">
+ <div class="scroll"><div class="logHead"><span>A/B</span><span>${t('ui.graph')}</span><span>${t('ui.commit')} <small class="count" id="matches"></small></span><span>${t('ui.author')}</span><span>SHA</span><span>${t('ui.date')}</span></div><div id="rows"></div></div>
  <div class="historyHint"><button data-do="manual" title="${t('ui.enterAnyTwoShas')}">${t('ui.aAndBSelectCommits')}: ${t('ui.compare')}</button> <span class="spacer"></span><kbd>Ctrl</kbd> ${t('ui.clickSelectsAPair')}</div>
  </section><aside id="details"></aside>`;
+  const steps = $('#top .nextSteps');
+  if (steps) {
+    const hint = $('.historyHint');
+    const manual = hint.querySelector('[data-do="manual"]');
+    hint.replaceChildren(steps);
+    if (manual) hint.append(manual);
+  }
   const scope = $('#scope');
   scope.value = state.scope || '';
+  scope.title = scope.selectedOptions[0]?.textContent || '';
+  $('#needle').title = $('#needle').placeholder;
+  resizeHistorySearch();
   scope.onchange = () => {
+    scope.title = scope.selectedOptions[0]?.textContent || '';
     state.scope = scope.value;
     drawRows();
   };
@@ -355,12 +382,12 @@ function detail() {
   }
   state.selected = c.hash;
   $('#details').innerHTML =
-    pairBar() +
+    '<div class="commitSummary">' + pairBar() +
     `<div class="block">
  <div class="row commitMeta"><code class="sha" title="${esc(c.hash)}">${short(c.hash)}</code>${c.ref ? tag(c.ref, c.lane) : ''}<small class="spacer" title="${esc(c.date)}">${esc(c.age)}</small></div>
- <h2>${esc(c.title)}</h2><div class="row">${avatar(c.author, c.by)}${esc(c.by)}</div>
+ <h2 title="${esc(c.title)}">${esc(c.title)}</h2><div class="row">${avatar(c.author, c.by)}${esc(c.by)}</div>
  <div class="row parents"><small>${c.parents.length ? t('ui.parents') : t('ui.initialCommit')}</small>${c.parents.map((hash) => btn('locate:' + hash, '<code>' + short(hash) + '</code>')).join('')}</div>
- <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? t('ui.unmark') : !state.pair.length ? t('ui.selectA') : state.pair.length === 1 ? t('ui.selectB') : t('ui.replaceB'), 'split', 'outline')}${btn('pick', state.pro ? 'Cherry-pick' : t('ui.cherryPick'), 'branch', 'outline')}</div></div>
+ <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? t('ui.unmark') : !state.pair.length ? t('ui.selectA') : state.pair.length === 1 ? t('ui.selectB') : t('ui.replaceB'), 'split', 'outline')}${btn('pick', state.pro ? 'Cherry-pick' : t('ui.cherryPick'), 'branch', 'outline')}</div></div></div>
  <div class="block" id="changed">${t('ui.loading')}</div>`;
   const token = ++detailToken;
   if (state.pair.length === 2) {

@@ -92,6 +92,7 @@ function frame(view) {
   document.body.classList.toggle('focus', editorOptions.focus);
   document.body.classList.toggle('pro', state.pro);
   $('#top').innerHTML = '';
+  $('#historyBar').replaceChildren();
   main.className = 'full';
   main.innerHTML = '';
   sidebar();
@@ -106,7 +107,7 @@ function frame(view) {
         ? ['push', t('ui.pushCommits')]
         : ['reviewNew', t('ui.openPrMr')];
     $('#top').innerHTML =
-      '<div class="tools" style="padding-left:0"><b>' + t('ui.nextStep') + '</b>' +
+      '<div class="tools nextSteps" style="padding-left:0"><b>' + t('ui.nextStep') + '</b>' +
       btn(step[0], step[1], 'check', 'outline') +
       btn('flow', t('ui.taskOrRelease'), 'graph') +
       '</div>';
@@ -406,6 +407,9 @@ function sidebar() {
       : btn('branches', '<span class="ell">' + esc(state.branch) + '</span>' + icon('down', 13), 'branch') +
         symbol('new', t('ui.newBranch'), 'plus'));
   $('#context').title = p.path;
+  $('#context [data-do=search]').title = p.path + ' (Ctrl+K)';
+  if (!p.kind) $('#context [data-do=branches]').title = state.branch;
+  $('header .search').title = t('ui.quickSearch') + ' (Ctrl+K)';
   $('#sync').innerHTML = p.kind
     ? ''
     : syncBar(state.status);

@@ -84,6 +84,7 @@ async function render(view) {
       files.map((file,i) => '<option value="' + i + '">' + esc(file.path) + '</option>').join('') +
       '</select><pre tabindex="0" id="reviewBody"></pre>';
     const file = $('#reviewFile');
+    attachFilePicker(file);
     file.onchange = () => {
       const patch = files[file.selectedIndex];
       $('#reviewBody').innerHTML = patch ? patchText(patch, '') : t('term.noChanges');

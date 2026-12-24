@@ -9,6 +9,7 @@ ManifestDPIAware true
 !define BASE "$LOCALAPPDATA\Programs\MySoft\EGit"
 !define SIZE_ROOT "Software\Classes"
 Name "EGit"
+BrandingText "MySoft EGit"
 OutFile "${OUTPUT_FILE}"
 InstallDir "${BASE}"
 ShowInstDetails nevershow
@@ -28,6 +29,11 @@ VIAddVersionKey "LegalCopyright" "MySoft"
 
 !define MUI_ICON "..\crates\gui\icons\icon.ico"
 !define MUI_UNICON "..\crates\gui\icons\icon.ico"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "artwork\header.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "artwork\header.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "artwork\wizard.bmp"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_SMALLDESC
 !define MUI_COMPONENTSPAGE_TEXT_TOP "$(EgitIntro)"

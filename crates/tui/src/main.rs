@@ -88,7 +88,7 @@ fn main() -> io::Result<()> {
         } else if arg == "--history" {
             history = true;
         } else if arg == "--help" || arg == "-h" {
-            println!("egit-tui [--snapshot] [--history] [PATH] [--compare SHA_A SHA_B [FILE]]\n/ {}  H {}  ? {}  F9 {}  Q {}",L::Find,L::History,L::Keys,L::Language,L::Leave);
+            println!("egit-tui [--snapshot] [--history] [PATH] [--compare SHA_A SHA_B [FILE]]\n/ {}  H {}  ? {}  F9 {}  F10 {} / {}  Q {}",L::Find,L::History,L::Keys,L::Language,L::FileList,L::FileTree,L::Leave);
             return Ok(());
         } else if root.replace(PathBuf::from(arg)).is_some() {
             return Err(io::Error::other(L::OneFolder.get()));
@@ -172,6 +172,7 @@ fn main() -> io::Result<()> {
             continue;
         }
         let previous_theme = app.theme;
+        let previous_tree = app.file_tree;
         let previous_language = i18n::code();
         match event::read()? {
             Event::Key(key) if key.kind == KeyEventKind::Press && app.key(key) => break,
@@ -198,6 +199,13 @@ fn main() -> io::Result<()> {
         if app.theme != previous_theme {
             if let Err(e) = shell::set_terminal_theme(app.theme) {
                 app.notice = format!("{}: {e}", L::ThemeError);
+            }
+        }
+        if app.file_tree != previous_tree {
+            let mode = if app.file_tree { "tree" } else { "list" };
+            if let Err(e) = shell::set_file_view(mode) {
+                app.file_tree = previous_tree;
+                app.notice = e;
             }
         }
         if i18n::code() != previous_language {

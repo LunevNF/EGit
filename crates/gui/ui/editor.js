@@ -211,17 +211,27 @@ function fileMark(f) {
   );
 }
 function fileList(ids, stage = false) {
-  return ids
-    .map((f) => {
-      const patch = patches[f],
-        name = patch.path.split('/').pop();
-      return `<div class="item ${state.file === f ? 'selected' : ''}">
- ${stage ? '<input type="checkbox" aria-label="' + t('ui.include') + ' ' + esc(patch.path) + '" data-stage="' + f + '" ' + (state.staged.has(f) ? 'checked' : '') + '>' : ''}
- <button data-do="file:${f}" title="${esc(patch.path)}">${fileMark(f)}<span class="ell">${esc(name)}${patch.partial ? '<small>' + (patch.mode === 'staged' ? ' ' + t('ui.indexLabel') : ' ' + t('ui.copy')) + '</small>' : ''}</span>
- <span class="spacer"></span>${totals([f])}<b class="${patch.created ? 'good' : 'modified'}">${patch.conflict ? 'U' : patch.created ? 'A' : patch.deleted ? 'D' : 'M'}</b></button></div>`;
-    })
-    .join('');
+  return fileRows(ids, (f, depth, flat) => {
+    const patch = patches[f], path = patch.path, split = path.lastIndexOf('/');
+    const name = esc(path.slice(split + 1));
+    const folder = flat && split >= 0 ? '<small class="ell" dir="auto">' + esc(path.slice(0, split)) + '</small>' : '';
+    const partial = patch.partial ? '<small>' + (patch.mode === 'staged' ? ' ' + t('ui.indexLabel') : ' ' + t('ui.copy')) + '</small>' : '';
+    return `<div data-depth="${depth}" class="item ${state.file === f ? 'selected' : ''}">
+      ${stage ? '<input type="checkbox" aria-label="' + t('ui.include') + ' ' + esc(path) + '" data-stage="' + f + '" ' + (state.staged.has(f) ? 'checked' : '') + '>' : ''}
+      <button data-do="file:${f}" title="${esc(path)}">${fileMark(f)}
+      <span class="fileLabel"><span class="ell" dir="auto">${name}${partial}</span>${folder}</span>
+      <span class="spacer"></span>${totals([f])}<b class="${patch.created ? 'good' : 'modified'}">${patch.conflict ? 'U' : patch.created ? 'A' : patch.deleted ? 'D' : 'M'}</b></button></div>`;
+  }, i => patches[i]?.path, state.file, state.collapsed);
 }
+
+function trackFolders(container) {
+  container?.querySelectorAll('details[data-folder]').forEach(node => {
+    node.ontoggle = () => {
+      if (node.isConnected) state.collapsed[node.open ? 'delete' : 'add'](node.dataset.folder);
+    };
+  });
+}
+
 function highlight(line) {
   const tokens =
     /('[^']*'|\b(?:import|from|type|export|async|function|const|await|if|return|null|number|string|Session|Promise|\d+)\b|\b\w+(?=\())/g;
@@ -251,28 +261,6 @@ function workingPanel() {
  ${btn('save', t('ui.createCommit') + ' <kbd>Ctrl ↵</kbd>', 'check', 'primary')}
  </section>`;
 }
-function fileGroups(groups, working) {
-  return [...groups]
-    .map(([folder, ids]) => {
-      const list = fileList(ids, working);
-      if (!folder) return list;
-      const expanded = ids.includes(state.file) || !state.collapsed.has(folder);
-      return (
-        '<details data-folder="' +
-        esc(folder) +
-        '" ' +
-        (expanded ? 'open' : '') +
-        '><summary class="folder">' +
-        icon('down', 13) +
-        icon('folder', 16) +
-        esc(folder) +
-        '</summary>' +
-        list +
-        '</details>'
-      );
-    })
-    .join('');
-}
 function openEditor() {
   const view = state.view,
     pro = state.pro;
@@ -291,13 +279,7 @@ function openEditor() {
     return;
   }
   if (!ids.includes(state.file)) state.file = ids[0];
-  const groups = new Map();
-  for (const id of ids) {
-    const folder = patches[id].path.split('/').slice(0, -1).join('/');
-    if (!groups.has(folder)) groups.set(folder, []);
-    groups.get(folder).push(id);
-  }
-  const order = [...groups.values()].flat();
+  const { html, order } = fileList(ids, working);
   const f = state.file,
     patch = patches[f],
     index = order.indexOf(f);
@@ -325,8 +307,8 @@ function openEditor() {
  ${back ? btn(back, label, 'back', 'return') : ''}
  <div class="fileTitle"><h2>${esc(title)}</h2><span class="count">${ids.length}</span><div class="spacer"></div>${totals(ids)}</div>
  ${info ? '<div class="intro">' + info + '</div>' : ''}
- <div class="fileTools"><span class="cap">${t('ui.filesLabel')}</span><div class="spacer"></div>${working ? btn('all', state.staged.size === ids.length ? t('ui.clearAll') : t('ui.selectAll')) : ''}</div>
- <div class="fileTree">${fileGroups(groups, working)}</div>
+ <div class="fileTools"><span class="cap">${t('ui.filesLabel')}</span>${fileLayoutSwitch()}<div class="spacer"></div>${working ? btn('all', state.staged.size === ids.length ? t('ui.clearAll') : t('ui.selectAll')) : ''}</div>
+ <div class="fileTree">${html}</div>
  ${working ? workingPanel() : view === 'revision' ? btn('pick', pro ? 'Cherry-pick' : t('ui.cherryPick'), 'branch', 'outline') : ''}
  </aside>
  <section class="reader">
@@ -350,12 +332,7 @@ function openEditor() {
  <div class="canvas ${split ? 'two' : 'unified'} ${editorOptions.wrap ? 'wrap' : ''}" tabindex="0" aria-label="${t('ui.changes')} ${esc(patch.path)}"><div class="source">${patch.raw === undefined ? '<div class="empty" role="status">' + t('ui.loading') + '</div>' : patch.error ? '<div class="empty">' + esc(patch.error) + '</div>' : renderPatch(patch, split)}</div></div>
  <div class="editorFoot"><span>${t('ui.position',{n:index+1,total:ids.length})}</span><span>${{ ts: 'TypeScript', tsx:'TypeScript', js:'JavaScript', rs:'Rust', py:'Python', cs:'C#', go:'Go', cpp:'C++', sh:'Shell', toml:'TOML', css:'CSS', html:'HTML', yml:'YAML', yaml:'YAML', md: 'Markdown', sql: 'SQL', json: 'JSON', gitignore: 'Git' }[patch.path.split('.').pop()] || t('ui.text')}</span><div class="spacer"></div><span>${t('ui.f7NextChange')}</span>${working && state.conflicts.has(patch.path) ? btn('conflict', t('ui.resolveConflict'), 'edit') : ''}${canStageBlock ? btn('hunk', patch.mode === 'staged' ? t('ui.unstageHunk') : t('ui.stageHunk'), 'check') : ''}${working ? patch.conflict ? '' : btn('toggle', state.staged.has(f) ? t('ui.unstage') : t('ui.stage'), state.staged.has(f) ? 'check' : 'plus') : btn(back, label, 'back')}</div>
  </section>`;
-  document.querySelectorAll('details[data-folder]').forEach(
-    (node) =>
-      (node.ontoggle = () => {
-        if (node.isConnected) state.collapsed[node.open ? 'delete' : 'add'](node.dataset.folder);
-      }),
-  );
+  trackFolders($('.fileTree'));
   if ($('#parent')) $('#parent').onchange = (e) => showCommit(Number(e.target.value)).catch(failure);
   const tree = $('.fileTree');
   const chosen = tree.querySelector('.selected');

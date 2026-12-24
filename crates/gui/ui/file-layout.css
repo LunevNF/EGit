@@ -1,0 +1,108 @@
+.layoutSwitch {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  margin-inline-start: var(--gap);
+  background: var(--bg);
+  border: var(--divider);
+  border-radius: var(--field-radius);
+  padding: 2px;
+}
+.layoutSwitch button.symbol {
+  height: 26px;
+  width: 30px;
+  padding: 0;
+  color: var(--muted);
+}
+.layoutSwitch button[aria-pressed=true] {
+  background: var(--active);
+  color: var(--accent);
+}
+.fileTools .cap, .fileTools > button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fileTools > button { margin-inline-start: var(--gap-sm); }
+.fileLabel {
+  display: grid;
+  min-width: 0;
+  text-align: start;
+  line-height: 16px;
+}
+.fileLabel > small {
+  font-size: 11px;
+  line-height: 13px;
+  color: var(--muted);
+}
+[data-depth="1"] { --indent: 12px; }
+[data-depth="2"] { --indent: 24px; }
+[data-depth="3"] { --indent: 36px; }
+[data-depth="4"] { --indent: 48px; }
+[data-depth="5"] { --indent: 60px; }
+[data-depth="6"] { --indent: 72px; }
+.item[data-depth], summary.folder[data-depth] {
+  margin-inline-start: var(--indent, 0px);
+}
+.commitSummary h2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+button.browseFiles {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+dialog.filePicker[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(520px, 85vw);
+  max-height: 72vh;
+  padding: 14px;
+  background: var(--nav, var(--bg));
+  color: var(--text, var(--fg));
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.filePicker > div, .filePicker summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px;
+}
+.filePicker [data-close] { margin-inline-start: auto; }
+.filePicker section { overflow: auto; }
+.filePicker summary, .filePicker [data-index] {
+  margin-inline-start: var(--indent, 0px);
+  cursor: pointer;
+}
+.filePicker [data-index] {
+  display: grid;
+  width: calc(100% - var(--indent, 0px));
+  height: auto;
+  padding: 6px 12px;
+  justify-content: start;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.filePicker small { color: var(--muted); font-size: 11px; }
+.filePicker [aria-current=true], .filePicker button:hover {
+  background: var(--active, var(--line));
+}
+.filePickerField {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  align-items: center;
+  flex: 1;
+}
+.filePickerField select {
+  min-width: 0;
+  flex: 1;
+}

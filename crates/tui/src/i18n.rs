@@ -69,6 +69,9 @@ fn catalog_is_complete() {
 
 // en, ru, zh, de, fr, ar, es
 catalog! {
+    FileList => ["List", "Список", "列表", "Liste", "Liste", "قائمة", "Lista"],
+    FileTree => ["Tree", "Дерево", "树状", "Baum", "Arbre", "شجرة", "Árbol"],
+    ProjectRoot => ["Project root", "Корень проекта", "项目根目录", "Projektwurzel", "Racine du projet", "جذر المشروع", "Raíz del proyecto"],
     Open => ["Open", "Открыть", "打开", "Öffnen", "Ouvrir", "فتح", "Abrir"],
     FileHistory => ["File history", "История файла", "文件历史", "Dateiverlauf", "Historique du fichier", "سجل الملف", "Historial de archivo"],
     Theme => ["Theme", "Тема", "主题", "Thema", "Thème", "السمة", "Tema"],

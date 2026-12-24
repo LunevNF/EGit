@@ -222,7 +222,8 @@ fn explicit_init_stage_and_unstage_in_scratch_directory() {
     ));
     fs::create_dir(&dir).unwrap();
     let mut app = russian_app(dir.to_str().unwrap().into());
-    fs::write(dir.join("файл.txt"), "пример").unwrap();
+    fs::create_dir_all(dir.join("src/nested")).unwrap();
+    fs::write(dir.join("src/nested/файл.txt"), "пример").unwrap();
     type_keys(&mut app, "imain");
     assert!(!dir.join(".git").exists());
     press(&mut app, KeyCode::Enter);
@@ -232,14 +233,89 @@ fn explicit_init_stage_and_unstage_in_scratch_directory() {
     }
     assert!(dir.join(".git").exists(), "{}", app.notice);
     assert_eq!(app.file().unwrap().mode, "untracked");
-    type_keys(&mut app, "3 ");
+    type_keys(&mut app, "3");
+    let screen = snapshot(&mut app, 128, 36).unwrap();
+    assert!(screen.contains("файл.txt") && screen.contains("src/nested"));
+    let checkbox = |app: &App| {
+        app.targets
+            .iter()
+            .find(|(_, target)| matches!(target, app::Target::Check(0)))
+            .unwrap()
+            .0
+    };
+    let list_x = checkbox(&app).x;
+    let tree = app
+        .targets
+        .iter()
+        .find(|(_, target)| matches!(target, app::Target::FileView(true)))
+        .unwrap()
+        .0;
+    let click = |pos: ratatui::layout::Rect| MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: pos.x,
+        row: pos.y,
+        modifiers: KeyModifiers::empty(),
+    };
+    app.mouse(click(tree));
+    let nested = snapshot(&mut app, 128, 36).unwrap();
+    assert!(nested.contains("src/") && nested.contains("nested/"));
+    let check = checkbox(&app);
+    assert_eq!(check.x, list_x + 4);
+    app.mouse(click(check));
     assert_eq!(app.file().unwrap().mode, "staged");
+    press(&mut app, KeyCode::F(10));
+    assert!(!app.file_tree);
     type_keys(&mut app, "c");
     assert!(app.prompt == Some(Prompt::CommitMessage));
     press(&mut app, KeyCode::Esc);
     type_keys(&mut app, " ");
     assert_eq!(app.file().unwrap().mode, "untracked");
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn list_and_tree_share_comparison_indices_and_scroll_offsets() {
+    let mut app = history_app();
+    app.focus = Panel::Files;
+    app.comparison.single = "a".repeat(40);
+    let diff = ["a/one.rs", "a/two.rs", "b/c/one.rs"]
+        .map(|p| format!("diff --git a/{p} b/{p}\n--- a/{p}\n+++ b/{p}\n@@ -1 +1 @@\n-a\n+b\n"))
+        .concat();
+    app.patch = patch::PatchData::parse(diff, false, None);
+    let screen = snapshot(&mut app, 128, 36).unwrap();
+    assert!(screen.contains("Список") && screen.contains("Дерево"));
+    let secondary = app
+        .targets
+        .iter()
+        .filter(|(_, t)| matches!(t, app::Target::Row(Panel::Files, 2)))
+        .nth(1)
+        .unwrap()
+        .0;
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: secondary.x,
+        row: secondary.y,
+        modifiers: KeyModifiers::empty(),
+    });
+    assert_eq!(app.cursor[2], 2);
+    assert_eq!(app.cursor[3], app.patch.offsets[2]);
+    press(&mut app, KeyCode::F(10));
+    let screen = snapshot(&mut app, 128, 36).unwrap();
+    assert_eq!(screen.matches("▾ a/").count(), 1);
+    assert!(!app
+        .targets
+        .iter()
+        .any(|(_, t)| matches!(t, app::Target::Check(_))));
+    for (width, height) in [(26, 8), (80, 24), (96, 66)] {
+        snapshot(&mut app, width, height).unwrap();
+        assert!(app
+            .targets
+            .iter()
+            .any(|(_, t)| matches!(t, app::Target::Row(Panel::Files, 2))));
+        assert_eq!(app.cursor[3], app.patch.offsets[2]);
+    }
+    press(&mut app, KeyCode::Up);
+    assert_eq!(app.cursor[3], app.patch.offsets[1]);
 }
 
 #[test]
@@ -409,7 +485,12 @@ fn patch_alignment_and_file_navigation() {
     );
     app.patch.files[1].name = "long/path/to/some/repository/отчёт.md".into();
     let screen = snapshot(&mut app, 128, 36).unwrap();
-    assert!(screen.contains("отчёт.md +1 −0"), "{screen}");
+    let mut rows = screen
+        .lines()
+        .skip_while(|line| !line.contains("A отчёт.md"));
+    let row = rows.next().unwrap();
+    assert!(row.contains("+1 −0"), "{screen}");
+    assert!(rows.next().unwrap().contains("repository"), "{screen}");
 }
 
 #[test]

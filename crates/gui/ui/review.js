@@ -160,6 +160,7 @@
         txt.placeholder = t('ops.pickPatch');
         reset();
       }
+      attachFilePicker(select);
       select.onchange = ()=>{
         file = files[select.selectedIndex];
         rows = rowsOf(file);

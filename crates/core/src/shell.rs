@@ -62,6 +62,56 @@ pub fn default_shell() -> String {
     directory().as_deref().map(read).unwrap_or("gui").into()
 }
 
+fn read_file_view(dir: &Path) -> &'static str {
+    if setting(dir, "file-view").as_deref() == Some("tree") {
+        "tree"
+    } else {
+        "list"
+    }
+}
+
+fn save_file_view(dir: &Path, mode: &str) -> Result<(), String> {
+    const UNKNOWN_FILE_VIEW: crate::i18n::Message = [
+        "Unknown file view",
+        "Неизвестный вид файлов",
+        "未知文件视图",
+        "Unbekannte Dateiansicht",
+        "Vue de fichiers inconnue",
+        "عرض ملفات غير معروف",
+        "Vista de archivos desconocida",
+    ];
+    if !matches!(mode, "list" | "tree") {
+        return Err(text(UNKNOWN_FILE_VIEW).into());
+    }
+    write_setting(dir, "file-view", mode)
+}
+
+pub fn file_view() -> String {
+    directory()
+        .as_deref()
+        .map(read_file_view)
+        .unwrap_or("list")
+        .into()
+}
+
+pub fn set_file_view(mode: &str) -> Result<(), String> {
+    save_file_view(&directory().ok_or(text(client::PROFILE))?, mode)
+}
+
+#[test]
+fn file_view_is_validated_and_replaceable() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path();
+    assert_eq!(read_file_view(path), "list");
+    save_file_view(path, "tree").unwrap();
+    assert!(save_file_view(path, "../bad").is_err());
+    assert_eq!(read_file_view(path), "tree");
+    save_file_view(path, "list").unwrap();
+    assert_eq!(read_file_view(path), "list");
+    write_setting(path, "file-view", "bad").unwrap();
+    assert_eq!(read_file_view(path), "list");
+}
+
 pub const LANGUAGES: [&str; 7] = ["en", "ru", "zh", "de", "fr", "ar", "es"];
 
 fn read_language(dir: &Path) -> String {
