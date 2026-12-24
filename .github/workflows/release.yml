@@ -77,6 +77,8 @@ jobs:
           docker build --platform linux/amd64 -f scripts/linux.Dockerfile --output type=local,dest=dist .
           dpkg-deb --info dist/*.deb
           docker run --rm -v "$PWD/dist:/packages:ro" debian:bookworm-slim sh -ec '
+            # The slim image excludes documentation unless explicitly requested.
+            echo "path-include=/usr/share/doc/mysoft-egit/*" > /etc/dpkg/dpkg.cfg.d/zz-egit-doc
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /packages/*.deb
             git init -b main /tmp/repo
