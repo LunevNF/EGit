@@ -77,12 +77,18 @@ def downloads(value):
 def release_notes(value, pr, sha):
     links = downloads(value)
     return (f"## Download EGit {value}\n\n{links}\n\n"
-            f"Choose one DEB. The terminal package runs without a desktop. Unsigned preview from #{pr}. Verify SHA256SUMS before installing. "
+            f"Choose one DEB. The terminal package runs without a desktop. Release from PR #{pr}. The packages are unsigned. Verify SHA256SUMS before installing. "
             "Tags lists source archives. Use the links above for ready-to-run packages.\n\n"
             f"## Скачать EGit {value}\n\n{links}\n\n"
-            f"Выберите один DEB. Терминальный пакет работает без графической среды. Предварительные сборки из PR #{pr} без подписи. Перед установкой сверьте SHA256SUMS. "
+            f"Выберите один DEB. Терминальный пакет работает без графической среды. Релиз из PR #{pr}. Пакеты без цифровой подписи. Перед установкой сверьте SHA256SUMS. "
             "В Tags находятся архивы исходников. Готовые пакеты доступны по ссылкам выше.\n\n"
             f"[LunevNF on Telegram / Telegram разработчика](https://t.me/LNF777)\n\nCommit / Коммит: {sha}")
+
+
+def should_mark_latest(value, latest):
+    if not latest or not re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+", latest):
+        return True
+    return tuple(map(int, value.split("."))) >= tuple(map(int, latest[1:].split(".")))
 
 
 def publish(value, pr):
@@ -116,14 +122,18 @@ def publish(value, pr):
             print("Already published", tag)
             return
     else:
-        gh("release", "create", tag, "--draft", "--prerelease", "--target", sha,
-           "--title", f"EGit {tag} | Preview / РџСЂРµРґРІР°СЂРёС‚РµР»СЊРЅР°СЏ РІРµСЂСЃРёСЏ", "--notes", notes)
+        gh("release", "create", tag, "--draft", "--target", sha,
+           "--title", f"EGit {tag}", "--notes", notes)
     gh("release", "upload", tag, "--clobber", *map(str, folder.iterdir()))
     with tempfile.TemporaryDirectory() as temp:
         gh("release", "download", tag, "--dir", temp)
         if manifest(Path(temp), value) != sums or (Path(temp) / "SHA256SUMS").read_bytes() != sums:
             raise ValueError("Release verification failed")
-    print(gh("release", "edit", tag, "--draft=false", "--prerelease"))
+    # An older build can finish after a newer merge.
+    published = json.loads(gh("release", "list", "--limit", "100", "--json", "tagName,isLatest"))
+    latest = next((r["tagName"] for r in published if r["isLatest"]), None)
+    print(gh("release", "edit", tag, "--draft=false", "--prerelease=false",
+             "--latest" if should_mark_latest(value, latest) else "--latest=false"))
 
 
 if __name__ == "__main__":

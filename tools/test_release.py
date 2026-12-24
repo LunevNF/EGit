@@ -1,15 +1,78 @@
+import json
+import os
 import tempfile
 import unittest
+from contextlib import chdir
 from pathlib import Path
-from tools.release import REPO, assets, manifest, merged, release_notes, version
+from unittest.mock import patch
+from tools.release import REPO, assets, manifest, merged, publish, release_notes, should_mark_latest, version
 
 
 class ReleaseTests(unittest.TestCase):
     def test_bilingual_downloads_match_assets(self):
         value = version(37)
         notes = release_notes(value, 9, "a" * 40)
+        self.assertNotRegex(notes.lower(), "preview|предварительн")
+        self.assertIn("unsigned", notes)
+        self.assertIn("без цифровой подписи", notes)
         for name in assets(value) + ["SHA256SUMS"]:
             self.assertEqual(notes.count(f"/releases/download/v{value}/{name})"), 2)
+
+    def test_latest_preserves_newer_releases(self):
+        self.assertTrue(should_mark_latest("0.1.10", None))
+        self.assertTrue(should_mark_latest("0.1.10", "v0.1.9"))
+        self.assertFalse(should_mark_latest("0.1.9", "v0.1.10"))
+        self.assertFalse(should_mark_latest("0.1.99", "v0.2.0"))
+
+    def test_only_verified_draft_becomes_a_regular_release(self):
+        value = version(37)
+        sha = "a" * 40
+        env = dict(GITHUB_REPOSITORY=REPO, GITHUB_REF="refs/heads/main",
+                   GITHUB_SHA=sha, GITHUB_RUN_NUMBER="37")
+        edits = []
+
+        def run(args, **kwargs):
+            if args[0] == "git":
+                return sha
+            if args[1] == "api":
+                return json.dumps(dict(number=9, merged_at="today", merge_commit_sha=sha,
+                                       base={"ref": "main", "repo": {"full_name": REPO}}))
+            action = args[2]
+            if action == "list":
+                return "[]"
+            if action == "create":
+                self.assertIn("--draft", args)
+                self.assertNotIn("--prerelease", args)
+                self.assertIn(f"EGit v{value}", args)
+            elif action == "download":
+                folder = Path(args[args.index("--dir") + 1])
+                for path in Path("dist").iterdir():
+                    (folder / path.name).write_bytes(path.read_bytes())
+                if corrupt:
+                    (folder / "SHA256SUMS").write_bytes(b"bad")
+            elif action == "edit":
+                edits.append(args)
+            else:
+                self.assertEqual(action, "upload")
+            return ""
+
+        with tempfile.TemporaryDirectory() as temp, chdir(temp), patch.dict(os.environ, env), \
+                patch("tools.release.subprocess.check_output", side_effect=run):
+            config = Path("crates/gui/tauri.conf.json")
+            config.parent.mkdir(parents=True)
+            config.write_text(json.dumps({"version": value}), encoding="utf8")
+            Path("dist").mkdir()
+            for name in assets(value):
+                Path("dist", name).write_bytes(b"package")
+            corrupt = True
+            with self.assertRaisesRegex(ValueError, "verification failed"):
+                publish(value, 9)
+            self.assertFalse(edits)
+            corrupt = False
+            publish(value, 9)
+            self.assertEqual(len(edits), 1)
+            for flag in ["--draft=false", "--prerelease=false", "--latest"]:
+                self.assertIn(flag, edits[0])
 
     def test_only_exact_main_merge(self):
         pr = dict(number=9, merged_at="2026-01-01", merge_commit_sha="abc",

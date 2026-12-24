@@ -10,7 +10,7 @@
 
 Keep the original LunevNF credits, contacts and donation controls intact in forks and internal builds. Credit your own changes separately. See section 4.1.
 
-The [EGit license](LICENSE) covers contributions, including permission to distribute official builds. Submit only material you are entitled to contribute. Keep compiled binaries out of forks. The `main` branch is reserved for reviewed changes. The [GitHub workflow](.github/workflows/release.yml) checks pull requests to `dev` and `main`. Only a verified merge into the official `main` can trigger publication of unsigned Windows and Linux previews after successful checks.
+The [EGit license](LICENSE) covers contributions, including permission to distribute official builds. Submit only material you are entitled to contribute. Keep compiled binaries out of forks. The `main` branch is reserved for reviewed changes. The [GitHub workflow](.github/workflows/release.yml) checks pull requests to `dev` and `main`. Only a verified merge into the official `main` can trigger publication of unsigned Windows and Linux releases after successful checks.
 
 ## Implementation
 
@@ -51,7 +51,7 @@ Remote write tests require explicit permission and an isolated private project. 
 
 ## Изменения
 
-Ветка `main` содержит проверенные изменения. [GitHub Actions](.github/workflows/release.yml) проверяет PR в `dev` и `main`. Публикация неподписанных предварительных сборок для Windows и Linux предусмотрена только после подтверждённого слияния PR в `main` официального репозитория и успешных проверок.
+Ветка `main` содержит проверенные изменения. [GitHub Actions](.github/workflows/release.yml) проверяет PR в `dev` и `main`. Публикация неподписанных сборок для Windows и Linux предусмотрена только после подтверждённого слияния PR в `main` официального репозитория и успешных проверок.
 
 Логику операций, проверку путей и состояние Git размещайте в crates/core. Изменения публичных команд проверяйте в CLI, графической оболочке Tauri, встроенной консоли и отдельном Ratatui. Не меняйте согласованные эталоны в prototype для прохождения тестов. При изменении интерфейса сверяйте точку входа, действия с клавиатуры, возврат, пустые состояния, ошибки и сохранение контекста. Учитывайте [дизайн-систему](docs/design-system.md).
 
