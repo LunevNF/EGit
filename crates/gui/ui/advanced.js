@@ -25,6 +25,53 @@ async function advanced(kind, opts = {}) {
   }
   const alert = '<pre role="alert" style="white-space:pre-wrap;max-height:14vh;overflow:auto"></pre>';
   const option = (s) => '<option>' + esc(s) + '</option>';
+  if (kind === 'rewrite') {
+    const title = t('ops.editCommit');
+    const explain = error => ({
+      EGIT_REWRITE_INVALID:t('ops.editInvalid'), EGIT_REWRITE_STALE:t('ops.editStale'),
+      EGIT_REWRITE_UNSUPPORTED:t('ops.unsupportedEdit'),
+    })[String(error)] || String(error);
+    let plan;
+    lock(true);
+    try { plan = JSON.parse(await call('rewrite-plan',opts.hash)); }
+    catch (error) { return failure(explain(error)); }
+    finally { lock(false); }
+    if (path !== state.path) return;
+    const impact = t('ops.rewriteImpact',{n:plan.count});
+    const files = plan.index ? '<label><input type="checkbox" id="includeIndex"> ' +
+      t('ops.editIndex') + ' (' + plan.staged.length + ')</label><pre>' + esc(plan.staged.join('\n')) + '</pre>' : '';
+    show(title, '<section class="rewriteForm"><code>' + esc(plan.branch + ' / ' + plan.target.slice(0,10)) +
+      '</code><label>' + t('ui.commitMessage') + '<textarea rows="4" id="editMessage"></textarea></label>' +
+      '<div><label>' + t('ui.author') + '<input id="editAuthor"></label><label>Email<input id="editEmail"></label></div>' +
+      files + '<p>' + impact + '</p></section>' + alert + button('apply',t('ops.applyLocal'),true),async () => {
+      const change = {plan,author:$('#editAuthor').value,email:$('#editEmail').value,
+        message:$('#editMessage').value,include_index:!!$('#includeIndex')?.checked};
+      let receipt;
+      try { receipt = JSON.parse(await call('rewrite-apply',JSON.stringify(change))); }
+      catch (error) { throw explain(error); }
+      const u = receipt.upstream;
+      const saved = receipt.branch + '  ' + receipt.old.slice(0,10) + ' -> ' + receipt.head.slice(0,10) + '\n' + receipt.backup;
+      state.log.unshift(saved);
+      box.close();
+      lock(true);
+      try {
+        if (u && await dialog(t('ops.savedLocal'), saved + '\n\n' + u.remote + '/' + u.branch +
+          '  ' + u.expected.slice(0,10) + ' -> ' + receipt.head.slice(0,10) + '\n' + t('ops.rewriteWarn'),t('ops.rewriteRemote'))) {
+          await call('rewrite-publish',JSON.stringify(receipt));
+          message(t('ui.push') + ': ' + u.remote + '/' + u.branch);
+        } else if (!u) await dialog(t('ops.savedLocal'),saved);
+      } catch (error) { await dialog(t('ui.operationFailed'), t('ops.savedLocal') + '\n' + saved + '\n' + explain(error)); }
+      finally {
+        lock(false);
+        if (state.pair) state.pair = [];
+        await openRepo(path,false,{view:'history',selectedSha:receipt.head});
+      }
+    });
+    $('#editMessage').value = plan.message.trimEnd();
+    $('#editAuthor').value = plan.author;
+    $('#editEmail').value = plan.email;
+    return;
+  }
   if (kind === 'conflict') {
     const files = (await call('conflicts')).split('\n').filter(Boolean);
     if (!files.length) return message(t('ops.noConflicts'));

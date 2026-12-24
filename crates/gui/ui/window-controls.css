@@ -69,12 +69,6 @@ body.zoom #patch { position: absolute; inset: .25rem 0 0; }
   #historyBar h2 { display: none; }
   header #context { max-width: 23vw; }
 }
-@media (max-width: 1420px) {
-  #sync button span { display: none; }
-}
-@media (min-width: 981px) and (max-width: 1350px) {
-  #termSync button span { display: none; }
-}
 @media (max-width: 1350px) {
   body > header { --caption-width: 39px; --grip-width: 34px; }
 }

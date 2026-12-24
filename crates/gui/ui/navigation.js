@@ -183,7 +183,6 @@ async function route(id) {
     case 'switchProject':
       return state.path ? quickSwitch(true) : render('catalog');
     case 'repo':
-      editorOptions.focus = false;
       return openRepo(paletteProjects[i].path);
     case 'open':
       return openRepo($('#root').value.trim(), false, { scanFolder: true });
@@ -215,6 +214,7 @@ async function route(id) {
       return createBranch();
     case 'flowStart':
       return createBranch(i);
+    case 'rewrite': return advanced('rewrite', {hash: entries()[state.commit].hash});
     case 'pick':
       return pickCommit();
     case 'revert':
@@ -268,6 +268,8 @@ async function route(id) {
     case 'inline':
     case 'wrap':
     case 'focus':
+    case 'zoomInCode':
+    case 'zoomOutCode':
     case 'prevBlock':
     case 'nextBlock':
     case 'nextFile':
@@ -279,8 +281,9 @@ async function route(id) {
       return fileHistory(patches[state.file].path);
     case 'allCommits':
       return fileHistory('');
-    case 'all':
-      return stageAll();
+    case 'stageAll':
+    case 'unstageAll':
+      return stageAll(key === 'stageAll');
     case 'save':
       return commit();
     case 'ai':
@@ -345,7 +348,7 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (pending || document.activeElement?.id === 'egit-setup' || document.querySelector('dialog.shell-options[open],dialog.line-review[open]')) return;
-  if (e.target.matches('.entry,.choose,.list button') && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
+  if (e.target.matches('.entry,.choose,.workingRow,.list button') && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
     e.preventDefault();
     const row = e.target.closest('.logRow') || e.target;
     const adjacent = e.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;

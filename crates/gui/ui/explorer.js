@@ -150,6 +150,18 @@
       </section>`;
     const left=container.querySelector('.catalogNodes'), list=container.querySelector('.catalogRows');
     const bar=container.querySelector('.locationBar');
+    // Keep the original click target alive while scan and status updates arrive.
+    let pressed=null, deferred=false, releaseTimer;
+    function release(e) {
+      if(pressed===null || (e.pointerId!=null && pressed!==e.pointerId))return;
+      clearTimeout(releaseTimer);
+      releaseTimer=setTimeout(()=>{
+        pressed=null;
+        if(deferred && container.isConnected) draw();
+      },0);
+    }
+    const ends=['pointerup','pointercancel','blur'];
+    for(const type of ends) window.addEventListener?.(type,release);
     const sync=window.catalogSync(container,model,draw);
     const markable=n=>n!==outside && !!n.path;
     const isRoot=n=>markable(n)&&roots.has(n.path),isStar=n=>markable(n)&&stars.has(n.path);
@@ -190,7 +202,7 @@
       return `<div data-node="${n.id}" style="--level:${depth}" class="treeLine ${current===n?'chosen':''} ${kind(n)}Line">
         ${arrow?`<button class="twisty" data-act="fold" aria-expanded="${open}" aria-label="${open?t('explorer.collapse'):t('explorer.expand')} ${esc(name(n))}">${mark('down',14)}</button>`:'<span></span>'}
         <button data-act="choose" class="treeName" aria-pressed="${current===n}" data-tip="${esc(n.path)}">
-          ${mark(kind(n),17)}<span class="ell">${esc(n===tree&&!flat?t('explorer.all'):name(n))}${path?`<small class="ell">${esc(path)}</small>`:''}</span>
+          ${mark(flat && n.own && !isRoot(n)?window.repoGlyph(n.own.provider):kind(n),17)}<span class="ell">${esc(n===tree&&!flat?t('explorer.all'):name(n))}${path?`<small class="ell">${esc(path)}</small>`:''}</span>
           <small>${order==='name'?n.items.length:age(recent.get(n))}</small></button>
         ${action('star','star',isStar(n)?t('explorer.unstar'):t('explorer.star'),isStar(n))}
         ${action('menu','more',t('explorer.actions'))}
@@ -277,10 +289,13 @@
         </button>
         ${sync.row(p)}
         <time data-tip="${stamp?esc(t('explorer.last',{date:converted})):''}">${age(stamp)}</time>
+        ${action('repoStar','star',stars.has(p.path)?t('explorer.unstar'):t('explorer.star'),stars.has(p.path))}
         ${action('history','clock',t('ui.history'))}${action('changes','file',t('ui.changes'))}
       </div>`;
     }
     function draw() {
+      if(pressed!==null){deferred=true;return;}
+      deferred=false;
       const focused=document.activeElement;
       const focusLine=focused?.closest?.('[data-row]');
       const focusedProject=focusLine && list.contains(focusLine) ? rows[focusLine.dataset.row] : null;
@@ -475,6 +490,10 @@
     }
     let dismissTrigger;
     container.onpointerdown=e=>{
+      if(e.button===0 && e.isPrimary!==false && e.target.closest('[data-row]')) {
+        clearTimeout(releaseTimer);
+        pressed=e.pointerId;
+      }
       dismissTrigger=e.target.closest('[data-act=menu][aria-expanded=true]');
     };
     container.oncontextmenu=e=>{
@@ -500,7 +519,14 @@
       const b=e.target.closest('[data-act]');
       const line=e.target.closest('[data-row]');
       if(line){
-        if(!e.target.closest('label,input')) model.onOpen(rows[line.dataset.row],b?.dataset.act||'history');
+        const repo=rows[line.dataset.row];
+        if(b?.dataset.act==='repoStar'){
+          toggle(stars,repo.path);
+          if(stars.has(repo.path)) rebuild();
+          refreshMarks();
+          return;
+        }
+        if(!e.target.closest('label,input')) model.onOpen(repo,b?.dataset.act||'history');
         return;
       }
       if(!b){
@@ -585,6 +611,8 @@
       selectedPath:()=>markable(current)?current.path:model.root,
       update,
       stop() {
+        clearTimeout(releaseTimer);
+        for(const type of ends) window.removeEventListener?.(type,release);
         window.removeEventListener?.('focus',reloadRoots);
         closeMenu?.();
         model.onScroll?.(left.scrollTop);

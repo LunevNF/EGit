@@ -505,7 +505,10 @@ fn init_template_is_additive() {
 #[test]
 fn hub_uses_tracking_branch_and_configured_author() {
     let (_dir, path) = setup();
-    assert_eq!(action(&path, "author", "").unwrap(), "EGit Tests\ntests@example.invalid");
+    assert_eq!(
+        action(&path, "author", "").unwrap(),
+        "EGit Tests\ntests@example.invalid"
+    );
     git(&path, &["branch", "peer"]);
     git(&path, &["branch", "--set-upstream-to=peer"]);
     git(&path, &["commit", "--allow-empty", "-m", "out"]);

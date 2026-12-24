@@ -106,3 +106,37 @@ dialog.filePicker[open] {
   min-width: 0;
   flex: 1;
 }
+
+/* Shared dimensions for working files, revision files and the commit inspector. */
+:is(.fileTree,.commitFiles) {
+  --file-height:26px;
+  --file-gap:6px;
+  padding:4px;
+  scrollbar-gutter:stable;
+}
+:is(.fileTree,.commitFiles) summary.folder {
+  height:var(--file-height);
+  padding:0 6px;
+  align-items:center;
+  gap:var(--file-gap);
+  border-radius:4px;
+}
+:is(.fileTree,.commitFiles) summary.folder:hover { background:var(--hover); }
+:is(.fileTree,.commitFiles) .item {
+  padding:0 6px;
+  gap:var(--file-gap);
+  border-radius:4px;
+}
+:is(.fileTree,.commitFiles) .item button {
+  height:var(--file-height);
+  padding:0;
+  gap:var(--file-gap);
+  font-size:12px;
+}
+:is(.fileTree,.commitFiles) .item button:has(.fileLabel > small) { height:34px; }
+:is(.fileTree,.commitFiles) .item input { width:15px; height:15px; margin:0; }
+:is(.fileTree,.commitFiles) .item .fileLabel { flex:1; }
+:is(.fileTree,.commitFiles) .item .spacer { display:none; }
+:is(.fileTree,.commitFiles) .item .stats { flex:none; font-size:12px; }
+:is(.fileTree,.commitFiles) .item button > b { flex:0 0 12px; text-align:center; }
+:is(.fileTree,.commitFiles) .item.selected:before { top:3px; bottom:3px; }

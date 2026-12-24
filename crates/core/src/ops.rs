@@ -2,8 +2,10 @@ use crate::git::{repo, run};
 use crate::i18n::{format_message, ops::*, text};
 use std::{collections::HashSet, path::Path};
 
+mod files;
 mod preview;
 mod rebase;
+mod rewrite;
 
 pub fn validate_remote(url: &str) -> Result<(), String> {
     let bad = text(REMOTE_URL);
@@ -388,6 +390,10 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
     repo(path)?;
     match op {
         "merge-preview" => preview::predict(path, value),
+        "file-edit" | "file-delete" | "file-discard" | "file-recover" => {
+            files::action(path, op, value)
+        }
+        "rewrite-plan" | "rewrite-apply" | "rewrite-publish" => rewrite::action(path, op, value),
         "conflicts" | "conflict" | "resolve" => crate::workflow::conflict(path, op, value),
         "pick-into" => pick_into(path, value),
         "builds" => {
@@ -519,7 +525,11 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
         "tags" => run(path, &["tag", "--list", "--sort=-version:refname"]),
         "author" => {
             let config = |key| run(path, &["config", "--get", key]).unwrap_or_default();
-            Ok(format!("{}\n{}", config("user.name").trim(), config("user.email").trim()))
+            Ok(format!(
+                "{}\n{}",
+                config("user.name").trim(),
+                config("user.email").trim()
+            ))
         }
         "hub-log" => {
             let range = match value {
@@ -528,7 +538,17 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
                 "outgoing" => "@{upstream}..HEAD",
                 _ => return Err(text(UNKNOWN_OP).into()),
             };
-            run(path, &["log", "-40", "--no-show-signature", "--format=%h%x00%s%x00%an%x00%at", range, "--"])
+            run(
+                path,
+                &[
+                    "log",
+                    "-40",
+                    "--no-show-signature",
+                    "--format=%h%x00%s%x00%an%x00%at",
+                    range,
+                    "--",
+                ],
+            )
         }
         "remotes" => run(path, &["remote"]),
         "branch" | "switch" | "merge" => {

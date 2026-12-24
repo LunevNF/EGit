@@ -33,6 +33,43 @@ for (const file of sources) {
   }
 }
 require('./test_design_system');
+{
+const originalQuery = sandbox.document.querySelector;
+const sourceStyle = {}, smaller = {dataset:{}}, larger = {dataset:{}};
+sandbox.document.querySelector = s => s.includes('zoomOutCode') ? smaller : larger;
+sandbox.document.elementFromPoint = () => null;
+const zoomCanvas = {scrollLeft:50,scrollTop:35,querySelector:s => {
+  assert.equal(s,'.source');
+  return {style:sourceStyle};
+},getBoundingClientRect:()=>({left:0,top:0})};
+assert.equal(sandbox.codeSize(),80);
+sandbox.localStorage.diffZoom = 'bad';
+assert.equal(sandbox.codeSize(),80);
+sandbox.zoomCode(zoomCanvas,1);
+assert.equal(sourceStyle.fontSize,'90%');
+assert.equal(sandbox.codeSize(),90);
+sandbox.zoomCode(zoomCanvas,-1);
+assert.equal(sourceStyle.fontSize,'80%');
+sandbox.setEditorOption('inline');
+sandbox.setEditorOption('wrap');
+sandbox.setEditorOption('focus');
+assert.deepEqual({...sandbox.readEditorOptions()},{layout:'inline',wrap:false,focus:true});
+sandbox.setEditorOption('split');
+sandbox.setEditorOption('wrap');
+sandbox.setEditorOption('focus');
+assert.deepEqual({...sandbox.readEditorOptions()},{layout:'split',wrap:true,focus:false});
+for (const key of ['diffLayout','diffWrap','diffFocus']) delete sandbox.localStorage[key];
+for(let n=0;n<16;n++) sandbox.zoomCode(zoomCanvas,-1);
+assert.equal(smaller.disabled,true);
+assert.equal(larger.disabled,false);
+for(let n=0;n<16;n++) sandbox.zoomCode(zoomCanvas,1);
+assert.equal(larger.disabled,true);
+assert.equal(smaller.disabled,false);
+delete sandbox.localStorage.diffZoom;
+sandbox.document.querySelector = originalQuery;
+delete sandbox.document.elementFromPoint;
+}
+
 sandbox.localStorage.language = 'ar';
 assert.doesNotMatch(sandbox.shortCommitDate('2026-12-24'), /[\u200e\u200f\u061c]/);
 sandbox.localStorage.language = 'ru';
@@ -207,6 +244,18 @@ async function verifyHistoryNavigation() {
   });
   sandbox.render = view => run(`state.view = '${view}'`);
   run("state = { path: '/first', view: 'history', historyFile: '', file: 5 }");
+  const current = run('state');
+  current.status = {files:[{path:'both.rs',index:'M',worktree:'M'}]};
+  assert.match(sandbox.workingRow(), /data-do="changes"/);
+  assert.match(sandbox.workingRow(), /Файлы: 1/);
+  assert.doesNotMatch(sandbox.workingRow(), /data-do="pin:/);
+  for (const key of ['filter','scope','historyFile']) {
+    current[key] = 'filtered';
+    assert.equal(sandbox.workingRow(), '');
+    current[key] = '';
+  }
+  current.status.files = [];
+  assert.equal(sandbox.workingRow(), '');
   run('state').pair = [a, b];
   const count = sandbox.pairFiles(a, b);
   const opening = sandbox.openPair();
@@ -421,7 +470,7 @@ async function verifyRemoteHub() {
     if (selector === 'dialog#workspace' || selector === 'dialog[open]:not(#workspace)') return null;
     if (!nodes.has(selector)) nodes.set(selector, {
       dataset:{},style:{},isConnected:true,innerHTML:'',value:'',
-      classList:{toggle(){},add(){},contains(){return false;}},
+      classList:{toggle(){},add(){},remove(){},contains(){return false;}},
       replaceChildren(){}, querySelector:element,querySelectorAll:()=>[],
       setAttribute(){},addEventListener(){},focus(){},scrollIntoView(){},
       showModal(){this.open=true;},close(){this.open=false;},

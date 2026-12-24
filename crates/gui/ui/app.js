@@ -102,8 +102,7 @@ function frame(view) {
     workspace.view = null;
   }
   state.view = view;
-  if (!['changes', 'revision', 'pair', 'head', 'reviewDiff'].includes(view)) editorOptions.focus = false;
-  document.body.classList.toggle('focus', editorOptions.focus);
+  document.body.classList.toggle('focus', false);
   document.body.classList.toggle('pro', state.pro);
   $('#top').innerHTML = '';
   $('#historyBar').replaceChildren();
@@ -321,10 +320,10 @@ async function stageBlock(n, index) {
     t('ui.updatedHunk') + ' ' + (index + 1),
   );
 }
-async function stageAll() {
+async function stageAll(add) {
   const { path, working } = state;
-  const add = working.some((row) => row.mode !== 'staged');
   const list = working.filter((row) => (add ? row.mode !== 'staged' : row.mode === 'staged'));
+  if (!list.length) return;
   if (state.conflicts.size) return message(t('ui.resolveConflictsOneFileAt'));
   if (
     !(await dialog(

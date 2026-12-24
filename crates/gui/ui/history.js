@@ -229,7 +229,7 @@ async function loadDetail(c, token, id) {
   <div class="commitActions">
     ${ids.length ? btn('file:' + state.file, t('ui.diffAction'), 'file', 'primary') : ''}
     ${btn('reviewNew', t('ui.createPr'), 'pr', 'outline')}
-    ${state.pro ? symbol('revert', t('ui.revertCommit'), 'back') : ''}
+    ${state.pro ? `<button class="outline revertAction" data-do="revert" aria-label="${t('ui.revertCommit')}" title="${t('ui.revertCommit')}">${icon('back')}<span>${t('ui.revertCommit')}</span></button>` : ''}
   </div>`;
   const list = $('#changed .commitFiles');
   trackFolders(list);
@@ -334,6 +334,16 @@ function historyView() {
   };
   drawRows();
 }
+function workingRow() {
+  // A partially staged path has two patches but is still one changed file.
+  const count = state.status?.files?.length || 0;
+  if (!count || state.historyFile || state.scope || state.filter?.trim()) return '';
+  return `<button class="workingRow" data-do="changes">
+    <span class="workingCount" aria-label="${t('ui.fileCount',{count})}">${icon('file',15)}${count}</span>
+    <strong class="ell">${t('ui.uncommitted')}</strong>
+  </button>`;
+}
+
 function drawRows() {
   const active = document.activeElement;
   const focused = active?.matches('.entry,.choose') && active.dataset.do;
@@ -354,8 +364,7 @@ function drawRows() {
   $('#matches').textContent = rows.length;
   const graph = rails(rows);
   if (rows.length && !rows.includes(all[state.commit])) state.commit = indices.get(rows[0]);
-  $('#rows').innerHTML =
-    rows
+  const commits = rows
       .map((c, index) => {
         const n = indices.get(c),
           slot = state.pair.indexOf(c.hash);
@@ -366,7 +375,8 @@ function drawRows() {
  ${graph[index]}<span class="subject"><span class="ell" title="${esc(c.title)}">${esc(c.title)}</span>${c.ref ? tag(c.ref, c.lane) : ''}</span>
  <span class="who">${avatar(c.author, c.by)}<span class="ell">${esc(name)}</span></span><code>${short(c.hash)}</code><small>${esc(c.age)}</small></button></div>`;
       })
-      .join('') ||
+      .join('');
+  $('#rows').innerHTML = workingRow() + commits ||
     '<div class="clean"><p>' + t('ui.noMatches') + '</p>' +
       btn('reset', t('ui.clearFilters'), 'sync', 'outline') +
       '</div>';
@@ -382,12 +392,11 @@ function detail() {
   }
   state.selected = c.hash;
   $('#details').innerHTML =
-    '<div class="commitSummary">' + pairBar() +
-    `<div class="block">
+    `<div class="commitSummary"><div class="block">
  <div class="row commitMeta"><code class="sha" title="${esc(c.hash)}">${short(c.hash)}</code>${c.ref ? tag(c.ref, c.lane) : ''}<small class="spacer" title="${esc(c.date)}">${esc(c.age)}</small></div>
  <h2 title="${esc(c.title)}">${esc(c.title)}</h2><div class="row">${avatar(c.author, c.by)}${esc(c.by)}</div>
  <div class="row parents"><small>${c.parents.length ? t('ui.parents') : t('ui.initialCommit')}</small>${c.parents.map((hash) => btn('locate:' + hash, '<code>' + short(hash) + '</code>')).join('')}</div>
- <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? t('ui.unmark') : !state.pair.length ? t('ui.selectA') : state.pair.length === 1 ? t('ui.selectB') : t('ui.replaceB'), 'split', 'outline')}${btn('pick', state.pro ? 'Cherry-pick' : t('ui.cherryPick'), 'branch', 'outline')}</div></div></div>
+ <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? t('ui.unmark') : !state.pair.length ? t('ui.selectA') : state.pair.length === 1 ? t('ui.selectB') : t('ui.replaceB'), 'split', 'outline')}${btn('pick', state.pro ? 'Cherry-pick' : t('ui.cherryPick'), 'branch', 'outline')}${symbol('rewrite',t('ops.editCommit'),'edit')}</div></div>${pairBar()}</div>
  <div class="block" id="changed">${t('ui.loading')}</div>`;
   const token = ++detailToken;
   if (state.pair.length === 2) {
@@ -395,7 +404,7 @@ function detail() {
     const button = $('[data-do=compare]');
     pairFiles(a, b)
       .then((files) => {
-        if (token === detailToken && button.isConnected) button.append(' - ' + files.length);
+        if (token === detailToken && button.isConnected) button.append(' (' + files.length + ')');
       })
       .catch((e) => {
         if (button.isConnected) button.title = String(e);

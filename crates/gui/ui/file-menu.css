@@ -1,0 +1,39 @@
+.fileMenu.projectMenu {
+  z-index:1000;
+  min-inline-size:min(222px,calc(100vw - 12px));
+  max-inline-size:min(360px,calc(100vw - 12px));
+  max-block-size:calc(100vh - 12px);
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+.fileMenu.projectMenu button {
+  min-inline-size:0;
+  touch-action:manipulation;
+  text-align:start;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  min-height:30px;
+  height:auto;
+  padding-block:5px;
+  line-height:1.35;
+}
+.fileMenu button svg { flex:none; width:16px; height:16px; }
+.fileMenu.projectMenu button:focus-visible { outline:1px solid var(--blue); outline-offset:-1px; }
+.fileMenu button[data-file-command="copy"]:not(:last-child) { margin-block-end:7px; position:relative; }
+.fileMenu button[data-file-command="copy"]:not(:last-child)::after {
+  content:"";
+  position:absolute;
+  inset-inline:5px;
+  inset-block-end:-4px;
+  border-block-end:1px solid var(--line);
+}
+.fileMenu.projectMenu button[data-file-command="delete"],
+.fileMenu.projectMenu button[data-file-command="delete"] svg { color:var(--red); }
+.item.fileMenuTarget { box-shadow:inset 0 0 0 1px var(--blue); }
+.fileMenu.projectMenu button:active { background:var(--btn-down); }
+@media (pointer:coarse) {
+  .fileMenu.projectMenu button { min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .fileMenu.projectMenu button { transition:none; }
+}

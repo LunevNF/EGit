@@ -441,7 +441,9 @@ async function verify() {
   assert.match(bar, /data-do="pull" data-tip-detail="[^"]*3[^"]*team\/stable/);
   assert.match(bar, /data-do="push" data-tip-detail="[^"]*12[^"]*team\/stable/);
   assert.equal(bar.match(/<svg /g).length,4);
-  assert.doesNotMatch(bar, /<span>|<small/);
+  assert.deepEqual([...bar.matchAll(/class="syncBadge" aria-hidden="true">(\d+)/g)].map(m=>m[1]),['3','12']);
+  assert.doesNotMatch(sync.run("syncBar({branch:'main',upstream:'origin/main',ahead:0,behind:0})"), /syncBadge/);
+  assert.doesNotMatch(sync.run("syncBar({branch:'main',upstream:'origin/main',upstream_gone:true,ahead:1})"), /syncBadge/);
   assert.doesNotMatch(sync.run("syncBar({branch:'main',upstream:'team/stable',ahead:0,behind:0})"), /syncCount/);
   assert.equal(sync.run("syncBar({branch:'main',upstream:'team/stable',upstream_gone:true}).split(' disabled').length"),3);
   sync.run("Object.assign(repo,{upstream:'team/stable',remote:'team'});dialog=async () => false");

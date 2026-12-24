@@ -582,7 +582,7 @@ async function renderDiff() {
         ? button('nextPatch', t('term.fileIndex', { number: repo.patch + 1, total: patches.length }))
         : '') +
       (single && c.parents.length > 1 ? button('parent',t('term.parentKey')) : '') +
-      (single && pro ? button('pick', 'Cherry-pick') : '') +
+      (single && pro ? button('pick', 'Cherry-pick') + button('rewrite',t('ops.editCommit')) : '') +
       (!caption && pro && !row.conflict && canStageHunk(patch) ? button('hunk',t('term.hunkKey')) : '') +
       (!caption
         ? button(
@@ -738,6 +738,7 @@ async function run(key) {
       return flow();
     case 'review':
       return render('reviews');
+    case 'rewrite': return advanced('rewrite', {hash: currentCommit().hash});
     case 'pick':
       return pick();
     case 'parent':

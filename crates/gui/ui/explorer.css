@@ -63,7 +63,7 @@
 .groupLine { grid-template-columns:minmax(0,1fr) 28px 28px; height:30px; background:var(--nav); }
 .groupLine,.repoLine { border-bottom:var(--edge); padding-inline-end:8px; }
 .groupLine .groupTitle { padding-inline-start:10px; }
-.repoLine { grid-template-columns:34px minmax(0,1fr) 244px 64px 30px 30px; height:34px; }
+.repoLine { grid-template-columns:34px minmax(0,1fr) 244px 64px 30px 30px 30px; height:34px; }
 .repoLine label { height:100%; cursor:pointer; justify-content:center; }
 .repoLine.inFeed { height:46px; }
 .repoLine .repoTitle { display:grid; grid-template-columns:17px minmax(0,1fr) minmax(0,42%); font-size:13px; gap:7px; align-items:center; }
@@ -112,14 +112,14 @@
   .groupLine .groupTitle { padding-inline-start:7px; }
 }
 @media(max-width:1450px) {
-  .repoLine { grid-template-columns:34px minmax(0,1fr) 214px 59px 28px 28px; }
+  .repoLine { grid-template-columns:34px minmax(0,1fr) 214px 59px 28px 28px 28px; }
   .repoLine .repoFacts { grid-template-columns:minmax(0,1fr) 40px 40px; }
   .explorerTabs button { padding-inline:4px; }
 }
 @media(max-width:1140px) {
   .explorer { grid-template-columns:240px minmax(0,1fr); }
   .explorerTabs [data-tab] svg { display:none; }
-  .repoLine { grid-template-columns:32px minmax(0,1fr) 140px 56px 27px 27px; height:43px; }
+  .repoLine { grid-template-columns:32px minmax(0,1fr) 140px 56px 27px 27px 27px; height:43px; }
   .repoLine .repoTitle { grid-template-columns:16px minmax(0,1fr); gap:2px 6px; }
   .repoLine .catalogBranch { grid-column:2; }
   .repoLine.inFeed { height:56px; }
@@ -134,7 +134,7 @@
   .treeLine { grid-template-columns:16px minmax(0,1fr) 22px 22px; }
   .treeLine .treeName { font-size:12px; gap:4px; }
   .treeLine .mini { width:22px; }
-  .repoLine { grid-template-columns:28px minmax(0,1fr) 118px 46px 23px 23px; }
+  .repoLine { grid-template-columns:28px minmax(0,1fr) 118px 46px 23px 23px 23px; }
   .repoLine .mini { width:23px; }
   .repoLine .repoFacts { font-size:11px; grid-template-columns:minmax(0,1fr) 31px 31px; }
   .repoLine time { padding-inline-end:4px; }
@@ -171,3 +171,4 @@
   .explorerTabs [data-tab] { font-size:0; gap:0; min-width:28px; }
   .explorerTabs [data-tab] svg { display:block; }
 }
+.explorer .repoLine button[data-act=repoStar]:is(:hover,.marked) { color:var(--gold); }

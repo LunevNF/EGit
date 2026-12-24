@@ -3,7 +3,8 @@ pub use installation::{git_check, git_info, git_save, GitInfo};
 mod process;
 mod project;
 use crate::i18n::{client, text};
-use process::{execute, output};
+pub(crate) use process::execute;
+use process::output;
 pub(crate) use process::{merge_tree, rebase_sequence, run};
 pub use project::{cached_statuses, project_fetch, project_status, project_sync, ProjectStatus};
 use serde::Serialize;
@@ -150,6 +151,7 @@ pub fn file_history(path: &str, file: &str) -> Result<Vec<Commit>, String> {
 fn log_rows(path: &str, file: &str) -> Result<Vec<Commit>, String> {
     let mut args = vec![
         "log",
+        "--exclude=refs/egit/undo/*",
         "--all",
         "--topo-order",
         "-300",
