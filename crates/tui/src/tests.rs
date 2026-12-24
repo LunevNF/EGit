@@ -61,6 +61,8 @@ fn header_keeps_space_after_a_long_repository_name() {
     app.repo = Some(app::Repo {
         path: format!("{}/文書/тест", "project/".repeat(12)),
         branch: "main".into(),
+        upstream: None,
+        upstream_gone: false,
         ahead: 0,
         behind: 0,
         files: Vec::new(),
@@ -116,6 +118,8 @@ fn history_app() -> App {
     app.repo = Some(app::Repo {
         path: "".into(),
         branch: "main".into(),
+        upstream: None,
+        upstream_gone: false,
         ahead: 0,
         behind: 0,
         files: vec![],
@@ -240,6 +244,8 @@ fn command_palette_guards_writes_and_returns_to_context() {
     app.repo = Some(app::Repo {
         path: "workspace/project".into(),
         branch: "main".into(),
+        upstream: None,
+        upstream_gone: false,
         ahead: 0,
         behind: 0,
         files: vec![],
@@ -274,6 +280,8 @@ fn hunk_navigation_and_confirmation() {
     app.repo = Some(app::Repo {
         path: "workspace/project".into(),
         branch: "main".into(),
+        upstream: None,
+        upstream_gone: false,
         ahead: 0,
         behind: 0,
         files: vec![app::File {
@@ -1010,4 +1018,127 @@ fn compact_header_keeps_theme_name_and_action_for_each_palette() {
         press(&mut app, KeyCode::Char('t'));
     }
     assert_eq!(app.theme, 0);
+}
+
+#[test]
+fn sync_counts_follow_the_tracking_branch_and_keep_directions_separate() {
+    let mut app = history_app();
+    app.focus = Panel::History;
+    app.origin = true;
+    assert!(snapshot(&mut app, 100, 25)
+        .unwrap()
+        .contains("Без привязки"));
+    app.repo.as_mut().unwrap().upstream = Some("fork/topic".into());
+    for (outgoing, incoming, label) in [
+        (0, 0, "fork/topic  3/3"),
+        (0, 19, "fork/topic  ↓ 19  3/3"),
+        (7, 0, "fork/topic  ↑ 7  3/3"),
+        (7, 19, "fork/topic  ↓ 19  ↑ 7  3/3"),
+    ] {
+        let repo = app.repo.as_mut().unwrap();
+        repo.ahead = outgoing;
+        repo.behind = incoming;
+        let screen = snapshot(&mut app, 80, 24).unwrap();
+        assert!(screen.contains(label), "{screen}");
+    }
+    let narrow = snapshot(&mut app, 26, 10).unwrap();
+    assert!(narrow.contains("↓ 19  ↑ 7"), "{narrow}");
+    app.repo.as_mut().unwrap().upstream_gone = true;
+    let gone = snapshot(&mut app, 80, 24).unwrap();
+    assert!(gone.contains("Нет ветки") && !gone.contains("↑ 7"));
+    press(&mut app, KeyCode::F(4));
+    assert!(app.commands.step == commands::Step::Menu);
+    assert!(app.notice.contains("недоступна"));
+}
+
+#[test]
+fn sync_buttons_and_keys_confirm_the_same_destination_in_both_modes() {
+    for simple in [true, false] {
+        for (key, label, op, context) in [
+            (2, "Извлечь", "fetch", "main"),
+            (3, "Вытянуть", "pull", "fork/topic -> main"),
+            (4, "Отправить", "push", "main -> fork/topic"),
+        ] {
+            let mut app = history_app();
+            app.pro = !simple;
+            app.repo.as_mut().unwrap().upstream = Some("fork/topic".into());
+            let screen = snapshot(&mut app, 80, 24).unwrap();
+            let header = screen.lines().nth(1).unwrap();
+            let column = header[..header.find(label).unwrap()].chars().count() as u16;
+            app.mouse(MouseEvent {
+                kind: MouseEventKind::Down(MouseButton::Left),
+                column,
+                row: 1,
+                modifiers: KeyModifiers::empty(),
+            });
+            for _ in 0..2 {
+                let cmd = &app.commands;
+                assert!(cmd.step == commands::Step::Confirm, "{op}");
+                assert_eq!(cmd.items(app.pro)[cmd.cursor].0, op);
+                assert!(cmd.context.contains(context));
+                if key != 2 {
+                    assert_eq!(cmd.fields[0], "fork/topic");
+                }
+                press(&mut app, KeyCode::Esc);
+                press(&mut app, KeyCode::Esc);
+                press(&mut app, KeyCode::F(key));
+            }
+        }
+    }
+    let mut app = history_app();
+    app.origin = true;
+    type_keys(&mut app, "p");
+    assert_eq!(app.commands.fields[0], "origin/main");
+}
+
+#[test]
+fn portrait_resize_reflows_panels_and_preserves_focus_pin_and_mouse_targets() {
+    let mut app = history_app();
+    type_keys(&mut app, "2aj");
+    let current = app.cursor;
+    let pin = app.comparison.a.clone();
+    let bounds = |app: &App, panel| {
+        app.targets
+            .iter()
+            .find_map(|(rect, target)| match target {
+                app::Target::Focus(p) if *p == panel => Some(*rect),
+                _ => None,
+            })
+            .unwrap()
+    };
+    for (width, height) in [(56, 34), (80, 56), (120, 100)] {
+        let screen = snapshot(&mut app, width, height).unwrap();
+        let projects = bounds(&app, Panel::Projects);
+        let files = bounds(&app, Panel::Files);
+        let history = bounds(&app, Panel::History);
+        let patch = bounds(&app, Panel::Patch);
+        assert!(
+            projects.y == files.y && projects.right() < files.x,
+            "{screen}"
+        );
+        assert!(
+            history.y > files.bottom() && patch.y > history.bottom(),
+            "{screen}"
+        );
+        assert_eq!((history.width, patch.width), (width, width));
+        assert_eq!(app.focus, Panel::History);
+        assert_eq!(app.cursor, current);
+        assert_eq!(app.comparison.a, pin);
+    }
+
+    let click = |column, row| MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::empty(),
+    };
+    app.mouse(click(117, 3));
+    assert_eq!(app.focus, Panel::Files);
+    snapshot(&mut app, 120, 40).unwrap();
+    assert_eq!(app.focus, Panel::Files);
+    app.mouse(click(117, 3));
+    assert_eq!(app.focus, Panel::History);
+    assert_eq!(app.comparison.a, pin);
+    let tiny = snapshot(&mut app, 45, 70).unwrap();
+    assert!(tiny.contains("ГРАФ") && !tiny.contains("ПРОЕКТЫ"));
 }

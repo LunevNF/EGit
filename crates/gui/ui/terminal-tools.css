@@ -229,7 +229,7 @@ main > section > h2 {
   flex:none;
   flex-wrap:wrap;
 }
-@media (min-width:781px) and (min-height:591px) {
+@media (min-width:781px) and (min-height:591px), (min-width:701px) and (min-height:960px) {
   nav button { height:max(26px, 1.85rem); }
   #files { --term-row:max(35px, 2.5rem); }
 }
@@ -251,4 +251,57 @@ main > section > h2 {
   #commitQuery { flex-basis:100%; }
   #pair { width:100%; flex-wrap:wrap; }
   #pair button:not(.swap) { flex:1 1 auto; }
+}
+
+:root[data-history-density="compact"] #commits { --term-row:22px; }
+:root[data-history-density="compact"] #commits .historyRow { font-size:13px; line-height:18px; }
+:root[data-history-density="compact"] #commits .commit { font-size:inherit; line-height:inherit; gap:.6rem; }
+#commits .author { flex:0 1 15ch; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#commits .age { flex:0 0 8ch; width:8ch; }
+:root[data-history-density="compact"] #commits small { font-size:12px; }
+@media (min-width:781px) and (min-height:591px) {
+  :root[data-history-density="compact"] main {
+    grid-template-columns:clamp(250px,23%,344px) minmax(0,1fr);
+  }
+  :root[data-history-density="compact"] :is(#repos,#changes,#files) {
+    --term-row:22px;
+    --term-inset:8px;
+    font-size:12px;
+    line-height:16px;
+  }
+  :root[data-history-density="compact"] :is(#repos,#changes) :is(.row,.group) {
+    min-height:0;
+    padding:0 8px;
+    gap:6px;
+  }
+  :root[data-history-density="compact"] :is(#repos,#changes) :is(h2,h2 span,small,#searchBox,#stage) {
+    font-size:12px;
+    letter-spacing:normal;
+  }
+  :root[data-history-density="compact"] #location { font-size:13px; }
+  :root[data-history-density="compact"] #files .row button { padding-inline:2px; }
+  :root[data-history-density="compact"] #tree .row small { flex:none; }
+}
+@media (orientation:portrait) and (min-width:701px) and (min-height:960px) {
+  body:not(.zoom) {
+    display:grid;
+    height:100dvh;
+    grid-template-rows:auto minmax(0,1fr) auto;
+    gap:1rem;
+  }
+  :root body:not(.zoom) main {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);
+    grid-template-rows:minmax(0,24fr) minmax(0,38fr) minmax(0,38fr);
+    grid-template-areas:"projects changes" "history history" "patch patch";
+    margin:0;
+  }
+  #repos { grid-area:projects; }
+  #changes { grid-area:changes; }
+  #history { grid-area:history; }
+  #patch { grid-area:patch; }
+  #commits .author, #commits .historyRow .age { display:block; }
+  #commitQuery { flex:1 1 0; }
+  #pair { width:auto; }
+  #commits .commit, #files .row button, #tree .row { min-height:0; }
 }

@@ -211,3 +211,6 @@ dialog form:not(.row) {
     display: none;
   }
 }
+@media (min-width:881px) and (max-width:899px) {
+  body { --files-width:248px; }
+}

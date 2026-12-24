@@ -1,6 +1,8 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const paths = {
+  incoming: 'M12 3v17M5 13l7 7 7-7',
+  outgoing: 'M12 21V4M5 11l7-7 7 7',
   swap: 'M3 8h17l-4-4M21 16H4l4 4',
   server: 'M3 3h18v7H3zM3 14h18v7H3zM7 6.5h1M7 17.5h1',
   split: 'M3 4h18v16H3zM12 4v16',
@@ -43,6 +45,34 @@ document
   .forEach((n) => n.insertAdjacentHTML('afterbegin', icon(n.dataset.icon)));
 const btn = (id, label, i = '', cl = '') =>
   `<button data-do="${id}" class="${cl}">${icon(i)}${label}</button>`;
+function syncCount(status, incoming) {
+  const count = incoming ? status.behind : status.ahead;
+  if (!status.upstream || status.upstream_gone || !count) return '';
+  const label = incoming ? 'Входящих' : 'Исходящих';
+  const direction = incoming ? 'incoming' : 'outgoing';
+  return `<small class="syncCount ${direction}" aria-label="${label} ${count}">${icon(direction, 15)}${count}</small>`;
+}
+
+function syncBar(status, terminal = false) {
+  const attr = terminal ? 'data-action' : 'data-do';
+  const target = status.upstream || 'origin/' + status.branch;
+  const item = (op, text, glyph, hint, count = '', disabled = false) =>
+    `<button type="button" class="syncAction" ${attr}="${op}" title="${esc(hint)}" aria-label="${esc(text + '. ' + hint)}"${disabled ? ' disabled' : ''}>` +
+    (count || icon(glyph)) + '<span>' + text + '</span></button>';
+  if (!status.upstream && status.hasOrigin === false)
+    return (terminal ? '' : item('server', 'Подключить сервер', 'server', 'Настроить подключение к удалённому репозиторию')) +
+      item('publish', 'Опубликовать', 'up', 'Создать репозиторий на сервере или указать его адрес');
+  const fetch = item('fetch', 'Извлечь', 'sync', 'Fetch. Обновить сведения с сервера без изменения рабочих файлов');
+  const gone = status.upstream_gone;
+  const pull = item('pull', 'Вытянуть', 'pull', gone ? 'Ветка удалена на сервере' : !status.upstream
+    ? 'Нет отслеживаемой ветки' : 'Pull. Входящих ' + status.behind + '. Только прямое обновление из ' + target,
+    syncCount(status, true), gone || !status.upstream);
+  const push = item('push', status.upstream ? 'Отправить' : 'Опубликовать', 'up',
+    gone ? 'Проверьте отслеживаемую ветку ' + target : 'Push. ' + (status.upstream ? 'Исходящих ' + status.ahead + '. ' : '') + 'Назначение ' + target,
+    syncCount(status, false), gone);
+  return fetch + pull + push;
+}
+
 const colors = ['a', 'blue', 'purple', 'gold', 'red'];
 const tone = (i) => 'style="--c:var(--' + colors[i % 5] + ')"';
 const avatar = (i, name = '') =>

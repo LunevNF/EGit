@@ -2,7 +2,20 @@
 
 <a id="english"></a>
 
-# EGit
+<p align="center"><img src="crates/gui/icons/icon.png" width="82" alt="EGit"></p>
+<h1 align="center">EGit</h1>
+<p align="center"><strong>Find a repository. Compare any two commits. Ship a release.</strong><br>
+Windows and Linux, desktop and terminal, one Rust core.</p>
+
+<p align="center">
+  <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/windows.svg" height="42" alt="Windows x64 EXE / ZIP"></a>
+  <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/linux.svg" height="42" alt="Linux x64 DEB / tar.gz"></a>
+  <a href="#support"><img src="docs/media/support.svg" height="42" alt="Support EGit with USDT"></a>
+</p>
+
+<p align="center"><a href="#gallery">Gallery</a> | <a href="#install-and-start">Install</a> | <a href="#explorer">File Explorer</a> | <a href="#support">Donate</a> | <a href="#russian">Русский</a></p>
+
+[![EGit workflow with sample data](docs/media/tour.gif)](#gallery)
 
 **[Download EGit for Debian and Ubuntu (.deb), Linux (.tar.gz) or Windows (.exe and .zip)](https://github.com/LunevNF/EGit/releases)**
 
@@ -16,15 +29,33 @@ EGit is a Git client for Windows and Linux. Point it at a folder of projects, fi
 
 EGit is free for personal and business use under its [own license](LICENSE). You can inspect the code, modify it internally and submit changes to the official repository. The license prohibits selling EGit, charging for access and redistributing unofficial builds, including free copies.
 
+<a id="gallery"></a>
+
+## Gallery
+
+Select a screenshot for full resolution. These views use sample data in the EGit interface.
+
+| History and branches | Built-in console |
+|---|---|
+| [![History and branches](docs/media/history.jpg)](docs/media/history.jpg) | [![Built-in console](docs/media/console.jpg)](docs/media/console.jpg) |
+| **Compare revisions** | **Resolve conflicts** |
+| [![Compare revisions](docs/media/compare.jpg)](docs/media/compare.jpg) | [![Resolve conflicts](docs/media/conflicts.jpg)](docs/media/conflicts.jpg) |
+| **Compare in the console** | **Resolve in the console** |
+| [![Compare in the console](docs/media/console-compare.jpg)](docs/media/console-compare.jpg) | [![Resolve in the console](docs/media/console-conflicts.jpg)](docs/media/console-conflicts.jpg) |
+
 ## Install and start
 
 1. Install Git. The Windows GUI uses WebView2. See [Linux dependencies](docs/linux.md) and [installer details](docs/installer.md).
-2. Pick the package for your OS on the Releases page when available. For a portable build, extract the entire archive and keep all three executables together. The archive includes `native.md` and `build.md`.
+2. Pick the package for your OS on the Releases page. For a portable build, extract the entire archive and keep all three executables together. The archive includes `native.md` and `build.md`.
 3. Launch `egit-gui` or run `egit-tui` in a UTF-8 terminal. Select the parent directory and choose “Найти вложенные”. Search by name, path or branch. Open a result to inspect it without changing branches.
 
 After a pull request merges into `main`, the [GitHub workflow](.github/workflows/release.yml) checks the merge commit and tests both platforms before publishing a preview. Windows x64 targets an EXE installer and portable ZIP. Linux x64 targets a DEB package and portable tar.gz. These automated builds are unsigned. Verify the repository owner and compare the file hash with `SHA256SUMS` before installing. See [build instructions](docs/build.md) to build locally.
 
 ## Daily workflows
+
+In a tall desktop window, the graph and diff use the full width. The built-in console places projects and files side by side above them. In the GUI, commit details move below the graph and the file list moves above the editor.
+
+Use **Извлечь** (Fetch) to refresh the incoming and outgoing counts without changing working files. **Вытянуть** (Pull) only fast-forwards. **Отправить** (Push) shows the destination before sending. If both counts are positive, review the divergence first. In the standalone terminal use F2, F3 and F4 on the main screen. The desktop history uses 22 px rows by default. Change the density with `Ctrl+,`.
 
 Choose Easy for routine changes and Git Flow. Pro adds advanced operations such as staging selected hunks. The TUI button switches the current window to a console layout. The separate `egit-tui` runs in a system terminal.
 
@@ -42,6 +73,28 @@ Choose Easy for routine changes and Git Flow. Pro adds advanced operations such 
 In history, filter by path, author, message or SHA. Compare side by side or inline without checking out either revision. In the GUI editor, F toggles focus mode, Esc returns, F7 and Shift+F7 move between changes, and Alt+Down and Alt+Up switch files. The context menu supports file history, blame, comparison with HEAD and staging. See the [context menu guide](docs/shell.md).
 
 Before committing, review the entire index, including changes staged outside EGit. Create `develop` from `main` before using Git Flow. Finishing a release merges locally and creates a tag. Push branches and the tag explicitly before publishing a release. The [client guide](docs/native.md) covers conflict resolution, rebase and AI commit suggestions. AI is off until configured.
+
+<a id="explorer"></a>
+
+## EGit in File Explorer
+
+Enable the Explorer component during Windows setup. Right-click a file, folder or folder background and open EGit. On Windows 11, first check Show more options.
+
+[![Diagram of the file and folder submenus in Explorer](docs/media/explorer.svg)](docs/shell.md)
+
+Check file history, compare with HEAD or stage a file. On a folder, find nested projects, list dirty repositories or initialize Git. Choose your default interface with `Ctrl+,` or override it once in the submenu.
+
+<a id="support"></a>
+
+## Support EGit
+
+Optional donations are welcome in **USDT on Ethereum (ERC-20)**. Copy the address or scan the QR code. It contains only the address. Select and verify the asset and network in your wallet before sending.
+
+```text
+0x589eD486Ba5C290240e60fb3ccaefAFbf2aE0c31
+```
+
+<img src="docs/media/usdt-erc20.png" width="174" alt="USDT ERC-20 QR">
 
 ## Connect a hosting account
 
@@ -79,6 +132,14 @@ Open the extracted [desktop](prototype/index.html), [console](prototype/terminal
 
 # EGit на русском языке
 
+<p align="center">
+  <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/windows.svg" height="42" alt="Windows x64 EXE / ZIP"></a>
+  <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/linux.svg" height="42" alt="Linux x64 DEB / tar.gz"></a>
+  <a href="#donate-ru"><img src="docs/media/support.svg" height="42" alt="Поддержать EGit в USDT"></a>
+</p>
+
+[Галерея](#gallery-ru) | [Проводник](#explorer-ru) | [Поддержать проект](#donate-ru)
+
 **[Скачать EGit для Debian и Ubuntu (.deb), Linux (.tar.gz) или Windows (.exe и .zip)](https://github.com/LunevNF/EGit/releases)**
 
 Ссылки на пакеты находятся в начале последнего выпуска. В разделе Tags лежат архивы исходников. Не используйте версию 0.1.4 на рабочих копиях из-за риска потери игнорируемых файлов и изменений в индексе.
@@ -91,10 +152,24 @@ EGit помогает работать с десятками проектов в
 
 **Предварительная версия.** Графическое окно, встроенная консоль, отдельный терминал и CLI используют общее ядро на Rust. Команды меняют файлы, индекс, ветки и серверные проекты. Для знакомства без записи используйте макеты ниже.
 
+<a id="gallery-ru"></a>
+
+## Галерея
+
+Откройте снимок в полном размере. На снимках интерфейс EGit с демонстрационными данными.
+
+| История и граф | Встроенная консоль |
+|---|---|
+| [![История и граф](docs/media/history.jpg)](docs/media/history.jpg) | [![Встроенная консоль](docs/media/console.jpg)](docs/media/console.jpg) |
+| **Сравнение коммитов** | **Разрешение конфликтов** |
+| [![Сравнение коммитов](docs/media/compare.jpg)](docs/media/compare.jpg) | [![Разрешение конфликтов](docs/media/conflicts.jpg)](docs/media/conflicts.jpg) |
+| **Сравнение в консоли** | **Конфликты в консоли** |
+| [![Сравнение в консоли](docs/media/console-compare.jpg)](docs/media/console-compare.jpg) | [![Конфликты в консоли](docs/media/console-conflicts.jpg)](docs/media/console-conflicts.jpg) |
+
 ## Установка и запуск
 
 1. Установите Git. Для GUI в Windows нужен WebView2. См. [зависимости Linux](docs/linux.md) и [установщики](docs/installer.md).
-2. Когда сборки появятся в разделе «Выпуски», выберите пакет для своей ОС. Переносимый архив распакуйте целиком, оставив три программы в одной папке.
+2. В разделе «Выпуски» выберите пакет для своей ОС. Переносимый архив распакуйте целиком, оставив три программы в одной папке.
 3. Откройте `egit-gui` или запустите `egit-tui` в терминале с UTF-8. Укажите родительскую папку и выберите «Найти вложенные». Поиск учитывает имя проекта, путь и ветку. Открытие результата не переключает ветку.
 
 После слияния PR в `main` [GitHub Actions](.github/workflows/release.yml) проверяет коммит слияния и запускает тесты для обеих платформ перед автоматической публикацией предварительной версии. Для Windows x64 предусмотрены установщик EXE и переносимый ZIP, для Linux x64 пакет DEB и архив tar.gz. Эти сборки не подписаны. Перед установкой проверьте владельца репозитория и сверьте хеш файла с `SHA256SUMS`.
@@ -111,6 +186,10 @@ cargo test --workspace --locked
 [Руководство](docs/native.md), [Сборка и системные меню](docs/build.md), [План](docs/plan.md), [Интеграции](docs/hosting.md). В переносимом архиве native.md и build.md лежат рядом с программами.
 
 ## Повседневная работа
+
+В вертикальном окне граф и сравнение занимают всю ширину рабочей области. Встроенная консоль показывает проекты и файлы рядом над графом. В GUI сведения о коммите переходят под граф, а файлы располагаются над редактором.
+
+**Извлечь** обновляет сведения о ветках и счётчики без изменения рабочих файлов. **Вытянуть** выполняет только прямое обновление ветки. **Отправить** показывает назначение перед отправкой. Если есть и входящие, и исходящие коммиты, сначала изучите расхождение веток. На главном экране отдельного терминала используйте F2, F3 и F4 соответственно. По умолчанию высота строки истории в окне EGit составляет 22 пикселя. Плотность можно изменить через `Ctrl+,`.
 
 В лёгком режиме доступны основные операции и Git Flow. В режиме «Профи» можно выбирать отдельные блоки изменений. Перед коммитом проверьте весь индекс, включая файлы, добавленные вне EGit.
 
@@ -130,6 +209,28 @@ cargo test --workspace --locked
 Для Git Flow создайте `develop` от `main`. Завершение релиза выполняет локальное слияние и создаёт тег. Явно отправьте ветки и тег перед публикацией.
 
 [Результаты приёмки](docs/acceptance.md), [Сравнение с прототипом](docs/parity.md), [Установщики](docs/installer.md), [Linux](docs/linux.md). Среди оставшихся задач проверка на чистых системах, подпись и обновления. Версия для macOS отложена.
+
+<a id="explorer-ru"></a>
+
+## EGit в Проводнике
+
+В установщике Windows включите «Команды EGit в Проводнике». Нажмите правой кнопкой на файл, папку или свободное место внутри папки и раскройте EGit. В Windows 11 сначала может понадобиться «Показать дополнительные параметры».
+
+[![Схема подменю EGit для файла и папки](docs/media/explorer.svg)](docs/shell.md)
+
+Выберите оболочку по умолчанию в настройках через `Ctrl+,`. Команды разового запуска сохраняют ваш выбор для следующего открытия.
+
+<a id="donate-ru"></a>
+
+## Поддержать EGit
+
+Добровольные пожертвования принимаются в **USDT по сети Ethereum (ERC-20)**. Скопируйте адрес или отсканируйте QR-код. Он содержит только адрес. Валюту и сеть выберите в кошельке и проверьте перед отправкой.
+
+```text
+0x589eD486Ba5C290240e60fb3ccaefAFbf2aE0c31
+```
+
+<img src="docs/media/usdt-erc20.png" width="174" alt="USDT ERC-20 QR">
 
 ## Подключить аккаунт
 

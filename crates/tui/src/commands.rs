@@ -16,9 +16,13 @@ const GIT: &[Item] = &[
     ("branches", "Локальные ветки", &[]),
     ("branch", "Создать ветку и перейти", &["Имя ветки"]),
     ("switch", "Переключить ветку", &["Имя ветки"]),
-    ("fetch", "Загрузить ссылки из origin", &[]),
-    ("pull", "Получить изменения - только fast-forward", &[]),
-    ("push", "Отправить HEAD в origin и настроить upstream", &[]),
+    (
+        "fetch",
+        "Извлечь сведения о ветках без изменения файлов",
+        &[],
+    ),
+    ("pull", "Вытянуть изменения только через fast-forward", &[]),
+    ("push", "Отправить текущую ветку", &[]),
     (
         "feature",
         "Начать feature от develop",
@@ -490,6 +494,36 @@ impl App {
                     } else {
                         if let Some(r) = &self.repo {
                             cmd.context = format!("{} - {}", r.path, r.branch);
+                            if matches!(op, "push" | "pull") {
+                                if r.branch.starts_with("HEAD (") {
+                                    self.notice =
+                                        "Сначала переключитесь на локальную ветку.".into();
+                                    return;
+                                }
+                                if r.upstream_gone {
+                                    self.notice = "Отслеживаемая ветка недоступна. Выполните извлечение и проверьте настройки ветки.".into();
+                                    return;
+                                }
+                                if r.upstream.is_none() && (op == "pull" || !self.origin) {
+                                    self.notice = if self.origin {
+                                        "У ветки нет связи с сервером. Для публикации нажмите F4."
+                                    } else {
+                                        "Сначала подключите origin командой remote."
+                                    }
+                                    .into();
+                                    return;
+                                }
+                                let target = r
+                                    .upstream
+                                    .clone()
+                                    .unwrap_or_else(|| format!("origin/{}", r.branch));
+                                cmd.context = if op == "pull" {
+                                    format!("{target} -> {} - {}", r.branch, r.path)
+                                } else {
+                                    format!("{} -> {target} - {}", r.branch, r.path)
+                                };
+                                cmd.fields[0] = target;
+                            }
                         }
                         if matches!(op, "cherry-pick" | "revert" | "pick-into") {
                             cmd.fields[0] = hash;

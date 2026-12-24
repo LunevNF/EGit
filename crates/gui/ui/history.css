@@ -354,3 +354,80 @@
     padding-right: 5px;
   }
 }
+
+:root[data-history-density="compact"] .log {
+  --commit-row: 22px;
+  --choose-width: 32px;
+  --subbar: 26px;
+}
+:root[data-history-density="compact"] .logRow .choose { height:var(--commit-row); }
+:root[data-history-density="compact"] .logRow .choose span { width:16px; height:16px; border-radius:4px; }
+:root[data-history-density="compact"] .logRow .entry { font-size:12px; line-height:16px; }
+:root[data-history-density="compact"] .logRow .entry code,
+:root[data-history-density="compact"] .logRow .who { font-size:12px; }
+:root[data-history-density="compact"] .logRow .who { gap:5px; }
+:root[data-history-density="compact"] .logRow .avatar { width:16px; height:16px; font-size:9px; }
+:root[data-history-density="compact"] .subject { flex-flow:row nowrap; align-items:center; gap:6px; }
+:root[data-history-density="compact"] .subject .tag {
+  order:-1;
+  max-width:42%;
+  height:17px;
+  font-size:11px;
+  line-height:15px;
+  padding:0 4px;
+}
+/* A tall window gives the graph and the diff independent full-width rows. */
+@media (orientation:portrait) and (min-width:701px) and (min-height:960px) {
+  #body.timeline:not(.editor):not(.full) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) clamp(340px,30vh,540px);
+    overflow:hidden;
+  }
+  .timeline .log, .timeline .scroll { min-height:0; max-height:none; }
+  .timeline .log { --cols:88px minmax(0,1fr) 110px 66px 64px; --column-gap:6px; }
+  .timeline .who { display:flex; }
+  .timeline .who .ell, .timeline .logHead span:nth-child(4),
+  .timeline .logHead span:last-child, .timeline .entry small {
+    display:block;
+    font-size:12px;
+  }
+  .timeline #details {
+    display:grid;
+    grid-template-columns:minmax(290px,42%) minmax(0,1fr);
+    grid-template-rows:auto minmax(min-content,1fr);
+    border-top:var(--divider);
+    border-left:0;
+    --inset:12px;
+  }
+  #details .pair, #details .block { align-content:start; gap:8px; padding:12px; }
+  #details #changed { grid-column:2; grid-row:1/3; border-left:var(--divider); min-height:0; overflow:auto; }
+  body:not(.focus) #body.editor {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:clamp(280px,25vh,440px) minmax(0,1fr);
+  }
+  .editor .files { border-right:0; border-bottom:var(--divider); }
+  .editor .fileTree { min-height:80px; }
+  .editor .files:has(.pairInfo) {
+    display:grid;
+    grid-template-columns:minmax(0,42%) minmax(0,1fr);
+    grid-template-rows:auto auto minmax(0,1fr);
+  }
+  .editor .files:has(.pairInfo) .fileTools { grid-column:2; grid-row:1; }
+  .editor .files:has(.pairInfo) .fileTree { grid-column:2; grid-row:2/4; }
+  .editor .files:has(.pairInfo) .intro { min-height:0; overflow:auto; }
+  .editor .files:has(.compose) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(265px,36%);
+    grid-template-rows:auto auto minmax(0,1fr);
+  }
+  .editor .compose {
+    grid-column:2;
+    grid-row:1/4;
+    grid-template-rows:auto minmax(70px,1fr) auto;
+    border-left:var(--divider);
+    border-top:0;
+    padding:12px;
+  }
+  .editor .compose textarea { resize:none; width:100%; min-width:0; }
+}

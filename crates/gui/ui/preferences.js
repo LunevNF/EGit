@@ -1,3 +1,12 @@
+function compactHistory() {
+  return document.documentElement.dataset.historyDensity === 'compact';
+}
+
+function applyHistoryDensity() {
+  document.documentElement.dataset.historyDensity = localStorage.historyDensity === 'original' ? 'original' : 'compact';
+}
+applyHistoryDensity();
+
 // A transfer is an explicit choice in the running window. Never bounce back on return.
 window.shouldOpenConsole = (launch, transfer) =>
   !transfer && (['gui', 'console'].includes(launch.shell) ? launch.shell : localStorage.defaultShell) === 'console';
@@ -108,6 +117,8 @@ window.shellPreferences = async function () {
       .shell-options .shell-actions {justify-content:flex-end;margin-top:16px}
       .shell-options button,.shell-options #git-path {height:var(--term-control,36px);border-radius:6px}
       .shell-options button {padding:0 14px;border:1px solid var(--line)}
+      .shell-options .density {justify-content:space-between;flex-wrap:wrap;padding:0;border:0;margin-bottom:16px}
+      .shell-options .density select {height:var(--term-control,36px);background:var(--bg);color:inherit;border:1px solid var(--line);padding:0 10px;width:auto;max-width:100%}
       .shell-options button:hover:enabled {border-color:var(--a,var(--hot))}
       .shell-options .shell-actions button:last-child {color:var(--ink,#0b1318);background:var(--a,var(--hot))}
       .shell-options [role=alert] {color:var(--red,var(--bad,currentColor))}
@@ -126,6 +137,12 @@ window.shellPreferences = async function () {
       </div>
       <p id="git-status" role="status"></p>
     </fieldset>
+    <label class="density">Плотность списков
+      <select id="history-density">
+        <option value="compact">Компактно, 22 пикселя</option>
+        <option value="original">Исходная</option>
+      </select>
+    </label>
     <h2>Оболочка по умолчанию</h2>
     <p>Для следующего запуска EGit и команд меню файла или папки.</p>
     <label><input type="radio" name="shell" value="gui"><span><b>Графическая - GUI</b><small>Рабочая область с боковой навигацией</small></span></label>
@@ -152,6 +169,8 @@ window.shellPreferences = async function () {
   document.body.append(panel);
   panel.showModal();
   const selected = panel.querySelector(current === 'console' ? '[value=console]' : '[value=gui]');
+  const density = panel.querySelector('#history-density');
+  density.value = compactHistory() ? 'compact' : 'original';
   selected.checked = true;
   selected.focus();
   save.onclick = async () => {
@@ -164,7 +183,15 @@ window.shellPreferences = async function () {
       const changed = await git.save();
       if (native && current !== shell) await invoke('shell_save', {shell});
       else if (!native) localStorage.defaultShell = shell;
+      const redraw = compactHistory() !== (density.value === 'compact');
+      localStorage.historyDensity = density.value;
+      applyHistoryDensity();
       panel.close();
+      if (redraw) {
+        if (document.querySelector('.log #rows')) drawRows();
+        if (document.querySelector('#commits')) renderHistory();
+        document.querySelector('.logRow.current, #commits .historyRow.selected')?.scrollIntoView({block:'nearest'});
+      }
       if (changed) message('Путь Git сохранён. Откройте проект или обновите его клавишей F5.');
     } catch (e) {
       error.hidden = false;

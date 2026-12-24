@@ -14,9 +14,9 @@ const commands = {
   revert: ['Revert', 'Создать коммит, отменяющий изменения'],
   stash: ['Отложить', 'Временно убрать локальные изменения', 'Описание (необязательно)'],
   pop: ['Вернуть', 'Применить последний stash и удалить его при успехе'],
-  fetch: ['Fetch', 'Получить сведения о ветках сервера'],
-  pull: ['Pull', 'Обновить текущую ветку только при возможности fast-forward'],
-  push: ['Push', 'Отправить текущую ветку в origin и настроить отслеживание'],
+  fetch: ['Извлечь', 'Fetch. Обновить сведения о ветках сервера без изменения рабочих файлов'],
+  pull: ['Вытянуть', 'Pull. Обновить текущую ветку только при возможности fast-forward'],
+  push: ['Отправить', 'Push. Отправить коммиты текущей ветки на сервер'],
   remote: ['Подключить', 'Добавить адрес сервера origin', 'HTTPS или SSH URL без пароля и токена'],
   clone: ['Клонировать', 'Скачать репозиторий в выбранную папку'],
   feature: ['Новая задача', 'Начать feature от develop', 'Имя задачи'],
@@ -56,10 +56,16 @@ async function perform(op, value = '', path = state.path) {
     return message('Укажите путь и значение для операции');
   if (['remote', 'clone'].includes(op) && /^https?:\/\/[^/]*@/i.test(value))
     return message('Используйте HTTPS без встроенных учётных данных');
+  if (op === 'push' || op === 'pull') {
+    if (state.status.upstream_gone) return message('Отслеживаемая ветка удалена. Проверьте настройки ветки.');
+    if (op === 'pull' && !state.status.upstream) return message('Ветка пока не отслеживается. Сначала опубликуйте её.');
+    value = state.status.upstream || 'origin/' + state.status.branch;
+  }
   const [label, detail] = commands[op];
   const origin = { view: op === 'clone' ? 'history' : state.view, scroll: $('.operations')?.scrollTop || 0 };
   const context = op === 'clone' ? path : path + '\nТекущая ветка - ' + state.status.branch;
-  const prompt = detail + '\n\n' + context + (value ? '\n' + value : '');
+  const prefix = op === 'push' ? 'Куда отправить - ' : op === 'pull' ? 'Откуда вытянуть - ' : '';
+  const prompt = detail + '\n\n' + context + (value ? '\n' + prefix + value : '');
   if (op === 'merge' || op === 'finish') {
     lock(true);
     try {
@@ -69,9 +75,8 @@ async function perform(op, value = '', path = state.path) {
           .map(base => previewMerge(path, 'refs/heads/' + base, 'HEAD'));
       if (!(await confirmMerge(label + '?', prompt, label, checks))) return;
     } finally { lock(false); }
-  } else if (!(await dialog(label + '?', prompt, label))) return;
-  pending = true;
-  $('#workspace').inert = $('header').inert = true;
+  } else if (op !== 'fetch' && !(await dialog(label + '?', prompt, label))) return;
+  lock(true);
   message('Git - ' + label + '…');
   try {
     const result = await invoke('action', { path, op, value });
@@ -86,7 +91,7 @@ async function perform(op, value = '', path = state.path) {
     )
       origin.view = 'history';
     if (['cherry-pick', 'revert'].includes(op)) origin.view = 'history';
-    if (origin.view === 'history')
+    if (origin.view === 'history' && !['push','pull','fetch'].includes(op))
       Object.assign(state, { selected: '', filter: '', historyFile: '', graphScroll: 0, scope: '' });
     await openRepo(path, false, origin);
     state.log.unshift(label + ' - ' + (op === 'remote' ? 'origin' : value));
@@ -94,13 +99,13 @@ async function perform(op, value = '', path = state.path) {
     if (result?.trim() && !$('dialog').open) dialog('Git - ' + label, result);
     return true;
   } catch (e) {
+    if (op === 'pull') await openRepo(path, false, origin);
     if (['merge', 'finish', 'cherry-pick', 'revert', 'pop', 'abort'].includes(op)) {
       await openRepo(path);
     }
     failure(e);
   } finally {
-    pending = false;
-    $('#workspace').inert = $('header').inert = false;
+    lock(false);
   }
 }
 function operation(op, advanced = false) {

@@ -65,7 +65,7 @@ function renderTree() {
           heading +
           button(
             'repo-' + repos.indexOf(r),
-            `<b>${r === repo ? '▶' : '└'}</b><span>${escapeText(r.name)}</span><small class="${r.files?.length ? 'warn' : 'ok'}">${r.files?.length ? '± ' + r.files.length : r.files ? '✓' : '-'}</small><small>${r.ahead !== undefined ? '↑' + r.ahead : ''}</small>`,
+            `<b>${r === repo ? '▶' : '└'}</b><span title="${escapeText(displayPath(r))}">${escapeText(r.name)}</span><small class="${r.files?.length ? 'warn' : 'ok'}">${r.files?.length ? '± ' + r.files.length : r.files ? '✓' : '-'}</small><small>${syncCount(r,true)}${syncCount(r,false)}</small>`,
             'row' + (r === repo ? ' selected' : ''),
           )
         );
@@ -94,6 +94,9 @@ function alignHistorySelection() {
   if (!comparing()) repo.patch = 0;
 }
 function graph(row) {
+  const dense = compactHistory();
+  const mid = dense ? 11 : 16;
+  const bend = dense ? 6 : 9;
   const x = (lane) => 10 + lane * repo.laneWidth;
   const c = repo.log[row];
   let svg = '';
@@ -112,8 +115,8 @@ function graph(row) {
           end = target === row;
         const x1 = x(start ? a : lane),
           x2 = x(end ? b : lane),
-          y1 = start ? 16 : 0,
-          y2 = end ? 16 : 32;
+          y1 = start ? mid : 0,
+          y2 = end ? mid : mid * 2;
         svg +=
           '<path d="M' +
           x1 +
@@ -122,11 +125,11 @@ function graph(row) {
           ' C' +
           x1 +
           ' ' +
-          (y1 + 9) +
+          (y1 + bend) +
           ' ' +
           x2 +
           ' ' +
-          (y2 - 9) +
+          (y2 - bend) +
           ' ' +
           x2 +
           ' ' +
@@ -138,18 +141,18 @@ function graph(row) {
     }
   }
   const color = 'var(--' + laneColors[c.lane % 4] + ')';
-  return `<svg viewBox="0 0 78 32" preserveAspectRatio="none" aria-hidden="true">${svg}<circle cx="${x(c.lane)}" cy="16" r="${c.parents.length > 1 ? 6 : 5}" fill="${c.parents.length > 1 ? 'var(--bg)' : color}" stroke="${color}" stroke-width="2"/></svg>`;
+  return `<svg viewBox="0 0 78 ${mid * 2}" preserveAspectRatio="none" aria-hidden="true">${svg}<circle cx="${x(c.lane)}" cy="${mid}" r="${c.parents.length > 1 ? (dense ? 5 : 6) : (dense ? 3.5 : 5)}" fill="${c.parents.length > 1 ? 'var(--bg)' : color}" stroke="${color}" stroke-width="2"/></svg>`;
 }
 function renderHistory() {
   const filtered = selectedCommits();
   $('#commitQuery').value = repo.query;
   $('#remote').textContent =
-    (repo.remote === '' ? 'локально' : 'origin ↑' + repo.ahead + ' ↓' + repo.behind) +
+    (repo.upstream_gone ? 'Ветка удалена' : repo.upstream || (repo.remote ? 'Нет отслеживания' : 'локально')) +
     ' - ' +
     filtered.length +
     '/' +
     repo.log.length;
-  $('#remote').title = repo.historyFile || repo.remote || '';
+  $('#remote').title = repo.historyFile || repo.upstream || repo.remote || '';
   if (repo.historyFile) $('#remote').innerHTML = button('fullHistory', '× ' + escapeText(repo.historyFile));
   $('#pair').innerHTML =
     button('pinA', 'A ' + escapeText(repo.a?.hash.slice(0, 7) ?? 'начало'), repo.a ? 'from' : '') +
@@ -218,7 +221,7 @@ function renderPairFiles() {
       .map((p, i) =>
         button(
           'patch-' + i,
-          `<b class="${p.created ? 'ok' : p.deleted ? 'del' : 'warn'}">${p.created ? 'A' : p.deleted ? 'D' : 'M'}</b><span>${escapeText(p.path)}</span><small class="ok">+${p.added}</small><small class="del">−${p.removed}</small>`,
+          `<b class="${p.created ? 'ok' : p.deleted ? 'del' : 'warn'}">${p.created ? 'A' : p.deleted ? 'D' : 'M'}</b><span title="${escapeText(p.path)}">${escapeText(p.path)}</span><small class="ok">+${p.added}</small><small class="del">−${p.removed}</small>`,
           'row' + (repo.patch === i ? ' selected' : ''),
         ),
       )
@@ -233,7 +236,7 @@ function renderFiles() {
     repo.files
       .map((id, i) => {
         const staged = repo.staged.has(id);
-        return `<div class="row${i === repo.file ? ' selected' : ''}">${button('stage-' + i, staged ? '[x]' : '[ ]', staged ? 'ok' : 'muted')}<b class="${id.created ? 'ok' : 'warn'}">${id.created ? 'A' : id.deleted ? 'D' : 'M'}</b>${button('file-' + i, escapeText(id.path) + (id.partial ? (staged ? ' - индекс' : ' - копия') : ''), 'clip')}</div>`;
+        return `<div class="row${i === repo.file ? ' selected' : ''}">${button('stage-' + i, staged ? '[x]' : '[ ]', staged ? 'ok' : 'muted')}<b class="${id.created ? 'ok' : 'warn'}">${id.created ? 'A' : id.deleted ? 'D' : 'M'}</b>${button('file-' + i, `<span title="${escapeText(id.path)}">${escapeText(id.path)}</span>` + (id.partial ? (staged ? ' - индекс' : ' - копия') : ''), 'clip')}</div>`;
       })
       .join('') || '<p class="empty">✓ Рабочая копия чистая</p>';
   $('#stage').innerHTML =
@@ -244,20 +247,21 @@ const shortcuts = [
   ['/', 'find', 'Найти'],
   ['Space', 'stage', 'Индекс'],
   ['C', 'save', 'Коммит'],
-  ['P', 'push', 'Push'],
+  ['P', 'push', 'Отправить'],
   ['F', 'flow', 'Git Flow'],
   ['R', 'review', 'PR / MR'],
   ['Y', 'pick', 'Cherry-pick'],
   ['?', 'help', 'Клавиши'],
 ];
 function paint() {
-  $('button[data-action=server]').title = repo.remote || 'Настроить публикацию';
+  $('.tools button[data-action=server]').title = repo.remote || 'Настроить публикацию';
 
   $('#location').title = displayPath(repo);
   $('#location').innerHTML =
     `<b><bdi dir="ltr">${escapeText(displayPath(repo))}</bdi></b><br>└─ <span class="ok">${escapeText(repo.branch)}</span>`;
   $('#mode').textContent = pro ? 'Профи ⇄' : 'Лёгкий ⇄';
 
+  $('#termSync').innerHTML = memory.has(repo.path) ? syncBar(repo, true) : '';
   const counts = Array(21).fill(0);
   const day = Math.floor(Date.now() / 86400000);
   for (const entry of repo.log) {
@@ -379,6 +383,7 @@ async function load(path, options = {}) {
     log,
     staged: new Set(rows.filter((r) => r.mode === 'staged')),
     remote: remote.split(/\r?\n/).includes('origin') ? 'origin' : '',
+    hasOrigin: remote.split(/\r?\n/).includes('origin'),
     indices: new Map(log.map((c, i) => [c.hash, i])),
     laneWidth: Math.min(19, 63 / Math.max(1, ...log.map((c) => c.lane))),
     file: sameMode >= 0 ? sameMode : Math.max(0, rows.findIndex((r) => r.path === previousFile)),
@@ -612,11 +617,13 @@ async function run(key) {
   if (op === 'cancel') return taskBox.close();
   if (!memory.has(repo.path) && !['repo', 'find', 'help', 'init', 'server', 'focus', 'settings', 'palette'].includes(op))
     return message('Выберите проект');
-  if (comparing() && ['save', 'stage', 'all', 'file', 'pick', 'push', 'flow', 'review'].includes(op))
+  if (comparing() && ['save', 'stage', 'all', 'file', 'pick', 'pull', 'fetch', 'push', 'publish', 'flow', 'review'].includes(op))
     return message('Esc - Закройте сравнение перед изменением рабочей копии');
   switch (op) {
     case 'init':
       return createRepository();
+    case 'publish':
+      return publish();
     case 'server':
       return memory.has(repo.path) ? operations('server') : advanced('oauth');
     case 'flow':
@@ -635,9 +642,11 @@ async function run(key) {
       return selectHunk();
     case 'ai':
       return suggest();
+    case 'fetch':
+    case 'pull':
     case 'push':
-      if (!repo.remote) return publish();
-      return change('push', '', 'Push', repo.branch + ' -> origin - ↑' + repo.ahead);
+      if (!repo.remote && !repo.upstream) return publish();
+      return perform(op);
     case 'save':
       return save();
     case 'all': {

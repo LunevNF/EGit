@@ -9,6 +9,8 @@ use std::path::{Component, Path};
 #[derive(Clone, Debug, Serialize)]
 pub struct Status {
     pub branch: String,
+    pub upstream: Option<String>,
+    pub upstream_gone: bool,
     pub ahead: usize,
     pub behind: usize,
     pub files: Vec<Change>,
@@ -74,6 +76,8 @@ pub fn status(path: &str) -> Result<Status, String> {
                 .to_owned(),
             ahead: 0,
             behind: 0,
+            upstream: None,
+            upstream_gone: false,
             files: vec![],
         });
     }
@@ -84,12 +88,15 @@ pub fn status(path: &str) -> Result<Status, String> {
             "--porcelain=v1",
             "-z",
             "--branch",
+            "--ahead-behind",
             "--no-renames",
             "--untracked-files=all",
         ],
     )?;
     let mut lines = raw.split_terminator('\0');
     let header = lines.next().unwrap_or_default().trim_start_matches("## ");
+    let (refs, tracking) = header.split_once(' ').unwrap_or((header, ""));
+    let upstream = refs.split_once("...").map(|(_, name)| name.to_owned());
     let branch = header
         .trim_start_matches("No commits yet on ")
         .trim_start_matches("Initial commit on ")
@@ -98,7 +105,7 @@ pub fn status(path: &str) -> Result<Status, String> {
         .unwrap_or_default()
         .to_owned();
     let count = |marker: &str| {
-        header
+        tracking
             .split_once(marker)
             .and_then(|(_, s)| s.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok())
             .unwrap_or(0)
@@ -116,6 +123,8 @@ pub fn status(path: &str) -> Result<Status, String> {
     }
     Ok(Status {
         branch,
+        upstream_gone: upstream.is_some() && tracking == "[gone]",
+        upstream,
         ahead: count("ahead "),
         behind: count("behind "),
         files,

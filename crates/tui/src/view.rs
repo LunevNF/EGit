@@ -221,6 +221,19 @@ fn tail(text: &str, width: usize) -> String {
     }
     format!("…{}", &value[start..])
 }
+fn sync_counts(repo: &crate::app::Repo, t: Palette) -> Vec<Span<'static>> {
+    let mut spans = Vec::new();
+    if repo.upstream.is_some() && !repo.upstream_gone {
+        for (arrow, count, color) in [("↓", repo.behind, t.key), ("↑", repo.ahead, t.add)] {
+            if count > 0 {
+                spans.push(format!("  {arrow} ").fg(color).bold());
+                spans.push(count.to_string().fg(t.fg));
+            }
+        }
+    }
+    spans
+}
+
 fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> Line<'static> {
     let selected = n == app.cursor[p as usize];
     let mut parts: Vec<Span> = vec![];
@@ -241,17 +254,24 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
             } else {
                 "└ ".fg(t.key)
             });
-            let suffix = if let Some(r) = active {
-                if r.files.is_empty() {
-                    format!("✓  ↑{}", r.ahead).fg(t.add)
+            let mut suffix = if let Some(r) = active {
+                let state = if r.files.is_empty() {
+                    "✓".fg(t.add)
                 } else {
-                    format!("± {}  ↑{}", r.files.len(), r.ahead).fg(t.warn)
+                    format!("± {}", r.files.len()).fg(t.warn)
+                };
+                let mut suffix = vec![state];
+                let counts = sync_counts(r, t);
+                if w >= 10 + suffix[0].width() + counts.iter().map(Span::width).sum::<usize>() {
+                    suffix.extend(counts);
                 }
+                suffix
             } else {
-                fit(&project.branch, 12.min(w / 3)).fg(t.dim)
+                vec![fit(&project.branch, 12.min(w / 3)).fg(t.dim)]
             };
-            parts.push(fit(&project.name, w.saturating_sub(4 + suffix.width())).into());
-            parts.push(suffix);
+            let used = suffix.iter().map(Span::width).sum::<usize>();
+            parts.push(fit(&project.name, w.saturating_sub(4 + used)).into());
+            parts.append(&mut suffix);
         }
         History => {
             let Some(repo) = &app.repo else {
@@ -413,11 +433,6 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
     let (label, info) = match p {
         Projects => ("ПРОЕКТЫ", format!("{len} / {}", app.projects.len())),
         History => {
-            let remote = if let Some(r) = r.filter(|_| app.origin) {
-                format!("origin ↑{} ↓{}", r.ahead, r.behind)
-            } else {
-                "локально".into()
-            };
             let suffix = if app.history_file.is_empty() {
                 String::new()
             } else {
@@ -425,10 +440,7 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
             };
             (
                 "ГРАФ",
-                format!(
-                    "{remote} - {len}/{}{suffix}",
-                    r.map_or(0, |r| r.commits.len())
-                ),
+                format!("{len}/{}{suffix}", r.map_or(0, |r| r.commits.len())),
             )
         }
         Files if c.active() => (
@@ -456,17 +468,44 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         ),
     };
     let active = app.focus == p;
+    let mut title = vec![
+        " ".into(),
+        format!(" {} ", idx + 1)
+            .fg(if active { t.bg } else { t.key })
+            .bg(if active { t.key } else { t.selection })
+            .bold(),
+        format!(" {label} ").fg(t.fg).bold(),
+    ];
+    if let Some(repo) = r.filter(|_| p == History) {
+        let counts = sync_counts(repo, t);
+        let available = (area.width as usize)
+            .saturating_sub(15 + counts.iter().map(Span::width).sum::<usize>());
+        if repo.upstream_gone {
+            title.push("Нет ветки".fg(t.warn));
+        } else if let Some(upstream) = &repo.upstream {
+            title.push(
+                fit(upstream, available.min(28))
+                    .trim_end()
+                    .to_owned()
+                    .fg(t.dim),
+            );
+            title.extend(counts);
+        } else {
+            title.push(
+                if app.origin {
+                    "Без привязки"
+                } else {
+                    "Локально"
+                }
+                .fg(t.dim),
+            );
+        }
+        title.push("  ".into());
+    }
+    title.push(format!("{info} ").fg(t.dim));
     let block = Block::bordered()
         .border_style(if active { t.key } else { t.line })
-        .title(Line::from(vec![
-            " ".into(),
-            format!(" {} ", idx + 1)
-                .fg(if active { t.bg } else { t.key })
-                .bg(if active { t.key } else { t.selection })
-                .bold(),
-            format!(" {label} ").fg(t.fg).bold(),
-            format!("{info} ").fg(t.dim),
-        ]));
+        .title(Line::from(title));
     let mut inside = block.inner(area);
     frame.render_widget(block, area);
     app.targets.push((area, Target::Focus(p)));
@@ -909,7 +948,7 @@ fn actions(frame: &mut Frame, app: &mut App, mut area: Rect, t: Palette, keys: &
 fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
     let area = frame.area();
     let w = area.width.min(78);
-    let h = area.height.min(if prompt == Prompt::Help { 13 } else { 7 });
+    let h = area.height.min(if prompt == Prompt::Help { 14 } else { 7 });
     let rect = Rect::new((area.width - w) / 2, (area.height - h) / 2, w, h);
     frame.render_widget(Clear, rect);
     let (title, hint) = match prompt {
@@ -992,7 +1031,8 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
  Z           Diff во весь экран      ← ->            Прокрутка diff
  T Следующая тема   F7 Все темы   O Режим   F8 Путь к Git
  G Git   S Сервер   F5 Обновить   F6 Оболочка   L История файла   Q Выход
- P Push  R PR/MR   F Git Flow   Y Cherry-pick   W GUI   D два SHA",
+ F2 Извлечь сведения о ветках   F3 Вытянуть   F4 или P Отправить
+ R PR/MR   F Git Flow   Y Cherry-pick   W GUI   D два SHA",
             )
             .fg(t.fg),
             inner,
@@ -1023,6 +1063,30 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
             error,
         );
     }
+}
+
+fn workspace(area: Rect, main: Rect, big: bool) -> Option<[Rect; 4]> {
+    // Most terminal cells are about twice as tall as they are wide.
+    // Measure the whole window, not the space left after drawing the toolbar.
+    if area.width >= 56 && area.height >= 34 && area.height.saturating_mul(2) > area.width {
+        let [top, history, patch] = Layout::vertical([Percentage(25), Percentage(35), Min(0)])
+            .spacing(1)
+            .areas(main);
+        let [projects, files] = Layout::horizontal([Percentage(50), Min(0)])
+            .spacing(1)
+            .areas(top);
+        return Some([projects, history, files, patch]);
+    }
+    if area.width < 76 || area.height < 17 {
+        return None;
+    }
+    let [left, right] = Layout::horizontal([Percentage(28), Min(0)])
+        .spacing(1)
+        .areas(main);
+    let grid = Layout::vertical([Percentage(52), Min(0)]).spacing(if big { 1 } else { 0 });
+    let [projects, files] = grid.areas(left);
+    let [history, patch] = grid.areas(right);
+    Some([projects, history, files, patch])
 }
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
@@ -1066,15 +1130,15 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     let path_width = context.width.saturating_sub(2) as usize;
     let path = tail(path, path_width);
     let label = r.map_or("Проекты", |r| r.branch.as_str());
-    let label_width = if controls.width == 0 {
+    let sync_visible = !app.zoom && r.is_some() && area.width >= 80;
+    let label_width = if sync_visible && controls.width < 63 {
+        context.width.saturating_sub(28)
+    } else if controls.width == 0 {
         context.width.saturating_sub(13)
     } else {
         context.width
     };
-    let label = clean(label)
-        .chars()
-        .take(label_width.saturating_sub(3) as usize)
-        .collect::<String>();
+    let label = fit(label, label_width.saturating_sub(3) as usize);
     frame.render_widget(
         Paragraph::new(vec![
             Line::from(path.fg(t.key).bold()),
@@ -1100,6 +1164,17 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             let pos = Rect::new(header.right() - 29, header.y + 1, 15, 1);
             frame.render_widget(" F8 Путь к Git ".fg(t.key).bg(t.selection), pos);
             app.targets.push((pos, Target::GitPath));
+        }
+    }
+    if sync_visible {
+        let mut x = header.right() - 63;
+        for (key, label) in [(2, " Извлечь "), (3, " Вытянуть "), (4, " Отправить ")]
+        {
+            let w = Span::raw(label).width() as u16;
+            let pos = Rect::new(x, header.y + 1, w, 1);
+            frame.render_widget(label.fg(t.key).bg(t.selection), pos);
+            app.targets.push((pos, Target::Sync(key)));
+            x += w + 1;
         }
     }
     if controls.width >= 63 {
@@ -1155,18 +1230,12 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     );
     if app.zoom {
         panel(frame, app, Patch, area, t);
-    } else if area.width < 76 || area.height < 17 {
-        panel(frame, app, app.focus, main, t);
-    } else {
-        let [left, right] = Layout::horizontal([Percentage(28), Min(0)])
-            .spacing(1)
-            .areas(main);
-        let grid = Layout::vertical([Percentage(52), Min(0)]).spacing(if big { 1 } else { 0 });
-        let [projects, files] = grid.areas(left);
-        let [history, patch] = grid.areas(right);
-        for (p, rect) in PANELS.into_iter().zip([projects, history, files, patch]) {
+    } else if let Some(panels) = workspace(area, main, big) {
+        for (p, rect) in PANELS.into_iter().zip(panels) {
             panel(frame, app, p, rect, t);
         }
+    } else {
+        panel(frame, app, app.focus, main, t);
     }
     if !app.zoom {
         let [live, msg, _, clock] =
@@ -1220,7 +1289,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
                 ('/', "Найти"),
                 (' ', "Индекс"),
                 ('c', "Коммит"),
-                ('p', "Push"),
+                ('p', "Отправить"),
                 ('f', "Git Flow"),
                 ('r', "PR / MR"),
                 ('y', "Cherry-pick"),

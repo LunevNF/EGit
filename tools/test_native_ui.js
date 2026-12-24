@@ -13,6 +13,7 @@ const sandbox = vm.createContext({
   innerWidth: 1366,
   localStorage: {},
   document: {
+    documentElement: {dataset:{}},
     querySelectorAll: () => [],
     querySelector: () => null,
     addEventListener() {},
@@ -75,7 +76,13 @@ const rows = [
   { hash: 'b', lane: 1, parents: [] },
   { hash: 'c', lane: 7, parents: [] },
 ];
+assert.match(sandbox.rails(rows)[0], /height="22"/);
+assert.match(sandbox.rails(rows)[0], /C13 17/);
+sandbox.localStorage.historyDensity = 'original';
+sandbox.applyHistoryDensity();
 assert.match(sandbox.rails(rows)[0], /C13 38/);
+delete sandbox.localStorage.historyDensity;
+sandbox.applyHistoryDensity();
 assert.ok(!sandbox.rails(rows).join('').includes('undefined'));
 assert.equal(sandbox.ancestors(rows, 'a').size, 3);
 assert.equal(sandbox.matches({ name: 'SDK', path: 'x', branch: 'release' }, 'sdk release'), true);

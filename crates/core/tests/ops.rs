@@ -1,4 +1,4 @@
-use egit_core::{action, validate_remote};
+use egit_core::{action, status, validate_remote};
 use std::fs;
 use std::process::Command;
 use tempfile::{tempdir, TempDir};
@@ -298,6 +298,53 @@ fn local_clone_and_publish() {
     action(dst, "fetch", "").unwrap();
     action(dst, "pull", "").unwrap();
     assert_eq!(git(dst, &["rev-parse", "HEAD"]), tip);
+}
+
+#[test]
+fn tracking_counts_and_confirmed_push_follow_the_selected_branch() {
+    let (_dir, path) = setup();
+    let store = tempdir().unwrap();
+    let remote = store.path().to_str().unwrap();
+    git(remote, &["init", "--bare", "-b", "stable"]);
+    git(&path, &["remote", "add", "team", remote]);
+    git(&path, &["config", "status.aheadBehind", "false"]);
+    assert_eq!(status(&path).unwrap().upstream, None);
+    git(&path, &["push", "-u", "team", "main:stable"]);
+    let check = |ahead, behind, gone| {
+        let s = status(&path).unwrap();
+        assert_eq!(s.upstream.as_deref(), Some("team/stable"));
+        assert_eq!((s.ahead, s.behind, s.upstream_gone), (ahead, behind, gone));
+    };
+    check(0, 0, false);
+    let tip = commit(&path, "first", "outgoing");
+    check(1, 0, false);
+    for wrong in ["", "origin/main", "team/main"] {
+        assert!(action(&path, "push", wrong).is_err());
+    }
+    assert_ne!(git(remote, &["rev-parse", "stable"]), tip);
+    action(&path, "push", "team/stable").unwrap();
+    assert_eq!(git(remote, &["rev-parse", "stable"]), tip);
+    assert_eq!(git(remote, &["branch", "--list", "main"]), "");
+    check(0, 0, false);
+    git(&path, &["switch", "-c", "incoming"]);
+    commit(&path, "second", "incoming");
+    git(&path, &["push", "team", "incoming:stable"]);
+    git(&path, &["switch", "main"]);
+    git(&path, &["update-ref", "refs/remotes/team/stable", &tip]);
+    action(&path, "fetch", "").unwrap();
+    check(0, 1, false);
+    assert!(action(&path, "pull", "origin/main").is_err());
+    commit(&path, "third", "local");
+    commit(&path, "fourth", "local");
+    check(2, 1, false);
+    assert!(action(&path, "pull", "team/stable").is_err());
+    assert!(action(&path, "push", "team/stable").is_err());
+    check(2, 1, false);
+    git(&path, &["update-ref", "-d", "refs/remotes/team/stable"]);
+    check(0, 0, true);
+    assert!(action(&path, "push", "team/stable").is_err());
+    git(&path, &["switch", "--detach"]);
+    assert!(action(&path, "push", "").is_err());
 }
 
 #[test]

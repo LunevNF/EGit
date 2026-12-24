@@ -236,12 +236,16 @@ function ancestors(rows, hash) {
 }
 // Split long links at row boundaries so every edge stays attached while scrolling.
 function rails(rows) {
+  const dense = compactHistory();
+  const height = dense ? 22 : 50;
+  const mid = height / 2;
+  const bend = dense ? 6 : 13;
   const drawings = rows.map(() => '');
   const indices = new Map(rows.map((c, i) => [c.hash, i]));
   const maxLane = Math.max(1, ...rows.map((c) => c.lane));
   const x = (lane) => 13 + lane * Math.min(22, 70 / maxLane);
   const path = (lane, to, y, end, color) =>
-    `<path d="M${x(lane)} ${y} C${x(lane)} ${y + 13} ${x(to)} ${end - 13} ${x(to)} ${end}" stroke="var(--${colors[color % colors.length]})" fill="none" stroke-width="2.4"/>`;
+    `<path d="M${x(lane)} ${y} C${x(lane)} ${y + bend} ${x(to)} ${end - bend} ${x(to)} ${end}" stroke="var(--${colors[color % colors.length]})" fill="none" stroke-width="${dense ? 1.7 : 2.4}"/>`;
   rows.forEach((c, i) =>
     c.parents.forEach((hash, n) => {
       const j = indices.get(hash);
@@ -249,15 +253,19 @@ function rails(rows) {
       const lane = c.lane,
         parent = rows[j].lane,
         via = n ? parent : lane;
-      drawings[i] += path(lane, via, 25, 50, via);
-      for (let k = i + 1; k < j; k++) drawings[k] += path(via, via, 0, 50, via);
-      drawings[j] += path(via, parent, 0, 25, via);
+      drawings[i] += path(lane, via, mid, height, via);
+      for (let k = i + 1; k < j; k++) drawings[k] += path(via, via, 0, height, via);
+      drawings[j] += path(via, parent, 0, mid, via);
     }),
   );
-  return rows.map(
-    (c, i) =>
-      `<svg class="rail" width="92" height="50" aria-hidden="true">${drawings[i]}<circle cx="${x(c.lane)}" cy="25" r="${c.parents.length > 1 ? 7 : 5}" fill="var(--bg)" stroke="var(--${colors[c.lane % colors.length]})" stroke-width="2.6"/>${c.parents.length > 1 ? '<circle cx="' + x(c.lane) + '" cy="25" r="3" fill="var(--' + colors[c.lane % colors.length] + ')"/>' : ''}</svg>`,
-  );
+  return rows.map((commit, i) => {
+    const merge = commit.parents.length > 1;
+    const radius = merge ? (dense ? 5 : 7) : (dense ? 3.5 : 5);
+    const center = `cx="${x(commit.lane)}" cy="${mid}"`;
+    const color = `var(--${colors[commit.lane % colors.length]})`;
+    const dot = merge ? `<circle ${center} r="${dense ? 2 : 3}" fill="${color}"/>` : '';
+    return `<svg class="rail" width="92" height="${height}" aria-hidden="true">${drawings[i]}<circle ${center} r="${radius}" fill="var(--bg)" stroke="${color}" stroke-width="${dense ? 1.8 : 2.6}"/>${dot}</svg>`;
+  });
 }
 function historyView() {
   const filter = state.filter;

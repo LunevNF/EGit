@@ -45,6 +45,8 @@ pub struct File {
 pub struct Repo {
     pub path: String,
     pub branch: String,
+    pub upstream: Option<String>,
+    pub upstream_gone: bool,
     pub ahead: usize,
     pub behind: usize,
     pub files: Vec<File>,
@@ -77,6 +79,7 @@ use crate::{
 #[derive(Clone, Copy)]
 pub enum Target {
     Key(char),
+    Sync(u8),
     Pin(usize),
     Themes,
     GitPath,
@@ -346,6 +349,8 @@ impl App {
         self.repo = Some(Repo {
             path,
             branch: status.branch,
+            upstream: status.upstream,
+            upstream_gone: status.upstream_gone,
             ahead: status.ahead,
             behind: status.behind,
             files,
@@ -899,9 +904,11 @@ impl App {
         match code {
             Char('q') => return true,
             Char('g') => self.commands.open(false),
+            F(2) => self.shortcut(false, "fetch"),
+            F(3) => self.shortcut(false, "pull"),
             F(6) => self.shortcut(false, "default-ui"),
             F(8) => self.shortcut(false, "git-path"),
-            Char('p') => self.shortcut(false, "push"),
+            F(4) | Char('p') => self.shortcut(false, "push"),
             Char('f') => self.git_flow(),
             Char('y') if self.pro => self.shortcut(false, "cherry-pick"),
             Char('r') => self.shortcut(true, "create"),
@@ -1154,6 +1161,9 @@ impl App {
                     self.stage();
                 }
                 Target::Escape => self.escape(),
+                Target::Sync(key) => {
+                    self.key(KeyCode::F(key).into());
+                }
                 Target::Key(' ') if !self.comparison.active() => self.stage(),
                 Target::Key('u') => {
                     self.focus = Patch;

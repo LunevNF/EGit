@@ -99,6 +99,8 @@ function frame(view) {
   if (!state.pro && state.path && view !== 'catalog') {
     const step = state.working.length
       ? ['changes', 'Подготовить изменения']
+      : state.status.behind
+        ? (state.status.ahead ? ['branches', 'Ветки разошлись'] : ['pull', 'Вытянуть изменения'])
       : state.status.ahead
         ? ['push', 'Отправить коммиты']
         : ['reviewNew', 'Открыть PR / MR'];
@@ -155,6 +157,10 @@ async function openRepo(path, initial = false, launch = {}) {
   const token = ++revision;
   try {
     const status = await invoke('status', { path });
+    if (!status.upstream) {
+      const remotes = await action('remotes', '', path);
+      status.hasOrigin = remotes.split(/\r?\n/).includes('origin');
+    }
     if (token !== revision) return;
     const root = state.root,
       pro = state.pro;
@@ -401,7 +407,7 @@ function sidebar() {
   $('#context').title = p.path;
   $('#sync').innerHTML = p.kind
     ? ''
-    : btn('pull', 'Pull', 'pull') + btn('push', 'Push ↑' + state.status.ahead, 'up');
+    : syncBar(state.status);
   $('footer span').textContent = p.path;
 }
 function matches(p, q) {

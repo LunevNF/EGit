@@ -177,13 +177,21 @@ fn check_patch(path: &str, sha: &str, revert: bool) -> Result<(), String> {
     })
 }
 
-fn pull(path: &str) -> Result<String, String> {
+fn pull(path: &str, expected: &str) -> Result<String, String> {
     // pull does not forward --no-overwrite-ignore. Fetch the configured
     // upstream, verify its identity, then fast-forward without replacing local files.
+    let head = run(path, &["symbolic-ref", "HEAD"])?;
+    let target = run(path, &["rev-parse", "--abbrev-ref", "@{upstream}"])?;
+    if !expected.is_empty() && target.trim_end() != expected {
+        return Err("Отслеживаемая ветка изменилась. Обновите проект.".into());
+    }
     run(path, &["fetch"])?;
     let upstream = run(path, &["rev-parse", "--verify", "@{upstream}"])?;
     let fetched = run(path, &["rev-parse", "--verify", "FETCH_HEAD"])?;
-    if fetched != upstream {
+    if fetched != upstream
+        || run(path, &["rev-parse", "--abbrev-ref", "@{upstream}"])? != target
+        || run(path, &["symbolic-ref", "HEAD"])? != head
+    {
         return Err(
             "Полученная ветка не совпадает с отслеживаемой. Проверьте настройки ветки.".into(),
         );
@@ -198,6 +206,66 @@ fn pull(path: &str) -> Result<String, String> {
             upstream.trim_end(),
         ],
     )
+}
+
+fn push(path: &str, expected: &str) -> Result<String, String> {
+    let head = run(path, &["symbolic-ref", "HEAD"])?;
+    let source = head.trim_end();
+    let branch = source
+        .strip_prefix("refs/heads/")
+        .ok_or("Выберите локальную ветку")?;
+    // Resolve both fields through Git. A remote name can contain a slash and
+    // custom fetch mappings need not preserve the server-side branch name.
+    let data = run(
+        path,
+        &[
+            "for-each-ref",
+            "--format=%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream)",
+            source,
+        ],
+    )?;
+    let mut fields = data.trim_end().split('\0');
+    let (remote, dest, tracking) = match (fields.next(), fields.next(), fields.next()) {
+        (Some(""), Some(""), Some("")) => ("origin", source, None),
+        (Some(remote), Some(dest), Some(tracking)) if !remote.is_empty() && remote != "." => {
+            (remote, dest, Some(tracking))
+        }
+        _ => return Err("Проверьте отслеживаемую ветку и наличие коммитов.".into()),
+    };
+    let dest_branch = dest
+        .strip_prefix("refs/heads/")
+        .ok_or("Проверьте ветку назначения")?;
+    let target = format!("{remote}/{dest_branch}");
+    let default = format!("origin/{branch}");
+    let confirmed = if expected.is_empty() {
+        &default
+    } else {
+        expected
+    };
+    if target != confirmed || tracking.is_some_and(|name| name != format!("refs/remotes/{target}"))
+    {
+        return Err(format!(
+            "Проверьте назначение отправки {target} и обновите проект."
+        ));
+    }
+    if let Some(name) = tracking {
+        run(path, &["rev-parse", "--verify", name])
+            .map_err(|_| "Отслеживаемая ветка отсутствует. Проверьте настройки ветки.")?;
+    }
+    let urls = run(
+        path,
+        &["remote", "get-url", "--push", "--all", "--", remote],
+    )?;
+    if urls.lines().count() != 1 {
+        return Err("Для отправки нужен один адрес сервера.".into());
+    }
+    let refspec = format!("{source}:{dest}");
+    let mut args = vec!["push", "--no-follow-tags"];
+    if tracking.is_none() {
+        args.push("--set-upstream");
+    }
+    args.extend(["--", remote, &refspec]);
+    run(path, &args)
 }
 
 fn version_tag(name: &str) -> String {
@@ -494,9 +562,9 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
             validate_remote(value)?;
             run(path, &["remote", "add", "origin", value])
         }
-        "fetch" => run(path, &["fetch", "origin"]),
-        "pull" => pull(path),
-        "push" => run(path, &["push", "-u", "origin", "HEAD"]),
+        "fetch" => run(path, &["fetch"]),
+        "pull" => pull(path, value),
+        "push" => push(path, value),
         "tag" => {
             validate_name(path, value, "tags")?;
             run(path, &["tag", value])

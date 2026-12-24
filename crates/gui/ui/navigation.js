@@ -197,6 +197,7 @@ async function route(id) {
       return startSetup(false, { path: $('#root')?.value || '', paths: projects.map((p) => p.path) });
     case 'publish':
       return startSetup(true, { path: state.path, name: fileName(state.path), branch: state.branch });
+    case 'fetch':
     case 'pull':
     case 'push':
     case 'finish':

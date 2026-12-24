@@ -68,6 +68,12 @@ If a merge stops, open a conflicted text file, review each block, keep one side 
 
 ## History and releases
 
+In a tall desktop window, the graph and diff use the full width. The built-in console places projects and files side by side above them. In the GUI, commit details move below the graph and the file list moves above the editor.
+
+Use **Извлечь** (Fetch) to refresh the incoming and outgoing counts without changing working files. **Вытянуть** (Pull) only fast-forwards. **Отправить** (Push) shows the destination before sending. If both counts are positive, review the divergence first. In the standalone terminal use F2, F3 and F4 on the main screen.
+
+History defaults to one 22 px row per commit in both desktop layouts. The built-in console also uses compact project and file lists. Use Ctrl+, and the list density selector to restore the original spacing. The standalone terminal uses one character row per commit.
+
 The graph shows up to 300 commits in topological order. Select A and B on any branches. Comparing trees leaves HEAD and the index unchanged. Enter two full SHAs to go beyond the list. In the TUI use D for manual comparison, A and B for graph rows, X to reverse direction and M to switch merge parents. The first parent is the default. File history follows the current path only. Filtered history uses a simplified graph.
 
 Git Flow uses local `main` and `develop`. After the first commit create `develop` from `main`. Features and releases start on `develop`, hotfixes on `main`. Finish a feature to merge it into `develop`. Finishing a release or hotfix merges it into `main`, creates `v<version>` and merges the source branch into `develop`. Branches remain available.
@@ -216,6 +222,12 @@ egit action . merge-preview '{"base":"main","head":"HEAD"}'
 Если слияние остановилось, откройте конфликтующий текстовый файл. Пройдите по блокам, оставьте одну сторону или обе и просмотрите результат перед добавлением в индекс. Продолжайте операцию после разрешения всех конфликтов. При rebase текущая сторона соответствует новой базе. При внешнем изменении файла заново откройте его перед сохранением.
 
 ## История и выпуск
+
+В вертикальном окне граф и сравнение занимают всю ширину рабочей области. Встроенная консоль показывает проекты и файлы рядом над графом. В GUI сведения о коммите переходят под граф, а файлы располагаются над редактором.
+
+**Извлечь** обновляет сведения о ветках и счётчики без изменения рабочих файлов. **Вытянуть** выполняет только прямое обновление ветки. **Отправить** показывает назначение перед отправкой. Если есть и входящие, и исходящие коммиты, сначала изучите расхождение веток. На главном экране отдельного терминала используйте F2, F3 и F4 соответственно.
+
+В GUI и встроенной консоли коммит по умолчанию занимает одну строку высотой 22 пикселя. Во встроенной консоли также уплотнены списки проектов и файлов. Чтобы вернуть исходный вид, нажмите Ctrl+, и измените параметр «Плотность списков». В системном терминале коммит занимает одну текстовую строку.
 
 Граф показывает до 300 коммитов в топологическом порядке. Выбрать A и B можно на разных ветках. Прямое сравнение деревьев сохраняет HEAD и индекс. Введите два полных SHA, чтобы сравнить коммиты за пределами списка. В TUI используйте D, A/B для строк графа, X для обратного направления, M для смены родителя merge. По умолчанию выбран первый родитель. История файла ограничена его путём, без отслеживания старого имени. В отфильтрованной истории граф упрощён.
 
