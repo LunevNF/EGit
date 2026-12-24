@@ -30,7 +30,7 @@ dialog :is(.accounts,.cloneServer,.cloneFilters,.git-row,.cloneDestination,.clon
   box-sizing:border-box;
 }
 :is(dialog,#cloneWindow,#task,#confirm,#workspace) :is(
-  .dialog-action, .accounts button[data-op], .accounts .providers button,
+  .dialog-action, .accounts button[data-op],
   [data-do=close], [data-close], [data-move], [data-adv], [data-cmd=choose], [data-cmd=back],
   [data-do=finish], .lrbar button, .browseFiles,
   .cloneBrowse, .cloneAccounts, .cloneCancel, .clonePages button, .cloneProtocols button, .cloneSources button,
@@ -74,10 +74,6 @@ dialog :is([data-op=logout],[data-op=reset-profile]) {
 dialog :is(.accounts,.cloneServer,.cloneFilters) .egSelect { min-width:0; }
 dialog .accounts button svg { flex:none; }
 dialog .accounts button[data-op=add] { white-space:nowrap; }
-dialog .accounts .providers button { height:var(--field-size); }
-dialog .accounts .providers button[aria-pressed=true] {
-  background:var(--control-down); border:1px solid var(--control-accent); color:var(--control-accent);
-}
 dialog .accounts .scope { line-height:1.5; }
 dialog .accounts .identity + .scope { margin-block-start:calc(-1 * var(--control-gap)); }
 dialog .accounts .row:not(:has(button:not([hidden]),select)) { display:none; }

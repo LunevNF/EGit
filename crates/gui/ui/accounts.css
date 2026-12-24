@@ -26,28 +26,19 @@ dialog .accounts [hidden],dialog .accounts [role=status]:empty { display:none; }
   gap:var(--control-gap);
 }
 .accounts .providers { gap:4px; }
+dialog .accounts .providers {
+  --accent:var(--control-accent);
+  --tab-fg:var(--control-fg);
+  --tab-panel:var(--panel,var(--bg));
+}
 dialog .accounts .providers button[data-service] {
-  --command-edge:transparent;
-  --command-face:transparent;
-  --command-text:var(--muted);
   display:inline-flex;
   align-items:center;
   justify-content:center;
   gap:6px;
-  border:1px solid transparent;
-  border-radius:0;
-  padding-inline:var(--control-inset);
-  color:var(--muted);
-  background:none;
-}
-dialog .accounts .providers button[data-service][aria-pressed=true] {
-  color:var(--control-fg);
-  background:transparent;
-  box-shadow:inset 0 -2px var(--control-accent);
-}
-dialog .accounts .providers button[data-service]:focus-visible {
-  outline:1px dashed var(--control-accent);
-  outline-offset:-3px;
+  padding:0 var(--control-inset);
+  font-size:13px;
+  font-weight:500;
 }
 .accounts :is(.accountList,article,form,label,.accountServer) {
   display:grid;

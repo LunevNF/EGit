@@ -76,6 +76,16 @@ async function check() {
     const snapshot=projectTree('C:/Work',items,live.paths(),pinned);
     assert.equal(snapshot.children[0].items[0],items[0]);
   }
+  const root='C:/Work/Studio';
+  const content=[root,root+'/dist',root+'/src',root+'/node_modules',root+'/src/app',root+'/nested/cache'];
+  const only=projectTree('C:/Work',items,[...content,'C:/Work/empty'],[root]);
+  assert.equal(only.children.find(n=>n.name==='Studio').children.length,0);
+  assert.ok(only.children.some(n=>n.name==='empty'));
+  assert.equal(projectTree(root,items,content).children.length,0);
+  const nested=projectTree(root,[...items,{path:root+'/src/api'}],content,[root+'/src/app']);
+  assert.deepEqual(Array.from(nested.children,n=>n.name),['src']);
+  assert.deepEqual(Array.from(nested.children[0].children,n=>n.name),['app']);
+  assert.equal(nested.children[0].items[0].path,root+'/src/api');
   assert.equal(ctx.window.repoGlyph('other'),'repository');
   console.log('Folder selection, creation, stale reads and Git target isolation passed');
 }

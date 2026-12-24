@@ -184,7 +184,7 @@
       disk?.read(n.path);
     }
     function leftRow(n,depth,flat=false) {
-      const lazy=disk && markable(n) && !n.children.length && !disk.loaded(n.path);
+      const lazy=disk && !n.own && markable(n) && !n.children.length && !disk.loaded(n.path);
       const open=!folded.has(n.path) && !lazy, arrow=(n.children.length||lazy)&&!flat;
       const path=flat?parentPath(n.path):'';
       return `<div data-node="${n.id}" style="--level:${depth}" class="treeLine ${current===n?'chosen':''} ${kind(n)}Line">
@@ -220,7 +220,7 @@
       }
     }
     const searchClosed=new Set();
-    const single=n=>n.own && n.items.length===1;
+    const single=n=>n.own && n.items.length===1 && !n.children.length;
     const groups=()=>nodes.filter(n=>contains(current,n)&&!n.leaf&&n.items.length&&!single(n));
     const groupState=()=>query.value.trim()?searchClosed:closed;
     const treeBranches=()=>nodes.filter(n=>n.children.length);

@@ -44,9 +44,21 @@
     }
     // A filesystem-only folder is navigable, never a Git operation target.
     const anchors=new Set(pinned.map(key));
+    // A checkout is a leaf for disk browsing. The first pass already built
+    // all paths to nested repositories, including repositories inside a repo.
+    function insideCheckout(id) {
+      let parent = id;
+      while (parent.length > prefix.length) {
+        const slash = parent.lastIndexOf('/');
+        if (slash < 0) break;
+        parent = parent.slice(0, slash);
+        if (unique.has(parent)) return true;
+      }
+      return false;
+    }
     for (const dir of [...folders,...pinned.filter(p=>unique.has(key(p)))]) {
       const id = key(dir);
-      if (!root || !id.startsWith(prefix + '/') || (unique.has(id) && !anchors.has(id))) continue;
+      if (!root || !id.startsWith(prefix + '/') || (!anchors.has(id) && (unique.has(id) || insideCheckout(id)))) continue;
       let parent = top;
       let path = base;
       for (const part of normalize(dir).slice(base.length + 1).split('/')) {

@@ -297,6 +297,39 @@ impl Tree {
             }
             folder.repos.push(i);
         }
+        // A marked project remains visible before its first repository is created.
+        // Never create a second folder row for a repository that is already a leaf.
+        if !self.feed() && self.query.is_empty() && !self.settings.roots.is_empty() {
+            let repos: HashSet<_> = indices
+                .iter()
+                .map(|&i| Self::fold_key(Path::new(&projects[i].path)))
+                .collect();
+            for name in &self.settings.roots {
+                let path = Path::new(name);
+                let Ok(relative) = path.strip_prefix(root) else {
+                    continue;
+                };
+                if !self.includes(name)
+                    || self
+                        .scope
+                        .as_ref()
+                        .is_some_and(|scope| !path.starts_with(scope))
+                    || repos.contains(&Self::fold_key(path))
+                    || relative
+                        .components()
+                        .any(|part| !matches!(part, std::path::Component::Normal(_)))
+                    || !path.is_dir()
+                {
+                    continue;
+                }
+                let mut key = PathBuf::from(root);
+                let mut folder = &mut top;
+                for part in relative.components() {
+                    key.push(part);
+                    folder = folder.children.entry(key.clone()).or_default();
+                }
+            }
+        }
         self.matches = top.count;
         self.rows.clear();
         // A repository can also be the workspace for nested repositories.

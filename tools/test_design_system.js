@@ -186,3 +186,11 @@ for (const action of ['add','login','whoami','logout']) {
 assert.ok(ui('clone.css').includes('grid-template-columns:minmax(0,1fr) max-content'));
 assert.ok(ui('clone.css').includes(':is(.cloneAddress,.cloneDestination) { display:contents; }'));
 assert.ok(ui('clone.css').includes(':is(#cloneAddress,#clonePath) { grid-column:1; }'));
+
+// Provider tabs must not acquire the rounded hover or full border of a command.
+assert.doesNotMatch(dialogs, /[.]providers|data-service/);
+const tabs = ui('hub.css').split(':is(dialog .accounts .providers button[data-service], #body .remoteHub button.tab)')[1];
+assert.ok(tabs);
+assert.match(tabs, /border:0;\s*border-radius:0;/);
+assert.match(tabs, /&:hover \{ background:color-mix/);
+assert.match(tabs, /aria-pressed=true[^}]+box-shadow:inset 0 -2px var\(--accent\)/);

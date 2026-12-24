@@ -168,7 +168,7 @@ function renderTree() {
     if(projectScope)browser.read(prefs.projectFolder,true);
   }
   const browse = termDisk?.root===root && termDisk && !dirtyOnly && termExplorer.mode==='folders' && !query;
-  const tree = projectTree(root || '', included,browse ? termDisk.paths() : [],projectScope && prefs.projectFolder ? [prefs.projectFolder] : []);
+  const tree = projectTree(root || '', included,browse ? termDisk.paths() : [],[...termExplorer.roots,...(projectScope && prefs.projectFolder ? [prefs.projectFolder] : [])]);
   const feed = termExplorer.order === 'feed';
   const names = new Intl.Collator(undefined,{numeric:true});
   const byTime = termExplorer.order !== 'name';

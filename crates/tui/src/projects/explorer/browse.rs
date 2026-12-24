@@ -1,6 +1,8 @@
-use super::{Action, App, KeyCode, Menu, PathBuf, L};
+use super::{key, Action, App, KeyCode, Menu, Path, PathBuf, L};
 use crate::{app::Prompt, commands::profiles, i18n};
+use egit_core::catalog::Project;
 use egit_core::{catalog, RemoteCatalog, RemoteRepo};
+use std::collections::HashSet;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
@@ -116,13 +118,44 @@ pub(super) struct Browser {
     error: String,
 }
 
+fn repository(path: &Path) -> bool {
+    path.join(".git").exists() || (path.join("HEAD").is_file() && path.join("objects").is_dir())
+}
+
+// Keep the scanner's routes to nested repositories. Probe immediate child markers
+// as well, so a repository created after the last scan can still be opened.
+fn visible_folders(
+    path: &Path,
+    projects: &[Project],
+    roots: &[String],
+) -> Result<Vec<String>, String> {
+    let mut listing = catalog::folders(&path.to_string_lossy())?;
+    if !path.ancestors().any(repository) {
+        return Ok(listing);
+    }
+    let parent = key(path);
+    let mut routes = HashSet::new();
+    for target in projects.iter().map(|p| &p.path).chain(roots) {
+        let dir = key(Path::new(target));
+        if let Some(part) = dir
+            .strip_prefix(&parent)
+            .ok()
+            .and_then(|p| p.components().next())
+        {
+            routes.insert(parent.join(part));
+        }
+    }
+    listing.retain(|p| routes.contains(&key(Path::new(p))) || repository(Path::new(p)));
+    Ok(listing)
+}
+
 impl Menu {
     fn add(&mut self, label: impl ToString, choice: Choice) {
         self.push(label, false, Action::Browse(choice));
     }
 
-    fn directory(&mut self, path: PathBuf) {
-        let listing = catalog::folders(&path.to_string_lossy());
+    fn directory(&mut self, path: PathBuf, projects: &[Project], roots: &[String]) {
+        let listing = visible_folders(&path, projects, roots);
         if let Err(error) = &listing {
             if let Some(browser) = self.browser.as_mut() {
                 browser.error = error.clone();
@@ -148,9 +181,7 @@ impl Menu {
         };
         self.add(L::OpenFolder, Choice::Open);
         self.add(L::Subfolder, Choice::Edit(Edit::Folder));
-        if !(self.path.join(".git").exists()
-            || (self.path.join("HEAD").is_file() && self.path.join("objects").is_dir()))
-        {
+        if !repository(&self.path) {
             self.add(L::Init.get().trim(), Choice::Init);
         }
         self.add(L::CloneUrl, Choice::Clone);
@@ -264,7 +295,7 @@ impl Menu {
             .map(|b| b.error.as_str())
             .filter(|s| !s.is_empty())
     }
-    fn enter_text(&mut self, edit: Edit) {
+    fn enter_text(&mut self, edit: Edit, projects: &[Project], roots: &[String]) {
         let b = self.browser.as_mut().unwrap();
         let text = b.text.clone();
         let next = match edit {
@@ -283,7 +314,7 @@ impl Menu {
             }
         };
         match next {
-            Ok(path) => self.directory(path),
+            Ok(path) => self.directory(path, projects, roots),
             Err(error) => b.error = error,
         }
     }
@@ -293,7 +324,7 @@ impl App {
     pub(crate) fn browse_folders(&mut self) {
         self.explorer();
         let menu = self.tree.menu.as_mut().unwrap();
-        menu.directory(menu.path.clone());
+        menu.directory(menu.path.clone(), &self.projects, &self.tree.settings.roots);
     }
 
     pub(crate) fn poll_catalog(&mut self) {
@@ -330,7 +361,7 @@ impl App {
                 Backspace => {
                     b.text.pop();
                 }
-                Enter => menu.enter_text(edit),
+                Enter => menu.enter_text(edit, &self.projects, &self.tree.settings.roots),
                 _ => {}
             }
             return true;
@@ -348,11 +379,11 @@ impl App {
                     menu.providers();
                 }
             } else if b.selecting {
-                menu.directory(menu.path.clone());
+                menu.directory(menu.path.clone(), &self.projects, &self.tree.settings.roots);
             } else if key == Esc {
                 return false;
             } else if let Some(parent) = menu.path.parent() {
-                menu.directory(parent.to_owned());
+                menu.directory(parent.to_owned(), &self.projects, &self.tree.settings.roots);
             }
             return true;
         }
@@ -361,8 +392,12 @@ impl App {
 
     pub(super) fn browse_action(&mut self, mut menu: Menu, choice: Choice) {
         match choice {
-            Choice::Local => menu.directory(menu.path.clone()),
-            Choice::Directory(path) => menu.directory(path),
+            Choice::Local => {
+                menu.directory(menu.path.clone(), &self.projects, &self.tree.settings.roots)
+            }
+            Choice::Directory(path) => {
+                menu.directory(path, &self.projects, &self.tree.settings.roots)
+            }
             Choice::Parent => {
                 self.browse_key(&mut menu, KeyCode::Left);
             }
@@ -472,6 +507,82 @@ mod tests {
             https: format!("https://example.org/{path}.git"),
             ssh: format!("git@example.org:{path}.git"),
         }
+    }
+    #[test]
+    fn hide_repository_contents_but_keep_nested_routes_and_empty_marked_projects() {
+        let base = env::temp_dir().join(format!(
+            "egit-visible-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let repo = base.join("root");
+        let nested = repo.join("group/tools/sdk");
+        let marked = repo.join("group/empty");
+        for name in [
+            ".git",
+            "src",
+            "build",
+            "group/cache",
+            "group/tools/sdk/.git",
+            "group/empty",
+            "new/.git",
+        ] {
+            fs::create_dir_all(repo.join(name)).unwrap();
+        }
+        let ordinary = base.join("empty");
+        fs::create_dir(&ordinary).unwrap();
+        let projects = [&repo, &nested].map(|p| Project {
+            path: p.to_string_lossy().into_owned(),
+            name: p.file_name().unwrap().to_string_lossy().into_owned(),
+            kind: "repository".into(),
+            provider: None,
+            activity: 0,
+            branch: "main".into(),
+        });
+        let roots = [&repo, &marked].map(|p| p.to_string_lossy().into_owned());
+        let names = |dir: &Path| {
+            visible_folders(dir, &projects, &roots)
+                .unwrap()
+                .into_iter()
+                .map(|p| {
+                    PathBuf::from(p)
+                        .file_name()
+                        .unwrap()
+                        .to_string_lossy()
+                        .into_owned()
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&base), ["empty", "root"]);
+        assert_eq!(names(&repo), ["group", "new"]);
+        assert_eq!(names(&repo.join("group")), ["empty", "tools"]);
+        let mut app = App::new(base.to_string_lossy().into_owned());
+        app.tree.settings.roots = roots.to_vec();
+        app.scanned(Ok(projects.to_vec()));
+        assert_eq!(app.tree.matches, 2);
+        let frame = snapshot(&mut app, 180, 48).unwrap();
+        assert!(frame.contains("empty") && frame.contains("sdk"), "{frame}");
+        for name in [
+            "group/tools/sdk/.git",
+            "group/tools/sdk",
+            "group/tools",
+            "group/cache",
+            "group/empty",
+            "group",
+            ".git",
+            "src",
+            "build",
+            "new/.git",
+            "new",
+        ] {
+            fs::remove_dir(repo.join(name)).unwrap();
+        }
+        fs::remove_dir(ordinary).unwrap();
+        fs::remove_dir(repo).unwrap();
+        fs::remove_dir(base).unwrap();
     }
     #[test]
     fn folders_without_git_support_safe_creation_init_and_clone_forms() {
