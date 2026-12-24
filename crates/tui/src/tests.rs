@@ -577,14 +577,6 @@ fn release_preview_checks_both_targets_without_changing_the_checkout() {
     let git = |args: &[&str]| {
         let out = std::process::Command::new("git")
             .current_dir(&dir)
-            .args([
-                "-c",
-                "user.name=EGit",
-                "-c",
-                "user.email=t@example.invalid",
-                "-c",
-                "commit.gpgsign=false",
-            ])
             .args(args)
             .output()
             .unwrap();
@@ -595,6 +587,10 @@ fn release_preview_checks_both_targets_without_changing_the_checkout() {
         );
         String::from_utf8(out.stdout).unwrap()
     };
+    // Both fixture commands and EGit's own merge need an identity on clean runners.
+    git(&["config", "--local", "user.name", "EGit"]);
+    git(&["config", "--local", "user.email", "t@example.invalid"]);
+    git(&["config", "--local", "commit.gpgsign", "false"]);
     let commit = |value: &str| {
         fs::write(dir.join("page"), value).unwrap();
         git(&["add", "page"]);
@@ -641,7 +637,8 @@ fn release_preview_checks_both_targets_without_changing_the_checkout() {
 
     // Now deliberately merge in this disposable repository. Opening a
     // conflict from the simple mode must not stage it or enable pro mode.
-    assert!(egit_core::action(path, "merge", "main").is_err());
+    let error = egit_core::action(path, "merge", "main").unwrap_err();
+    assert!(!git(&["ls-files", "-u"]).is_empty(), "{error}");
     press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Esc);
     assert!(app.commands.step == commands::Step::Closed);
