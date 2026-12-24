@@ -41,14 +41,20 @@
 @media (max-width:1650px) {
   #termSync:not(:empty) + .activity { display:none; }
 }
-@media (max-width:1200px) {
-  #termSync button span, #sync button span { display:none; }
-}
-@media (max-width:950px) {
-  #termSync button span { display:inline; }
-}
-@media (max-width:640px) {
-  #termSync button span { display:none; }
-}
-
 #termSync.syncIcons button {width:26px;height:26px;padding:0;justify-content:center;flex:none}
+
+.syncAction:has(.syncBadge) { position:relative; }
+.syncBadge {
+  position:absolute;
+  inset-block-start:-3px;
+  inset-inline-end:-3px;
+  min-width:14px;
+  padding:0 3px;
+  border-radius:5px;
+  font:600 10px/14px ui-monospace,monospace;
+  color:var(--bg);
+  background:var(--a,var(--ok));
+  box-shadow:0 0 0 1px var(--bg);
+  pointer-events:none;
+}
+.syncAction:is([data-do=pull],[data-action=pull]) .syncBadge { background:var(--blue,var(--hot)); }

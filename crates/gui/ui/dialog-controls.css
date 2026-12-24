@@ -29,7 +29,7 @@ dialog :is(.accounts,.cloneServer,.cloneFilters,.git-row,.cloneDestination,.clon
   height:var(--field-size);
   box-sizing:border-box;
 }
-:is(dialog,#cloneWindow,#task,#confirm,#workspace) :is(
+:is(dialog,#cloneWindow,#task,#confirm,dialog#workspace) :is(
   .dialog-action, .accounts button[data-op],
   [data-do=close], [data-close], [data-move], [data-adv], [data-cmd=choose], [data-cmd=back],
   [data-do=finish], .lrbar button, .browseFiles,
@@ -90,3 +90,9 @@ dialog [hidden] { display:none!important; }
 #cloneWindow .egSelect, .accounts .row .egSelect { min-height:var(--field-size); height:var(--field-size); }
 #cloneWindow .cloneProtocols button, #cloneWindow .cloneSources button { border:1px solid var(--control-edge); }
 #cloneWindow .cloneProtocols button[aria-pressed=true], #cloneWindow .cloneSources button[aria-pressed=true] { border-color:var(--control-accent); }
+dialog .rewriteForm, dialog .rewriteForm label:not(:has([type=checkbox])) {display:grid;gap:6px;min-width:0}
+dialog .rewriteForm {gap:12px}
+dialog .rewriteForm > div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}
+dialog .rewriteForm :is(input:not([type=checkbox]),textarea) {width:100%;min-width:0}
+dialog .rewriteForm pre {max-height:14vh;overflow:auto}
+dialog .rewriteForm :is(code,p) {overflow-wrap:anywhere;margin:0}

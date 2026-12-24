@@ -187,8 +187,66 @@ async function readFile(row) {
   }
 }
 
-const editorOptions = { layout: innerWidth < 1000 ? 'inline' : 'split', wrap: true, focus: false };
+function readEditorOptions() {
+  const {diffLayout, diffWrap, diffFocus} = localStorage;
+  return {
+    layout: ['inline','split'].includes(diffLayout) ? diffLayout : innerWidth < 1000 ? 'inline' : 'split',
+    wrap: diffWrap !== 'false',
+    focus: diffFocus === 'true',
+  };
+}
+const editorOptions = readEditorOptions();
+function setEditorOption(action) {
+  if (action === 'split' || action === 'inline') {
+    editorOptions.layout = action;
+    localStorage.diffLayout = action;
+  } else if (action === 'wrap' || action === 'focus') {
+    editorOptions[action] = !editorOptions[action];
+    localStorage[action === 'wrap' ? 'diffWrap' : 'diffFocus'] = String(editorOptions[action]);
+  }
+}
 const positions = new Map();
+const codeSizes = [40, 50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200];
+function codeSize() {
+  const size = Number(localStorage.diffZoom);
+  return codeSizes.includes(size) ? size : 80;
+}
+function applyCodeSize(canvas, size) {
+  canvas.querySelector('.source').style.fontSize = size + '%';
+  for (const [action, limit] of [['zoomOutCode', codeSizes[0]], ['zoomInCode', codeSizes.at(-1)]]) {
+    const button = $('.jumps [data-do="' + action + '"]');
+    button.disabled = size === limit;
+    button.dataset.tipDetail = size + '%';
+  }
+}
+function zoomCode(canvas, step) {
+  const current = codeSize();
+  const next = codeSizes[codeSizes.indexOf(current) + step];
+  if (!next) return;
+  const box = canvas.getBoundingClientRect();
+  const line = document.elementFromPoint(box.left + 8, box.top + 10)?.closest('.line');
+  const top = line?.getBoundingClientRect().top;
+  const x = canvas.scrollLeft, y = canvas.scrollTop;
+  localStorage.diffZoom = next;
+  applyCodeSize(canvas, next);
+  canvas.scrollLeft = x * next / current;
+  if (line) canvas.scrollTop += line.getBoundingClientRect().top - top;
+  else canvas.scrollTop = y * next / current;
+}
+function indexActions() {
+  const action = (add, count) => {
+    const op = add ? 'stageAll' : 'unstageAll';
+    const label = t(add ? 'ui.stageAll' : 'ui.unstageAll');
+    return `<button class="outline" data-do="${op}" aria-label="${label}" ${!count || state.conflicts.size ? 'disabled' : ''}>
+      ${icon(add ? 'list-plus' : 'list-minus',15)}<span class="ell">${label}</span></button>`;
+  };
+  return action(true,state.working.length - state.staged.size) + action(false,state.staged.size);
+}
+function indexFile(staged) {
+  const label = t(staged ? 'ui.unstageFile' : 'ui.stageFile');
+  return `<button data-do="toggle" class="outline indexFile" aria-label="${label}">
+    ${icon(staged ? 'minus' : 'plus',15)}<span>${t(staged ? 'ui.unstage' : 'ui.stage')}</span></button>`;
+}
 function totals(ids, source = patches) {
   const conflicts = ids.filter(id => source[id].conflict).length;
   if (conflicts) return '<small class="modified">' + (ids.length === 1 ? t('ui.conflict') : t('ui.conflicts') + ' ' + conflicts) + '</small>';
@@ -266,6 +324,7 @@ function openEditor() {
     pro = state.pro;
   const { title, ids, left, right, info, back, label } = editorContext();
   const working = state.view === 'changes';
+  document.body.classList.toggle('focus', editorOptions.focus && ids.length > 0);
   if (!ids.length) {
     $('#body').className = 'full';
     $('#body').innerHTML =
@@ -305,9 +364,9 @@ function openEditor() {
   $('#body').innerHTML = `
  <aside class="files">
  ${back ? btn(back, label, 'back', 'return') : ''}
- <div class="fileTitle"><h2>${esc(title)}</h2><span class="count">${ids.length}</span><div class="spacer"></div>${totals(ids)}</div>
+ <div class="fileTitle"><h2>${esc(title)}</h2><span class="count">${working ? state.status.files.length : ids.length}</span><div class="spacer"></div>${totals(ids)}${working ? fileLayoutSwitch() : ''}</div>
  ${info ? '<div class="intro">' + info + '</div>' : ''}
- <div class="fileTools"><span class="cap">${t('ui.filesLabel')}</span>${fileLayoutSwitch()}<div class="spacer"></div>${working ? btn('all', state.staged.size === ids.length ? t('ui.clearAll') : t('ui.selectAll')) : ''}</div>
+ <div class="fileTools">${working ? indexActions() : '<span class="cap">' + t('ui.filesLabel') + '</span>' + fileLayoutSwitch()}</div>
  <div class="fileTree">${html}</div>
  ${working ? workingPanel() : view === 'revision' ? btn('pick', pro ? 'Cherry-pick' : t('ui.cherryPick'), 'branch', 'outline') : ''}
  </aside>
@@ -327,10 +386,13 @@ function openEditor() {
  <div class="compare ${split ? 'two' : ''}">
  ${patch.created ? '' : '<div><span class="dot old"></span>' + esc(left) + '</div>'}
  ${patch.deleted ? '' : '<div><span class="dot"></span>' + esc(right) + '</div>'}
- <div class="jumps">${symbol('prevBlock', t('ui.previousChangeShiftF7'), 'prev')}<small id="blockNumber">${pos.block || '–'} / ${patch.blocks}</small>${symbol('nextBlock', t('ui.nextChangeF7'), 'next')}</div>
+ <div class="jumps">
+ ${working && !patch.conflict ? indexFile(state.staged.has(f)) : ''}
+ <span class="codeZoom">${symbol('zoomOutCode', t('ui.zoomOutCode'), 'zoom-out')}${symbol('zoomInCode', t('ui.zoomInCode'), 'zoom-in')}</span>
+ ${symbol('prevBlock', t('ui.previousChangeShiftF7'), 'prev')}<small id="blockNumber">${pos.block || '–'} / ${patch.blocks}</small>${symbol('nextBlock', t('ui.nextChangeF7'), 'next')}</div>
  </div>
  <div class="canvas ${split ? 'two' : 'unified'} ${editorOptions.wrap ? 'wrap' : ''}" tabindex="0" aria-label="${t('ui.changes')} ${esc(patch.path)}"><div class="source">${patch.raw === undefined ? '<div class="empty" role="status">' + t('ui.loading') + '</div>' : patch.error ? '<div class="empty">' + esc(patch.error) + '</div>' : renderPatch(patch, split)}</div></div>
- <div class="editorFoot"><span>${t('ui.position',{n:index+1,total:ids.length})}</span><span>${{ ts: 'TypeScript', tsx:'TypeScript', js:'JavaScript', rs:'Rust', py:'Python', cs:'C#', go:'Go', cpp:'C++', sh:'Shell', toml:'TOML', css:'CSS', html:'HTML', yml:'YAML', yaml:'YAML', md: 'Markdown', sql: 'SQL', json: 'JSON', gitignore: 'Git' }[patch.path.split('.').pop()] || t('ui.text')}</span><div class="spacer"></div><span>${t('ui.f7NextChange')}</span>${working && state.conflicts.has(patch.path) ? btn('conflict', t('ui.resolveConflict'), 'edit') : ''}${canStageBlock ? btn('hunk', patch.mode === 'staged' ? t('ui.unstageHunk') : t('ui.stageHunk'), 'check') : ''}${working ? patch.conflict ? '' : btn('toggle', state.staged.has(f) ? t('ui.unstage') : t('ui.stage'), state.staged.has(f) ? 'check' : 'plus') : btn(back, label, 'back')}</div>
+ <div class="editorFoot"><span>${t('ui.position',{n:index+1,total:ids.length})}</span><span>${{ ts: 'TypeScript', tsx:'TypeScript', js:'JavaScript', rs:'Rust', py:'Python', cs:'C#', go:'Go', cpp:'C++', sh:'Shell', toml:'TOML', css:'CSS', html:'HTML', yml:'YAML', yaml:'YAML', md: 'Markdown', sql: 'SQL', json: 'JSON', gitignore: 'Git' }[patch.path.split('.').pop()] || t('ui.text')}</span><div class="spacer"></div><span>${t('ui.f7NextChange')}</span>${working && state.conflicts.has(patch.path) ? btn('conflict', t('ui.resolveConflict'), 'edit') : ''}${canStageBlock ? btn('hunk', patch.mode === 'staged' ? t('ui.unstageHunk') : t('ui.stageHunk'), 'check') : ''}${working ? '' : btn(back, label, 'back')}</div>
  </section>`;
   trackFolders($('.fileTree'));
   if ($('#parent')) $('#parent').onchange = (e) => showCommit(Number(e.target.value)).catch(failure);
@@ -351,6 +413,7 @@ function openEditor() {
     $('#draft').setSelectionRange(...caret);
   }
   const canvas = $('.canvas');
+  applyCodeSize(canvas, codeSize());
   canvas.scrollTop = pos.scroll;
   canvas.scrollLeft = pos.offset;
   canvas.onscroll = () => {
@@ -366,11 +429,8 @@ function openEditor() {
   }
   mark();
   editorAction = (action) => {
-    if (action === 'focus') {
-      editorOptions.focus = !editorOptions.focus;
-      document.body.classList.toggle('focus', editorOptions.focus);
-      return;
-    }
+    if (action === 'zoomInCode' || action === 'zoomOutCode') return zoomCode(canvas, action === 'zoomInCode' ? 1 : -1);
+    setEditorOption(action);
     if (!patch.blocks && action.endsWith('Block')) return;
     if (action === 'prevBlock' || action === 'nextBlock') {
       pos.block =
@@ -388,8 +448,6 @@ function openEditor() {
     }
     if (action === 'previousFile' || action === 'nextFile')
       state.file = order[(index + (action === 'nextFile' ? 1 : -1) + ids.length) % ids.length];
-    if (action === 'split' || action === 'inline') editorOptions.layout = action;
-    if (action === 'wrap') editorOptions.wrap = !editorOptions.wrap;
     if (action === 'toggle') return stageRow(f);
     if (action === 'hunk') return stageBlock(f, Math.max(0, pos.block - 1));
     openEditor();

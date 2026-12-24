@@ -105,7 +105,8 @@ async function verifyExplorer() {
   let visible, selected, opened, resumed=0, auto=0;
   const writes=[];
   mount.isConnected=true;
-  const window={__TAURI__:{},repoGlyph:ctx.window.repoGlyph,projectTree,projectKey,catalogSync:()=>({
+  const listeners={};
+  const window={addEventListener:(type,fn)=>listeners[type]=fn,removeEventListener:type=>delete listeners[type],__TAURI__:{},repoGlyph:ctx.window.repoGlyph,projectTree,projectKey,catalogSync:()=>({
     paint(){},select(){},stop(){},auto(){auto++;},
     visible:rows=>{visible=Array.from(rows,p=>p.name);},
     match:()=>true,checked:()=>false,branch:p=>p.branch,row:()=>'',
@@ -113,7 +114,7 @@ async function verifyExplorer() {
   })};
   const common=vm.createContext({window:{},document:{querySelectorAll:()=>[]}});
   vm.runInContext(ui('common.js'),common);
-  const sandbox=vm.createContext({window,prefs,localStorage:prefs,$:element,message(){},failure:error=>{throw error;},
+  const sandbox=vm.createContext({window,setTimeout,clearTimeout,prefs,localStorage:prefs,$:element,message(){},failure:error=>{throw error;},
     async invoke(command,args) {
       if(command==='explorer_load') return {...JSON.parse(prefs.projectExplorer),mode:'stars'};
       assert.equal(command,'explorer_save');
@@ -216,6 +217,27 @@ async function verifyExplorer() {
   assert.match(list.innerHTML,/data-test="github"/);
   click('root');
   assert.match(crumb(),/data-test="folder"/);
+  const rowTarget=act=>({closest:s=>s==='[data-row]'?{dataset:{row:0}}:s==='[data-act]'?{dataset:{act}}:null});
+  const target=rowTarget('history');
+  mount.onpointerdown({target,button:0,pointerId:1});
+  view.update({items:[{...nested,branch:'dev'}]});
+  assert.match(list.innerHTML,/main/);
+  listeners.pointerup({pointerId:1});
+  mount.onclick({target});
+  assert.deepEqual(opened,['api','history']);
+  await new Promise(resolve=>setTimeout(resolve,5));
+  assert.match(list.innerHTML,/dev/);
+  opened=null;
+  const star=()=>mount.onclick({target:rowTarget('repoStar')});
+  star();
+  assert.equal(opened,null);
+  assert.deepEqual(JSON.parse(prefs.projectExplorer).stars,[nested.path]);
+  tab('stars');
+  assert.match(left.innerHTML,/data-test="github"/);
+  assert.deepEqual(visible,['api']);
+  star();
+  assert.deepEqual(JSON.parse(prefs.projectExplorer).stars,[]);
+  assert.equal(opened,null);
   const edited={path:'/src/a"<img>/repo&one',name:'repo&one',branch:'feature/<tag>'};
   view.update({root:'/src',selected:'/src/a"<img>',items:[edited]});
   assert.doesNotMatch(left.innerHTML+list.innerHTML+element('.locationBar').innerHTML,/<img>|<tag>/);

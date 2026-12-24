@@ -21,8 +21,12 @@ function syncCount(status, incoming) {
 function syncBar(status, terminal = false) {
   const attr = terminal ? 'data-action' : 'data-do';
   const target = status.upstream || 'origin/' + status.branch;
-  const item = (op, text, glyph, hint, disabled = false) =>
-    `<button type="button" class="syncAction" ${attr}="${op}" data-tip-detail="${esc(hint)}" aria-label="${esc(text)}"${disabled ? ' disabled' : ''}>${icon(glyph)}</button>`;
+  const item = (op, text, glyph, hint, disabled = false) => {
+    const count = op === 'push' ? status.ahead : op === 'pull' ? status.behind : 0;
+    const show = status.upstream && !disabled && Number.isInteger(count) && count > 0;
+    const badge = show ? `<span class="syncBadge" aria-hidden="true">${count > 99 ? '99+' : count}</span>` : '';
+    return `<button type="button" class="syncAction" ${attr}="${op}" data-tip-detail="${esc(hint)}" aria-label="${esc(text)}${show ? ' (' + count + ')' : ''}"${disabled ? ' disabled' : ''}>${icon(glyph)}${badge}</button>`;
+  };
   const refresh = item('refresh', t('batch.refresh'), 'sync', t('batch.local'));
   if (!status.upstream && status.hasOrigin === false)
     return refresh + (terminal ? '' : item('server', t('ui.connectServer'), 'server', t('ui.setUpRemoteRepository'))) +

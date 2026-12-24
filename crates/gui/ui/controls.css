@@ -183,3 +183,116 @@ body>header #context .host-github,.badge .host-github { color:var(--purple); }
 body>header #context .host-gitlab,.badge .host-gitlab { color:var(--gold); }
 #branchPicker { max-height:calc(100dvh - 16px); overflow:auto; }
 #branchPicker.floating { display:grid; gap:6px; z-index:1000; }
+
+/* Only the A/B square reacts inside the full-height hit target. */
+.logRow button.choose:is(:hover,:active,:focus-visible) {
+  background:transparent;
+  box-shadow:none;
+  outline:none;
+}
+.logRow button.choose:focus-visible span { outline:2px solid var(--blue); outline-offset:1px; }
+.logRow .choose span { line-height:1; }
+.log .workingRow {
+  display:grid;
+  grid-template-columns:var(--choose-width) var(--cols);
+  gap:var(--column-gap);
+  width:100%;
+  height:max(28px,var(--commit-row));
+  padding:0;
+  border-radius:0;
+  border-bottom:var(--divider);
+  text-align:start;
+  background:var(--nav);
+  color:var(--text);
+  scroll-margin-top:var(--subbar);
+}
+.log .workingRow:hover { background:var(--hover); }
+.workingCount {
+  grid-column:2;
+  display:inline-flex;
+  gap:5px;
+  align-items:center;
+  padding-inline-start:5px;
+  color:var(--gold);
+  font-variant-numeric:tabular-nums;
+}
+.workingRow strong { grid-column:3/-1; }
+.timeline #details { --inset:12px; }
+.timeline #details .commitSummary .block,
+.timeline #details #changed { padding:10px var(--inset); gap:8px; }
+.commitSummary .commitMeta { align-items:center; flex-wrap:nowrap; }
+.commitMeta :is(.sha,small,.tag .ell) {
+  display:block;
+  line-height:20px;
+  height:20px;
+  padding-block:0;
+}
+.commitMeta .tag { display:inline-flex; align-items:center; height:20px; padding-block:0; }
+.commitSummary .pair { gap:6px; padding:8px var(--inset); }
+.commitSummary .pair .row { height:26px; border:0; margin:0; padding:0; }
+.commitSummary .pair .anchor { height:30px; min-width:0; }
+.commitSummary .pair .anchor code { overflow:hidden; text-overflow:ellipsis; }
+.commitSummary .pair .row button { height:26px; }
+#changed { container-type:inline-size; }
+#changed .commitActions { gap:6px; }
+#changed .commitActions button {
+  min-width:0;
+  flex:1 1 auto;
+  padding-inline:6px;
+  gap:4px;
+  font-size:12px;
+  overflow:hidden;
+}
+#changed .commitActions .primary {
+  background:var(--btn-main);
+  color:var(--btn-ink);
+  box-shadow:none;
+}
+#changed .commitActions .primary:hover { background:var(--btn-main-hover); }
+#changed .commitActions .outline {
+  background:var(--surface);
+  box-shadow:inset 0 0 0 1px var(--stroke);
+  color:var(--text);
+}
+#changed .commitActions .revertAction { color:var(--red); }
+@container (max-width: 368px) {
+  #changed .commitActions .revertAction { flex:0 0 var(--btn-h); }
+  .revertAction span { display:none; }
+}
+
+/* The diff scale belongs to the source, never to the toolbar or file list. */
+.canvas .source { --line-number:max(5.5ch,3.8em); --change-sign:1.55em; }
+.canvas .source .plain { font:inherit; }
+.reader .compare > div:not(.jumps) { flex:1; padding-right:4px; }
+.reader .compare.two > div:first-child { flex:0 1 50%; }
+.reader .compare.two > div:nth-child(2) { flex:1 1 auto; }
+.reader .compare .jumps { position:static; flex:none; padding-inline:6px; }
+.codeZoom {
+  display:inline-flex;
+  gap:var(--btn-gap);
+  padding-inline-end:8px;
+  margin-inline:4px;
+  border-inline-end:var(--divider);
+}
+.jumps #blockNumber { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.jumps .indexFile, .fileTools button.outline {
+  display:inline-flex;
+  align-items:center;
+  height:28px;
+  gap:4px;
+  padding:0 6px;
+  font-size:12px;
+}
+.files .fileTools:has([data-do=stageAll]) { padding-inline:6px; gap:6px; }
+.fileTools button.outline { min-width:0; flex:1 1 auto; }
+.files .fileTitle:has(.layoutSwitch) { padding-inline:8px; gap:5px; }
+.fileTitle .layoutSwitch { margin:0; }
+.reader, .files { container-type:inline-size; }
+@container (max-width:640px) {
+  .indexFile span { display:none; }
+  .reader .compare .jumps { gap:2px; padding-inline:2px; }
+  .codeZoom { margin-inline:2px; padding-inline-end:4px; }
+}
+@container (max-width:295px) {
+  .fileTools button.outline svg { display:none; }
+}

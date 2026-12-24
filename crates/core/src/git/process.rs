@@ -45,7 +45,7 @@ pub(super) fn command(executable: &Path) -> Command {
 pub(super) fn output(path: &str, args: &[&str], no_index: bool) -> Result<String, String> {
     execute(path, args, no_index, None, None)
 }
-pub(super) fn execute(
+pub(crate) fn execute(
     path: &str,
     args: &[&str],
     no_index: bool,

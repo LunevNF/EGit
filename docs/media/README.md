@@ -1,33 +1,46 @@
-[EGit](../../README.md) | [Русский](ru/README.md) | [Telegram](https://t.me/LNF777)
+[EGit](../../README.md#english) | [Русский](ru/README.md) | [Telegram](https://t.me/LNF777)
 
 # EGit gallery
 
-[Watch the GIF walkthrough](tour.gif)
+[Watch the tour](tour.gif)
 
-Open a project, mark two commits in the graph and compare their files. The tour ends with the same changes in the built-in console.
+Explore a sample workspace in the desktop app and its built-in console. Select a thumbnail for the original 1920 x 1080 or 1080 x 1920 screenshot.
 
-Captured in the EGit 0.2.32 interface with sample data. Select an image to open it at full resolution.
+## Workspace
 
-## Projects and history
-
-| Commit graph | Built-in console |
+| Commit graph and working tree | Built-in console |
 |---|---|
-| [![Commit graph](history.jpg)](history.jpg) | [![Built-in console](console.jpg)](console.jpg) |
-| **Nested repositories and branch status** | **Server and synchronization** |
-| [![Nested repositories and branch status](projects.jpg)](projects.jpg) | [![Server and synchronization](server.jpg)](server.jpg) |
+| [![Commit graph and working tree](history-thumb.webp)](history.jpg) | [![Built-in console](console-thumb.webp)](console.jpg) |
 
-## Changes and conflicts
-
-| Staged and unstaged changes | Side-by-side comparison |
+| Projects, repositories and favorites | Remote and synchronization |
 |---|---|
-| [![Staged and unstaged changes](changes.jpg)](changes.jpg) | [![Side-by-side comparison](compare.jpg)](compare.jpg) |
-| **Conflict editor** | **Resolve conflicts in the console** |
-| [![Conflict editor](conflicts.jpg)](conflicts.jpg) | [![Resolve conflicts in the console](console-conflicts.jpg)](console-conflicts.jpg) |
+| [![Projects, repositories and favorites](projects-thumb.webp)](projects.jpg) | [![Remote and synchronization](server-thumb.webp)](server.jpg) |
 
-## Themes, density and orientation
 
-| Expanded history rows | Matrix theme and commit comparison |
+## Files and commits
+
+| Stage changes and write a commit | File actions |
 |---|---|
-| [![Expanded history rows](original.jpg)](original.jpg) | [![Matrix theme and commit comparison](console-compare.jpg)](console-compare.jpg) |
-| **Portrait desktop** | **Portrait console** |
-| [![Portrait desktop](portrait.jpg)](portrait.jpg) | [![Portrait console](terminal-portrait.jpg)](terminal-portrait.jpg) |
+| [![Stage changes and write a commit](changes-thumb.webp)](changes.jpg) | [![File actions](menu-thumb.webp)](menu.jpg) |
+
+| Two commits side by side | Edit a commit locally |
+|---|---|
+| [![Two commits side by side](compare-thumb.webp)](compare.jpg) | [![Edit a commit locally](edit-thumb.webp)](edit.jpg) |
+
+
+## Conflicts
+
+| Resolve a conflict | Conflict editor in the console |
+|---|---|
+| [![Resolve a conflict](conflicts-thumb.webp)](conflicts.jpg) | [![Conflict editor in the console](console-conflicts-thumb.webp)](console-conflicts.jpg) |
+
+
+## Display options
+
+| Expanded graph rows | Compare in the Matrix theme |
+|---|---|
+| [![Expanded graph rows](original-thumb.webp)](original.jpg) | [![Compare in the Matrix theme](console-compare-thumb.webp)](console-compare.jpg) |
+
+| Portrait desktop | Portrait console |
+|---|---|
+| [![Portrait desktop](portrait-thumb.webp)](portrait.jpg) | [![Portrait console](terminal-portrait-thumb.webp)](terminal-portrait.jpg) |
