@@ -7,7 +7,12 @@ use std::env;
 use std::fs::{self, File, Metadata};
 use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
-use std::time::Duration;
+use std::sync::{
+    atomic::{AtomicBool, AtomicUsize, Ordering},
+    mpsc,
+};
+use std::thread;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Project {
@@ -151,33 +156,40 @@ fn identify_git(path: &Path, root: &Path) -> Option<(&'static str, Option<String
     Some((kind, if trusted { branch(&target) } else { None }))
 }
 
-struct Scan {
-    projects: Vec<Project>,
-    skipped: usize,
+#[derive(Debug, Default, Serialize)]
+pub struct Scan {
+    pub projects: Vec<Project>,
+    pub visited: usize,
+    pub skipped: usize,
+    pub cancelled: bool,
 }
 
-fn walk(root: &Path) -> Result<Scan, String> {
-    if !plain_chain(root) {
-        return Err(format_message(client::FOLDER_LINK, &[&root.display()]));
+impl Scan {
+    fn complete(&self) -> bool {
+        !self.cancelled && self.skipped == 0
     }
-    let mut pending = vec![root.to_path_buf()];
-    let mut projects = Vec::new();
-    let mut skipped = 0;
-    while let Some(path) = pending.pop() {
-        let entries = match fs::read_dir(&path) {
-            Ok(entries) => entries,
-            Err(err) if path == root => return Err(format!("{}: {err}", path.display())),
-            Err(_) => {
-                skipped += 1;
-                continue;
-            }
-        };
-        let boundary = pending.len();
+}
+
+#[derive(Default)]
+struct Batch {
+    children: Vec<PathBuf>,
+    projects: Vec<Project>,
+    skipped: usize,
+    visited: usize,
+}
+
+impl Batch {
+    fn read(&mut self, path: &Path, root: &Path, entries: fs::ReadDir, cancel: &AtomicBool) {
+        self.visited += 1;
+        let boundary = self.children.len();
         let mut git = false;
         let mut head = false;
         for entry in entries {
+            if cancel.load(Ordering::Relaxed) {
+                return;
+            }
             let Ok(entry) = entry else {
-                skipped += 1;
+                self.skipped += 1;
                 continue;
             };
             let name = entry.file_name();
@@ -189,33 +201,38 @@ fn walk(root: &Path) -> Result<Scan, String> {
             match entry.file_type() {
                 Ok(t) if t.is_dir() => {
                     #[cfg(windows)]
-                    if !entry.metadata().is_ok_and(|m| !linked(&m)) {
-                        continue;
+                    match entry.metadata() {
+                        Ok(m) if linked(&m) => continue,
+                        Err(_) => {
+                            self.skipped += 1;
+                            continue;
+                        }
+                        _ => {}
                     }
-                    pending.push(entry.path());
+                    self.children.push(entry.path());
                 }
-                Err(_) => skipped += 1,
+                Err(_) => self.skipped += 1,
                 _ => {}
             }
         }
-        let repo = if git { identify_git(&path, root) } else { None };
+        let repo = if git { identify_git(path, root) } else { None };
         let (kind, branch) = if let Some(info) = repo {
             info
-        } else if head && database(&path) {
-            let Some(name) = branch(&path) else {
-                continue;
+        } else if head && database(path) {
+            let Some(name) = branch(path) else {
+                return;
             };
-            pending.truncate(boundary);
+            self.children.truncate(boundary);
             ("bare", Some(name))
         } else {
-            continue;
+            return;
         };
         // A lossy path cannot safely identify a repository to the UI.
         let Some(full) = path.to_str() else {
-            skipped += 1;
-            continue;
+            self.skipped += 1;
+            return;
         };
-        projects.push(Project {
+        self.projects.push(Project {
             name: path
                 .file_name()
                 .and_then(|n| n.to_str())
@@ -226,16 +243,118 @@ fn walk(root: &Path) -> Result<Scan, String> {
             kind: kind.to_string(),
         });
     }
-    projects.sort_unstable_by(|a, b| a.path.cmp(&b.path));
-    if skipped > 0 {
-        eprintln!("{}", format_message(client::SKIPPED, &[&skipped]));
+}
+
+fn walk(
+    root: &Path,
+    cancel: &AtomicBool,
+    mut progress: impl FnMut(&[Project], usize, usize, usize),
+) -> Result<Scan, String> {
+    if !plain_chain(root) {
+        return Err(format_message(client::FOLDER_LINK, &[&root.display()]));
     }
-    Ok(Scan { projects, skipped })
+    let mut result = Scan::default();
+    let mut pending = vec![root.to_path_buf()];
+    let mut reported = 0;
+    let mut last = Instant::now();
+    let parallelism = thread::available_parallelism()
+        .map_or(2, usize::from)
+        .min(8);
+    while !pending.is_empty() && !cancel.load(Ordering::Relaxed) {
+        // Only one depth is in flight. Work discovered inside a repository
+        // belongs to the next level, including ignored and generated folders.
+        let level = std::mem::take(&mut pending);
+        let workers = parallelism.min(level.len());
+        let mut accept = |batch: Batch| {
+            pending.extend(batch.children);
+            result.visited += batch.visited;
+            result.skipped += batch.skipped;
+            result.projects.extend(batch.projects);
+            let found = result.projects.len();
+            if (reported == 0 && found > 0)
+                || found - reported >= 64
+                || last.elapsed() >= Duration::from_millis(100)
+            {
+                progress(
+                    &result.projects[reported..],
+                    result.visited,
+                    result.skipped,
+                    found,
+                );
+                reported = found;
+                last = Instant::now();
+            }
+        };
+        if level.len() == 1 {
+            let path = &level[0];
+            let mut batch = Batch::default();
+            match fs::read_dir(path) {
+                Ok(entries) => batch.read(path, root, entries, cancel),
+                Err(err) if path == root => return Err(format!("{}: {err}", path.display())),
+                Err(_) => batch.skipped += 1,
+            }
+            accept(batch);
+            continue;
+        }
+        let next = AtomicUsize::new(0);
+        let chunk = (level.len() / (workers * 4)).clamp(1, 32);
+        thread::scope(|scope| {
+            let (send, receive) = mpsc::sync_channel(workers);
+            for _ in 0..workers {
+                let (send, level, next) = (send.clone(), &level, &next);
+                scope.spawn(move || loop {
+                    let start = next.fetch_add(chunk, Ordering::Relaxed);
+                    if start >= level.len() || cancel.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    let mut batch = Batch::default();
+                    for path in &level[start..(start + chunk).min(level.len())] {
+                        if cancel.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        match fs::read_dir(path) {
+                            Ok(entries) => batch.read(path, root, entries, cancel),
+                            Err(_) => batch.skipped += 1,
+                        }
+                    }
+                    if send.send(batch).is_err() {
+                        break;
+                    }
+                });
+            }
+            drop(send);
+            for batch in receive {
+                accept(batch);
+            }
+        });
+    }
+    progress(
+        &result.projects[reported..],
+        result.visited,
+        result.skipped,
+        result.projects.len(),
+    );
+    result.cancelled = cancel.load(Ordering::Relaxed);
+    result.projects.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+    if result.skipped > 0 {
+        eprintln!("{}", format_message(client::SKIPPED, &[&result.skipped]));
+    }
+    Ok(result)
+}
+
+/// Read-only discovery. Progress carries new projects followed by the cumulative
+/// counts of visited directories, inaccessible entries and discovered projects.
+pub fn scan_progress(
+    root: &str,
+    cancel: &AtomicBool,
+    progress: impl FnMut(&[Project], usize, usize, usize),
+) -> Result<Scan, String> {
+    walk(&root_path(root)?, cancel, progress)
 }
 
 /// Enumerate local repositories without opening or updating the cache.
 pub fn scan(root: &str) -> Result<Vec<Project>, String> {
-    Ok(walk(&root_path(root)?)?.projects)
+    Ok(scan_progress(root, &AtomicBool::new(false), |_, _, _, _| {})?.projects)
 }
 
 fn cache_dir() -> Option<PathBuf> {
@@ -297,17 +416,25 @@ fn update(
 
 /// Return live results even if SQLite is locked or unavailable. Never replace
 /// the last complete cache with a partial scan of an inaccessible disk.
-pub fn indexed_scan(root: &str) -> Result<Vec<Project>, String> {
+pub fn indexed_scan_progress(
+    root: &str,
+    cancel: &AtomicBool,
+    progress: impl FnMut(&[Project], usize, usize, usize),
+) -> Result<Scan, String> {
     let root = root_path(root)?;
-    let result = walk(&root)?;
-    if result.skipped == 0 {
+    let result = walk(&root, cancel, progress)?;
+    if result.complete() {
         if let (Some(folder), Some(key)) = (cache_dir(), root.to_str()) {
             if let Err(e) = update(&folder, key, &result.projects) {
                 eprintln!("{}", format_message(client::CACHE_UPDATE, &[&e]));
             }
         }
     }
-    Ok(result.projects)
+    Ok(result)
+}
+
+pub fn indexed_scan(root: &str) -> Result<Vec<Project>, String> {
+    Ok(indexed_scan_progress(root, &AtomicBool::new(false), |_, _, _, _| {})?.projects)
 }
 
 /// A historic snapshot may be available even when the drive is disconnected.
@@ -346,4 +473,75 @@ pub fn cached(root: &str) -> Result<Vec<Project>, String> {
         .map_err(|e| e.to_string())?;
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    fn repo(path: &Path) {
+        fs::create_dir_all(path.join(".git/objects")).unwrap();
+        fs::create_dir(path.join(".git/refs")).unwrap();
+        fs::write(path.join(".git/HEAD"), "ref: refs/heads/dev\n").unwrap();
+    }
+
+    #[test]
+    fn breadth_first_deltas_include_ignored_and_nested_repositories_once() {
+        let temp = tempdir().unwrap();
+        let root = temp.path();
+        repo(root);
+        fs::write(root.join(".gitignore"), "target/\nnode_modules/\n").unwrap();
+        repo(&root.join("target/nested"));
+        repo(&root.join("node_modules/pkg/src"));
+        repo(&root.join("shallow"));
+        let mut names = Vec::new();
+        let mut previous = 0;
+        let result = scan_progress(
+            root.to_str().unwrap(),
+            &AtomicBool::new(false),
+            |projects, visited, skipped, found| {
+                assert!(visited >= previous);
+                previous = visited;
+                assert_eq!(skipped, 0);
+                names.extend(projects.iter().map(|p| p.name.clone()));
+                assert_eq!(names.len(), found);
+            },
+        )
+        .unwrap();
+        assert_eq!(&names[1..], ["shallow", "nested", "src"]);
+        assert_eq!(result.visited, 7);
+        assert_eq!(previous, result.visited);
+        assert!(!result.cancelled);
+        assert_eq!(result.projects, scan(root.to_str().unwrap()).unwrap());
+        assert!(result.projects.windows(2).all(|p| p[0].path < p[1].path));
+    }
+
+    #[test]
+    fn cancelled_or_incomplete_scans_are_not_cacheable() {
+        let temp = tempdir().unwrap();
+        let root = temp.path();
+        repo(root);
+        repo(&root.join("child"));
+        let cancel = AtomicBool::new(false);
+        let result = scan_progress(root.to_str().unwrap(), &cancel, |_, _, _, found| {
+            if found == 1 {
+                cancel.store(true, Ordering::Relaxed);
+            }
+        })
+        .unwrap();
+        assert!(result.cancelled);
+        assert_eq!(result.projects.len(), 1);
+        assert_eq!(result.visited, 1);
+        assert!(!result.complete());
+        let before = scan_progress(root.to_str().unwrap(), &cancel, |_, _, _, _| {}).unwrap();
+        assert!(before.cancelled);
+        assert!(before.projects.is_empty());
+        assert_eq!(before.visited, 0);
+        let incomplete = Scan {
+            skipped: 1,
+            ..Scan::default()
+        };
+        assert!(!incomplete.complete());
+    }
 }

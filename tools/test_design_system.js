@@ -64,6 +64,19 @@ assert.match(denseCss, /\.subject \{[^}]*flex-flow:row nowrap/);
 assert.match(denseCss, /\.choose \{[^}]*height:var\(--commit-row\)/);
 assert.ok(ui('history.js').includes('const height = dense ? 22 : 50;'));
 
+// The preview and installed client must use the same SVG row boundaries.
+const railsSource = source => source.match(/function rails\(rows\) \{[\s\S]*?\n\}/)[0];
+assert.equal(railsSource(template('history.js')), railsSource(ui('history.js')));
+assert.deepEqual(template('density.css').match(compactRules).slice(0, ui('history.css').match(compactRules).length),
+  ui('history.css').match(compactRules));
+assert.ok(template('history.css').includes('height: var(--commit-row);'));
+assert.ok(template('history.css').includes('--choose-width: 40px;'));
+assert.match(template('history.css'), /\.logRow \.choose \{[^}]*width: var\(--choose-width\)/);
+assert.doesNotMatch(template('history.css'), /(--[\w-]+):\s*var\(\1\)/);
+assert.ok(template('history.css').includes('grid-template-columns: var(--choose-width) var(--cols);'));
+assert.match(ui('catalog.css'), /\.catalogTools button,\.catalogTools input \{ height:32px/);
+assert.ok(!ui('catalog-view.js').includes('class="catalogHead"'));
+
 // Calculate the remaining title width at each transition in the compact graph.
 const widths = Array.from(history.matchAll(/--cols: ([^;]+);/g), match => {
   const cols = match[1].split('minmax(0, 1fr)').join('').trim().split(/\s+/).map(Number.parseFloat);

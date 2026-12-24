@@ -131,6 +131,9 @@ function compareCommit(commit) {
   return RevisionStore.compare(parent?.tree ?? {}, commit.tree);
 }
 function graph(row) {
+  const height = compactHistory() ? 22 : 32;
+  const mid = height / 2;
+  const bend = compactHistory() ? 6 : 9;
   const x = (lane) => 10 + lane * 19;
   const c = repo.log[row];
   let svg = '';
@@ -149,8 +152,8 @@ function graph(row) {
           end = target === row;
         const x1 = x(start ? a : lane),
           x2 = x(end ? b : lane),
-          y1 = start ? 16 : 0,
-          y2 = end ? 16 : 32;
+          y1 = start ? mid : 0,
+          y2 = end ? mid : height;
         svg +=
           '<path d="M' +
           x1 +
@@ -159,11 +162,11 @@ function graph(row) {
           ' C' +
           x1 +
           ' ' +
-          (y1 + 9) +
+          (y1 + bend) +
           ' ' +
           x2 +
           ' ' +
-          (y2 - 9) +
+          (y2 - bend) +
           ' ' +
           x2 +
           ' ' +
@@ -175,7 +178,7 @@ function graph(row) {
     }
   }
   const color = 'var(--' + laneColors[c.lane] + ')';
-  return `<svg viewBox="0 0 78 32" preserveAspectRatio="none" aria-hidden="true">${svg}<circle cx="${x(c.lane)}" cy="16" r="${c.parents.length > 1 ? 6 : 5}" fill="${c.parents.length > 1 ? 'var(--bg)' : color}" stroke="${color}" stroke-width="2"/></svg>`;
+  return `<svg viewBox="0 0 78 ${height}" preserveAspectRatio="none" aria-hidden="true">${svg}<circle cx="${x(c.lane)}" cy="${mid}" r="${c.parents.length > 1 ? 6 : 5}" fill="${c.parents.length > 1 ? 'var(--bg)' : color}" stroke="${color}" stroke-width="2"/></svg>`;
 }
 function renderHistory() {
   const filtered = selectedCommits();

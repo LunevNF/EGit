@@ -57,6 +57,10 @@ function frame(view) {
 }
 workspace.oncancel = e => {
   if (pending) e.preventDefault();
+  else if (state.view === 'groupReport' && groupReport?.busy) {
+    e.preventDefault();
+    stopGroupReport();
+  }
   else if (['reviewDiff','hosting'].includes(state.view)) {
     e.preventDefault();
     routeTerminal('back').catch(failure);
@@ -126,7 +130,7 @@ function rememberProject() {
     state.reviews = [];
   }
   try {
-    const recent = JSON.parse(prefs.recent || '[]').filter(item => item.path !== path);
+    const recent = JSON.parse(prefs.recent || '[]').filter(item => projectKey(item.path) !== projectKey(path));
     recent.push({name,path,branch,kind:'Git'});
     prefs.recent = JSON.stringify(recent.slice(-25));
   } catch {
@@ -182,10 +186,16 @@ async function pick() {
     });
 }
 async function suggest() {
-  if (!repo.staged.size) return message(t('term.stageFirst'));
   const path = repo.path;
-  const server = await action('ai-server');
+  let server;
+  try {
+    server = await action('ai-server');
+  } catch (error) {
+    if (path === repo.path) message(t('catalog.aiUnavailable') + ' ' + error);
+    return;
+  }
   if (repo.path !== path || !taskBox.open) return;
+  if (!repo.staged.size) return message(t('term.stageFirst'));
   if (!(await dialog(t('term.suggestTitle'), server +
       '\n' + t('term.sensitive'), t('term.sendPatch')))) return;
   lock(true);
@@ -281,40 +291,6 @@ function palette() {
     (e.key === 'ArrowUp' ? e.target.previousElementSibling || input : e.target.nextElementSibling)?.focus();
   };
 }
-async function scanProjects(directory, dirty = false) {
-  if (dirty && !(await dialog(t('term.scanConfirm'),
-    t('term.scanWarning') + '\n' +
-    directory, t('term.check')))) return;
-  const token = ++request;
-  root = prefs.root = directory;
-  message(t('term.searching'));
-  const results = await invoke('scan',{root:directory});
-  if (token !== request) return;
-  let failures = 0;
-  if (dirty) {
-    const changed = [];
-    for (const [i,r] of results.entries()) {
-      if (token !== request) return;
-      message(t('term.checking', { index: i + 1, total: results.length, name: r.name }));
-      try {
-        const status = await invoke('status', {path:r.path});
-        if (token !== request) return;
-        if (status.files.length) changed.push({...r, files:status.files});
-      } catch { failures++; }
-    }
-    if (token !== request) return;
-    dirtyOnly = true;
-    repos = changed;
-  } else {
-    dirtyOnly = false;
-    synchronize(results);
-  }
-  if (token !== request) return;
-  $('#search').value = '';
-  renderTree();
-  focusPanel(1);
-  message(failures ? t('term.unavailable', { count: repos.length, failed: failures }) : t('term.found', { count: repos.length }));
-}
 function selectedPath() {
   return comparing() ? repo.comparison[repo.patch]?.path :
     repo.source === 'files' ? repo.files[repo.file]?.path : repo.historyFile || repo.cache?.patches[repo.patch]?.path;
@@ -398,8 +374,14 @@ async function routeTerminal(id) {
   if ((pending || busy) && id !== 'close') return;
   const [key, index] = id.split(':');
   switch (key) {
+    case 'groupCheck': return runGroupReport();
+    case 'groupFetch': return runGroupReport('fetch');
+    case 'groupPull': return runGroupReport('pull');
+    case 'groupPush': return runGroupReport('push');
+    case 'groupStop': return stopGroupReport();
     case 'close': return box.close();
     case 'back':
+      if (state.view === 'groupReport' && groupReport?.busy) return stopGroupReport();
       if (state.view === 'reviewDiff') return render('reviews');
       if (state.view === 'hosting') return operations('server');
       return workspace.close();
@@ -458,6 +440,7 @@ async function launchTerminal() {
   if (typeof session.search === 'string') $('#search').value = session.search;
   if (['dirty','projects'].includes(view)) root = session.root || repo.path;
   root ||= repo.path;
+  restoreProjectScope();
   synchronize(await invoke('cached',{root}).catch(() => []));
   paint();
   if (view === 'dirty' || view === 'projects') return scanProjects(root,view === 'dirty');
@@ -482,8 +465,6 @@ async function launchTerminal() {
   }
   if (session.command) return routeTerminal(session.command);
   if (repos.length === 1 && root !== repo.path) {
-    const directory = root;
-    const items = await invoke('scan',{root});
-    if (root === directory) synchronize(items);
+    await scanProjects(root, false, true);
   }
 }

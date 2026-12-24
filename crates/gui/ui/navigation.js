@@ -1,38 +1,5 @@
-async function scan(root, dirty = false) {
-  if (!root.trim()) return;
-  state.root = prefs.root = root;
-  await render('catalog');
-  const id = revision;
-  $('#results').innerHTML = '<div class="empty">' + t('ui.findingProjects') + '</div>';
-  let list;
-  try {
-    list = await invoke('scan', { root });
-  } catch (e) {
-    if (id === revision) {
-      catalog();
-      failure(e);
-    }
-    return;
-  }
-  if (id !== revision) return;
-  if (dirty) {
-    const changed = [];
-    let failed = 0;
-    for (const project of list) {
-      if (id !== revision) return;
-      try {
-        const status = await invoke('status', { path: project.path });
-        if (status.files.length) changed.push(project);
-      } catch { failed++; }
-    }
-    if (id !== revision) return;
-    projects = changed;
-    if (failed) message(t('ui.unavailableProjects') + ' ' + failed);
-  } else projects = uniqueProjects(list);
-  catalog();
-}
 function uniqueProjects(list) {
-  return [...new Map([...recentProjects().reverse(), ...list].map((p) => [p.path, p])).values()];
+  return [...new Map([...recentProjects().reverse(), ...list].map(p => [window.projectKey(p.path), p])).values()];
 }
 async function branches(id) {
   main.innerHTML = '<div class="empty">' + t('ui.loadingBranches') + '</div>';
@@ -40,7 +7,12 @@ async function branches(id) {
   if (id !== revision) return;
   const refs = [state.branch, ...names.filter((n) => n !== state.branch)];
   main.innerHTML =
-    '<section class="block"><h2>' + t('ui.localBranches') + '</h2><div class="list">' +
+    '<section class="branchPanel"><h2>' + t('ui.localBranches') + '</h2>' +
+    '<div class="row">' +
+    btn('new', t('ui.newBranch'), 'plus', 'outline') +
+    btn('operations', t('ui.operations'), 'branch', 'outline') +
+    btn('rebase', 'Rebase', 'graph') +
+    '</div><div class="list">' +
     refs
       .map((r, i) =>
         btn(
@@ -52,10 +24,6 @@ async function branches(id) {
         ),
       )
       .join('') +
-    '</div><div class="row">' +
-    btn('new', t('ui.newBranch'), 'plus', 'outline') +
-    btn('operations', t('ui.operations'), 'branch', 'outline') +
-    btn('rebase', 'Rebase', 'graph') +
     '</div></section>';
   state.refs = refs;
 }
@@ -173,18 +141,21 @@ async function route(id) {
         file: state.view === 'head' ? state.snapshot.file : '',
       });
     case 'search':
-      modal(t('ui.quickSwitch'), searchBox.replace('id="query"','id="paletteQuery"').replace('id="results"','id="paletteResults"'));
-      $('#paletteResults').innerHTML = results('', true);
-      return searchable(true);
+      return quickSwitch(false);
+    case 'switchProject':
+      return state.path ? quickSwitch(true) : render('catalog');
     case 'repo':
       editorOptions.focus = false;
-      return openRepo(projects[i].path);
+      return openRepo(paletteProjects[i].path);
     case 'open':
-      return openRepo($('#root').value);
+      return openRepo($('#root').value.trim(), false, { scanFolder: true });
     case 'choose': {
       const input = $('#clone #root') || $('#root');
       const path = await invoke('choose', { root: input.value || state.root });
-      if (path && input.isConnected) input.value = path;
+      if (path && input.isConnected) {
+        input.value = path;
+        if (!box.open && state.view === 'catalog') return scan(path);
+      }
       return;
     }
     case 'scan':
@@ -445,11 +416,14 @@ async function start() {
     await render('catalog');
     return startSetup(false, { path, paths: projects.map((p) => p.path) });
   }
+  const previousScan = workspace.generation;
   const cached = invoke('cached', { root: state.root }).catch(() => []);
   if (launch.view === 'projects') await render('catalog');
   else await openRepo(path, true, launch);
   if (['new','flow','reviews','reviewNew','publish','clone','operations','server','oauth','conflict','rebase','init'].includes(launch.command)) dispatch(launch.command);
-  projects = uniqueProjects(await cached);
-  if (state.view === 'catalog' && !$('#query')?.value && !$('#root')?.matches(':focus')) catalog();
+  const saved = await cached;
+  if (previousScan !== workspace.generation) return;
+  projects = uniqueProjects(saved);
+  if (state.view === 'catalog') drawCatalog(true);
 }
 start().catch(failure);

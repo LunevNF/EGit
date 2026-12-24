@@ -8,7 +8,9 @@ use chrono::{Local, NaiveDate};
 use egit_core::{shell::CLASSIC_THEMES, themes::EXTRA_THEMES, Commit};
 mod about;
 mod files;
+mod summary;
 mod themes;
+use crate::projects::Entry;
 use ratatui::{
     layout::{
         Constraint::{Length, Min, Percentage},
@@ -19,7 +21,6 @@ use ratatui::{
     widgets::{Block, Clear, Paragraph},
     Frame,
 };
-use std::path::Path;
 pub(crate) use themes::ThemePicker;
 
 #[derive(Clone, Copy)]
@@ -275,7 +276,34 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
     let w = width as usize;
     match p {
         Projects => {
-            let project = &app.projects[app.indices[0][n]];
+            let row = &app.tree.rows[n];
+            let indent = (2 * row.depth).min(w / 3);
+            let w = w - indent;
+            parts.push(" ".repeat(indent).into());
+            let project = match &row.entry {
+                Entry::Repo(i) => &app.projects[*i],
+                Entry::Folder {
+                    path,
+                    closed,
+                    count,
+                } => {
+                    let name = path.file_name().unwrap_or_default().to_string_lossy();
+                    let suffix = format!(" {count} ");
+                    parts.push(if *closed {
+                        "▸ ".fg(t.key)
+                    } else {
+                        "▾ ".fg(t.key)
+                    });
+                    let label = fit(&name, w.saturating_sub(3 + suffix.len()));
+                    parts.push(if app.tree.scope.as_ref() == Some(path) {
+                        label.fg(t.key).bold()
+                    } else {
+                        label.fg(t.fg)
+                    });
+                    parts.push(suffix.fg(t.dim));
+                    return Line::from(parts);
+                }
+            };
             let active = app.repo.as_ref().filter(|r| r.path == project.path);
             parts.push(if active.is_some() {
                 "▶ ".fg(t.key)
@@ -429,7 +457,10 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         short(&c.single)
     };
     let (label, info) = match p {
-        Projects => (L::Projects.get(), format!("{len} / {}", app.projects.len())),
+        Projects => (
+            L::Projects.get(),
+            format!("{} / {}", app.tree.matches, app.projects.len()),
+        ),
         History => {
             let suffix = if app.history_file.is_empty() {
                 String::new()
@@ -522,6 +553,12 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
             } else {
                 13
             }
+        } else if search.width >= 18 {
+            if search.width >= 32 {
+                Span::raw(L::GroupTitle.get()).width() as u16 + 4
+            } else {
+                3
+            }
         } else {
             0
         };
@@ -556,6 +593,18 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         );
         app.targets
             .push((strip, Target::Key(if p == Projects { '/' } else { 'h' })));
+        if p == Projects && pair.width > 0 {
+            let label = if pair.width > 3 {
+                format!(" U {} ", L::GroupTitle)
+            } else {
+                " U ".into()
+            };
+            frame.render_widget(label.fg(t.key).bold(), pair);
+            app.targets.push((
+                pair,
+                Target::SummaryKey(crossterm::event::KeyCode::Char('u')),
+            ));
+        }
         if p == History && pair.width < 30 {
             for (key, label) in [('a', " A "), ('x', "⇄"), ('b', " B "), ('\x1b', " × ")] {
                 button(frame, &mut app.targets, &mut pair, t, label, key, false);
@@ -809,6 +858,15 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
             );
         }
     }
+    if p == Projects && inside.height > 1 {
+        if let Some(scan) = &app.scan {
+            let [strip, body] = Layout::vertical([Length(1), Min(0)]).areas(inside);
+            let caption = format!(" F11 {}  {}", L::StopScan, scan.found);
+            frame.render_widget(caption.fg(t.key).bold(), strip);
+            app.targets.push((strip, Target::Sync(11)));
+            inside = body;
+        }
+    }
     if p == Files && len > 0 {
         files::draw(frame, app, inside, t);
         return;
@@ -840,35 +898,7 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         }
     }
     let mut y = inside.y;
-    let mut parent = None;
-    let first = if p == Projects {
-        app.cursor[0]
-            .saturating_sub(page / 4)
-            .min(len.saturating_sub(page / 2))
-    } else {
-        first
-    };
-    for n in first..if p == Projects { len } else { end } {
-        if p == Projects && page >= 2 {
-            let path = &app.projects[app.indices[0][n]].path;
-            let group = Path::new(path)
-                .parent()
-                .and_then(Path::to_str)
-                .unwrap_or_default();
-            if parent != Some(group) {
-                if y + 1 >= inside.bottom() {
-                    break;
-                }
-                let folder = format!("{}/", group.replace('\\', "/"));
-                let name = format!(
-                    " ▾ {}",
-                    tail(&folder, inside.width.saturating_sub(3) as usize)
-                );
-                frame.render_widget(name.fg(t.dim), Rect::new(inside.x, y, inside.width, 1));
-                parent = Some(group);
-                y += 1;
-            }
-        }
+    for n in first..end {
         if y >= inside.bottom() {
             break;
         }
@@ -891,6 +921,15 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
             }
             app.targets.push((area, Target::Row(p, n)));
             let hit = Rect::new(area.x + 1, area.y, 3, 1);
+            if p == Projects && matches!(app.tree.rows[n].entry, Entry::Folder { .. }) {
+                let left = 3 + (2 * app.tree.rows[n].depth).min(area.width as usize / 3) as u16;
+                if area.width > left {
+                    app.targets.push((
+                        Rect::new(area.x + left, y - 1, area.width - left, 1),
+                        Target::ProjectScope(n),
+                    ));
+                }
+            }
             if p == History {
                 app.targets.push((hit, Target::Pin(n)))
             }
@@ -1026,7 +1065,7 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
  G Git   S {}   F Git Flow   R PR/MR
  O {} / {}   T {}   F5 {}
  F6 GUI/TUI   {}    {}   F9 {}
- F10 {} / {}   F12 {}
+ F10 {} / {}   F11 {}   F12 {}
  Y Cherry-pick   W GUI   Q {}   Esc {}",
                 L::Projects,
                 L::Graph,
@@ -1055,6 +1094,7 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
                 L::Language,
                 L::FileList,
                 L::FileTree,
+                L::StopScan,
                 L::About,
                 L::Leave,
                 L::Reset
@@ -1274,10 +1314,29 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         app.targets.push((live, Target::Languages));
         let notice = if !app.notice.is_empty() {
             clean(&app.notice).fg(t.warn)
-        } else if app.scanning() {
-            format!("{}: {}", L::Scan, clean(&app.root)).fg(t.key)
+        } else if let Some(scan) = &app.scan {
+            app.targets.push((msg, Target::Sync(11)));
+            format!(
+                "F11 {}   {}: {}   {}: {}   {}: {}",
+                L::StopScan,
+                L::Projects,
+                scan.found,
+                L::Folders,
+                scan.visited,
+                L::Skipped,
+                scan.skipped
+            )
+            .fg(t.key)
         } else if app.focus == Projects {
-            clean(app.selected_project().map_or(&app.root, |p| &p.path)).fg(t.dim)
+            let path = app
+                .project_path()
+                .and_then(|p| p.to_str())
+                .unwrap_or(&app.root);
+            if app.project_folder() {
+                format!("{}   {}", L::GroupKeys, clean(path)).fg(t.key)
+            } else {
+                clean(path).fg(t.dim)
+            }
         } else if app.comparison.pinned() && !app.comparison.paired() {
             let slot = if app.comparison.a.is_empty() {
                 "A"
@@ -1298,7 +1357,15 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         };
         frame.render_widget(notice, msg);
         frame.render_widget(Local::now().format("%H:%M:%S").to_string().fg(t.dim), clock);
-        let mut keys = if app.comparison.paired() {
+        let group = app.focus == Projects && app.project_folder();
+        let mut keys = if group {
+            vec![
+                ('/', L::Find.get()),
+                (' ', L::SelectGroup.get()),
+                ('\x1b', L::AllGroups.get()),
+                ('?', L::Keys.get()),
+            ]
+        } else if app.comparison.paired() {
             vec![
                 ('h', L::History.get()),
                 ('a', L::Start.get()),
@@ -1329,10 +1396,18 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
                 ('?', L::Keys.get()),
             ]
         };
-        if !app.pro {
+        if !app.pro && !group {
             keys.retain(|(k, _)| !matches!(k, ' ' | 'y'));
         }
         actions(frame, app, buttons, t, &keys);
+    }
+    if let Some(summary) = &mut app.summary {
+        app.targets.clear();
+        frame
+            .buffer_mut()
+            .set_style(area, Style::new().fg(t.dim).bg(t.bg));
+        summary::draw(frame, summary, &mut app.targets, t);
+        return;
     }
     if app.about {
         app.targets.clear();

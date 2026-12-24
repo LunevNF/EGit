@@ -1400,3 +1400,400 @@ fn language_picker_can_restore_auto_or_pin_same_language() {
     assert!(!app.auto_language);
     assert_eq!(i18n::code(), "ru");
 }
+#[test]
+fn nested_project_groups_preserve_selection_and_namesakes() {
+    let mut app = russian_app("workspace".into());
+    let projects = ["Cinema", "Cinema/api", "Cinema/web", "Other/api"].map(|part| Project {
+        path: format!("workspace/{part}"),
+        name: part.rsplit('/').next().unwrap().into(),
+        branch: "main".into(),
+        kind: "worktree".into(),
+    });
+    app.scanned(Ok(projects.to_vec()));
+    let screen = snapshot(&mut app, 128, 36).unwrap();
+    assert!(
+        screen.contains("ПРОЕКТЫ 4 / 4") && screen.contains("Cinema") && screen.contains("Other"),
+        "{screen}"
+    );
+    assert_eq!(app.count(Panel::Projects), 6);
+    press(&mut app, KeyCode::Left);
+    assert_eq!(app.count(Panel::Projects), 3);
+    press(&mut app, KeyCode::Right);
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.selected_project().unwrap().name, "Cinema");
+    app.scanned(Ok(projects.to_vec()));
+    assert_eq!(app.selected_project().unwrap().name, "Cinema");
+    press(&mut app, KeyCode::Left);
+    assert!(app.project_folder());
+    press(&mut app, KeyCode::Enter);
+    type_keys(&mut app, "/api");
+    assert_eq!(app.tree.matches, 2);
+    assert_eq!(app.selected_project().unwrap().path, "workspace/Cinema/api");
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.count(Panel::Projects), 3);
+    press(&mut app, KeyCode::Down);
+    type_keys(&mut app, " ");
+    assert_eq!(app.tree.matches, 1);
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.selected_project().unwrap().path, "workspace/Other/api");
+    press(&mut app, KeyCode::Backspace);
+    assert!(app.tree.scope.is_none());
+    assert_eq!(app.tree.matches, 4);
+    snapshot(&mut app, 78, 32).unwrap();
+    let target = app
+        .targets
+        .iter()
+        .find(|(_, target)| matches!(target, app::Target::ProjectScope(0)))
+        .unwrap()
+        .0;
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: target.x,
+        row: target.y,
+        modifiers: KeyModifiers::NONE,
+    });
+    assert_eq!(app.tree.matches, 3);
+    let screen = snapshot(&mut app, 60, 21).unwrap();
+    assert!(!screen.contains("Other"), "{screen}");
+    app.comparison.a = "saved".into();
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.comparison.a, "saved");
+    assert_eq!(app.tree.matches, 4);
+}
+
+#[test]
+fn summary_checks_only_selected_group_and_requires_fetch_confirmation() {
+    use std::{path::Path, process::Command, time::Instant};
+    fn git(folder: &Path, args: &[&str]) {
+        let out = Command::new("git")
+            .current_dir(folder)
+            .args([
+                "-c",
+                "user.name=EGit test",
+                "-c",
+                "user.email=egit@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    fn finish(app: &mut App) {
+        let start = Instant::now();
+        while app.summary.as_ref().unwrap().busy() {
+            assert!(start.elapsed() < Duration::from_secs(60));
+            app.poll_summary();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    let base = env::temp_dir().join(format!(
+        "egit-summary-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&base).unwrap();
+    let upstream = base.join("origin");
+    let root = base.join("projects");
+    let local = root.join("A").join("local");
+    let tracked = root.join("A").join("api");
+    let other = root.join("B").join("api");
+    for dir in [&local, &upstream, &other] {
+        fs::create_dir_all(dir).unwrap();
+        git(dir, &["init", "-b", "main"]);
+    }
+    git(&upstream, &["commit", "--allow-empty", "-m", "первый"]);
+    git(
+        &root,
+        &[
+            "clone",
+            upstream.to_str().unwrap(),
+            tracked.to_str().unwrap(),
+        ],
+    );
+    git(&upstream, &["commit", "--allow-empty", "-m", "второй"]);
+    let server = base.join("server.git");
+    git(
+        &base,
+        &[
+            "clone",
+            "--bare",
+            upstream.to_str().unwrap(),
+            server.to_str().unwrap(),
+        ],
+    );
+    git(
+        &tracked,
+        &["remote", "set-url", "origin", server.to_str().unwrap()],
+    );
+    fs::write(tracked.join("note"), "changed").unwrap();
+    let mut app = russian_app(root.to_str().unwrap().into());
+    app.scanned(egit_core::catalog::scan(&app.root));
+    let before = snapshot(&mut app, 128, 36).unwrap();
+    assert!(before.contains("Сводка"), "{before}");
+    let hit = app
+        .targets
+        .iter()
+        .find(|(_, target)| matches!(target, app::Target::SummaryKey(KeyCode::Char('u'))))
+        .unwrap()
+        .0;
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: hit.x,
+        row: hit.y,
+        modifiers: KeyModifiers::NONE,
+    });
+    assert_eq!(app.summary.as_ref().unwrap().items.len(), 2);
+    assert_eq!(app.summary.as_ref().unwrap().selected(), 0);
+    press(&mut app, KeyCode::F(2));
+    assert!(!app.summary.as_ref().unwrap().confirming);
+    press(&mut app, KeyCode::F(5));
+    finish(&mut app);
+    let status = snapshot(&mut app, 130, 36).unwrap();
+    assert!(
+        status.contains("Файлы: 1") && status.contains("origin"),
+        "{status}"
+    );
+    for (w, h) in [(26, 8), (55, 22), (150, 40)] {
+        snapshot(&mut app, w, h).unwrap();
+    }
+    press(&mut app, KeyCode::F(2));
+    assert!(!app.summary.as_ref().unwrap().confirming);
+    let checkbox = app
+        .targets
+        .iter()
+        .find(|(_, target)| matches!(target, app::Target::Check(0)))
+        .unwrap()
+        .0;
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: checkbox.x,
+        row: checkbox.y,
+        modifiers: KeyModifiers::NONE,
+    });
+    assert_eq!(app.summary.as_ref().unwrap().selected(), 1);
+    type_keys(&mut app, "a");
+    assert_eq!(app.summary.as_ref().unwrap().selected(), 2);
+    press(&mut app, KeyCode::F(2));
+    assert!(app.summary.as_ref().unwrap().confirming);
+    assert_eq!(app.summary.as_ref().unwrap().count(), 1);
+    assert_eq!(app.summary.as_ref().unwrap().skipped, 1);
+    let plan = snapshot(&mut app, 130, 36).unwrap();
+    assert!(
+        plan.contains("origin") && plan.contains("Подтвердить"),
+        "{plan}"
+    );
+    press(&mut app, KeyCode::Esc);
+    assert!(snapshot(&mut app, 130, 36)
+        .unwrap()
+        .contains("Операция отменена"));
+    assert_eq!(
+        app.summary.as_ref().unwrap().items[0]
+            .status
+            .as_ref()
+            .unwrap()
+            .behind,
+        0
+    );
+    press(&mut app, KeyCode::F(2));
+    press(&mut app, KeyCode::Enter);
+    finish(&mut app);
+    let result = snapshot(&mut app, 130, 36).unwrap();
+    assert!(result.contains("↓ 1"), "{result}");
+    assert_eq!(fs::read_to_string(tracked.join("note")).unwrap(), "changed");
+    press(&mut app, KeyCode::F(3));
+    assert!(!app.summary.as_ref().unwrap().confirming);
+    fs::remove_file(tracked.join("note")).unwrap();
+    press(&mut app, KeyCode::F(5));
+    finish(&mut app);
+    type_keys(&mut app, "a ");
+    assert_eq!(app.summary.as_ref().unwrap().selected(), 1);
+    press(&mut app, KeyCode::F(3));
+    let pull = snapshot(&mut app, 132, 34).unwrap();
+    assert!(
+        app.summary.as_ref().unwrap().confirming
+            && pull.contains("origin/main")
+            && pull.contains("Вытянуть"),
+        "{pull}"
+    );
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(
+        app.summary.as_ref().unwrap().items[0]
+            .status
+            .as_ref()
+            .unwrap()
+            .behind,
+        1
+    );
+    press(&mut app, KeyCode::F(3));
+    press(&mut app, KeyCode::Enter);
+    finish(&mut app);
+    assert_eq!(
+        app.summary.as_ref().unwrap().items[0]
+            .status
+            .as_ref()
+            .unwrap()
+            .behind,
+        0
+    );
+    git(&tracked, &["commit", "--allow-empty", "-m", "третий"]);
+    press(&mut app, KeyCode::F(5));
+    finish(&mut app);
+    press(&mut app, KeyCode::F(4));
+    let push = snapshot(&mut app, 132, 34).unwrap();
+    assert!(
+        app.summary.as_ref().unwrap().confirming
+            && push.contains("origin/main")
+            && push.contains("Отправить"),
+        "{push}"
+    );
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(
+        app.summary.as_ref().unwrap().items[0]
+            .status
+            .as_ref()
+            .unwrap()
+            .ahead,
+        1
+    );
+    press(&mut app, KeyCode::F(4));
+    // A changed target must invalidate the previously confirmed push ticket,
+    // even when its remote name and branch are identical.
+    let replaced = base.join("replacement.git");
+    git(
+        &base,
+        &[
+            "clone",
+            "--bare",
+            server.to_str().unwrap(),
+            replaced.to_str().unwrap(),
+        ],
+    );
+    git(
+        &tracked,
+        &["remote", "set-url", "origin", replaced.to_str().unwrap()],
+    );
+    press(&mut app, KeyCode::Enter);
+    finish(&mut app);
+    assert_eq!(app.summary.as_ref().unwrap().errors, 1);
+    git(
+        &tracked,
+        &["remote", "set-url", "origin", server.to_str().unwrap()],
+    );
+    press(&mut app, KeyCode::F(5));
+    finish(&mut app);
+    press(&mut app, KeyCode::F(4));
+    assert!(app.summary.as_ref().unwrap().confirming);
+    press(&mut app, KeyCode::Enter);
+    finish(&mut app);
+    let pushed = snapshot(&mut app, 132, 34).unwrap();
+    assert_eq!(app.summary.as_ref().unwrap().errors, 0, "{pushed}");
+    assert_eq!(
+        app.summary.as_ref().unwrap().items[0]
+            .status
+            .as_ref()
+            .unwrap()
+            .ahead,
+        0
+    );
+    git(&server, &["rev-parse", "--verify", "main~2"]);
+    press(&mut app, KeyCode::F(2));
+    git(
+        &tracked,
+        &["remote", "set-url", "origin", other.to_str().unwrap()],
+    );
+    press(&mut app, KeyCode::Enter);
+    finish(&mut app);
+    assert_eq!(app.summary.as_ref().unwrap().errors, 1);
+    press(&mut app, KeyCode::Esc);
+    assert!(app.summary.is_none());
+    assert_eq!(app.focus, Panel::Projects);
+    fs::remove_dir_all(base).unwrap();
+}
+
+#[test]
+fn summary_fits_its_rows_while_resizing_and_loading() {
+    use app::Target;
+    let mut app = russian_app("workspace".into());
+    app.scanned(Ok((0..3)
+        .map(|i| Project {
+            path: format!("workspace/team/project{i}"),
+            name: format!("project{i}"),
+            branch: "main".into(),
+            kind: "worktree".into(),
+        })
+        .collect()));
+    type_keys(&mut app, "u");
+    for loaded in [false, true] {
+        let report = app.summary.as_mut().unwrap();
+        if loaded {
+            for row in &mut report.items {
+                row.status = Some(egit_core::ProjectStatus {
+                    branch: "main".into(),
+                    changed: 1,
+                    conflicts: 0,
+                    ahead: 1,
+                    behind: 0,
+                    upstream: Some("origin/main".into()),
+                    upstream_gone: false,
+                    remote: Some("origin".into()),
+                    fetch_id: None,
+                    pull_id: None,
+                    push_id: None,
+                    filters_disabled: false,
+                });
+            }
+            report.message = "Готово".into();
+        }
+        for (width, height) in [(180, 65), (120, 35), (76, 50), (45, 32)] {
+            let text = snapshot(&mut app, width, height).unwrap();
+            let rows = app
+                .targets
+                .iter()
+                .filter_map(|(r, t)| matches!(t, Target::Menu(_)).then_some(*r))
+                .collect::<Vec<_>>();
+            assert_eq!(rows.len(), 3, "{text}");
+            let expected = if loaded && width < 78 { 2 } else { 1 };
+            assert!(rows.iter().all(|r| r.height == expected), "{text}");
+            assert!(
+                rows.windows(2)
+                    .all(|pair| pair[0].bottom() == pair[1].top()),
+                "{text}"
+            );
+            let y = app
+                .targets
+                .iter()
+                .find(|(_, t)| matches!(t, Target::SummaryKey(KeyCode::F(5))))
+                .unwrap()
+                .0
+                .y;
+            let after = rows.last().unwrap().bottom();
+            assert!(y - after <= if loaded { 3 } else { 4 }, "{text}");
+            if !loaded {
+                assert!(text.contains("папки."), "{text}");
+            }
+            assert!(app.targets.iter().all(|(_, t)| matches!(
+                t,
+                Target::Check(_) | Target::Menu(_) | Target::SummaryKey(_)
+            )));
+        }
+    }
+    press(&mut app, KeyCode::End);
+    for (width, height) in [(26, 8), (32, 9), (50, 11), (140, 31)] {
+        let text = snapshot(&mut app, width, height).unwrap();
+        assert!(
+            app.targets
+                .iter()
+                .any(|(_, t)| matches!(t, Target::Menu(2))),
+            "{text}"
+        );
+    }
+}

@@ -5,6 +5,8 @@ mod conflict;
 mod diff;
 mod i18n;
 mod patch;
+mod projects;
+mod summary;
 mod view;
 
 use app::App;
@@ -163,12 +165,16 @@ fn main() -> io::Result<()> {
     let mut term = Terminal::new(CrosstermBackend::new(io::stdout()))?;
     loop {
         app.poll_scan();
+        app.poll_summary();
         app.poll_command();
         app.poll_patch();
         term.draw(|frame| view::draw(frame, &mut app))?;
         let wait = if app.diff.loading() {
             40
-        } else if app.scanning() || app.commands.busy() {
+        } else if app.scanning()
+            || app.commands.busy()
+            || app.summary.as_ref().is_some_and(summary::Summary::busy)
+        {
             120
         } else {
             1000

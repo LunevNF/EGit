@@ -47,34 +47,6 @@ const taskBox = $('#task');
 const message = (text) => ($('#message').textContent = text);
 
 const displayPath = (r) => r.path.replaceAll('\\', '/');
-const visibleRepos = () => {
-  const tokens = $('#search').value.toLowerCase().replaceAll('\\', '/').trim().split(/\s+/);
-  return repos.filter((r) =>
-    tokens.every((t) => (displayPath(r) + ' ' + r.branch).toLowerCase().includes(t)),
-  );
-};
-function renderTree() {
-  const filtered = visibleRepos();
-  $('#count').textContent = filtered.length + ' / ' + repos.length;
-  let previous = '';
-  $('#tree').innerHTML =
-    filtered
-      .map((r) => {
-        const dir = displayPath(r).slice(0, displayPath(r).lastIndexOf('/'));
-        const heading = dir === previous ? '' : `<div class="group" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escapeText(dir)}">▾ ${escapeText(dir)}/</div>`;
-        previous = dir;
-        return (
-          heading +
-          button(
-            'repo-' + repos.indexOf(r),
-            `<b>${r === repo ? '▶' : '└'}</b><span title="${escapeText(displayPath(r))}">${escapeText(r.name)}</span><small class="${r.files?.length ? 'warn' : 'ok'}">${r.files?.length ? '± ' + r.files.length : r.files ? '✓' : '-'}</small><small>${syncCount(r,true)}${syncCount(r,false)}</small>`,
-            'row' + (r === repo ? ' selected' : ''),
-          )
-        );
-      })
-      .join('') || '<p class="empty">' + t('term.noProjects') + '</p>';
-}
-
 const laneColors = ['hot', 'alt', 'ok', 'warn'];
 function currentCommit() {
   const commit = repo.log[repo.commit];
@@ -449,7 +421,7 @@ function synchronize(list = []) {
         ...(memory.has(repo.path) ? [repo] : []),
       ]
         .filter((r) => r.path)
-        .map((r) => [r.path, memory.get(r.path) || r])
+        .map((r) => [projectKey(r.path), memory.get(r.path) || r])
         .filter(([,r]) => !dirtyOnly || r.files?.length),
     ).values(),
   ];
@@ -716,6 +688,10 @@ async function run(key) {
   const [op, index] = key.split('-');
   if (op === 'palette' && taskBox.open) taskBox.close();
   const i = Number(index);
+  if (op === 'group' || op === 'scope' || op === 'allGroups') return selectProjectGroup(op,i);
+  if (op === 'report') return openGroupReport(projectGroups[i]);
+  if (op === 'scan') return routeTerminal('scan');
+  if (op === 'stopScan') return cancelProjectScan();
   if (op === 'cancel') return taskBox.close();
   if (op === 'layout') {
     await setFileLayout(index);
@@ -797,8 +773,11 @@ async function run(key) {
       break;
     }
     case 'repo': {
+      const path = repos[i].path;
+      const hidden = !visibleProjectRows.some(row => row.repo?.path === path);
       panel = 1;
-      await load(repos[i].path);
+      await load(path);
+      if (hidden && path === repo.path) revealProject(path);
       return focusPanel(1);
     }
     case 'swap':
@@ -934,6 +913,7 @@ document.addEventListener('keydown', (e) => {
       renderTree();
       return focusPanel(1);
     }
+    if (panel === 1 && projectScope) return trigger('allGroups');
     if (comparing() || repo.a || repo.b) return trigger('clear');
     if (repo.query) return trigger('resetQuery');
     $('#search').value = '';
@@ -947,11 +927,19 @@ document.addEventListener('keydown', (e) => {
         const first = selectedCommits()[0];
         if (first) trigger('commit-' + repo.log.indexOf(first));
       } else {
-        const first = visibleRepos()[0];
-        if (first) trigger('repo-' + repos.indexOf(first));
+        const first = visibleProjectRows.find(r => r.repo);
+        if (first) trigger(first.action);
+        else if (visibleProjectRows.length) focusProjectRow(visibleProjectRows[0].action);
       }
     }
     return;
+  }
+  if (e.code === 'KeyU' && panel === 1 && projectGroups.length) {
+    e.preventDefault();
+    const key = e.target.dataset.action;
+    const parent = visibleProjectRows.find(row => row.action === key)?.parent;
+    const group = key?.startsWith('repo-') ? parent : key;
+    return trigger('report-' + (group?.split('-')[1] || 0));
   }
   const commandKey = {KeyG:'operations',KeyD:'manual',KeyL:'fileHistory',KeyV:'blame',KeyS:'server',KeyU:'hunk',KeyM:'parent'}[e.code];
   if (commandKey && memory.has(repo.path)) {
@@ -962,6 +950,11 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'KeyZ') {
     e.preventDefault();
     return trigger('zoom');
+  }
+  if (!zoom && e.target.matches('#tree [data-action]') && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) {
+    e.preventDefault();
+    mark(1);
+    return navigateProjects(e.key, e.target.dataset.action);
   }
   if (!zoom && e.target.matches('#files button')) {
     const action = e.target.dataset.action;
@@ -1000,11 +993,11 @@ document.addEventListener('keydown', (e) => {
     if (panel === 4) return;
     e.preventDefault();
     if (panel === 3) return navigateFiles(e.key, comparing() ? 'patch-' + repo.patch : 'file-' + repo.file);
-    const rows = panel === 1 ? visibleRepos() : selectedCommits();
+    if (panel === 1) return focusProjectRow(visibleProjectRows[0]?.action || 'allGroups');
+    const rows = selectedCommits();
     if (!rows.length) return;
-    const current = rows.indexOf(panel === 1 ? repo : currentCommit());
+    const current = rows.indexOf(currentCommit());
     const next = Math.max(0, Math.min(rows.length - 1, current + (e.key === 'ArrowDown' ? 1 : -1)));
-    if (panel === 1) return trigger('repo-' + repos.indexOf(rows[next]));
     return trigger('commit-' + repo.log.indexOf(rows[next]));
   }
   if (e.key === ' ' && panel === 2 && e.target.matches('button.commit')) {

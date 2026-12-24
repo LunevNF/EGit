@@ -13,6 +13,11 @@ const sampleProjects = [
   ['Atlas/tools/mock', 'develop', 3],
   ['Lab/infrastructure', 'main', 1],
   ['Lab/cli', 'hotfix/args', 0],
+  ['Demo/Cinema/backend', 'feature/checkout', 0],
+  ['Demo/Cinema/backend/tools/sdk', 'develop', 1],
+  ['Demo/Cinema/frontend', 'release/2.5', 2],
+  ['Demo/Studio/backend', 'main', 0],
+  ['Demo/Studio/frontend', 'feature/dashboard', 2],
 ];
 const requestedPath = new URLSearchParams(location.search).get('repo');
 const initialProject = Math.max(

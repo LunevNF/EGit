@@ -11,10 +11,11 @@ header > .windowControls {
   display: flex;
   flex: none;
   align-self: stretch;
-  margin-left: auto;
   color: inherit;
 }
-html[dir=rtl] header > .windowControls { order: -1; margin-left: 0; }
+/* Free space belongs to search, so the theme and window buttons stay together. */
+header #sync:empty { display: none; }
+html[dir=rtl] header > .windowControls { order: -1; }
 .windowControls .windowGrip,
 .windowControls button[data-window] {
   display: grid;

@@ -6,12 +6,7 @@ use egit_core::{
     Commit,
 };
 use ratatui::layout::{Position, Rect};
-use std::{
-    collections::HashMap,
-    path::Path,
-    sync::mpsc::{self, Receiver, TryRecvError},
-    thread,
-};
+use std::{collections::HashMap, path::Path};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Panel {
@@ -79,12 +74,14 @@ use crate::{
 
 #[derive(Clone, Copy)]
 pub enum Target {
+    SummaryKey(KeyCode),
     Key(char),
     About,
     Telegram,
     FileView(bool),
     Sync(u8),
     Pin(usize),
+    ProjectScope(usize),
     Themes,
     Languages,
     Language(usize),
@@ -112,7 +109,9 @@ pub struct App {
     pub activity: String,
     pub commands: crate::commands::Commands,
     pub projects: Vec<Project>,
-    scan: Option<Receiver<Result<Vec<Project>, String>>>,
+    pub scan: Option<crate::projects::ScanJob>,
+    pub tree: crate::projects::Tree,
+    pub summary: Option<crate::summary::Summary>,
     pub repo: Option<Repo>,
     pub comparison: Comparison,
     pub history_file: String,
@@ -151,6 +150,8 @@ impl App {
             commands: Default::default(),
             projects: vec![],
             scan: None,
+            tree: Default::default(),
+            summary: None,
             repo: None,
             comparison: Comparison::default(),
             history_file: String::new(),
@@ -209,47 +210,6 @@ impl App {
         self.open_root();
         self.scan = None;
         self.rescan();
-    }
-    pub(crate) fn rescan(&mut self) {
-        if self.scanning() {
-            return;
-        }
-        let (tx, rx) = mpsc::channel();
-        let root = self.root.clone();
-        thread::spawn(move || {
-            let _ = tx.send(catalog::indexed_scan(&root));
-        });
-        self.scan = Some(rx);
-    }
-    pub fn poll_scan(&mut self) {
-        let Some(rx) = &self.scan else { return };
-        let result = match rx.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => return,
-            Err(_) => Err(L::ScanStopped.get().into()),
-        };
-        self.scan = None;
-        self.scanned(result)
-    }
-    fn scanned(&mut self, result: Result<Vec<Project>, String>) {
-        match result {
-            Ok(items) => {
-                let old = self.selected_project().map(|p| p.path.clone());
-                self.projects = items;
-                self.filter(Projects);
-                if let Some(path) = old {
-                    self.cursor[0] = self.indices[0]
-                        .iter()
-                        .position(|&i| self.projects[i].path == path)
-                        .unwrap_or(0)
-                }
-            }
-            Err(e) => self.notice = e,
-        }
-    }
-
-    pub fn selected_project(&self) -> Option<&Project> {
-        self.projects.get(*self.indices[0].get(self.cursor[0])?)
     }
     pub(crate) fn selected_commit(&self) -> Option<&Commit> {
         self.repo
@@ -310,6 +270,18 @@ impl App {
                 .collect()
         };
         self.cursor[idx] = 0;
+        if panel == Projects {
+            self.tree
+                .build(&self.root, &self.projects, &self.indices[0], query.trim());
+            if !terms.is_empty() {
+                self.cursor[0] = self
+                    .tree
+                    .rows
+                    .iter()
+                    .position(|row| matches!(row.entry, crate::projects::Entry::Repo(_)))
+                    .unwrap_or(0);
+            }
+        }
     }
 
     pub(crate) fn load(&mut self, path: String) {
@@ -522,7 +494,8 @@ impl App {
 
     pub fn count(&self, panel: Panel) -> usize {
         match panel {
-            Projects | History => self.indices[panel as usize].len(),
+            Projects => self.tree.rows.len(),
+            History => self.indices[1].len(),
             Files if self.comparison.active() => self.patch.offsets.len(),
             Files => self.repo.as_ref().map_or(0, |r| r.files.len()),
             Patch => self.patch.lines.len(),
@@ -801,6 +774,7 @@ impl App {
     }
     fn activate(&mut self) {
         match self.focus {
+            Projects if self.project_folder() => self.fold_group(None),
             Projects => {
                 if let Some(project) = self.selected_project() {
                     let path = project.path.clone();
@@ -835,6 +809,8 @@ impl App {
     fn escape(&mut self) {
         if self.zoom {
             self.zoom = false;
+        } else if self.focus == Projects && self.tree.scope.is_some() {
+            self.reset_scope();
         } else if self.comparison.active() || self.comparison.pinned() {
             self.reset_comparison();
             self.focus = History;
@@ -854,6 +830,10 @@ impl App {
 
     pub fn key(&mut self, key: KeyEvent) -> bool {
         use KeyCode::*;
+        if self.summary.is_some() {
+            self.summary_key(key.code);
+            return false;
+        }
         if let Some(editor) = &mut self.editor {
             use crate::conflict::Decision;
             self.notice.clear();
@@ -971,6 +951,7 @@ impl App {
             Char('*') if !self.comparison.active() && self.count(Files) > 0 => self.ask(All),
             Char('n') => self.next_patch(),
             Char('v') if self.pro && self.focus == Files => self.blame(),
+            Char('u') if self.focus == Projects => self.open_summary(),
             Char('[' | ']' | 'u') if self.focus == Patch => {
                 if let Some(index) = self.hunk_index() {
                     let hunks = &self.patch.hunks;
@@ -1064,6 +1045,10 @@ impl App {
                 self.ask(Init);
             }
             Char('i') => self.ask(InitPath),
+            F(11) if self.scanning() => {
+                self.scan = None;
+                self.notice = L::ScanStopped.get().into();
+            }
             F(5) => {
                 if let Some(repo) = &self.repo {
                     self.load(repo.path.clone())
@@ -1084,6 +1069,7 @@ impl App {
                     self.show_history(file.name.clone());
                 }
             }
+            Char(' ') if self.focus == Projects && self.project_folder() => self.scope_group(),
             Char(' ') if self.focus == History => self.pin(self.cursor[1]),
             Char(' ') if !self.comparison.active() => self.stage(),
             Char(c @ ('a' | 'b')) => {
@@ -1099,6 +1085,9 @@ impl App {
             Down | Char('j') => self.select(current + 1),
             PageUp => self.select(current.saturating_sub(page)),
             PageDown => self.select(current + page),
+            Left if self.focus == Projects => self.fold_group(Some(false)),
+            Right if self.focus == Projects && self.project_folder() => self.fold_group(Some(true)),
+            Backspace if self.focus == Projects => self.reset_scope(),
             Left if self.focus == Patch => self.patch.left = self.patch.left.saturating_sub(8),
             Right if self.comparison.active() && self.focus != Patch => self.next_patch(),
             Right if self.focus == Patch => {
@@ -1109,6 +1098,9 @@ impl App {
         false
     }
     pub fn mouse(&mut self, event: MouseEvent) {
+        if self.summary.is_some() {
+            return self.summary_mouse(event);
+        }
         if self.editor.is_some() {
             return;
         }
@@ -1243,6 +1235,7 @@ impl App {
         };
         match event.kind {
             MouseEventKind::Down(MouseButton::Left) => match target {
+                Target::SummaryKey(_) => self.open_summary(),
                 Target::About => {
                     self.key(KeyCode::F(12).into());
                 }
@@ -1265,6 +1258,11 @@ impl App {
                 | Target::Confirm
                 | Target::SelectLine(_) => {}
                 Target::Pin(n) => self.pin(n),
+                Target::ProjectScope(n) => {
+                    self.focus = Projects;
+                    self.select(n);
+                    self.scope_group();
+                }
                 Target::Check(n) => {
                     self.focus = Files;
                     self.select(n);
@@ -1275,6 +1273,9 @@ impl App {
                     self.key(KeyCode::F(key).into());
                 }
                 Target::FileView(tree) => self.file_tree = tree,
+                Target::Key(' ') if self.focus == Projects && self.project_folder() => {
+                    self.scope_group()
+                }
                 Target::Key(' ') if !self.comparison.active() => self.stage(),
                 Target::Key('u') => {
                     self.focus = Patch;
@@ -1293,6 +1294,10 @@ impl App {
                 }
             },
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                let target = match target {
+                    Target::ProjectScope(_) => Target::Focus(Projects),
+                    other => other,
+                };
                 if let Target::Focus(panel) | Target::Row(panel, _) = target {
                     self.focus = panel;
                     let delta = if event.kind == MouseEventKind::ScrollUp {

@@ -505,3 +505,40 @@ pub const START_FAILED: Message = [
     "تعذر تشغيل EGit",
     "No se pudo iniciar EGit",
 ];
+
+pub const PROJECT_TIMEOUT: Message = [
+    "Git did not respond in time. Try again.",
+    "Git не ответил вовремя. Повторите попытку.",
+    "Git 响应超时。请重试。",
+    "Git antwortet nicht rechtzeitig. Bitte erneut versuchen.",
+    "Git ne répond pas à temps. Réessayez.",
+    "لم يستجب Git في الوقت المحدد. حاول مرة أخرى.",
+    "Git no respondió a tiempo. Vuelve a intentarlo.",
+];
+pub const PROJECT_FETCH: Message = [
+    "Fetch failed. Check your connection and Git credentials.",
+    "Не удалось получить изменения. Проверьте подключение и доступ к репозиторию.",
+    "获取失败。请检查连接和 Git 凭据。",
+    "Abruf fehlgeschlagen. Verbindung und Git-Zugangsdaten prüfen.",
+    "Échec de la récupération. Vérifiez la connexion et les identifiants Git.",
+    "تعذر الجلب. تحقق من الاتصال وبيانات اعتماد Git.",
+    "No se pudieron obtener los cambios. Revisa la conexión y las credenciales de Git.",
+];
+pub const PROJECT_CHANGED: Message = [
+    "The fetch destination changed. Refresh the project and confirm again.",
+    "Источник изменений поменялся. Обновите проект и подтвердите получение заново.",
+    "获取来源已更改。请刷新项目并重新确认。",
+    "Die Quelle hat sich geändert. Projekt aktualisieren und erneut bestätigen.",
+    "La source a changé. Actualisez le projet et confirmez à nouveau.",
+    "تغيّر مصدر الجلب. حدّث المشروع وأكّد من جديد.",
+    "El origen ha cambiado. Actualiza el proyecto y vuelve a confirmar.",
+];
+pub const PROJECT_SYNC: Message = [
+    "Could not safely update the branch. Refresh the project and check its tracking branch.",
+    "Не удалось безопасно обновить ветку. Обновите проект и проверьте отслеживаемую ветку.",
+    "无法安全更新分支。请刷新项目并检查跟踪分支。",
+    "Branch konnte nicht sicher aktualisiert werden. Projekt aktualisieren und Tracking-Branch prüfen.",
+    "Impossible de mettre à jour la branche en toute sécurité. Actualisez le projet et vérifiez la branche suivie.",
+    "تعذر تحديث الفرع بأمان. حدّث المشروع وتحقق من الفرع المتتبع.",
+    "No se pudo actualizar la rama de forma segura. Actualiza el proyecto y comprueba la rama de seguimiento.",
+];

@@ -1,9 +1,11 @@
 mod installation;
 pub use installation::{git_check, git_info, git_save, GitInfo};
 mod process;
+mod project;
 use crate::i18n::{client, text};
 use process::{execute, output};
 pub(crate) use process::{merge_tree, rebase_sequence, run};
+pub use project::{project_fetch, project_status, project_sync, ProjectStatus};
 use serde::Serialize;
 use std::path::{Component, Path};
 
@@ -96,6 +98,21 @@ pub fn status(path: &str) -> Result<Status, String> {
     )?;
     let mut lines = raw.split_terminator('\0');
     let header = lines.next().unwrap_or_default().trim_start_matches("## ");
+    let mut files = vec![];
+    for s in lines {
+        if s.as_bytes().get(2) != Some(&b' ') {
+            return Err(text(client::STATUS_FORMAT).into());
+        }
+        files.push(Change {
+            path: s[3..].into(),
+            index: s[..1].into(),
+            worktree: s[1..2].into(),
+        });
+    }
+    Ok(parse_status(header, files))
+}
+
+fn parse_status(header: &str, files: Vec<Change>) -> Status {
     let (refs, tracking) = header.split_once(' ').unwrap_or((header, ""));
     let upstream = refs.split_once("...").map(|(_, name)| name.to_owned());
     let branch = header
@@ -111,25 +128,14 @@ pub fn status(path: &str) -> Result<Status, String> {
             .and_then(|(_, s)| s.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok())
             .unwrap_or(0)
     };
-    let mut files = vec![];
-    for s in lines {
-        if s.as_bytes().get(2) != Some(&b' ') {
-            return Err(text(client::STATUS_FORMAT).into());
-        }
-        files.push(Change {
-            path: s[3..].into(),
-            index: s[..1].into(),
-            worktree: s[1..2].into(),
-        });
-    }
-    Ok(Status {
+    Status {
         branch,
         upstream_gone: upstream.is_some() && tracking == "[gone]",
         upstream,
         ahead: count("ahead "),
         behind: count("behind "),
         files,
-    })
+    }
 }
 
 pub fn history(path: &str) -> Result<Vec<Commit>, String> {
