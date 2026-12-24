@@ -56,6 +56,8 @@ Switch between a flat file list and a folder tree in history, changes or compari
 
 In **Projects**, choose the parent folder with **Browse** or paste its path and press Enter. Select a folder on the left to limit the repository list and search to that project. Open History or Changes for a repository. Click its name in the header to switch within the project. Ctrl+K searches the full catalog. Scanning is local and can be stopped.
 
+Open the folder menu and choose **Set as project root** to group repositories without moving files. In the standalone terminal press E in the projects pane to open its menu. Star a folder to find it under **Favorites**. **Newest first** preserves the tree. **Activity feed** shows repositories in a flat list. Activity is an estimate based on local metadata, including HEAD, the reflog and directory timestamps. Refresh status to include modified files. Checks are limited to the first 1,024 changed paths and a 100 ms metadata budget per repository. The folder menu and filters are available in the [interactive prototype](prototype/explorer.html).
+
 Select a project folder to see each current branch, changed files and incoming and outgoing commits. **Refresh status** uses local tracking data. Check individual repositories or use the header checkbox to select all visible rows. Filtering removes hidden rows from the selection. **Fetch** updates tracking data. **Pull** only fast-forwards clean branches with known incoming commits. **Push** sends outgoing commits without force. Review branches and skipped repositories before confirming. Results are per repository. Stopping the queue does not undo completed operations. Press U on a group in the native terminal. Use Space to toggle one row, A for all rows, and F2, F3 or F4 to preview Fetch, Pull or Push.
 
 EGit opens maximized on first launch. The GUI and built-in console share a window and remember its size, position and maximized state. Double-click empty space in the header to toggle maximization. On Wayland, the compositor controls window placement.
@@ -131,8 +133,6 @@ cargo run --locked --bin egit -- status .
 cargo test --workspace --locked
 ~~~
 
-For scripted discovery, `python tools/discover.py . --json` lists projects using Python 3.10 or later. Keep exported catalogs private because they contain local paths. See [discovery and import](docs/discover.md).
-
 ## Prototypes
 
 Open the extracted [desktop](prototype/index.html), [console](prototype/terminal.html) and [file manager](prototype/shell.html) in Chrome. They use independent sample data and reset on reload. Try comparing `5ef82bc` with `a91f82c`, selecting `src/metrics.ts` and switching views. Do not enter real credentials.
@@ -204,6 +204,8 @@ cargo test --workspace --locked
 В истории, изменениях и сравнении можно переключаться между списком и деревом. В списке каталог виден под именем файла. В дереве флажок сдвигается вместе с файлом. В отдельном терминале нажмите F10. Все три интерфейса сохраняют выбор в общем профиле.
 
 В разделе «Проекты» выберите корневую папку через «Обзор» или вставьте путь и нажмите Enter. Выберите папку слева, чтобы ограничить список и поиск репозиториями этого проекта. Откройте историю или изменения нужного репозитория. Нажмите на его имя в шапке для переключения внутри проекта. Ctrl+K ищет по всему каталогу. Поиск по диску работает локально, его можно остановить.
+
+В меню папки выберите «Сделать корнем проекта». Файлы останутся на месте. В отдельном терминале нажмите E в панели проектов для вызова меню. Звезда добавляет папку в «Избранное». Режим «Сначала свежие» сохраняет дерево, а «Лента изменений» показывает репозитории одним списком. Время активности оценивается по локальным данным HEAD, журнала Git и каталога. Обновите статус, чтобы учесть правки файлов. Проверка метаданных ограничена первыми 1024 изменёнными путями и бюджетом в 100 мс на репозиторий. Меню и фильтры можно попробовать в [интерактивном макете](prototype/explorer.html).
 
 Выберите папку проекта, чтобы увидеть текущую ветку, число изменённых файлов, входящих и исходящих коммитов каждого репозитория. «Обновить статус» использует локальные данные. Отметьте отдельные репозитории или выберите все видимые строки верхним флажком. Скрытые фильтром строки исключаются из выбора. «Извлечь» обновляет сведения об удалённых ветках. «Вытянуть» обновляет чистые ветки с известными входящими коммитами только в режиме fast-forward. «Отправить» публикует исходящие коммиты без принудительной перезаписи. Перед подтверждением проверьте ветки и пропущенные репозитории. Результат виден по каждому репозиторию. Остановка очереди сохраняет уже выполненные операции. В нативном терминале нажмите U на группе. Пробел переключает выбор строки, A выбирает все строки. F2, F3 и F4 открывают подтверждение извлечения, вытягивания и отправки соответственно.
 
@@ -301,17 +303,6 @@ EGit определяет язык системы. Если он не подде
 
 Это демонстрация без доступа к диску и сети. Путь вводится вручную. Мастер проверяет дубли в каталоге и моделирует первый коммит из README и .gitignore. Не вводите реальные секреты. Полный сценарий работы с API и Git описан в [плане интеграций](docs/hosting.md).
 
-## Найти реальные локальные репозитории
-
-Python 3.10+ без сторонних библиотек. Пример PowerShell из каталога проекта.
-
-~~~powershell
-python tools/discover.py "D:\Projects" --filter "feature/"
-python tools/discover.py "D:\Projects" --json | Set-Content -Encoding ascii "$HOME\egit.json"
-~~~
-
-В GUI выберите «Проекты» -> «Импорт каталога» и укажите JSON. Доступны поиск и карточка снимка с путём, типом и веткой. История реального репозитория не загружается. Снимок содержит локальные пути, оставьте его вне репозитория. [Ограничения, Linux и macOS](docs/discover.md).
-
 ## Проектирование
 
 - [Дизайн-система](docs/design-system.md)
@@ -334,6 +325,6 @@ node --check prototype/terminal.js
 node --check prototype/shell.js
 ~~~
 
-Для макетов на Windows проверены пять тестов сканера и синтаксис JavaScript. В Google Chrome проверены граф и инспектор, индекс и демокоммит, лёгкий режим, переход от релиза к PR, клавиши и смена темы консоли, авторство строки и возврат, переход ПКМ -> TUI -> GUI по полному пути одноимённого проекта, поиск по пути и ветке. Импорт JSON через диалог выбора файла, нативная установка, работа на других ОС и сравнительные замеры не проверялись.
+Для макетов на Windows проверены пять тестов сканера и синтаксис JavaScript. В Google Chrome проверены граф и инспектор, индекс и демокоммит, лёгкий режим, переход от релиза к PR, клавиши и смена темы консоли, авторство строки и возврат, переход ПКМ -> TUI -> GUI по полному пути одноимённого проекта, поиск по пути и ветке. Нативная установка, работа на других ОС и сравнительные замеры не проверялись.
 
 [Аудит архитектуры и готовности к публикации](docs/audit.md)

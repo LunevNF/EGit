@@ -156,6 +156,11 @@ async function runGroupReport(action) {
           action === 'fetch' ? invoke('project_fetch',{path,remote,fetchId:id}) :
           invoke('project_sync',{path,action,syncId:id}));
         row.status = status;
+        const project = repos.find(r => projectKey(r.path) === projectKey(path));
+        if (project) {
+          project.activity = Math.max(project.activity || 0,status.activity || 0);
+          if (!memory.has(project.path)) project.branch = status.branch;
+        }
         row.outcome = action ? t('term.done',{action:label}) : '';
         row.error = '';
         if (memory.has(repo.path) && projectKey(path) === projectKey(repo.path) && status.branch === repo.branch) {

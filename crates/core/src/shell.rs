@@ -62,6 +62,9 @@ pub fn default_shell() -> String {
     directory().as_deref().map(read).unwrap_or("gui").into()
 }
 
+mod explorer;
+pub use explorer::{explorer_load, explorer_save, Explorer, ExplorerMode, ExplorerOrder};
+
 fn read_file_view(dir: &Path) -> &'static str {
     if setting(dir, "file-view").as_deref() == Some("tree") {
         "tree"

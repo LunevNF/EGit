@@ -131,7 +131,7 @@ function rememberProject() {
   }
   try {
     const recent = JSON.parse(prefs.recent || '[]').filter(item => projectKey(item.path) !== projectKey(path));
-    recent.push({name,path,branch,kind:'Git'});
+    recent.push({name,path,branch,activity:repo.activity,kind:'Git'});
     prefs.recent = JSON.stringify(recent.slice(-25));
   } catch {
     message(t('term.recentSave'));
@@ -440,6 +440,7 @@ async function launchTerminal() {
   if (typeof session.search === 'string') $('#search').value = session.search;
   if (['dirty','projects'].includes(view)) root = session.root || repo.path;
   root ||= repo.path;
+  await loadTerminalExplorer();
   restoreProjectScope();
   synchronize(await invoke('cached',{root}).catch(() => []));
   paint();

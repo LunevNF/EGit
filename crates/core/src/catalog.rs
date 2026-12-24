@@ -20,6 +20,7 @@ pub struct Project {
     pub path: String,
     pub branch: String,
     pub kind: String,
+    pub activity: u64,
 }
 
 pub(crate) fn linked(meta: &Metadata) -> bool {
@@ -127,10 +128,64 @@ fn database(path: &Path) -> bool {
     directory(&path.join("objects")) && directory(&path.join("refs"))
 }
 
-fn identify_git(path: &Path, root: &Path) -> Option<(&'static str, Option<String>)> {
+fn modified(path: &Path) -> u64 {
+    plain(path)
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs())
+}
+
+fn head_activity(git: &Path) -> u64 {
+    let logs = git.join("logs");
+    let head = modified(&git.join("HEAD"));
+    if directory(&logs) {
+        head.max(modified(&logs.join("HEAD")))
+    } else {
+        head
+    }
+}
+
+pub(crate) fn repository_activity(root: &Path, bare: bool) -> u64 {
+    let git = if bare {
+        root.to_path_buf()
+    } else {
+        root.join(".git")
+    };
+    let activity = modified(root);
+    if directory(&git) {
+        activity.max(head_activity(&git))
+    } else {
+        activity
+    }
+}
+
+pub(crate) fn file_activity(root: &Path, relative: &[u8], deleted: bool) -> u64 {
+    let Ok(name) = std::str::from_utf8(relative) else {
+        return 0;
+    };
+    let mut path = root.to_path_buf();
+    for component in Path::new(name).components() {
+        let Component::Normal(part) = component else {
+            return 0;
+        };
+        if !directory(&path) {
+            return 0;
+        }
+        path.push(part);
+        if deleted
+            && fs::symlink_metadata(&path).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
+        {
+            path.pop();
+            return modified(&path);
+        }
+    }
+    modified(&path)
+}
+
+fn identify_git(path: &Path, root: &Path) -> Option<(&'static str, Option<String>, u64)> {
     let git = path.join(".git");
     if directory(&git) {
-        return database(&git).then(|| ("repository", branch(&git)));
+        return database(&git).then(|| ("repository", branch(&git), head_activity(&git)));
     }
     let data = marker(&git)?;
     let pointer = data.strip_prefix("gitdir: ")?;
@@ -153,7 +208,11 @@ fn identify_git(path: &Path, root: &Path) -> Option<(&'static str, Option<String
             || (kind == "worktree"
                 && regular(&target.join("commondir"))
                 && regular(&target.join("gitdir"))));
-    Some((kind, if trusted { branch(&target) } else { None }))
+    Some(if trusted {
+        (kind, branch(&target), head_activity(&target))
+    } else {
+        (kind, None, 0)
+    })
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -216,14 +275,14 @@ impl Batch {
             }
         }
         let repo = if git { identify_git(path, root) } else { None };
-        let (kind, branch) = if let Some(info) = repo {
+        let (kind, branch, activity) = if let Some(info) = repo {
             info
         } else if head && database(path) {
             let Some(name) = branch(path) else {
                 return;
             };
             self.children.truncate(boundary);
-            ("bare", Some(name))
+            ("bare", Some(name), head_activity(path))
         } else {
             return;
         };
@@ -241,6 +300,7 @@ impl Batch {
             path: full.to_string(),
             branch: branch.unwrap_or_else(|| "?".into()),
             kind: kind.to_string(),
+            activity: activity.max(modified(path)),
         });
     }
 }
@@ -398,16 +458,30 @@ fn update(
     tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS projects (
             root TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL,
-            branch TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(root, path)
+            branch TEXT NOT NULL, kind TEXT NOT NULL, activity INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(root, path)
         ) WITHOUT ROWID;",
     )?;
+    if !tx
+        .prepare("SELECT * FROM projects LIMIT 0")?
+        .column_names()
+        .any(|name| name == "activity")
+    {
+        tx.execute_batch("ALTER TABLE projects ADD COLUMN activity INTEGER NOT NULL DEFAULT 0")?;
+    }
     tx.execute("DELETE FROM projects WHERE root = ?1", [root])?;
     {
         let mut insert = tx.prepare(
-            "INSERT INTO projects(root, path, name, branch, kind) VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO projects(root, path, name, branch, kind, activity) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         )?;
         for p in projects {
-            insert.execute(params![root, p.path, p.name, p.branch, p.kind])?;
+            insert.execute(params![
+                root,
+                p.path,
+                p.name,
+                p.branch,
+                p.kind,
+                p.activity as i64
+            ])?;
         }
     }
     tx.commit()?;
@@ -459,15 +533,16 @@ pub fn cached(root: &str) -> Result<Vec<Project>, String> {
     db.busy_timeout(Duration::from_millis(100))
         .map_err(|e| e.to_string())?;
     let mut statement = db
-        .prepare("SELECT name, path, branch, kind FROM projects WHERE root = ?1 ORDER BY path")
+        .prepare("SELECT * FROM projects WHERE root = ?1 ORDER BY path")
         .map_err(|e| e.to_string())?;
     let rows = statement
         .query_map([root.to_str().ok_or(text(client::PATH_ENCODING))?], |row| {
             Ok(Project {
-                name: row.get(0)?,
-                path: row.get(1)?,
-                branch: row.get(2)?,
-                kind: row.get(3)?,
+                name: row.get("name")?,
+                path: row.get("path")?,
+                branch: row.get("branch")?,
+                kind: row.get("kind")?,
+                activity: row.get::<_, i64>("activity").unwrap_or_default().max(0) as u64,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -484,6 +559,43 @@ mod tests {
         fs::create_dir_all(path.join(".git/objects")).unwrap();
         fs::create_dir(path.join(".git/refs")).unwrap();
         fs::write(path.join(".git/HEAD"), "ref: refs/heads/dev\n").unwrap();
+    }
+
+    #[test]
+    fn old_cache_retains_other_roots_when_activity_is_added() {
+        let temp = tempdir().unwrap();
+        let file = temp.path().join("catalog.sqlite3");
+        let db = Connection::open(&file).unwrap();
+        db.execute_batch("CREATE TABLE projects(root TEXT,path TEXT,name TEXT,branch TEXT,kind TEXT,PRIMARY KEY(root,path)) WITHOUT ROWID;
+            INSERT INTO projects VALUES('old','old/a','a','dev','repository');").unwrap();
+        let project = Project {
+            name: "b".into(),
+            path: "new/b".into(),
+            branch: "main".into(),
+            kind: "repository".into(),
+            activity: 42,
+        };
+        update(temp.path(), "new", &[project]).unwrap();
+        let values = db
+            .prepare("SELECT activity FROM projects ORDER BY activity")
+            .unwrap()
+            .query_map([], |r| r.get::<_, i64>(0))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(values, [0, 42]);
+    }
+
+    #[test]
+    fn activity_from_nested_files_stays_inside_the_worktree() {
+        let temp = tempdir().unwrap();
+        let root = temp.path().join("repo");
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/test"), "test").unwrap();
+        fs::write(temp.path().join("outside"), "test").unwrap();
+        assert!(file_activity(&root, b"src/test", false) > 0);
+        assert!(file_activity(&root, b"src/gone", true) > 0);
+        assert_eq!(file_activity(&root, b"../outside", false), 0);
     }
 
     #[test]

@@ -1,3 +1,4 @@
+pub mod explorer;
 use crate::{
     app::{App, Panel},
     i18n::{self, Label as L},
@@ -148,10 +149,14 @@ impl App {
                 }
             } else {
                 let folded = self.tree.folded();
+                let folded_path = Tree::fold_key(&path);
                 if open {
-                    folded.remove(&path);
+                    folded.remove(&folded_path);
                 } else {
-                    folded.insert(path.clone());
+                    folded.insert(folded_path);
+                }
+                if self.tree.query.is_empty() {
+                    self.save_explorer();
                 }
                 self.filter(Panel::Projects);
                 self.project_cursor(&path, true);
@@ -183,7 +188,7 @@ impl App {
             self.reset_scope();
             return;
         }
-        self.tree.folded().remove(&path);
+        self.tree.folded().remove(&Tree::fold_key(&path));
         self.tree.scope = Some(path);
         self.filter(Panel::Projects);
         self.cursor[0] = 0;
@@ -202,6 +207,7 @@ pub enum Entry {
 pub struct Row {
     pub entry: Entry,
     pub depth: usize,
+    pub last: bool,
     pub parent: Option<usize>,
 }
 impl Row {
@@ -215,6 +221,9 @@ impl Row {
 
 #[derive(Default)]
 pub struct Tree {
+    pub menu: Option<explorer::Menu>,
+    pub settings: egit_core::shell::Explorer,
+    persist: bool,
     pub rows: Vec<Row>,
     pub scope: Option<PathBuf>,
     pub matches: usize,
@@ -225,6 +234,7 @@ pub struct Tree {
 
 #[derive(Default)]
 struct Folder {
+    activity: u64,
     children: BTreeMap<PathBuf, Folder>,
     repos: Vec<usize>,
     count: usize,
@@ -263,12 +273,17 @@ impl Tree {
             }
             let mut folder = &mut top;
             folder.count += 1;
+            if self.feed() {
+                folder.repos.push(i);
+                continue;
+            }
             if let Some(parent) = path.parent().and_then(|p| p.strip_prefix(root).ok()) {
                 let mut key = PathBuf::from(root);
                 for part in parent.components() {
                     key.push(part);
                     folder = folder.children.entry(key.clone()).or_default();
                     folder.count += 1;
+                    folder.activity = folder.activity.max(projects[i].activity);
                 }
             }
             folder.repos.push(i);
@@ -277,6 +292,10 @@ impl Tree {
         self.rows.clear();
         // A repository can also be the workspace for nested repositories.
         self.append(top, projects, None, 0);
+        let mut seen = HashSet::new();
+        for row in self.rows.iter_mut().rev() {
+            row.last = seen.insert(row.parent);
+        }
     }
     fn append(
         &mut self,
@@ -285,19 +304,37 @@ impl Tree {
         parent: Option<usize>,
         depth: usize,
     ) {
+        let by_time = self.sorted_by_activity();
+        let own = parent.map(|i| self.rows[i].path(projects));
+        folder.repos.sort_by(|&a, &b| {
+            let priority = |i: usize| {
+                (
+                    Some(Path::new(&projects[i].path)) != own,
+                    std::cmp::Reverse(if by_time { projects[i].activity } else { 0 }),
+                    &projects[i].name,
+                )
+            };
+            priority(a).cmp(&priority(b))
+        });
         for i in folder.repos {
             if let Some(child) = folder.children.get_mut(Path::new(&projects[i].path)) {
                 child.repos.insert(0, i);
                 child.count += 1;
+                child.activity = child.activity.max(projects[i].activity);
             } else {
                 self.rows.push(Row {
+                    last: false,
                     entry: Entry::Repo(i),
                     depth,
                     parent,
                 });
             }
         }
-        for (path, child) in folder.children {
+        let mut groups: Vec<_> = folder.children.into_iter().collect();
+        if by_time {
+            groups.sort_by_key(|(_, child)| std::cmp::Reverse(child.activity));
+        }
+        for (path, child) in groups {
             if self
                 .scope
                 .as_ref()
@@ -306,9 +343,10 @@ impl Tree {
                 self.append(child, projects, parent, depth);
                 continue;
             }
-            let closed = self.folded().contains(&path);
+            let closed = self.folded().contains(&Self::fold_key(&path));
             let current = self.rows.len();
             self.rows.push(Row {
+                last: false,
                 entry: Entry::Folder {
                     path,
                     closed,
@@ -333,6 +371,7 @@ mod tests {
         i18n::select("ru");
         let mut app = App::new("workspace".into());
         app.scanned(Ok(vec![Project {
+            activity: 0,
             name: "old".into(),
             path: "workspace/old".into(),
             kind: "worktree".into(),

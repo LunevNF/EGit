@@ -72,12 +72,11 @@ function catalog() {
   const body = $('#body');
   body.classList.add('catalogPage');
   const rootTools = `
-    <strong id="demoRoot" dir="ltr" title="${esc(model.root)}">${esc(model.root)}</strong>
+    <strong id="demoRoot" dir="ltr" data-tip="${esc(model.root)}">${esc(model.root)}</strong>
     <button id="chooseRoot" class="outline" aria-haspopup="dialog" aria-describedby="demoRoot">
       ${icon('folder')}Выбрать папку
     </button>`;
   const actions = btn('history', 'К графу', 'clock') +
-    btn('import', 'Импорт каталога', 'folder', 'outline') +
     btn('init', 'Создать Git', 'plus', 'primary');
   body.innerHTML = window.catalogToolbar(rootTools,actions) + '<div id="catalogMount"></div>';
   $('#chooseRoot').onclick = () => {
@@ -109,6 +108,12 @@ function catalog() {
       dispatch(next);
     },
   });
+  const container=$('#catalogMount');
+  const commands=container.querySelector('.scopeSelection .scopeCommands');
+  const local=container.querySelector('.catalogSync > .scopeCommands');
+  commands.prepend(...local.children);
+  local.remove();
+  setupSyncButtons(commands);
   $('.catalogRows').scrollTop = model.scroll;
   $('#query').focus({preventScroll:true});
 }

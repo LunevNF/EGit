@@ -116,7 +116,14 @@
     wrapper.hidden = false;
     const root = wrapper.attachShadow({ mode: 'open' });
     root.innerHTML =
-      '<link rel="stylesheet" href="setup.css"><dialog aria-labelledby="setup-title"><form novalidate></form></dialog>';
+      '<link rel="stylesheet" href="setup.css">' +
+      '<link rel="stylesheet" href="dropdown.css">' +
+      '<link rel="stylesheet" href="tooltip.css">' +
+      '<dialog aria-labelledby="setup-title"><form novalidate></form></dialog>';
+    const ready = [...root.querySelectorAll('link')].map(link => new Promise(resolve => {
+      link.onload = link.onerror = resolve;
+    }));
+    window.watchTooltips?.(root);
     document.body.append(wrapper);
     const dialog = root.querySelector('dialog');
     const form = root.querySelector('form');
@@ -286,7 +293,9 @@
       form.innerHTML =
         '<header><h2 id="setup-title">' +
         (existing ? t('ops.setupOrigin') : t('ops.createGit')) +
-        '</h2><button type="button" data-cmd="cancel">' + t('ops.close') + '</button></header>' +
+        '</h2><button type="button" data-cmd="cancel" data-tip="' + html(t('ops.close')) +
+        '" aria-label="' + html(t('ui.close')) + '">' +
+        (terminal ? t('ops.close') : window.explorerIcon('close', 17)) + '</button></header>' +
         '<ol>' +
         steps
           .map(
@@ -309,9 +318,11 @@
         '<small>' + t('ops.applyHint') + '</small><button type="submit">' +
         caption +
         '</button></footer>';
+      window.mountDropdowns?.(form);
       if (!dialog.open) dialog.showModal();
       const target = focus ? form.querySelector(focus) : null;
-      (target || form.querySelector('input:not([readonly]),select,button[type=submit]')).focus();
+      const control = target?.matches('select[hidden]') ? target.nextElementSibling : target;
+      (control || form.querySelector('input:not([readonly]),select:not([hidden]),.egSelect,button[type=submit]')).focus();
     }
 
     function capture() {
@@ -322,7 +333,9 @@
       if (busy) e.preventDefault();
     };
     form.onclick = async (e) => {
-      const { choice, cmd } = e.target.dataset;
+      const button = e.target.closest('button');
+      if (!button) return;
+      const { choice, cmd } = button.dataset;
       if (cmd === 'cancel') return dialog.close();
       if (!cmd && !choice) return;
       capture();
@@ -342,7 +355,7 @@
         step = step === 2 && upload() ? 1 : 0;
         return render();
       }
-      data[choice] = e.target.dataset.value;
+      data[choice] = button.dataset.value;
       render('[data-choice="' + choice + '"][aria-pressed=true]');
     };
     form.onchange = async (e) => {
@@ -454,6 +467,8 @@
         form.inert = false;
       }
     };
-    render();
+    Promise.all(ready).then(() => {
+      if (wrapper.isConnected) render();
+    });
   };
 })();

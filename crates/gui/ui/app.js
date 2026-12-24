@@ -78,17 +78,25 @@ function recentProjects() {
   }
 }
 function remember(item) {
-  const recent = recentProjects().filter((p) => p.path !== item.path);
+  const id = window.projectKey(item.path);
+  const other = p => window.projectKey(p.path) !== id;
+  const indexed = projects.find(p => !other(p));
+  // Opening a repository updates its branch. Keep scanner metadata so returning
+  // to a large catalog doesn't drop the activity date until the next scan.
+  if (indexed) item = {...item, kind:indexed.kind || item.kind, activity:indexed.activity || 0};
+  const recent = recentProjects().filter(other);
   recent.push(item);
   try {
     prefs.recent = JSON.stringify(recent.slice(-25));
   } catch {
     message(t('ui.couldNotSaveRecentProjects'));
   }
-  projects = [item, ...projects.filter((p) => p.path !== item.path)];
+  projects = [item, ...projects.filter(other)];
 }
 function frame(view) {
-  if (state.view === 'catalog' && workspace.view) {
+  document.querySelector("#branchPicker")?.closePicker?.();
+  // openRepo can replace state before this frame releases the previous catalog.
+  if (workspace.view) {
     workspace.scroll = document.querySelector('.catalogRows')?.scrollTop || 0;
     workspace.view.stop();
     workspace.view = null;
@@ -122,6 +130,11 @@ function frame(view) {
 }
 async function render(view = state.view) {
   if (!state.path) view = 'catalog';
+  if (view === 'branches') {
+    await render('history');
+    if (state.view === 'history') return pickBranch();
+    return;
+  }
   if (state.view === 'catalog' && view !== 'catalog' && state.reloadAfterSync)
     return openRepo(state.path,false,{view});
   const returnToGraph = ['pair', 'revision'].includes(state.view);
@@ -142,8 +155,6 @@ async function render(view = state.view) {
       case 'head':
       case 'reviewDiff':
         return openEditor();
-      case 'branches':
-        return await branches(id);
       case 'flow':
         return flow();
       case 'reviews':
@@ -416,18 +427,17 @@ function sidebar() {
           .join('')) +
     '<div style="margin-top:auto"></div>' +
     (p.kind ? btn('oauth',t('ui.accounts'),'server') : btn('server', t('ui.server'), 'server')) +
-    btn('init', t('ui.initGit'), 'plus');
+    (view === 'catalog' ? '' : btn('init', t('ui.initGit'), 'plus'));
   $('#context').innerHTML =
-    btn('switchProject', '<strong class="ell">' + esc(p.name) + '</strong>' + icon('down', 13), 'box') +
+    btn('switchProject', '<strong class="ell">' + esc(p.name) + '</strong>' + icon('down', 13), p.kind ? 'layers' : 'repository') +
     (p.kind
       ? ''
       : btn('branches', '<span class="ell">' + esc(state.branch) + '</span>' + icon('down', 13), 'branch') +
         symbol('new', t('ui.newBranch'), 'plus'));
-  $('#context').title = p.path;
   $('#context [data-do=switchProject]').title = p.path;
   if (!p.kind) $('#context [data-do=branches]').title = state.branch;
   $('header .search').title = t('ui.quickSearch') + ' (Ctrl+K)';
-  $('#sync').innerHTML = p.kind
+  $('#sync').innerHTML = state.view === 'catalog' || p.kind
     ? ''
     : syncBar(state.status);
   $('footer span').textContent = p.path;
@@ -529,44 +539,4 @@ function flow() {
       )
       .join('') +
     '</div>';
-}
-
-function importData() {
-  modal(
-    t('ui.importCatalog'),
-    '<p>' + t('ui.selectJsonFromToolsDiscover') + '</p><input id="json" aria-label="' + t('ui.jsonFile') + '" type="file" accept=".json"><span id="error" role="alert"></span>',
-  );
-  $('#json').onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const error = $('#error');
-    try {
-      if (file.size > 5000000) throw Error();
-      const list = JSON.parse(await file.text());
-      if (
-        !Array.isArray(list) ||
-        !list.every(
-          (p) =>
-            p && ['name', 'branch', 'kind', 'path'].every((k) => typeof p[k] === 'string' && p[k].length),
-        )
-      )
-        throw Error();
-      if (!box.open || !error.isConnected) return;
-      const paths = new Set(projects.map((p) => p.path));
-      let added = 0;
-      for (const { name, branch, kind, path } of list)
-        if (!paths.has(path)) {
-          projects.push({ name, branch, kind, path });
-          paths.add(path);
-          added++;
-        }
-      box.close();
-      lastQuery = '';
-      workspace.selectOutside = true;
-      render('catalog');
-      message(t('ui.projectsAdded') + ' ' + added);
-    } catch {
-      error.textContent = t('ui.selectAValidDiscoverPy');
-    }
-  };
 }

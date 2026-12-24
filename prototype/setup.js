@@ -99,7 +99,15 @@
     wrapper.hidden = false;
     const root = wrapper.attachShadow({ mode: 'open' });
     root.innerHTML =
-      '<link rel="stylesheet" href="setup.css"><dialog aria-labelledby="setup-title"><form novalidate></form></dialog>';
+      '<link rel="stylesheet" href="setup.css">' +
+      (terminal ? '' : '<link rel="stylesheet" href="controls.css">') +
+      '<link rel="stylesheet" href="dropdown.css">' +
+      '<link rel="stylesheet" href="tooltip.css">' +
+      '<dialog aria-labelledby="setup-title"><form novalidate></form></dialog>';
+    const ready = [...root.querySelectorAll('link')].map(link => new Promise(resolve => {
+      link.onload = link.onerror = resolve;
+    }));
+    window.watchTooltips(root);
     document.body.append(wrapper);
     const dialog = root.querySelector('dialog');
     const form = root.querySelector('form');
@@ -258,7 +266,8 @@
       form.innerHTML =
         '<header><h2 id="setup-title">' +
         (existing ? 'Настройка origin' : 'Создать Git') +
-        '</h2><button type="button" data-cmd="cancel">Закрыть - Esc</button></header>' +
+        '</h2><button type="button" data-cmd="cancel" data-tip="Закрыть (Esc)" aria-label="Закрыть">' +
+        (terminal ? 'Закрыть (Esc)' : window.explorerIcon('close', 17)) + '</button></header>' +
         '<ol>' +
         steps
           .map(
@@ -281,16 +290,19 @@
         '<small>Демо - без записи и сети</small><button type="submit">' +
         caption +
         '</button></footer>';
+      window.mountDropdowns(form);
       if (!dialog.open) dialog.showModal();
       const target = focus ? form.querySelector(focus) : null;
-      (target || form.querySelector('input:not([readonly]),select,button[type=submit]')).focus();
+      (target || form.querySelector('input:not([readonly]),.egSelect,button[type=submit]')).focus();
     }
 
     function capture() {
       for (const [key, value] of new FormData(form)) if (key !== 'confirm') data[key] = value;
     }
     form.onclick = (e) => {
-      const { choice, cmd } = e.target.dataset;
+      const button = e.target.closest('button');
+      if (!button) return;
+      const { choice, cmd } = button.dataset;
       if (cmd === 'cancel') return dialog.close();
       if (!cmd && !choice) return;
       capture();
@@ -298,7 +310,7 @@
         step = step === 2 && upload() ? 1 : 0;
         return render();
       }
-      data[choice] = e.target.textContent;
+      data[choice] = button.textContent;
       render('[data-choice="' + choice + '"][aria-pressed=true]');
     };
     form.onchange = (e) => {
@@ -352,6 +364,8 @@
       dialog.close();
       window.dispatchEvent(new CustomEvent(existing ? 'egit-remote' : 'egit-project', { detail }));
     };
-    render();
+    Promise.all(ready).then(() => {
+      if (wrapper.isConnected) render();
+    });
   };
 })();

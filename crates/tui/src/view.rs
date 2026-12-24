@@ -277,9 +277,9 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
     match p {
         Projects => {
             let row = &app.tree.rows[n];
-            let indent = (2 * row.depth).min(w / 3);
-            let w = w - indent;
-            parts.push(" ".repeat(indent).into());
+            let levels = row.depth.min(w / 6);
+            let w = w - 2 * levels;
+            parts.push(app.tree.lines(n, levels).fg(t.dim));
             let project = match &row.entry {
                 Entry::Repo(i) => &app.projects[*i],
                 Entry::Folder {
@@ -288,13 +288,13 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
                     count,
                 } => {
                     let name = path.file_name().unwrap_or_default().to_string_lossy();
-                    let suffix = format!(" {count} ");
+                    let suffix = format!(" {}{count} ", app.tree.badge(path));
                     parts.push(if *closed {
                         "▸ ".fg(t.key)
                     } else {
                         "▾ ".fg(t.key)
                     });
-                    let label = fit(&name, w.saturating_sub(3 + suffix.len()));
+                    let label = fit(&name, w.saturating_sub(3 + Span::raw(&suffix).width()));
                     parts.push(if app.tree.scope.as_ref() == Some(path) {
                         label.fg(t.key).bold()
                     } else {
@@ -308,7 +308,7 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
             parts.push(if active.is_some() {
                 "▶ ".fg(t.key)
             } else {
-                "└ ".fg(t.key)
+                "  ".fg(t.key)
             });
             let mut suffix = if let Some(r) = active {
                 let state = if r.files.is_empty() {
@@ -325,8 +325,26 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
             } else {
                 vec![fit(&project.branch, 12.min(w / 3)).fg(t.dim)]
             };
+            let badge = app.tree.badge(std::path::Path::new(&project.path));
+            if !badge.is_empty() {
+                suffix.insert(0, badge.fg(t.key));
+            }
+            if app.tree.sorted_by_activity() && project.activity > 0 && w >= 28 {
+                if let Some(date) = chrono::DateTime::from_timestamp(project.activity as i64, 0) {
+                    suffix.insert(
+                        0,
+                        format!("{} ", date.with_timezone(&Local).format("%m-%d")).fg(t.dim),
+                    );
+                }
+            }
             let used = suffix.iter().map(Span::width).sum::<usize>();
-            parts.push(fit(&project.name, w.saturating_sub(4 + used)).into());
+            let width = w.saturating_sub(4 + used);
+            let label = if app.tree.feed() {
+                tail(&project.path, width)
+            } else {
+                fit(&project.name, width)
+            };
+            parts.push(label.into());
             parts.append(&mut suffix);
         }
         History => {
@@ -555,9 +573,9 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
             }
         } else if search.width >= 18 {
             if search.width >= 32 {
-                Span::raw(L::GroupTitle.get()).width() as u16 + 4
+                Span::raw(L::GroupTitle.get()).width() as u16 + 7
             } else {
-                3
+                6
             }
         } else {
             0
@@ -594,6 +612,10 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         app.targets
             .push((strip, Target::Key(if p == Projects { '/' } else { 'h' })));
         if p == Projects && pair.width > 0 {
+            let [menu, group] = Layout::horizontal([Length(3), Min(0)]).areas(pair);
+            frame.render_widget(" E ".fg(t.key).bold(), menu);
+            app.targets.push((menu, Target::Key('e')));
+            pair = group;
             let label = if pair.width > 3 {
                 format!(" U {} ", L::GroupTitle)
             } else {
@@ -922,7 +944,7 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
             app.targets.push((area, Target::Row(p, n)));
             let hit = Rect::new(area.x + 1, area.y, 3, 1);
             if p == Projects && matches!(app.tree.rows[n].entry, Entry::Folder { .. }) {
-                let left = 3 + (2 * app.tree.rows[n].depth).min(area.width as usize / 3) as u16;
+                let left = 3 + 2 * app.tree.rows[n].depth.min(area.width as usize / 6) as u16;
                 if area.width > left {
                     app.targets.push((
                         Rect::new(area.x + left, y - 1, area.width - left, 1),
@@ -939,6 +961,12 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
     if len == 0 {
         let text = match p {
             Projects if app.scanning() => L::Scanning.get(),
+            Projects
+                if app.tree.settings.mode != egit_core::shell::ExplorerMode::Folders
+                    && app.queries[0].is_empty() =>
+            {
+                L::NoMarks.get()
+            }
             Projects if app.queries[0].is_empty() => L::InitHere.get(),
             Projects => L::NoMatches.get(),
             _ if app.repo.is_none() => L::ChooseProject.get(),
@@ -1361,6 +1389,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         let mut keys = if group {
             vec![
                 ('/', L::Find.get()),
+                ('e', L::Explorer.get()),
                 (' ', L::SelectGroup.get()),
                 ('\x1b', L::AllGroups.get()),
                 ('?', L::Keys.get()),
@@ -1400,6 +1429,56 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             keys.retain(|(k, _)| !matches!(k, ' ' | 'y'));
         }
         actions(frame, app, buttons, t, &keys);
+    }
+    if let Some(menu) = &app.tree.menu {
+        app.targets.clear();
+        frame
+            .buffer_mut()
+            .set_style(area, Style::new().fg(t.dim).bg(t.bg));
+        let width = area.width.min(62);
+        let height = area.height.min(menu.labels.len() as u16 + 4);
+        let rect = Rect::new(
+            (area.width - width) / 2,
+            (area.height - height) / 2,
+            width,
+            height,
+        );
+        let dialog = Block::bordered()
+            .title(format!(" {} ", menu.title))
+            .fg(t.key)
+            .bg(t.bg);
+        let inside = dialog.inner(rect);
+        frame.render_widget(Clear, rect);
+        frame.render_widget(dialog, rect);
+        let [path, list, status] = Layout::vertical([Length(1), Min(1), Length(1)]).areas(inside);
+        frame.render_widget(
+            tail(&menu.path.to_string_lossy(), path.width as usize).fg(t.dim),
+            path,
+        );
+        let page = list.height as usize;
+        let first = menu
+            .cursor
+            .saturating_sub(page / 2)
+            .min(menu.labels.len().saturating_sub(page));
+        for (i, label) in menu.labels.iter().enumerate().skip(first).take(page) {
+            let row = Rect::new(list.x, list.y + (i - first) as u16, list.width, 1);
+            let label = fit(label, row.width as usize);
+            frame.render_widget(
+                if i == menu.cursor {
+                    label.fg(t.bg).bg(t.key)
+                } else {
+                    label.fg(t.fg)
+                },
+                row,
+            );
+            app.targets.push((row, Target::Menu(i)));
+        }
+        frame.render_widget(
+            format!(" {}/{}   Enter   Esc", menu.cursor + 1, menu.labels.len()).fg(t.key),
+            status,
+        );
+        app.targets.push((status, Target::Escape));
+        return;
     }
     if let Some(summary) = &mut app.summary {
         app.targets.clear();

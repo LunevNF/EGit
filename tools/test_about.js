@@ -48,7 +48,7 @@ async function checkAbout() {
       return '9.8.7-beta';
     },
   });
-  for (const file of ['i18n.js', 'lang-ui.js', 'about.js']) vm.runInContext(read(file), sandbox);
+  for (const file of ['i18n.js', 'lang-ui.js', 'explorer-icons.js', 'about.js']) vm.runInContext(read(file), sandbox);
   const event = {target:{closest: () => trigger}};
   click(event);
   click(event);

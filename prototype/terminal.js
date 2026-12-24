@@ -189,31 +189,31 @@ function renderHistory() {
     filtered.length +
     '/' +
     repo.log.length;
-  $('#remote').title = repo.remote || '';
+  $('#remote').dataset.tip = repo.remote || '';
   $('#pair').innerHTML =
     button('pinA', 'A ' + escapeText(repo.a?.hash ?? 'начало'), repo.a ? 'from' : '') +
     button('swap', '⇄', 'swap') +
     button('pinB', 'B ' + escapeText(repo.b?.hash ?? 'конец'), repo.b ? 'to' : '') +
     button('clear', '× Сброс', 'clear');
   $('#pair .swap').disabled = !comparing();
-  $('#pair .swap').title = 'Поменять местами - X';
+  $('#pair .swap').dataset.tip = 'Поменять местами - X';
   $('#pair .clear').disabled = !repo.a && !repo.b;
-  $('#pair [data-action=pinA]').title = 'Назначить выбранный коммит началом - A';
-  $('#pair [data-action=pinB]').title = 'Назначить выбранный коммит концом - B';
+  $('#pair [data-action=pinA]').dataset.tip = 'Назначить выбранный коммит началом - A';
+  $('#pair [data-action=pinB]').dataset.tip = 'Назначить выбранный коммит концом - B';
   $('#commits').innerHTML =
     filtered
       .map((c) => {
         const i = repo.log.indexOf(c);
         const label = i === 0 ? repo.branch : c.ref;
         const tag = label
-          ? `<span class="ref" style="color:var(--${laneColors[c.lane]})">${escapeText(label)}</span>`
+          ? `<span class="ref" data-tip="${escapeText(label)}" style="color:var(--${laneColors[c.lane]})">${escapeText(label)}</span>`
           : '';
         const marker = repo.a === c ? 'A' : repo.b === c ? 'B' : ' ';
         const hash = escapeText(c.hash);
         const name = escapeText(c.title);
         return `<div class="historyRow${i === repo.commit ? ' selected' : ''}">
- <button type="button" class="marker ${marker === 'A' ? 'from' : marker === 'B' ? 'to' : ''}" aria-label="Сравнить ${hash}" aria-pressed="${marker !== ' '}" title="Выбрать для сравнения - A / B" data-action="pin-${i}">[${marker}]</button>
- <button class="commit" data-action="commit-${i}" title="${name} - ${escapeText(c.authorName || authors[c.author])} - ${c.age}">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip">${name}</span><small class="author">${escapeText(c.authorName || authors[c.author])}</small><small class="age">${c.age}</small></button></div>`;
+ <button type="button" class="marker ${marker === 'A' ? 'from' : marker === 'B' ? 'to' : ''}" aria-label="Сравнить ${hash}" aria-pressed="${marker !== ' '}" data-tip="Выбрать для сравнения - A / B" data-action="pin-${i}">[${marker}]</button>
+ <button class="commit" data-action="commit-${i}">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip" data-tip="${name}">${name}</span><small class="author" data-tip="${escapeText(c.authorName || authors[c.author])}">${escapeText(c.authorName || authors[c.author])}</small><small class="age">${c.age}</small></button></div>`;
       })
       .join('') ||
     '<p class="empty">Нет коммитов ' + (repo.query ? button('resetQuery', 'Очистить фильтр') : '') + '</p>';
@@ -364,7 +364,7 @@ function render() {
     repo.comparison?.[repo.patch]?.path,
   );
   $('header a').hidden = !sampleProjects.some(([path]) => path === repo.path);
-  $('button[data-action=server]').title = repo.remote || 'Настроить публикацию';
+  $('button[data-action=server]').dataset.tip = repo.remote || 'Настроить публикацию';
 
   $('#location').innerHTML =
     `<b>${escapeText(displayPath(repo))}</b><br>└─ <span class="ok">${escapeText(repo.branch)}</span>`;

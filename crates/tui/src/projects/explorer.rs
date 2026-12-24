@@ -1,0 +1,304 @@
+use super::{App, Entry, Panel, Tree, L};
+use crossterm::event::KeyCode;
+use egit_core::shell::{self, ExplorerMode as Mode, ExplorerOrder as Order};
+use std::path::{Path, PathBuf};
+
+fn key(path: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        PathBuf::from(
+            path.to_string_lossy()
+                .trim_start_matches(r"\\?\")
+                .to_lowercase(),
+        )
+    }
+    #[cfg(not(windows))]
+    path.into()
+}
+
+fn marked(paths: &[String], target: &Path) -> bool {
+    let target = key(target);
+    paths.iter().any(|p| key(Path::new(p)) == target)
+}
+
+fn toggle(paths: &mut Vec<String>, target: &Path) {
+    if marked(paths, target) {
+        paths.retain(|p| key(Path::new(p)) != key(target));
+    } else {
+        paths.push(target.to_string_lossy().into_owned());
+    }
+}
+
+impl Tree {
+    pub fn restore(&mut self) {
+        self.persist = true;
+        self.settings = shell::explorer_load().unwrap_or_default();
+        self.closed = self
+            .settings
+            .closed
+            .iter()
+            .map(|s| key(Path::new(s)))
+            .collect();
+    }
+    pub fn includes(&self, path: &str) -> bool {
+        let marks = match self.settings.mode {
+            Mode::Folders => return true,
+            Mode::Roots => &self.settings.roots,
+            Mode::Stars => &self.settings.stars,
+        };
+        let target = key(Path::new(path));
+        marks.iter().any(|s| target.starts_with(key(Path::new(s))))
+    }
+    pub fn badge(&self, path: &Path) -> &'static str {
+        if marked(&self.settings.stars, path) {
+            "★ "
+        } else if marked(&self.settings.roots, path) {
+            "◆ "
+        } else {
+            ""
+        }
+    }
+    pub fn feed(&self) -> bool {
+        self.settings.order == Order::Feed
+    }
+    pub fn sorted_by_activity(&self) -> bool {
+        self.settings.order != Order::Name
+    }
+    pub fn lines(&self, mut i: usize, max: usize) -> String {
+        let mut lines = Vec::new();
+        while let Some(parent) = self.rows[i].parent {
+            if lines.len() == max {
+                break;
+            }
+            let last = self.rows[i].last;
+            lines.push(match (lines.is_empty(), last) {
+                (true, true) => "└─",
+                (true, false) => "├─",
+                (false, true) => "  ",
+                (false, false) => "│ ",
+            });
+            i = parent;
+        }
+        lines.into_iter().rev().collect()
+    }
+    pub(super) fn fold_key(path: &Path) -> PathBuf {
+        key(path)
+    }
+}
+
+enum Action {
+    Mode(Mode),
+    Order(Order),
+    Favorite,
+    Root,
+    Fold(bool),
+    Summary,
+    Branches,
+    Switch(String),
+    View(Panel),
+    Scope,
+}
+
+pub struct Menu {
+    pub cursor: usize,
+    pub title: L,
+    pub path: PathBuf,
+    pub labels: Vec<String>,
+    actions: Vec<Action>,
+    folder: bool,
+}
+
+impl Menu {
+    fn push(&mut self, label: impl ToString, checked: bool, action: Action) {
+        self.labels.push(format!(
+            "{}{}",
+            if checked { "✓ " } else { "  " },
+            label.to_string()
+        ));
+        self.actions.push(action);
+    }
+}
+
+impl App {
+    pub(super) fn save_explorer(&mut self) {
+        let tree = &mut self.tree;
+        if !tree.persist {
+            return;
+        }
+        tree.settings.closed = tree
+            .closed
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect();
+        tree.settings.closed.sort();
+        if let Err(e) = shell::explorer_save(&tree.settings) {
+            self.notice = e;
+        }
+    }
+    pub(crate) fn explorer(&mut self) {
+        self.focus = Panel::Projects;
+        let path = self
+            .project_path()
+            .unwrap_or(Path::new(&self.root))
+            .to_owned();
+        let mut menu = Menu {
+            cursor: 0,
+            path,
+            title: L::Explorer,
+            labels: vec![],
+            actions: vec![],
+            folder: self.project_folder(),
+        };
+        let settings = &self.tree.settings;
+        let starred = marked(&settings.stars, &menu.path);
+        let root = marked(&settings.roots, &menu.path);
+        menu.push(
+            if starred { L::DropStar } else { L::AddStar },
+            starred,
+            Action::Favorite,
+        );
+        menu.push(
+            if root { L::DropRoot } else { L::AddRoot },
+            root,
+            Action::Root,
+        );
+        if self.selected_project().is_some() {
+            menu.push(L::Branches, false, Action::Branches);
+            menu.push(L::History, false, Action::View(Panel::History));
+            menu.push(L::Files, false, Action::View(Panel::Files));
+        } else if menu.folder {
+            menu.push(
+                if self.tree.scope.is_some() {
+                    L::AllGroups
+                } else {
+                    L::SelectGroup
+                },
+                false,
+                Action::Scope,
+            );
+        }
+        menu.push(L::GroupTitle, false, Action::Summary);
+        for (label, mode) in [
+            (L::AllFolders, Mode::Folders),
+            (L::ProjectRoots, Mode::Roots),
+            (L::Favorites, Mode::Stars),
+        ] {
+            menu.push(label, settings.mode == mode, Action::Mode(mode));
+        }
+        for (label, order) in [
+            (L::ByName, Order::Name),
+            (L::ByRecent, Order::Recent),
+            (L::RecentFeed, Order::Feed),
+        ] {
+            menu.push(label, settings.order == order, Action::Order(order));
+        }
+        menu.push(L::FoldAll, false, Action::Fold(true));
+        menu.push(L::UnfoldAll, false, Action::Fold(false));
+        self.tree.menu = Some(menu);
+    }
+    pub(crate) fn explorer_key(&mut self, keycode: KeyCode) {
+        use KeyCode::*;
+        let Some(mut menu) = self.tree.menu.take() else {
+            return;
+        };
+        let last = menu.actions.len().saturating_sub(1);
+        match keycode {
+            Esc | Left => return,
+            Home => menu.cursor = 0,
+            End => menu.cursor = last,
+            Up | Char('k') => menu.cursor = menu.cursor.saturating_sub(1),
+            Down | Char('j') | Tab => menu.cursor = (menu.cursor + 1).min(last),
+            Enter | Right => {
+                let action = menu.actions.swap_remove(menu.cursor);
+                self.explorer_action(menu, action);
+                return;
+            }
+            _ => {}
+        }
+        self.tree.menu = Some(menu);
+    }
+    fn explorer_action(&mut self, mut menu: Menu, action: Action) {
+        let path = menu.path.to_string_lossy().into_owned();
+        self.project_cursor(&menu.path, menu.folder);
+        match action {
+            Action::Mode(mode) => {
+                self.tree.settings.mode = mode;
+                self.tree.scope = None;
+            }
+            Action::Order(order) => self.tree.settings.order = order,
+            Action::Favorite => toggle(&mut self.tree.settings.stars, &menu.path),
+            Action::Root => toggle(&mut self.tree.settings.roots, &menu.path),
+            Action::Fold(close) => {
+                if close {
+                    let paths = self
+                        .tree
+                        .rows
+                        .iter()
+                        .filter_map(|row| match &row.entry {
+                            Entry::Folder { path, .. } => Some(key(path)),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>();
+                    self.tree.folded().extend(paths);
+                } else {
+                    let scope = key(self.tree.scope.as_deref().unwrap_or(Path::new(&self.root)));
+                    self.tree.folded().retain(|p| !p.starts_with(&scope));
+                }
+            }
+            Action::Summary | Action::Scope => {
+                if self.project_path() != Some(&menu.path) || self.project_folder() != menu.folder {
+                    return;
+                }
+                return if matches!(action, Action::Summary) {
+                    self.open_summary()
+                } else {
+                    self.scope_group()
+                };
+            }
+            Action::View(_) | Action::Branches => {
+                self.load(path.clone());
+                let Some(repo) = self.repo.as_ref().filter(|r| r.path == path) else {
+                    return;
+                };
+                if let Action::View(panel) = action {
+                    self.focus = panel;
+                    return;
+                }
+                let refs = match egit_core::action(&path, "branches", "") {
+                    Err(e) => {
+                        self.notice = e;
+                        return;
+                    }
+                    Ok(s) => s,
+                };
+                menu.title = L::Branches;
+                menu.labels.clear();
+                menu.actions.clear();
+                menu.cursor = 0;
+                for name in refs.lines().filter(|s| !s.is_empty()) {
+                    menu.push(name, name == repo.branch, Action::Switch(name.to_string()));
+                }
+                if menu.actions.is_empty() {
+                    self.notice = L::NoMatches.get().into();
+                } else {
+                    self.tree.menu = Some(menu);
+                }
+                return;
+            }
+            Action::Switch(name) => {
+                if self
+                    .repo
+                    .as_ref()
+                    .is_some_and(|r| r.path == path && r.branch != name)
+                {
+                    self.shortcut(false, "switch");
+                    self.commands.fields[0] = name;
+                }
+                return;
+            }
+        }
+        self.save_explorer();
+        self.filter(Panel::Projects);
+        self.project_cursor(&menu.path, menu.folder);
+    }
+}

@@ -114,6 +114,8 @@ function create(view, conflict = false, terminalPath = '') {
         if (args.op === 'conflict') return JSON.stringify({result:'<x>',ours:'ours',theirs:'theirs',base:'base'});
         if (args.op === 'branches') return 'main\ndevelop';
         return '';
+      case 'explorer_save':
+      case 'explorer_load':
       case 'stage': return;
       default: throw Error('Unexpected request ' + command);
     }
@@ -187,6 +189,40 @@ async function verifyProjects() {
   assert.equal(listeners.size,0);
 }
 
+async function verifyExplorer() {
+  const {calls,run,element} = create('projects');
+  await run("loadTerminalExplorer()");
+  run(`
+    root = '/work';
+    synchronize(['A/repo','A/repo/api','B/repo'].map((path,i) =>
+      ({path:'/work/'+path,name:path.split('/').pop(),branch:'dev',activity:[12,19,30][i]})));
+  `);
+  const rows = () => run("visibleProjectRows.filter(r => r.repo).map(r => r.repo.path).join(',')");
+  assert.match(element('#tree').innerHTML,/treeLines/);
+  await run("run('rootMark-1')");
+  await run("run('mode-roots')");
+  assert.equal(rows(),'/work/A/repo,/work/A/repo/api');
+  await run("run('starRepo-1')");
+  await run("run('mode-stars')");
+  assert.equal(rows(),'/work/A/repo/api');
+  await run("run('report-0')");
+  assert.equal(run("groupReport.rows.length"),1);
+  run("workspace.close()");
+  await run("run('mode-folders')");
+  await run("run('order-recent')");
+  assert.equal(rows(),'/work/B/repo,/work/A/repo,/work/A/repo/api');
+  await run("run('order-feed')");
+  assert.equal(rows(),'/work/B/repo,/work/A/repo/api,/work/A/repo');
+  await run("run('collapse')");
+  assert.equal(rows(),'');
+  await run("run('expand')");
+  assert.equal(calls.findLast(c=>c.command==='explorer_save').args.settings.order,'feed');
+  await run("run('branches-0')");
+  assert.equal(run("repo.path"),'/work/A/repo');
+  assert.ok(calls.some(c => c.command === 'action' && c.args.op === 'branches' && c.args.path === '/work/A/repo'));
+  assert.ok(!calls.some(c => c.command === 'action' && c.args.op === 'switch'));
+}
+
 async function verifyGroupReport() {
   const {calls,run,element} = create('changes');
   await run(`
@@ -249,6 +285,7 @@ async function verifyGroupReport() {
 
 async function verify() {
   await verifyProjects();
+  await verifyExplorer();
   await verifyGroupReport();
   const files = create('changes');
   await files.run('launchTerminal()');
@@ -305,8 +342,11 @@ async function verify() {
   assert.match(sync.element('#termSync').innerHTML, /data-action="publish"/);
   const bar = sync.run("syncBar({branch:'main', upstream:'team/stable', ahead:12, behind:3})");
   assert.match(bar, /data-do="fetch"/);
-  assert.match(bar, /incoming".*<\/svg>3<\/small>/);
-  assert.match(bar, /outgoing".*<\/svg>12<\/small>/);
+  assert.match(bar, /data-do="refresh"/);
+  assert.match(bar, /data-do="pull" data-tip-detail="[^"]*3[^"]*team\/stable/);
+  assert.match(bar, /data-do="push" data-tip-detail="[^"]*12[^"]*team\/stable/);
+  assert.equal(bar.match(/<svg /g).length,4);
+  assert.doesNotMatch(bar, /<span>|<small/);
   assert.doesNotMatch(sync.run("syncBar({branch:'main',upstream:'team/stable',ahead:0,behind:0})"), /syncCount/);
   assert.equal(sync.run("syncBar({branch:'main',upstream:'team/stable',upstream_gone:true}).split(' disabled').length"),3);
   sync.run("Object.assign(repo,{upstream:'team/stable',remote:'team'});dialog=async () => false");

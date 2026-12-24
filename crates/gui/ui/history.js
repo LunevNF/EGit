@@ -278,7 +278,7 @@ function rails(rows) {
 }
 function resizeHistorySearch() {
   const input = $('#needle');
-  if (input) input.placeholder = innerWidth <= 1100 ? t('ui.search') : input.title;
+  if (input) input.placeholder = innerWidth <= 1100 ? t('ui.search') : (input.dataset.tip || input.title);
 }
 window.addEventListener?.('resize', resizeHistorySearch);
 

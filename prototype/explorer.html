@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="egit.svg" />
+    <title>EGit. Проекты и избранное</title>
+    <link rel="stylesheet" href="density.css" />
+    <link rel="stylesheet" href="desktop.css" />
+    <link rel="stylesheet" href="history.css" />
+    <link rel="stylesheet" href="header.css" />
+    <link rel="stylesheet" href="workspace.css">
+    <link rel="stylesheet" href="catalog.css" />
+    <link rel="stylesheet" href="explorer.css">
+    <link rel="stylesheet" href="controls.css">
+    <style>
+      .catalogPage, .batchDialog { --divider: 1px solid var(--line); --inset: 18px; }
+    </style>
+    <link rel="stylesheet" href="dropdown.css">
+    <script defer src="dropdown.js"></script>
+    <link rel="stylesheet" href="tooltip.css">
+    <script defer src="tooltip.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand" dir="ltr"><img src="egit.svg" width="32" height="32" alt="">EGit</div>
+      <div id="context"></div>
+      <div id="historyBar"></div>
+      <button aria-label="Быстрый поиск" data-do="search" class="search" data-tip="Быстрый поиск" data-tip-detail="Ctrl+K" data-icon="commands">
+        Быстрый поиск <kbd>Ctrl K</kbd>
+      </button>
+      <div id="sync"></div>
+      <div class="switch"><button data-do="easy">Лёгкий</button><button data-do="pro">Профи</button></div>
+      <a href="terminal.html" data-icon="terminal" data-tip="TUI" aria-label="TUI">TUI</a>
+      <button data-do="theme" data-icon="sun" aria-label="Тема"></button>
+    </header>
+    <div id="workspace">
+      <nav id="side"></nav>
+      <main>
+        <div id="top"></div>
+        <div id="body"></div>
+      </main>
+    </div>
+    <footer>
+      <span data-icon="box">Демоданные</span><button data-do="log" data-icon="clock">Журнал операций</button>
+      <div class="spacer"></div>
+      <select id="history-density" aria-label="Плотность истории" data-tip="Плотность истории">
+        <option value="compact">Компактно</option>
+        <option value="original">Исходный вид</option>
+      </select>
+      <a href="shell.html" data-icon="mouse">ПКМ в проводнике</a
+      ><button data-do="ai" data-icon="spark">ИИ - отключён</button>
+    </footer>
+    <dialog aria-labelledby="modalTitle"></dialog>
+    <div role="status" id="toast" hidden></div>
+    <script src="catalog.js"></script>
+    <script src="project-tree.js"></script>
+    <script src="catalog-sync.js"></script>
+    <script src="project-sync-demo.js"></script>
+    <script src="catalog-view.js"></script>
+    <script src="catalog-demo.js"></script>
+    <script src="revisions.js"></script>
+    <script src="density.js"></script>
+    <script src="history.js"></script>
+    <script defer src="setup.js"></script>
+    <script src="patches.js"></script>
+    <script src="editor.js"></script>
+    <script src="explorer-icons.js"></script>
+    <script src="desktop.js"></script>
+    <script src="explorer.js"></script>
+  </body>
+</html>

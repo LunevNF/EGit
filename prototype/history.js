@@ -76,10 +76,10 @@ function historyView() {
   }
   const scope = $('#scope');
   scope.value = state.scope || '';
-  scope.title = scope.selectedOptions[0]?.textContent || '';
-  $('#needle').title = $('#needle').placeholder;
+  scope.dataset.tip = scope.selectedOptions[0]?.textContent || '';
+  $('#needle').dataset.tip = $('#needle').placeholder;
   scope.onchange = () => {
-    scope.title = scope.selectedOptions[0]?.textContent || '';
+    scope.dataset.tip = scope.selectedOptions[0]?.textContent || '';
     state.scope = scope.value;
     drawRows();
   };
@@ -111,9 +111,9 @@ function drawRows() {
           slot = state.pair.indexOf(c.hash);
         const name = c.by || people[c.author];
         return `<div class="logRow ${state.commit === n ? 'current' : ''} ${slot === 0 ? 'from' : slot === 1 ? 'to' : ''}">
- <button class="choose" data-do="pin:${n}" aria-pressed="${slot >= 0}" aria-label="Выбрать ${esc(c.hash)} для сравнения" title="Выбрать для сравнения"><span>${slot < 0 ? '' : slot ? 'B' : 'A'}</span></button>
+ <button class="choose" data-do="pin:${n}" aria-pressed="${slot >= 0}" aria-label="Выбрать ${esc(c.hash)} для сравнения" data-tip="Выбрать для сравнения"><span>${slot < 0 ? '' : slot ? 'B' : 'A'}</span></button>
  <button class="entry ${state.commit === n ? 'on' : ''}" data-do="commit:${n}">
- ${graph[index]}<span class="subject"><span class="ell" title="${esc(c.title)}">${esc(c.title)}</span>${c.ref ? tag(c.ref, c.lane) : ''}</span>
+ ${graph[index]}<span class="subject"><span class="ell" data-tip="${esc(c.title)}">${esc(c.title)}</span>${c.ref ? tag(c.ref, c.lane) : ''}</span>
  <span class="who">${avatar(c.author, c.by)}<span class="ell">${esc(name)}</span></span><code>${esc(c.hash)}</code><small>${c.age}</small></button></div>`;
       })
       .join('') ||

@@ -11,6 +11,11 @@
   <script defer src="setup.js"></script>
   <script defer src="density.js"></script>
   <script defer src="terminal.js"></script>
+  <script defer src="explorer-icons.js"></script>
+  <link rel="stylesheet" href="dropdown.css">
+  <script defer src="dropdown.js"></script>
+    <link rel="stylesheet" href="tooltip.css">
+    <script defer src="tooltip.js"></script>
   <header>
     <h1 dir="ltr"><img src="egit.svg" width="32" height="32" alt="">EGit</h1>
     <div id="location"></div>
@@ -25,7 +30,7 @@
         <option>Чёрно-белая</option>
         <option>Бело-чёрная</option>
       </select>
-      <select id="history-density" aria-label="Плотность истории" title="Плотность истории">
+      <select id="history-density" aria-label="Плотность истории" data-tip="Плотность истории">
         <option value="compact">Компактно</option>
         <option value="original">Исходный вид</option>
       </select>
