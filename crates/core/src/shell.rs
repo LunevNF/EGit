@@ -1,4 +1,5 @@
 //! User-wide preferences for Tauri and Ratatui.
+use crate::themes::EXTRA_THEMES;
 use std::{
     env, fs,
     io::Write,
@@ -24,7 +25,7 @@ pub(crate) fn directory() -> Option<PathBuf> {
 fn setting(directory: &Path, key: &str) -> Option<String> {
     let path = directory.join(key);
     let meta = fs::metadata(&path).ok()?;
-    if !meta.is_file() || meta.len() > 16 {
+    if !meta.is_file() || meta.len() > 64 {
         return None;
     }
     fs::read_to_string(path)
@@ -79,16 +80,26 @@ fn preference_is_validated_and_replaceable() {
     assert_eq!(read(path), "gui");
 }
 
-pub const TERMINAL_THEMES: [&str; 4] = ["cyber", "matrix", "black-white", "white-black"];
+pub const CLASSIC_THEMES: [&str; 4] = ["cyber", "matrix", "black-white", "white-black"];
+pub const THEME_COUNT: usize = CLASSIC_THEMES.len() + EXTRA_THEMES.len();
+
+fn theme_id(index: usize) -> Option<&'static str> {
+    if let Some(name) = CLASSIC_THEMES.get(index) {
+        return Some(name);
+    }
+    EXTRA_THEMES
+        .get(index - CLASSIC_THEMES.len())
+        .map(|theme| theme.0)
+}
 
 fn read_theme(dir: &Path) -> usize {
     setting(dir, "terminal-theme")
-        .and_then(|name| TERMINAL_THEMES.iter().position(|&id| id == name))
+        .and_then(|name| (0..THEME_COUNT).find(|&index| theme_id(index) == Some(&name)))
         .unwrap_or_default()
 }
 
 fn save_theme(dir: &Path, theme: usize) -> Result<(), String> {
-    let name = TERMINAL_THEMES.get(theme).ok_or("Неизвестная тема")?;
+    let name = theme_id(theme).ok_or("Неизвестная тема")?;
     write_setting(dir, "terminal-theme", name)
 }
 
@@ -109,12 +120,12 @@ fn theme_survives_reload_without_changing_shell() {
     let path = dir.path();
     save(path, "console").unwrap();
     assert_eq!(read_theme(path), 0);
-    for theme in 0..TERMINAL_THEMES.len() {
+    for theme in 0..THEME_COUNT {
         save_theme(path, theme).unwrap();
         assert_eq!(read_theme(path), theme);
     }
     assert!(save_theme(path, usize::MAX).is_err());
-    assert_eq!(read_theme(path), 3);
+    assert_eq!(read_theme(path), THEME_COUNT - 1);
     write_setting(path, "terminal-theme", "unknown").unwrap();
     assert_eq!(read_theme(path), 0);
     assert_eq!(read(path), "console");

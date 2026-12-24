@@ -56,6 +56,23 @@ fn keyboard_search_and_layout() {
 }
 
 #[test]
+fn header_keeps_space_after_a_long_repository_name() {
+    let mut app = App::new("workspace".into());
+    app.repo = Some(app::Repo {
+        path: format!("{}/文書/тест", "project/".repeat(12)),
+        branch: "main".into(),
+        ahead: 0,
+        behind: 0,
+        files: Vec::new(),
+        commits: Vec::new(),
+    });
+    for width in [125, 128, 160] {
+        let screen = snapshot(&mut app, width, 36).unwrap();
+        assert!(screen.lines().next().unwrap().contains("/тест  Коммиты"));
+    }
+}
+
+#[test]
 fn mouse_switches_theme_and_focus() {
     let mut app = App::new("workspace".into());
     let text = snapshot(&mut app, 128, 36).unwrap();
@@ -564,4 +581,87 @@ fn command_modes_keep_distinct_bindings() {
     type_keys(&mut app, "or");
     assert!(app.commands.host && app.commands.step == commands::Step::Form);
     assert_eq!(app.commands.items(app.pro)[app.commands.cursor].0, "create");
+}
+
+#[test]
+fn theme_picker_previews_cancel_and_keyboard_commit() {
+    use egit_core::{shell::THEME_COUNT, themes::EXTRA_THEMES};
+    let mut app = App::new("root".into());
+    app.focus = Panel::History;
+    app.cursor[1] = 7;
+    press(&mut app, KeyCode::F(7));
+    let full = snapshot(&mut app, 128, 36).unwrap();
+    assert_eq!(THEME_COUNT, 24);
+    for (_, name, _) in EXTRA_THEMES {
+        assert!(full.contains(name), "Missing theme {name}");
+    }
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.picker.as_ref().unwrap().selected, 8);
+    press(&mut app, KeyCode::End);
+    assert_eq!(app.theme, 0);
+    for (w, h) in [(26, 8), (52, 15), (80, 20), (128, 36)] {
+        let small = snapshot(&mut app, w, h).unwrap();
+        assert!(small.contains("Темы 24/24") && small.contains("Esc отмена"));
+        assert!(small.contains(EXTRA_THEMES.last().unwrap().1));
+    }
+    press(&mut app, KeyCode::Esc);
+    assert!(app.picker.is_none());
+    assert_eq!(app.theme, 0);
+    press(&mut app, KeyCode::F(7));
+    type_keys(&mut app, "24");
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.theme, 23);
+    assert!(app.picker.is_none());
+    assert_eq!(app.focus, Panel::History);
+    assert_eq!(app.cursor[1], 7);
+    type_keys(&mut app, "t");
+    assert_eq!(app.theme, 0);
+}
+
+#[test]
+fn open_theme_list_and_choose_with_mouse() {
+    use app::Target;
+    let mut app = App::new("workspace".into());
+    let click = |rect: ratatui::layout::Rect| MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: rect.x,
+        row: rect.y,
+        modifiers: KeyModifiers::empty(),
+    };
+    snapshot(&mut app, 80, 20).unwrap();
+    let button = app
+        .targets
+        .iter()
+        .find(|(_, t)| matches!(t, Target::Themes))
+        .unwrap()
+        .0;
+    app.mouse(click(button));
+    assert!(app.picker.is_some());
+    snapshot(&mut app, 80, 20).unwrap();
+    let entry = app
+        .targets
+        .iter()
+        .find(|(_, t)| matches!(t, Target::Theme(17)))
+        .unwrap()
+        .0;
+    app.mouse(click(entry));
+    assert!(app.picker.is_none());
+    assert_eq!(app.theme, 17);
+}
+
+#[test]
+fn compact_header_keeps_theme_name_and_action_for_each_palette() {
+    let mut app = App::new("workspace".into());
+    for name in ["Кибер", "Матрица", "Чёрно-белая", "Бело-чёрная"]
+        .into_iter()
+        .chain(egit_core::themes::EXTRA_THEMES.iter().map(|t| t.1))
+    {
+        let compact = snapshot(&mut app, 70, 15).unwrap();
+        assert!(
+            compact.contains(name) && compact.contains("F7 Все темы") && compact.contains("GUI"),
+            "{name}\n{compact}"
+        );
+        press(&mut app, KeyCode::Char('t'));
+    }
+    assert_eq!(app.theme, 0);
 }

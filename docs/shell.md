@@ -1,3 +1,58 @@
+# EGit in file managers and project search
+
+[Русская версия](#русская-версия)
+
+The [interactive prototype](../prototype/shell.html) uses sample paths, states and commits. Open its menu by right-clicking, pressing Shift+F10 or using the overflow button. The folder action also opens the background menu. This Explorer-style prototype installs no OS extension. Only Copy path accesses the system clipboard.
+
+## Three walkthroughs
+
+1. Open blame for `session.ts`, select line one, return to a nearby local change and inspect its diff. Stage it and close the window. The row stays marked until reload.
+2. Search inside `tools`, filter by `release` and open `sdk`. Scan the entire Orbit tree for `orbit-api`. Two matching repositories should have distinct paths and branches.
+3. Right-click the background at the `orbit-api` root. Open folder history and a commit, go back and launch the desktop or terminal prototype. Check that the entire nested path transfers. Each prototype keeps separate mock indexes, commits and filters.
+
+## Menu design
+
+Group commands under EGit. Easy prioritizes three or four common actions and opening the client. Pro allows per-object favorites. Hide unavailable actions and fall back to Open when state is unknown. A compact EGit palette carries the same selection where submenus are unavailable.
+
+| Selection | Easy | Additional Pro actions |
+|---|---|---|
+| Tracked file | History across renames, blame, compare with HEAD, prepare commit | Compare with index or branch, range history, permanent line link, restore into another file |
+| New file | Preview and stage | Explain ignore rules and propose a .gitignore change |
+| Folder inside Git | Path history, local changes, nested repositories, GUI or terminal | Compare branches for this directory, create a review worktree |
+| Repository root or background | Open, changes, current PR or MR, nested projects | Resume interrupted work, choose branch, Git Flow |
+| Folder without Git | Discover children, add scan root, clone here | Preview initialization after checking parents and nested repositories |
+| Multiple files | Summary and diff per repository | Stage selected hunks per worktree |
+
+The file manager supplies a path. Choose lines inside EGit. Use [git blame](https://git-scm.com/docs/git-blame) for authorship and [git log -L](https://git-scm.com/docs/git-log) for block history. `--follow` works on a single file and rename detection is heuristic. Show binary sizes, versions and export. Distinguish entering a submodule from reviewing its parent gitlink. Review writes, network operations and bulk actions with the exact worktree, branch and scope. Verify line positions before linking to HEAD.
+
+## OS adapters
+
+| Environment | Intended behavior and limitations |
+|---|---|
+| Windows 11 | [IExplorerCommand and package registration](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer) with `windows.fileExplorerContextMenus` for `*`, `Directory` and `Directory\Background`. Implement EnumSubCommands and consider sparse package identity for Win32. Test selection, background and upgrade registration on each architecture. Windows controls placement. |
+| macOS, deferred | Start with [Finder Quick Actions](https://support.apple.com/guide/automator/create-workflows-aut7cac58839/mac). Evaluate [Finder Sync](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/Finder.html) only for user-enabled synchronized roots. Select the folder when background actions are unavailable. |
+| GNOME Files | Use [Nautilus.MenuProvider](https://gnome.pages.gitlab.gnome.org/nautilus/iface.MenuProvider.html) with get_file_items and get_background_items. Package the matching API extension separately and exclude virtual URIs. |
+| KDE Dolphin | Use [Service Menus](https://develop.kde.org/docs/apps/dolphin/service-menus/) with X-KDE-Submenu and MIME filters. Forward selections through static commands and test background support by version. |
+| Other managers, portable and sandboxed builds | Offer the palette, drag and drop and CLI. Report actual host integration and provide install and removal controls. |
+
+Opening a menu reads a local snapshot only. Keep Git, scans, network and AI out of the handler. Fall back to the palette when the snapshot is unavailable. Pass object type, local paths and an allowed action ID as process arguments or through private per-user IPC. Avoid shell interpolation. Recheck worktree scope and state before writing. Treat spaces, punctuation and leading hyphens literally with `--literal-pathspecs` and `--` where supported. Discovery of untrusted repositories must skip hooks, filters and external diffs and leave `safe.directory` untouched.
+
+## Index and navigation
+
+1. Add roots in settings. Ctrl+K searches the local index. An optional OS shortcut opens the same list. Rank exact names, paths and branches using pins and recency. Show path, branch, status and last check, including distinguishing paths for duplicates. Remove credentials from cached remote URLs.
+2. Return batches while descending below repository roots. Skip Git internals, configurable dependency caches and build folders. Ignored paths can contain independent projects. Recognize [gitfiles and bare repositories](https://git-scm.com/docs/gitrepository-layout). Avoid recursive traversal of external gitfile targets.
+3. Validate trusted candidates with [git rev-parse](https://git-scm.com/docs/git-rev-parse), using `--show-toplevel`, `--absolute-git-dir`, `--git-common-dir` and `--is-bare-repository` where appropriate. Exclude accidental parent matches. Group linked worktrees by common Git directory and keep states separate. A shared remote URL does not establish identity. Distinguish bare refs and history, empty repositories, broken gitfiles, access denial, detached HEAD and unavailable drives.
+4. Bound concurrency per volume, support cancellation and partial results, skip links and junctions by default and deduplicate by file ID. Require explicit network roots. Retain offline entries. Coalesce filesystem events and reconcile subtrees after event loss. Prioritize active and visible projects, mark stale data and avoid global background fetches.
+5. On a shell launch find the nearest ancestor root first. Search descendants only on request. Show scope choices for nested repositories. Restore query, position and workspace. Reuse an existing window where possible and preserve other projects' drafts.
+
+## Native acceptance
+
+Measure p50 and p95 across 30 runs on a local SSD with 1,000 repositories and 100,000 directories. Record machine and cache state. Targets are 30 ms p95 added menu latency, 80 ms p95 for a warm lookup and 500 ms to cancel local scanning. Record cold time to first result, completion, skipped items and reasons. Test responsiveness with a disconnected network drive.
+
+On each OS test installation, updates, removal, fresh and running clients, files, folders, background, multiple paths and disabled integration. Include three nesting levels, duplicate clone names, submodules, linked worktrees, bare repositories, deleted folders, link cycles, Unicode, long paths, permission errors, branch changes during menu display and expired snapshots. Compare discovered paths with a known set. Verify zero writes to adjacent worktrees.
+
+## Русская версия
+
 # EGit в файловом менеджере и быстрый поиск проектов
 
 В [интерактивном макете](../prototype/shell.html) все пути, состояния и коммиты демонстрационные. Меню открывается по ПКМ, Shift+F10 или кнопкой с многоточием. Меню фона доступно также через «EGit для папки». Пример использует компоновку Проводника. Он не регистрирует расширение в ОС. Только явная команда «Копировать путь» обращается к системному буферу обмена.

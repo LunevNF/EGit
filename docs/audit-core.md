@@ -1,3 +1,31 @@
+# Local Git core audit
+
+This review covers Git commands, index operations, file access, local branches, Git Flow, rebase and conflict resolution. Networking and OAuth are reviewed separately.
+
+## Fixes
+
+| Priority | Observed risk | Change |
+|---|---|---|
+| P1 | A three-way merge overwrote an ignored file even with `--no-overwrite-ignore`. | Before merge, including Git Flow merges, and before starting rebase, check paths added in the target tree relative to HEAD. Stop on existing files, directories or links. Branch switching also uses `--no-overwrite-ignore`. |
+| P1 | A selected file could turn into a directory, causing stage or unstage to affect descendants. | Check pathspec scope with `ls-files` before touching the index. Allow a directory for an already tracked gitlink. |
+| P2 | Windows junctions could redirect a conflict write outside the repository. | Validate each path component for links and reparse points as in discovery. Enforce the 2 MiB limit on save as well as load. |
+| P2 | Lossy decoding could change path names or conflict content. | Require valid UTF-8 for NUL-delimited records and blobs. Literal U+FFFD remains valid. |
+
+## Boundaries and verification
+
+`crates/core/src/git/process.rs` owns executable selection, environment cleanup, process execution and output limits. It clears pathspec variables and environment Git configuration overrides. User Git configuration, hooks, filters and credential helpers still apply. Use trusted working copies.
+
+The audit run passed 15 isolated Windows integration tests and Clippy. Cases covered resuming a stopped rebase, a separate worktree, hunk staging, stale patches and local clone and push.
+
+~~~sh
+cargo test --locked -p egit-core --test git --test ops --no-fail-fast
+cargo clippy --locked -p egit-core --all-targets --all-features -- -D warnings
+~~~
+
+P1. Other processes can change files between validation and Git execution. Intermediate rebase trees and other Git commands may handle collisions differently. Keep independent backups of untracked settings.
+
+P2. File-to-directory replacements may trigger conservative rejection. Inspect affected paths before merging manually. Measure bulk staging on large repositories because each selected item is checked separately.
+
 # Аудит локального Git-ядра
 
 Проверены вызовы Git из общего ядра, работа с индексом и файлами, локальные ветки, Git Flow, rebase и разрешение конфликтов. Сетевые адаптеры и OAuth оцениваются отдельно.

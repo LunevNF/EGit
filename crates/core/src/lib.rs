@@ -1,6 +1,7 @@
 pub mod catalog;
 mod git;
 pub mod shell;
+pub mod themes;
 pub use git::*;
 
 mod ops;

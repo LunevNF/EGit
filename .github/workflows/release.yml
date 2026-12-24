@@ -1,0 +1,111 @@
+name: Build and release EGit
+on:
+  pull_request:
+    branches: [main, dev]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      merged: ${{ steps.find.outputs.merged }}
+      version: ${{ steps.find.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check revision, UI and metadata
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          node tools/check_distribution.cjs
+          python3 -m unittest tools.test_discover tools.test_release
+      - id: find
+        name: Match main to an approved merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/release.py version "$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+              python3 tools/release.py merged "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
+
+  package:
+    needs: plan
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set the package version
+        run: python tools/release.py stamp "${{ needs.plan.outputs.version }}"
+      - name: Windows tests and unsigned packages
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          cargo test --workspace --locked
+          if ($LASTEXITCODE) { exit 1 }
+          ./scripts/package.ps1 -Installer
+          7z t (Get-Item dist/*setup.exe).FullName
+          if ($LASTEXITCODE) { exit 1 }
+          7z t (Get-Item dist/*.zip).FullName
+      - name: Linux tests and unsigned packages
+        if: runner.os == 'Linux'
+        run: |
+          docker build --platform linux/amd64 -f scripts/linux.Dockerfile --output type=local,dest=dist .
+          dpkg-deb --info dist/*.deb
+          cargo fetch --locked
+          python3 tools/third_party.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: needs.plan.outputs.merged != ''
+        with:
+          name: EGit-${{ matrix.os }}-${{ github.sha }}
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/*.deb
+            dist/*.tar.gz
+            dist/THIRD_PARTY_NOTICES.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'LunevNF/EGit' && needs.plan.outputs.merged != ''
+    needs: [plan, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          path: dist
+          pattern: EGit-*-${{ github.sha }}
+          merge-multiple: true
+      - name: Verify files and publish the preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          PR: ${{ needs.plan.outputs.merged }}
+        run: |
+          python3 tools/release.py publish "$VERSION" "$PR"

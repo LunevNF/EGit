@@ -1,3 +1,70 @@
+# GitHub, Forgejo and GitLab integration
+
+[Русская версия](#русская-версия)
+
+This [shared client plan](plan.md) starts with a local folder and ends with a verified remote branch, merged change and release. The prototype uses mock accounts and resources. The current `crates/core/src/hosting.rs` implements REST via token or OAuth, private and public projects, request listing, creation and details, patches, discussion, approval, expected-SHA merges, checks and releases. See [current limits](native.md) and [acceptance results](acceptance.md). The sections below specify target behavior.
+
+## 1. Independent connection settings
+
+Select server, account, owner and visibility independently. Support personal and subgroup projects on a single GitLab host, personal and organization projects on GitHub, and simultaneous public and self-hosted Forgejo connections.
+
+| Provider | Authentication and API | Creation and compatibility |
+|---|---|---|
+| GitHub.com and [Enterprise Server](https://docs.github.com/en/enterprise-server@latest/rest/using-the-rest-api/getting-started-with-the-rest-api) | Use `https://api.github.com` or the enterprise base plus `/api/v3`. Prefer [OAuth device flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) where enabled, with a least-privilege token option. | [Repository endpoints](https://docs.github.com/en/rest/repos/repos) use `POST /user/repos` or `POST /orgs/{org}/repos`. Pin a supported [API version](https://docs.github.com/en/rest/about-the-rest-api/api-versions) per server in `X-GitHub-Api-Version`. Verify organization policy, SSO and creation rights. |
+| Public or self-hosted Forgejo | Preserve URL prefixes before `/api/v1`. Use a public [OAuth PKCE client](https://forgejo.org/docs/latest/user/authentication/oauth2-provider/) or a scoped token. | Check `POST /user/repos` and `POST /orgs/{org}/repos` against the [instance schema](https://forgejo.org/docs/latest/user/api/usage/) at `/swagger.v1.json`. Handle version changes, disabled modules and restricted Swagger. |
+| GitLab.com and Self-Managed | [REST v4](https://docs.gitlab.com/api/rest/), including subpath installations. Use [OAuth PKCE](https://docs.gitlab.com/api/oauth2/) or a token. Plan for multiple profiles per host. | [Create projects](https://docs.gitlab.com/api/projects/) through `POST /projects` under a personal namespace or group or subgroup `namespace_id`. Check [version](https://docs.gitlab.com/api/metadata/), tier and group restrictions. Use project IDs and distinguish global IDs from local IIDs. |
+
+Read public projects anonymously when allowed. Require the selected account for writes. Default to private, require explicit public visibility and offer internal visibility only where available. Stop before uploading code if the actual visibility differs.
+
+A connection check should return server address, provider, version, user ID, available namespaces, permissions and timestamp. Distinguish unsupported features, denied access, offline and unverified states. Start with known reads on unfamiliar versions. Test writes only in dedicated projects.
+
+Show three identities before the first push. The local name and email identify the commit author. The API profile manages server resources. SSH or HTTPS may use a different account. Mark unknown transport identities. Keep secrets in the OS vault and use a credential helper or SSH agent for Git. Prevent token forwarding across hosts. Support corporate CAs, proxies and custom SSH ports while retaining TLS and host key verification. Signing out should clear profile caches and credential references while preserving clones.
+
+## 2. Initialize and publish
+
+Start in the catalog, palette or a folder or background context menu. Offer a local-only exit until the first network step. Existing Git repositories start with server setup.
+
+1. **Check the destination.** Show absolute path and owner, verify write access and inspect .git files or directories, bare repositories, parent worktrees and nested roots. Offer the parent or explicitly initialize a nested repository. Explain effects on tracked parent files. Skip nested repositories during staging. Stop on damaged metadata.
+2. **Configure locally.** Offer an initial branch under server policy, repository-specific identity, signing with an available key, README, license and ignore templates. Preview edits before [git init](https://git-scm.com/docs/git-init). Keep global configuration unchanged.
+3. **Prepare the first commit.** Show included and skipped paths, sizes, binaries and possible secrets. Exclude suspicious files from suggestions and offer LFS for large objects. Review the index diff in the shared editor and edit the message. An empty folder can get a README or remain initialized without commits.
+4. **Select the remote.** Create an empty project after checking owner, name, visibility and permissions, or find one by search or exact URL. Inspect refs and divergence. For a remote README offer fetch and comparison, copying files into a separate clone or a new branch after checking the common base. Never force-push automatically or silently merge unrelated histories.
+5. **Preview and publish.** Show server, account, namespace, visibility, branches, SHA, file count and size. Validate the clone URL and existing remotes. Request a different name if origin is occupied. [Push with upstream](https://git-scm.com/docs/git-push) for the selected branch only. Offer an allowed branch and PR or MR for protected targets. Explain owner intervention if the first branch cannot be created.
+6. **Verify.** Compare remote SHA and upstream. Check visibility, default branch and LFS state. Link to the project and report CI separately.
+
+Record operation ID, path, server, profile, created project ID, confirmed refs and steps. On lost creation responses, look up the full path and verify ownership, visibility and origin. Resolve ambiguity before proceeding. After a push timeout reread the remote SHA. Retry only incomplete steps. Cancellation preserves local Git metadata, commits and server projects.
+
+## 3. Project lifecycle
+
+Use provider type, base URL, account ID and project ID as a compound key. Map worktrees, forks and upstream separately. Poll visible projects and subscriptions only. Respect pagination, quotas and conditional requests. Label stale data. Reconcile timed-out writes before retrying.
+
+| Area | Target behavior |
+|---|---|
+| Catalog and remotes | Search connections, filter owned, accessible and favorite projects, clone, fork, attach existing folders, rename remotes and separate fetch and push URLs. Show full paths for duplicate names. |
+| Issues and inbox | Track assignments, mentions, review requests, labels, milestones, comments, close and reopen. Create branches or worktrees from issues and link requests. Deduplicate notifications by account and server ID. |
+| History | Link graph nodes to commits, reviews, CI and immutable line URLs. Compare A and B directly and review from the merge base separately. Fetch missing objects explicitly without checkout. |
+| Review | Draft, retarget, assign reviewers, discuss lines, reply, resolve, approve or request changes where supported. Bind notes to path, side, line and diff version. Keep stale comments at their original positions. |
+| Merge | Check protections, rights, conflicts, approvals, discussions and CI. Recheck both tips and send expected SHA where supported. Offer permitted merge, squash, rebase or scheduled merge. Retrieve the actual result SHA. |
+| CI/CD | Runs, jobs, redacted logs, artifacts, error links, retries, cancellation and parameterized triggers. Attach status to SHA and distinguish missing CI, denied access, queued, running, failed and successful jobs. |
+| Releases | Tags, notes, drafts, prereleases where supported, uploads or package links, checksums and verified downloads. Finish Git Flow at the actual SHA. Separate publication from deployment. |
+| Permissions | Inspect members, roles, branch and tag rules, visibility and settings. Require privileges and separate confirmation for changes. Link to the relevant server screen for unavailable APIs. |
+
+### Adapter references
+
+- GitHub [Issues](https://docs.github.com/en/rest/issues), [Pull requests](https://docs.github.com/en/rest/pulls/pulls), [Actions](https://docs.github.com/en/rest/actions), [Releases](https://docs.github.com/en/rest/releases).
+- GitLab [Issues](https://docs.gitlab.com/api/issues/), [Merge requests](https://docs.gitlab.com/api/merge_requests/), [Discussions](https://docs.gitlab.com/api/discussions/), [Pipelines](https://docs.gitlab.com/api/pipelines/), [Releases](https://docs.gitlab.com/api/releases/).
+- Forgejo [instance API and OpenAPI](https://forgejo.org/docs/latest/user/api/usage/) and [Actions](https://forgejo.org/docs/latest/user/actions/reference/). Verify each route and module independently.
+
+## 4. Delivery and acceptance
+
+1. Compare GUI, terminal and CLI on common fixtures for profiles, capabilities, init, API-independent SSH or HTTPS remotes, journaling and recovery.
+2. Exercise Forgejo, GitLab and GitHub connection, catalog, clone, creation, first push and verification. Record versions, installation type, tier and available operations.
+3. From an issue create a branch, commit and review both a same-project request and a fork. Exercise discussion, CI, merge, tag and release. Repeat with changed HEAD and protected branches.
+4. Use sanitized response fixtures and dedicated projects on GitHub.com, Enterprise Server, hosted and private Forgejo, GitLab.com and Self-Managed. Test the oldest and newest supported self-hosted versions. Use only approved synthetic data in public tests.
+
+Include two accounts on one host, duplicate names under different owners, a GitLab subgroup, path prefix, custom SSH port, anonymous public reads, private projects, permission denial, expired token, HTTP 429, partial results, unavailable CI and restart after every network step. Require matching remote SHA, intact drafts, exact unfinished-step reporting, no duplicate resources, no writes to other projects and no secrets in logs. Full coverage remains a release goal.
+
+## Русская версия
+
 # Интеграция EGit с GitHub, Forgejo и GitLab
 
 Это план нативного клиента для [общего ядра GUI, TUI и CLI](plan.md). Сценарий приёмки начинается с папки на диске и заканчивается проверенной серверной веткой, принятым изменением и выпуском. В прототипе нет подключения к аккаунтам или создания реальных ресурсов.

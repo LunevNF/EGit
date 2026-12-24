@@ -4,7 +4,8 @@ use crate::app::{
     Prompt, Target, PANELS,
 };
 use chrono::{Local, NaiveDate};
-use egit_core::Commit;
+use egit_core::{shell::CLASSIC_THEMES, themes::EXTRA_THEMES, Commit};
+mod themes;
 use ratatui::{
     layout::{
         Constraint::{Length, Min, Percentage},
@@ -16,6 +17,7 @@ use ratatui::{
     Frame,
 };
 use std::path::Path;
+pub(crate) use themes::ThemePicker;
 
 #[derive(Clone, Copy)]
 struct Palette {
@@ -53,7 +55,7 @@ const fn mono(name: &'static str, bg: Color, fg: Color, dim: Color, selection: C
         selection,
     }
 }
-const THEMES: [Palette; egit_core::shell::TERMINAL_THEMES.len()] = [
+const THEMES: [Palette; CLASSIC_THEMES.len()] = [
     Palette {
         name: "Кибер",
         bg: rgb(0x080f1c),
@@ -95,6 +97,27 @@ const THEMES: [Palette; egit_core::shell::TERMINAL_THEMES.len()] = [
         rgb(0xdedede),
     ),
 ];
+
+fn palette(index: usize) -> Palette {
+    if let Some(palette) = THEMES.get(index) {
+        return *palette;
+    }
+    let (_, name, [bg, panel, fg, muted, line, hot, alt, ok, del, warn]) =
+        EXTRA_THEMES[index - THEMES.len()];
+    Palette {
+        name,
+        bg: rgb(bg),
+        selection: rgb(panel),
+        fg: rgb(fg),
+        dim: rgb(muted),
+        line: rgb(line),
+        key: rgb(hot),
+        alt: rgb(alt),
+        add: rgb(ok),
+        del: rgb(del),
+        warn: rgb(warn),
+    }
+}
 
 fn short(s: &str) -> String {
     s.chars().take(8).collect()
@@ -900,7 +923,7 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
  Space       Добавить файл в индекс / убрать из индекса
  C           Коммит индекса          I              Создать Git в корне
  Z           Diff во весь экран      ← ->            Прокрутка diff
- T           Тема                    O              Режим
+ T           Следующая тема   F7 Все темы   O Режим
  G Git   S Сервер   F5 Обновить   F6 Оболочка   L История файла   Q Выход
  P Push  R PR/MR   F Git Flow   Y Cherry-pick   W GUI   D два SHA",
             )
@@ -937,7 +960,7 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
     app.targets.clear();
-    let t = THEMES[app.theme];
+    let t = palette(app.picker.as_ref().map_or(app.theme, |p| p.selected));
     let area = frame.area();
     frame.render_widget(Block::default().style(Style::new().bg(t.bg).fg(t.fg)), area);
     if area.width < 26 || area.height < 8 {
@@ -972,22 +995,34 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     frame.render_widget(" EGit ".fg(t.key).bold(), brand);
     let r = app.repo.as_ref();
     let path = clean(r.map_or(&app.root, |r| &r.path));
-    let path = if Span::raw(&path).width() > context.width as usize {
-        let mut end = path
-            .chars()
-            .rev()
-            .take(context.width.saturating_sub(1) as usize)
-            .collect::<Vec<_>>();
-        end.reverse();
-        format!("…{}", end.into_iter().collect::<String>())
+    // Keep the repository name and a gutter before the activity chart.
+    let path_width = context.width.saturating_sub(2) as usize;
+    let path = if Span::raw(&path).width() > path_width {
+        let mut start = path.len();
+        for (index, _) in path.char_indices().rev() {
+            if Span::raw(&path[index..]).width() >= path_width {
+                break;
+            }
+            start = index;
+        }
+        format!("…{}", &path[start..])
     } else {
         path
     };
     let label = r.map_or("Проекты", |r| r.branch.as_str());
+    let label_width = if controls.width == 0 {
+        context.width.saturating_sub(13)
+    } else {
+        context.width
+    };
+    let label = clean(label)
+        .chars()
+        .take(label_width.saturating_sub(3) as usize)
+        .collect::<String>();
     frame.render_widget(
         Paragraph::new(vec![
             Line::from(path.fg(t.key).bold()),
-            Line::from(vec!["└─ ".fg(t.dim), clean(label).fg(t.add)]),
+            Line::from(vec!["└─ ".fg(t.dim), label.fg(t.add)]),
         ]),
         context,
     );
@@ -999,6 +1034,12 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             ]),
             activity,
         );
+    }
+    if !app.zoom {
+        let w = 13;
+        let pos = Rect::new(header.right() - w, header.y + 1, w, 1);
+        frame.render_widget(" F7 Все темы ".fg(t.key).bg(t.selection), pos);
+        app.targets.push((pos, Target::Themes));
     }
     if controls.width >= 63 {
         button(
@@ -1038,7 +1079,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         &mut app.targets,
         &mut controls,
         t,
-        &format!(" {} ▾ ", t.name),
+        &format!(" {} ", t.name),
         't',
         false,
     );
@@ -1117,6 +1158,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     }
     if app.commands.step != crate::commands::Step::Closed {
         commands(frame, app, t);
+    }
+    if let Some(picker) = &mut app.picker {
+        app.targets.clear();
+        picker.draw(frame, &mut app.targets, t);
     }
 }
 

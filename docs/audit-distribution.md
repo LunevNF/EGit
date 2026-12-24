@@ -1,3 +1,45 @@
+# Source and distribution readiness
+
+The initial private audit covered revision fdf9bf6. It published neither source nor packages.
+
+## Privacy and history
+
+The scan covered six commits and 195 distinct file objects across available branches and tags. Patterns included keys, common tokens, credentials in HTTP URLs, contacts and absolute paths. Credential-like URLs came from tests or examples. No apparent live credential was detected. Pattern scans cannot exclude arbitrary secrets, embedded content or build artifacts.
+
+History contains an author address, an internal server and local paths. Current examples use generic data. The audit left history intact. Review old metadata before sharing it or start from a separate snapshot with verified authorship. Rescan the final tree and packages after setting OAuth defaults. Public client IDs and secret credentials require different handling.
+
+## Dependencies and terms
+
+Cargo.lock listed three workspace packages and 553 registry packages across targets and build tools. SHA-256 and license declarations were checked against [all registry archives](third-party.md). The set includes MIT, Apache-2.0, BSD-3-Clause, Unicode-3.0, Zlib, combinations and MPL-2.0. MPL packages include cssparser, cssparser-macros, dtoa-short, option-ext and selectors. Two r-efi versions offer LGPL-2.1-or-later alongside MIT and Apache-2.0. Offline locked metadata returned 553 external packages. This review did not check a current vulnerability database.
+
+For each release target, distinguish build tools from shipped components, verify the actual texts, prepare notices and assess source availability requirements. Include bundled SQLite, system libraries, packagers and build environment components. Verify icon SVG provenance and record the generator version. See [LICENSE](../LICENSE) for EGit's own code. External release still needs complete third-party notices and a real Debian maintainer contact.
+
+## Reproducing the inventory
+
+Use Cargo and Python 3.11 or later at the repository root. Only fetching missing packages needs the network.
+
+~~~sh
+cargo fetch --locked
+python tools/third_party.py
+python tools/third_party.py --check
+~~~
+
+The generator verifies cached archives against Cargo.lock and reads declarations from Cargo.toml. Outputs are `docs/third-party.md` and `dist/THIRD_PARTY_NOTICES.txt`. Check mode compares without writing. Identical texts share a source list. See the generated inventory for the current number of packages requiring manual review.
+
+Inspect normal dependencies with `cargo tree --locked --offline --workspace --edges normal --target TARGET`. The current inventory includes 307 distinct texts. Supplemental sources cover alloc-stdlib, selectors, webview2-com, webview2-com-macros, webview2-com-sys, dlopen2 and dlopen2_derive. The complete lockfile still includes 29 versions flagged for manual review. A dependency tree alone does not establish binary inclusion.
+
+## Release controls
+
+The manual Forgejo workflow defaults to Windows and Linux. The all option adds macOS. Preflight checks the SHA, clean checkout, absent dist directory and five Node suites. Publishing requires dev, explicit publish-preview and a matching revision. Each selected runner must return one nonempty archive and one installer. Downloads are compared byte for byte before opening the draft.
+
+Local checks covered YAML structure, shell syntax, clean checkout success and rejection of incorrect SHA or stale dist. Offline Linux checks accepted valid four- and six-file sets and rejected incomplete or unknown sets. Live Forgejo matrix execution, publishing and signing were outside this test.
+
+Verify expression support and artifact transfer on the target Forgejo instance. Pin external actions to reviewed revisions and isolate signing runners. Workflow variables alone cannot secure a machine signing key. Test installation, upgrade and removal on clean systems while preserving repositories and settings.
+
+## Maintenance
+
+Keep common Git operations and shell preferences in the shared core. Exercise input validation, denial, return paths and state changes in both views, especially when confirming writes or transferring context. Keep Ratatui rendering separate from command handling. Review [contribution criteria](../CONTRIBUTING.md) and [trust boundaries](../SECURITY.md).
+
 # Готовность исходников и поставки
 
 Срез локальной истории до изменений аудита — fdf9bf6. Репозиторий и пакеты в ходе проверки не публиковались. Для открытой поставки остаются нерешённые вопросы.
@@ -27,9 +69,9 @@ python tools/third_party.py
 python tools/third_party.py --check
 ~~~
 
-Получаются docs/third-party.md и dist/THIRD_PARTY_NOTICES.txt. Флаг --check сравнивает отчёт с текущим составом без записи. Совпадающие тексты хранятся один раз со списком источников. Найдено 299 различных документов, включая вложенные. У 38 пакетов не найдено отдельного текста по стандартным именам. Отсутствие такого файла не означает отсутствия декларации.
+Получаются docs/third-party.md и dist/THIRD_PARTY_NOTICES.txt. Флаг --check сравнивает отчёт с текущим составом без записи. Совпадающие тексты хранятся один раз со списком источников. Список пакетов, требующих ручной проверки, приведён в актуальном отчёте.
 
-Для приоритетных платформ проверены обычные зависимости через cargo tree --locked --offline --workspace --edges normal --target с соответствующей целью. В обоих графах нужны ручная сверка alloc-stdlib и selectors. Для x86_64-pc-windows-msvc дополнительно проверить webview2-com, webview2-com-macros и webview2-com-sys. Для x86_64-unknown-linux-gnu — dlopen2 и dlopen2_derive. Граф сборки сам по себе не доказывает включение кода в бинарный файл. Генератор даёт материал для проверки, без автоматического выбора между альтернативными условиями или включения непроверенных уведомлений в установщик.
+Для приоритетных платформ проверены обычные зависимости через cargo tree --locked --offline --workspace --edges normal --target с соответствующей целью. В перечне 307 уникальных текстов, включая материалы для alloc-stdlib, selectors, webview2-com, webview2-com-macros, webview2-com-sys, dlopen2 и dlopen2_derive. Ещё 29 версий из полного Cargo.lock отмечены для ручной проверки. Граф сборки сам по себе не доказывает включение кода в бинарный файл.
 
 ## Сборка и контроль выпуска
 

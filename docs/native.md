@@ -1,6 +1,158 @@
+[English](#english) | [Русский](#russian)
+
+<a id="english"></a>
+
+# EGit client guide
+
+The GUI offers 25 themes. Use the top-right theme button or search for “Тема оформления” with Ctrl+K. The built-in console has a theme selector in its top bar. In the native terminal, press T to cycle through 24 themes or F7 to open the full menu. Each interface remembers its own selection.
+
+Extract the three programs into a permanent directory. Windows needs a current Git for Windows and WebView2 for the GUI. Run the TUI in a UTF-8 terminal. On Linux and macOS, omit `.exe`.
+
+~~~powershell
+.\egit-gui.exe "D:\Projects" --projects
+.\egit-tui.exe "D:\Projects"
+.\egit.exe status "D:\Projects\EGit"
+~~~
+
+EGit looks for Git in PATH, then in standard locations including SourceTree on Windows. Set `EGIT_GIT` to an absolute executable path to choose a version. EGit passes arguments directly to Git. Commits respect author, signing and hook settings. Open only trusted working trees. Git configuration, filters, hooks and credential helpers can run programs. Directory discovery does not start Git.
+
+## Default interface and context menu
+
+In the EGit window, press Ctrl+, or open “ПКМ в проводнике”. In the built-in console, use the settings button or Ctrl+K. In the native TUI press F6 or choose `default-ui` under G. Choose GUI or console and save. This per-user preference applies to future launches. The current window stays open.
+
+Open in EGit, History, Changes and other file or folder actions use this preference. For a one-time override choose “Разово в GUI” or “Разово в консоли EGit”, or pass `--gui` or `--console` after the path. Both run inside the EGit window. Open in terminal starts the separate `egit-tui` program. Upgrade the installer or register the menu again to see new actions. Remove older Nautilus integration with its original script before upgrading.
+
+In the built-in console, Ctrl+K opens commands and project search. Branches, Git Flow, creation and publication, PR/MR reviews and conflict resolution stay inside the console. Switching interfaces transfers the project, selected pair, file, filter and commit draft. W in the native terminal explicitly opens the GUI.
+
+## Find and open projects
+
+Press Ctrl+K in the GUI, select a parent directory and choose “Найти вложенные”. Search by name, path or branch. Selecting a result opens the working copy without checking out another revision. For a known path, enter the project root and choose Open. Recent paths are available on restart.
+
+SQLite stores the discovery index in the user's MySoft/EGit cache. Set `EGIT_CACHE_DIR` to an absolute directory to override it. Status and file contents load separately. A new search refreshes the index. Traversal of linked directories and junctions is restricted.
+
+| Native terminal keys | Action |
+|---|---|
+| 1 to 4, Tab | Select projects, history, files or patch, or move between panels |
+| /, H | Search projects or filter history |
+| Enter, Z, Esc | Open, maximize or go back |
+| T, F7, O | Next theme, theme menu or experience level |
+| G, S, P | Git commands, hosting actions or push confirmation |
+| F, R, Y | Git Flow, PR/MR or cherry-pick |
+| L, V, W | File history, blame or GUI |
+| ?, Q | Help or quit |
+
+In the GUI the TUI button switches views in the same window. To start a separate process, open Ctrl+K and choose “Открыть в системном терминале - TUI”.
+
+## From a directory to the first push
+
+1. Choose Create in the GUI and select an existing directory without Git, or clone into a new directory. In the native TUI start with your directory, press I and enter `main` to confirm. Clone is under G.
+2. If Git needs an author, enter `Name <name@example.org>` locally. The global profile stays unchanged. Check `.gitignore` and the file list before committing.
+3. Stage files with Space in the TUI. Pro mode supports staging and unstaging individual hunks of ordinary text modifications. In the patch panel, use `[` and `]` to select a hunk and U to change its state after confirmation. Refresh a stale patch. Select new, deleted and binary files as a whole.
+4. Commit in the GUI or press C in the TUI. The commit includes the entire index, including changes staged outside EGit.
+5. If the remote project does not exist, create a private one in the PR/MR and releases section. Enter a name for a personal project, `organization/name` for GitHub or Forgejo, or `numeric_namespace_id/name` for a GitLab group. Verify the server and copy the returned URL.
+6. Add `origin` and push the current branch to set its upstream. Git uses SSH keys or its credential helper. Interactive terminal password prompts are disabled. The REST API token is separate. Pull uses `--ff-only`. For diverged histories, choose an explicit merge.
+
+## History and releases
+
+The graph shows up to 300 commits in topological order. Select A and B on any branches. Comparing trees leaves HEAD and the index unchanged. Enter two full SHAs to go beyond the list. In the TUI use D for manual comparison, A and B for graph rows, X to reverse direction and M to switch merge parents. The first parent is the default. File history follows the current path only. Filtered history uses a simplified graph.
+
+Git Flow uses local `main` and `develop`. After the first commit create `develop` from `main`. Features and releases start on `develop`, hotfixes on `main`. Finish a feature to merge it into `develop`. Finishing a release or hotfix merges it into `main`, creates `v<version>` and merges the source branch into `develop`. Branches remain available.
+
+Steps run sequentially. A conflict can leave earlier steps complete. Inspect history, resolve files in the built-in or an external editor, stage them, then continue or abort the current operation. Push branches and the tag explicitly. Verify the remote tag before publishing a release.
+
+Rebase supports preserving merges, autosquash, continue, skip and abort. During rebase, “ours” refers to the new base. The conflict editor accepts UTF-8 text up to 2 MiB. In the TUI use F2, F3 and F4 for base, ours and theirs. F5 restores the original text. F10 saves and stages the result. Resolve modify/delete conflicts, links and binary content with Git.
+
+To inspect another revision without switching the main checkout, create a detached worktree in a new directory. Create a branch there before committing. Blame identifies the last commit for each line at HEAD while ignoring whitespace changes.
+
+For interactive rebase in Pro mode, open Rebase and select “Интерактивный план”. Choose a local base branch and review the top-to-bottom order. Use `pick`, `edit`, `squash`, `fixup` or `drop`. Start with `pick` or `edit`. At an edit stop, stage the changes, amend the paused commit and continue. The plan requires a clean working copy and linear history with a common base. Reopen it if the original SHAs change. In `egit-tui` choose `rebase-plan` under G. Use Up and Down to select a commit, Left and Right to change its action, and `[` or `]` to move it.
+
+## Hosting services
+
+### Browser sign-in
+
+1. In either window view press Ctrl+K, find “Аккаунты” and select the provider. In `egit-tui` press S and choose `login`, then select the service. Use `profile` to inspect settings.
+2. Verify the address and permissions. GitHub.com and GitLab.com have built-in public client IDs. For Forgejo use the packaged profile or “Другой сервер”. In the TUI choose `configure`. Enter the HTTPS web base URL including any installation prefix, without `/api`, parameters or credentials, then the public client ID. Save and return to sign-in.
+3. Choose “Войти через браузер”. Enter the GitHub one-time code only on GitHub's verification page. For GitLab and Forgejo, confirm access and wait for the local callback. GitHub requests `repo` and GitLab requests `api`. These include access to private projects within your permissions. Forgejo may grant account-wide access.
+4. Choose “Проверить вход” or `whoami` to read the server username. A saved local profile alone cannot confirm access to a project.
+
+GitHub Enterprise Server requires a client with Device Flow enabled. For GitLab Self-Managed or Forgejo, register a public client without a secret and specify exactly `http://127.0.0.1:48127/callback`. Port 48127 must be free on the machine running EGit. Private servers need trusted TLS certificates.
+
+### Account commands
+
+Use `_` instead of a project name for account commands. For repository operations supply the owner and project path. These examples show independent actions.
+
+~~~sh
+egit hosting github _ profile
+egit hosting github _ login
+egit hosting github _ whoami
+egit hosting github owner/repo reviews
+egit hosting github _ logout
+egit hosting gitlab _ login
+egit hosting forgejo _ configure https://forgejo.example.org YOUR_PUBLIC_CLIENT_ID
+egit hosting forgejo _ login
+egit hosting forgejo _ whoami
+egit hosting forgejo _ logout
+egit hosting forgejo _ reset-profile
+~~~
+
+GitHub `login` writes the code to stderr and waits in the same process. Without an OS vault a new CLI process cannot reuse the temporary session. Use the GUI, TUI or an environment token.
+
+### Storage and logout
+
+Each provider has one active profile. The server address and public ID are saved in the user's MySoft/EGit directory. Sessions are bound to provider, address and client ID. EGit uses Windows Credential Manager or Linux Secret Service. If the vault is unavailable or unsupported, sessions last only until process exit. With a refresh token EGit attempts to renew the session before expiry.
+
+Choose “Выйти на устройстве” or run `logout` before switching servers. If deletion fails, check your OS vault. Close other EGit processes as well. To revoke access remotely, use the provider's application settings. Choose “Вернуть исходный сервер” or run `reset-profile` to reset local connection settings.
+
+### Environment variables
+
+Any nonempty provider URL, CLIENT_ID or TOKEN replaces that provider's local profile with environment and build defaults and locks UI editing. Set both address and public ID for a private OAuth server. When using a personal token for a private server, also supply its address. An environment token takes priority over OAuth, blocks browser login and survives `logout`. Remove variables and restart EGit to restore the local profile.
+
+| Provider | Address | Public ID | Personal token |
+|---|---|---|---|
+| GitHub | EGIT_GITHUB_URL | EGIT_GITHUB_CLIENT_ID | EGIT_GITHUB_TOKEN |
+| GitLab | EGIT_GITLAB_URL | EGIT_GITLAB_CLIENT_ID | EGIT_GITLAB_TOKEN |
+| Forgejo | EGIT_FORGEJO_URL | EGIT_FORGEJO_CLIENT_ID | EGIT_FORGEJO_TOKEN |
+
+See the [build guide](build.md#forgejo-profile-at-build-time) for `EGIT_DEFAULT_FORGEJO_URL` and `EGIT_DEFAULT_FORGEJO_CLIENT_ID`.
+
+### REST API and Git transport
+
+EGit OAuth and tokens authorize provider REST calls. System Git runs clone, fetch, pull and push using its own SSH keys or credential helper. API login leaves Git transport unchanged. Check `origin` and your access before pushing.
+
+Enter `owner/project` for an existing project. GitLab supports subgroups and uses project-local IIDs. You can list open PRs and MRs, view details, create requests, inspect patches, discuss changes, approve and merge against the expected SHA, check CI and view or create releases. Lists show the first page. If a write fails over the network, check the server before retrying. Permissions and API availability vary by instance. Keep tokens out of repositories and command arguments.
+
+For inline review on all three providers, open a PR or MR and choose “Обсуждение”, then “По строкам”. Select a file and an old or new line. Check the project and SHA before posting. In `egit-tui` use `review-context` and `line-comments` under S. Reload the patch after a request changes.
+
+## AI commit suggestions
+
+For an optional Chat Completions-compatible service, set `EGIT_AI_URL` to the full endpoint such as `http://127.0.0.1:1234/v1/chat/completions` and `EGIT_AI_MODEL` to the model name. `EGIT_AI_TOKEN` is optional. External endpoints require HTTPS. Review the entire staged diff for secrets before confirming. EGit does not redact secrets automatically. The limit is 64 KiB. GUI and TUI ask for confirmation. The explicit CLI command `action PATH suggest` sends the patch immediately. The result is text only. No commands are executed.
+
+## File Explorer and CLI
+
+In PowerShell, run this from the extracted Windows build.
+
+~~~powershell
+.\context-menu.ps1
+~~~
+
+Registration applies to the current user. Windows 11 may show commands in the classic menu. Preview with `-WhatIf` and use `-Remove` before moving the folder. Available actions include changes, history, terminal, blame, comparison with HEAD, staging and unstaging, discovery and initialization. See the [build guide](build.md) for other platforms.
+
+The CLI prints JSON, writes errors to stderr and exits with status 1 on failure. Mutating commands take effect immediately. Diff modes include `pair`, `commit`, `staged`, `worktree` and `untracked`. Git stdout is limited to 16 MiB. Filenames must be UTF-8.
+
+~~~sh
+egit scan /work
+egit cached /work
+egit history /work/app src/main.rs
+egit diff /work/app pair "$A" "$B"
+egit action /work/app branches
+egit hosting github rust-lang/rust list
+~~~
+
+<a id="russian"></a>
+
 # EGit - рабочий клиент
 
-В GUI нажмите кнопку темы справа вверху или найдите «Тема оформления» через Ctrl+K. Во встроенной консоли выберите тему в верхней строке. В отдельном терминале нажимайте T для переключения. Каждый интерфейс запоминает свой выбор отдельно.
+В GUI доступны 25 тем. Нажмите кнопку темы справа вверху или найдите «Тема оформления» через Ctrl+K. Во встроенной консоли выберите тему в верхней строке. В отдельном терминале нажимайте T для перебора 24 тем или F7 для открытия полного списка. Каждый интерфейс запоминает свой выбор отдельно.
 
 В архиве три программы. Для Windows нужен актуальный Git for Windows, для окна GUI также WebView2. Распакуйте в постоянный каталог. Запускайте TUI из терминала с UTF-8. В Linux и macOS уберите расширение .exe.
 

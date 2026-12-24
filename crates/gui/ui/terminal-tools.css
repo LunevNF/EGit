@@ -1,4 +1,13 @@
-/* Terminal command windows inherit the four palettes and the native monospace grid. */
+/* Keep the terminal grid independent of palette and browser control defaults. */
+:root {
+  --term-control: max(32px, 2.25rem);
+  --term-row: max(30px, 2.16rem);
+  --term-inset: .75rem;
+  --term-gap: .4rem;
+  --term-inline: .55rem;
+}
+
+/* Terminal command windows inherit the active palette and monospace grid. */
 #workspace, #confirm, #task {
   padding: clamp(.85rem,2vw,1.5rem);
   max-height: 94dvh;
@@ -62,7 +71,14 @@ dialog.shell-options label, dialog.shell-options button, dialog.shell-options { 
   align-items:center;
   gap:.5rem;
   border:1px solid var(--line);
-  min-height:2.2rem;
+  min-height:var(--term-control);
+  padding-block:0;
+}
+dialog input:not([type="checkbox"]):not([type="radio"]), dialog select {
+  height:var(--term-control);
+  min-height:var(--term-control);
+  padding-block:0;
+  border-radius:0;
 }
 dialog button:disabled { opacity:.45;cursor:default; }
 #confirm .spacer, #workspace .spacer { margin-left:auto; }
@@ -109,30 +125,112 @@ dialog button:disabled { opacity:.45;cursor:default; }
   #confirm textarea[readonly] { height:12vh !important; }
 }
 
-header > .tools, header > .activity { flex-shrink:0; white-space:nowrap; }
-header > .tools > * { white-space:nowrap; }
-header > .tools > [data-action="settings"], header > .tools > [data-action="palette"] {
-  width:2.35rem;
-  padding-inline:0;
-}
-#location b { display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
-@media (min-width:951px) and (max-width:1399px) {
-  header > .tools { gap:.36rem; }
-  header > .tools > * { padding-inline:.48rem; }
-}
-@media (max-width:1030px) {
-  header > .tools { flex-wrap:wrap; max-width:100%; }
-}
-
 body { grid-template-columns:minmax(0,1fr); min-width:0; }
-body > header, body > main, body > footer, #location, #compareBar, #pair, #hint {
+body > header, body > main, body > footer, #location, header > .tools, #pair, #hint {
   min-width:0;
   max-width:100%;
 }
-header > .tools { min-width:0; }
-#location { flex:1 1 auto; }
-@media (min-width:1031px) and (max-width:1399px) {
-  header > .tools { max-width:65%; }
-  header > .tools > * { flex:0 0 auto; }
-  header > .tools > select { max-width:12rem; }
+#location { flex:1 1 0; }
+#location b { display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
+header > .activity { flex-shrink:0; white-space:nowrap; }
+header > .tools {
+  flex:none;
+  flex-wrap:wrap;
+  gap:var(--term-gap);
+}
+header > .tools > *, #pair button, #stage button, #hint button, nav button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  white-space:nowrap;
+  flex:none;
+  height:var(--term-control);
+  min-height:0;
+  padding-block:0;
+  line-height:1.25;
+  border-radius:0;
+}
+header > .tools > *, #pair button, #stage button, #hint button {
+  padding-inline:var(--term-inline);
+}
+header > .tools > [data-action="settings"], header > .tools > [data-action="palette"] {
+  width:var(--term-control);
+  padding-inline:0;
+}
+header #theme {
+  display:block;
+  width:calc(12ch + 2.75rem);
+  max-width:100%;
+}
+main > section > h2 {
+  top:0;
+  transform:translateY(-50%);
+  left:var(--term-inset);
+  max-width:calc(100% - 2 * var(--term-inset));
+  height:1.5rem;
+  line-height:1.5rem;
+  white-space:nowrap;
+}
+#remote button { min-height:0; padding-block:0; line-height:inherit; }
+#summary, #count { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+
+/* Both panels start their rows at exactly the same offset. The projects
+   field owns its border on the label, the history field on the input. */
+#searchBox, #compareBar {
+  flex:none;
+  min-width:0;
+  height:var(--term-control);
+  margin:0 var(--term-inset) var(--term-gap);
+  gap:var(--term-gap);
+  font-size:1rem;
+  line-height:1.25;
+}
+#searchBox { padding-left:var(--term-inline); }
+#compareBar { padding:0; border:0; flex-wrap:nowrap; }
+#search, #commitQuery {
+  appearance:none;
+  border-radius:0;
+  padding-block:0;
+  min-height:0;
+  font:inherit;
+  flex:1 1 0;
+}
+#search { height:100%; padding-left:0; }
+#commitQuery { height:var(--term-control); padding-inline:var(--term-inline); }
+#pair { flex:none; gap:var(--term-gap); width:auto; flex-wrap:nowrap; }
+#pair button { min-width:0; }
+#pair .swap { width:var(--term-control); padding-inline:0; }
+#tree, #commits { border-top:1px solid var(--line); }
+#tree .group, #tree .row, #commits .historyRow, #files .row {
+  height:var(--term-row);
+  min-height:0;
+  padding-block:0;
+}
+#tree .group { line-height:var(--term-row); }
+#files .row button, #commits .historyRow button { height:100%; min-height:0; padding-block:0; }
+#stage, #hint {
+  padding:var(--term-gap) var(--term-inset) 0;
+  gap:var(--term-gap);
+  min-height:calc(var(--term-control) + var(--term-gap) + 1px);
+  flex:none;
+  flex-wrap:wrap;
+}
+@media (max-width:1080px) {
+  :root { --term-inline:.3rem; --term-gap:.3rem; --term-inset:.55rem; }
+  #hint { font-size:.9rem; }
+}
+@media (max-width:950px) {
+  header > .tools { flex-basis:100%; margin-left:0; }
+  #pair, #stage, #hint { font-size:.88rem; }
+}
+@media (max-width:780px), (max-height:590px) {
+  :root { --term-control:44px; --term-row:44px; }
+  header > .tools { flex-basis:100%; margin-left:0; }
+  .activity { display:none; }
+}
+@media (max-width:540px) {
+  #compareBar { height:auto; flex-wrap:wrap; }
+  #commitQuery { flex-basis:100%; }
+  #pair { width:100%; flex-wrap:wrap; }
+  #pair button:not(.swap) { flex:1 1 auto; }
 }

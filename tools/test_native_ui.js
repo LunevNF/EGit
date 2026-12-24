@@ -27,12 +27,11 @@ for (const file of sources) {
     assert.match(host, new RegExp('\\b' + name + '\\b'), name);
   }
 }
-for (const file of ['desktop.css', 'history.css', 'setup.css']) {
-  assert.equal(
-    read(file).replaceAll('\r\n', '\n'),
-    read('../../../prototype/' + file).replaceAll('\r\n', '\n'),
-  );
-}
+require('./test_design_system');
+assert.equal(
+  read('setup.css').replaceAll('\r\n', '\n'),
+  read('../../../prototype/setup.css').replaceAll('\r\n', '\n'),
+);
 const patch = [
   'diff --git a/a b/a',
   'index abc..def 100644',

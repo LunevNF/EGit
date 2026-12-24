@@ -1,3 +1,70 @@
+# Where EGit should save time
+
+[Русская версия](#русская-версия)
+
+A developer with many projects may remember only part of a path or branch. The goal is to find the right worktree across configured roots, inspect its state, open a specific change and return to the original task. A clear graph is useful only after identifying the correct clone.
+
+This comparison draws on vendor and project documentation. It samples different approaches. Download rankings and hands-on timing are outside the study. An omitted feature implies nothing about availability in another client. The design and risk columns describe proposals for EGit.
+
+## Ideas to adopt
+
+| Source | Documented behavior | EGit design | Risk to address |
+|---|---|---|---|
+| [GitKraken Desktop Workspaces](https://help.gitkraken.com/gitkraken-desktop/workspaces/) | Folder-based groups, batch fetch and pull, PRs in Launchpad | Search paths, names, branches and remotes across groups. Open the worktree from a review queue. | Preview targets, show per-target results and retry failures only. |
+| [Sourcetree](https://www.sourcetreeapp.com/) | Graph, clickable commit details, Git Flow, stash and cherry-pick | Inspect changes or start a transfer from a graph node. | Keep HEAD unchanged during inspection. Show both branches and the path at confirmation. |
+| [Fork](https://www.git-fork.com/) | Line staging, interactive rebase, historical file trees and stashes in history | Open an old file, compare with the current file and return to the same node. | Distinguish editable and historical versions. Explain invalidated selections after external edits. |
+| [Tower](https://www.git-tower.com/features/undo/) | Undo local commits, stashes and discarded edits | Show concrete recovery actions and affected files in an operation log. | Require restore data. Offer revert for published changes. |
+| [GitHub Desktop](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request) | Preview target, diff and automatic merge feasibility before PR creation | Use one PR and MR review screen. Refresh comparisons while keeping the description when retargeting. | Show conflicts, CI and merge permissions independently. Mark server state unknown offline. |
+| [lazygit](https://github.com/jesseduffield/lazygit/blob/master/docs/keybindings/Keybindings_en.md) | Context-sensitive pane actions and focused navigation into diffs | Identify the active pane by border and title and show its commands in the footer. | Suppress shortcut letters during filtering. Restore previous focus on Esc. |
+| [Magit](https://docs.magit.vc/magit/Introduction.html) | One staging command for files, hunks and lines. Support for interrupted operations. | State the scope before acting, such as Stage 4 lines. Detect interrupted transfers on open. | If selected lines disappear, never fall back to staging the whole file. |
+| [TortoiseGit](https://tortoisegit.org/docs/tortoisegit/tgit-dug-blame.html) | Blame follows renames, can ignore whitespace and links to revisions. | From a file menu inspect authorship, commit and prior version. Keep line and filters on return. | Indicate ignored whitespace and explain why new files lack history. |
+| [GitLab](https://docs.gitlab.com/user/project/merge_requests/cherry_pick_changes/) | Transfer a commit or MR result and prepare another MR. | Offer a dedicated target-based backport branch and draft MR. | Avoid duplicate requests. Identify a single commit versus the merge result. |
+| [GitKraken CLI AI](https://help.gitkraken.com/cli/GK-CLI-ai-features/) | Provider choice, commit and PR drafts, suggested change splits | Share an opt-in command across clients. Preview the provider and exact data and allow exclusions. | Limit transmitted context. Keep output editable and prevent command execution. |
+
+## Three potential advantages
+
+### 1. Find the right repository
+
+A tree works for a known path. Eight levels of folders and repeated names make side-by-side comparison harder. Start with flat search results that expose distinguishing path segments. Use the tree to narrow scope. Preserve the query, worktree and list position in each client. Navigation history also stores commit, file and line.
+
+Test a repository containing an independent nested repository, a submodule and two worktrees sharing history. Continue below discovered roots while skipping internal metadata. Git permits a [.git file](https://git-scm.com/docs/gitrepository-layout/) in submodules and linked worktrees. Group related history while retaining each branch, index and pending change. Show the last check for offline drives. Suggest checking roots and exclusions on empty results.
+
+### 2. Release under branch protection
+
+[Classic Git Flow in GitKraken](https://help.gitkraken.com/gitkraken-desktop/git-flow/) finishes a feature into develop and a release or hotfix into main and develop with a tag. Reviews can separate these steps by days. Track actual SHAs and request links.
+
+For `release/2.4.0` under mandatory review, follow these steps.
+
+1. Check develop freshness and version uniqueness. Show the exact base commit.
+2. Create the release branch. Confirm push and the request to main separately.
+3. Fetch the server result after merge. Use the final main SHA for squash. Leave the step pending until verified.
+4. Offer a tag at the confirmed SHA and a back-merge to develop under project policy. Stop if that tag already points elsewhere. Track artifacts separately.
+5. If the second request fails, restart there. Retain the release branch until both directions are verified.
+
+Easy shows the next available step, consequences and blockers. Pro adds exact commands, SHAs, strategy and manual branch selection. Switching modes retains the plan and draft.
+
+### 3. Transfer a fix and return
+
+Preview commit order, source SHAs, target worktree and branch. Offer a separate worktree for an active checkout. For a merge, select the mainline and show the diff against it. At a conflict show current and remaining steps. [Git cherry-pick](https://git-scm.com/docs/git-cherry-pick) supports continue, skip, abort and quit while retaining the current state. Ask before skipping an empty result. After completion compare with the target, offer a request and restore the previous graph selection on return.
+
+## How to measure improvement
+
+These are acceptance targets. Measure background indexing, server latency and user actions separately. Prototypes test navigation and readability. Measure Git performance with native clients.
+
+| Scenario | Target |
+|---|---|
+| Warm local SSD index, 1,000 worktrees, 20 repeated names, 200 prepared queries | At most 100 ms p95 from query change to rendered results, offline. Record cold scan time and omissions separately. |
+| Find a known branch, open a file and return | Open search, type and confirm. One Back restores the list and selection. Zero writes to neighboring projects. |
+| Right-click a file in a nested project | Reach nearest worktree history through one submenu. Show alternatives if ambiguous. |
+| Stage 4 of 12 changed lines and switch modes | Exact staged contents with draft and position retained. |
+| Transfer three commits, conflict on the second and abort | Preserve initial edits. Repeat with conflict resolution and apply each commit exactly once. |
+| Interrupt a release after merge, time out request creation and restart | One correct tag, no duplicate PR and clear unfinished steps. |
+| Keyboard-only at 1366 by 768 and terminal 100 by 30 in both monochrome themes | Current target and focus visible, changes distinguished by text and signs, no keyboard traps. |
+
+Use identical repository snapshots, permissions and onboarding time. Counterbalance task order for novices and experienced developers. Each participant uses EGit and two platform-appropriate alternatives. Record unassisted success, median time, action count, wrong destinations and recovery results. Report unsupported scenarios separately. The search-and-return target is at least 25 percent faster than the best measured alternative with equal or higher success and no data loss. The advantage remains a hypothesis until tested.
+
+## Русская версия
+
 # Какие задачи EGit должен решать быстрее
 
 Частый сценарий для разработчика с десятками проектов — «помню часть пути или ветки -> нахожу нужную рабочую копию -> вижу её состояние -> открываю конкретное изменение -> возвращаюсь к прежней задаче». Поэтому первый приоритет — поиск по всем выбранным корням и точное переключение между рабочими копиями. Лучший граф коммитов мало поможет, если в нём открыт одноимённый соседний проект.

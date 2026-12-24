@@ -76,24 +76,25 @@ body:not(.pro) .advanced {
 .operationsScreen > .bar,
 #body.full:has(#editor) > .bar,
 #editor .bar {
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--line);
+  min-height: var(--toolbar);
+  padding: var(--gap) var(--inset);
+  border-bottom: var(--divider);
 }
 .operations {
-  padding: 18px;
+  padding: var(--inset);
   overflow: auto;
   min-height: 0;
 }
 .operations h2 {
-  margin-block: 18px 9px;
+  margin-block: var(--inset) var(--gap);
 }
 .operation {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 0;
+  gap: var(--gap-lg);
+  padding: var(--gap) 0;
   flex-wrap: wrap;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--divider);
 }
 .grow,
 .operation input {
@@ -130,7 +131,7 @@ dialog form:not(.row) {
 }
 #blame {
   margin: 0;
-  padding: 16px;
+  padding: var(--inset);
   flex: 1;
   overflow: auto;
   font-size: 14px;
@@ -144,12 +145,12 @@ dialog form:not(.row) {
 }
 .hunk {
   background: var(--panel);
-  padding: 4px 14px;
+  padding: var(--gap-sm) var(--inset);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
 .source .plain {
-  padding: 8px 14px;
+  padding: var(--gap) var(--inset);
   max-height: none;
   display: block;
 }
@@ -163,6 +164,19 @@ dialog form:not(.row) {
 }
 #details .row .tag {
   min-width: 0;
+}
+#details .row {
+  overflow-wrap: anywhere;
+}
+#body .row:has(> #root) {
+  flex-wrap: wrap;
+}
+#body .row > #root {
+  flex: 1 1 260px;
+}
+.operationsScreen > .bar,
+#body.full:has(#editor) > .bar {
+  flex-shrink: 0;
 }
 .parents {
   flex-wrap: wrap;
@@ -183,7 +197,7 @@ dialog form:not(.row) {
 }
 @media (max-width: 1150px) {
   .editorFoot {
-    gap: 7px;
+    gap: var(--gap);
   }
   .editorFoot:has([data-do='hunk']) span:nth-child(4) {
     display: none;

@@ -1,16 +1,97 @@
+[English](#english) | [Русский](#russian)
+
+<a id="english"></a>
+
 # EGit
 
-[Официальный репозиторий](https://github.com/LunevNF/EGit) | [Лицензия](LICENSE) | [Предложить изменение](CONTRIBUTING.md)
+[Official repository](https://github.com/LunevNF/EGit) | [Releases](https://github.com/LunevNF/EGit/releases) | [License](LICENSE) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md)
+
+EGit is a Git client for Windows and Linux. Point it at a folder of projects, find nested repositories by path or branch, compare any two commits, and review a release from the same workspace.
+
+**Preview software.** The GUI, built-in console, standalone terminal and CLI share a Rust core. Commands can change files, the index, branches and remote projects. Use a trusted working copy. To explore with sample data, try the [prototypes](#prototypes).
+
+EGit is free for personal and business use under its [own license](LICENSE). You can inspect the code, modify it internally and submit changes to the official repository. The license prohibits selling EGit, charging for access and redistributing unofficial builds, including free copies.
+
+## Install and start
+
+1. Install Git. The Windows GUI uses WebView2. See [Linux dependencies](docs/linux.md) and [installer details](docs/installer.md).
+2. Pick the package for your OS on the Releases page when available. For a portable build, extract the entire archive and keep all three executables together. The archive includes `native.md` and `build.md`.
+3. Launch `egit-gui` or run `egit-tui` in a UTF-8 terminal. Select the parent directory and choose “Найти вложенные”. Search by name, path or branch. Open a result to inspect it without changing branches.
+
+After a pull request merges into `main`, the [GitHub workflow](.github/workflows/release.yml) checks the merge commit and tests both platforms before publishing a preview. Windows x64 targets an EXE installer and portable ZIP. Linux x64 targets a DEB package and portable tar.gz. These automated builds are unsigned. Verify the repository owner and compare the file hash with `SHA256SUMS` before installing. See [build instructions](docs/build.md) to build locally.
+
+## Daily workflows
+
+Choose Easy for routine changes and Git Flow. Pro adds advanced operations such as staging selected hunks. The TUI button switches the current window to a console layout. The separate `egit-tui` runs in a system terminal.
+
+| Task | EGit window | Standalone terminal |
+|---|---|---|
+| Find a project | Ctrl+K and search by path or branch | `/` and search terms |
+| Pick a theme | Top-right button or Ctrl+K and “Тема оформления”. The GUI has 25 themes and the console has 24. | F7 opens all 24 themes. Use arrows or a number, Enter to apply and Esc to cancel. T cycles themes. |
+| Set the default for files and folders | `Ctrl+,` or “ПКМ в проводнике” | F6 |
+| Compare any two commits | History, mark A and B, then compare. Enter two full SHAs for older revisions. | A and B, X to swap, D for two SHAs, M for a merge parent |
+| Stage and commit | Select a file or a text hunk in Pro | Space for a file, `[` and `]` to select a hunk, U to stage or unstage, C to commit |
+| Create a local repository | “Создать Git” in a directory without Git | Open the directory, press I and enter the initial branch |
+| Cherry-pick or prepare a release | History, branches and Git Flow | G opens Git commands |
+| Open PRs, MRs, checks and releases | “Сервер” | S opens hosting commands |
+
+In history, filter by path, author, message or SHA. Compare side by side or inline without checking out either revision. In the GUI editor, F toggles focus mode, Esc returns, F7 and Shift+F7 move between changes, and Alt+Down and Alt+Up switch files. The context menu supports file history, blame, comparison with HEAD and staging. See the [context menu guide](docs/shell.md).
+
+Before committing, review the entire index, including changes staged outside EGit. Create `develop` from `main` before using Git Flow. Finishing a release merges locally and creates a tag. Push branches and the tag explicitly before publishing a release. The [client guide](docs/native.md) covers conflict resolution, rebase and AI commit suggestions. AI is off until configured.
+
+## Connect a hosting account
+
+In either window view press Ctrl+K and open “Аккаунты”. In `egit-tui` press S and choose `login`. Choose GitHub, GitLab or Forgejo, check the permissions and confirm in your browser. Enter the GitHub device code only on GitHub. Run these commands in the CLI.
+
+~~~sh
+egit hosting github _ login
+egit hosting github _ whoami
+~~~
+
+GitHub.com and GitLab.com have built-in public client IDs. For your own server provide its HTTPS address and public client ID. OAuth authorizes the REST API for reviews and releases. Configure SSH or a Git credential helper separately for clone, fetch and push. See [profiles and logout](docs/native.md#hosting-services), [Forgejo build settings](docs/build.md#forgejo-profile-at-build-time) and [provider support](docs/hosting.md).
+
+## Build from source
+
+Install Rust, Git and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). From the repository root run the command for your client.
+
+~~~sh
+cargo run --locked -p egit-gui -- . --projects
+cargo run --locked -p egit-tui -- .
+cargo run --locked --bin egit -- status .
+cargo test --workspace --locked
+~~~
+
+For scripted discovery, `python tools/discover.py . --json` lists projects using Python 3.10 or later. Keep exported catalogs private because they contain local paths. See [discovery and import](docs/discover.md).
+
+## Prototypes
+
+Open the extracted [desktop](prototype/index.html), [console](prototype/terminal.html) and [file manager](prototype/shell.html) in Chrome. They use independent sample data and reset on reload. Try comparing `5ef82bc` with `a91f82c`, selecting `src/metrics.ts` and switching views. Do not enter real credentials.
+
+## Project notes
+
+[Client comparison](docs/alternatives.md) | [Roadmap](docs/plan.md) | [Design system](docs/design-system.md) | [Acceptance tests](docs/acceptance.md) | [Prototype parity](docs/parity.md) | [Release audit](docs/audit.md)
+
+<a id="russian"></a>
+
+# EGit на русском языке
+
+[Официальный репозиторий](https://github.com/LunevNF/EGit) | [Выпуски](https://github.com/LunevNF/EGit/releases) | [Лицензия](LICENSE) | [Предложить изменение](CONTRIBUTING.md) | [Безопасность](SECURITY.md)
 
 EGit бесплатен для личного и корпоративного использования. Исходный код доступен для изучения, внутренней доработки и подготовки PR. Продажа, платный доступ и распространение сторонних сборок запрещены. Это собственная лицензия проекта.
 
-Кроссплатформенный Git-клиент для разработчиков, у которых десятки проектов, вложенные клоны и несколько рабочих копий одной ветки. Цель — по части пути или имени ветки сразу открыть нужный проект, проверить изменения и довести задачу до релиза.
+EGit помогает работать с десятками проектов в Windows и Linux. Укажите родительскую папку, найдите вложенный репозиторий по пути или ветке, сравните два коммита и подготовьте выпуск.
 
-**Стадия — нативная предварительная версия.** GUI на Tauri, TUI на Ratatui и CLI вызывают одно Rust-ядро. Команды меняют файлы, индекс, ветки и серверные проекты. Для знакомства без записи используйте макеты ниже.
+**Предварительная версия.** Графическое окно, встроенная консоль, отдельный терминал и CLI используют общее ядро на Rust. Команды меняют файлы, индекс, ветки и серверные проекты. Для знакомства без записи используйте макеты ниже.
 
-## Запуск
+## Установка и запуск
 
-В переносимой сборке откройте egit-gui или запустите egit-tui из терминала. Для поиска укажите родительскую папку. Git должен быть установлен. Для сборки из исходников нужны Rust и [зависимости Tauri](https://v2.tauri.app/start/prerequisites/).
+1. Установите Git. Для GUI в Windows нужен WebView2. См. [зависимости Linux](docs/linux.md) и [установщики](docs/installer.md).
+2. Когда сборки появятся в разделе «Выпуски», выберите пакет для своей ОС. Переносимый архив распакуйте целиком, оставив три программы в одной папке.
+3. Откройте `egit-gui` или запустите `egit-tui` в терминале с UTF-8. Укажите родительскую папку и выберите «Найти вложенные». Поиск учитывает имя проекта, путь и ветку. Открытие результата не переключает ветку.
+
+После слияния PR в `main` [GitHub Actions](.github/workflows/release.yml) проверяет коммит слияния и запускает тесты для обеих платформ перед автоматической публикацией предварительной версии. Для Windows x64 предусмотрены установщик EXE и переносимый ZIP, для Linux x64 пакет DEB и архив tar.gz. Эти сборки не подписаны. Перед установкой проверьте владельца репозитория и сверьте хеш файла с `SHA256SUMS`.
+
+Для сборки из исходников нужны Rust и [зависимости Tauri](https://v2.tauri.app/start/prerequisites/). Из корня репозитория выполните команду для нужной оболочки.
 
 ~~~sh
 cargo run --locked -p egit-gui -- . --projects
@@ -21,18 +102,26 @@ cargo test --workspace --locked
 
 [Руководство](docs/native.md), [Сборка и системные меню](docs/build.md), [План](docs/plan.md), [Интеграции](docs/hosting.md). В переносимом архиве native.md и build.md лежат рядом с программами.
 
-| Задача | GUI | TUI |
+## Повседневная работа
+
+В лёгком режиме доступны основные операции и Git Flow. В режиме «Профи» можно выбирать отдельные блоки изменений. Перед коммитом проверьте весь индекс, включая файлы, добавленные вне EGit.
+
+| Задача | Окно EGit | Отдельный терминал |
 |---|---|---|
-| Сменить тему | Кнопка темы справа вверху или Ctrl+K и «Тема оформления» | В списке тем встроенной консоли или клавишей T в отдельном терминале |
+| Сменить тему | В GUI 25 тем. Нажмите кнопку справа вверху или Ctrl+K и «Тема оформления». Во встроенной консоли доступны 24 темы в верхнем списке. | F7 открывает список из 24 тем. Выберите стрелками или введите номер. Enter применяет выбор, Esc отменяет. T переключает темы по очереди. |
+| Задать оболочку для запуска и ПКМ | `Ctrl+,` или «ПКМ в проводнике» | F6 |
+| Создать репозиторий | «Создать Git» в папке без Git | Открыть папку, нажать I и указать начальную ветку |
 | Найти вложенный проект | Ctrl+K, папка и «Найти вложенные» | / и слова из имени, пути или ветки |
 | Сравнить произвольные коммиты | «История», поля A/B, выбор родителя | A, B, X для обмена, D для двух SHA, M для родителя |
 | Подготовить коммит | Файлы или отдельные блоки в «Профи» | Пробел для файла, в «Профи» [ и ] для блоков, U и C |
 | Перенести коммит, выпустить версию | История и ветки, GitFlow | G для команд Git |
 | Открыть PR/MR и проверки | Сервер -> PR, MR и релизы | S для API хостингов |
 
-Код использует Git CLI, SQLite и REST API. Открывайте доверенные репозитории. ИИ отключён без явной настройки. Доступны OAuth, разбор конфликтов, rebase и ревью. Кнопка TUI переключает вид в текущем окне. Отдельный egit-tui запускается из палитры Ctrl+K. Выбор оболочки по умолчанию для запуска и ПКМ доступен через Ctrl+, в окне EGit или F6 в системном терминале.
+Код использует Git CLI, SQLite и REST API. Открывайте доверенные репозитории. ИИ отключён без явной настройки. Доступны OAuth, разбор конфликтов, rebase и ревью. Кнопка TUI переключает вид в текущем окне. Отдельный egit-tui запускается из палитры Ctrl+K. Выбор оболочки по умолчанию применяется к следующим запускам и действиям из [меню файла или папки](docs/shell.md).
 
-[Результаты приёмки](docs/acceptance.md), [Сравнение с прототипом](docs/parity.md), [Установщики](docs/installer.md), [Linux](docs/linux.md). Для стабильного релиза остались проверка macOS, подписи и обновления.
+Для Git Flow создайте `develop` от `main`. Завершение релиза выполняет локальное слияние и создаёт тег. Явно отправьте ветки и тег перед публикацией.
+
+[Результаты приёмки](docs/acceptance.md), [Сравнение с прототипом](docs/parity.md), [Установщики](docs/installer.md), [Linux](docs/linux.md). Среди оставшихся задач проверка на чистых системах, подпись и обновления. Версия для macOS отложена.
 
 ## Подключить аккаунт
 
@@ -41,6 +130,7 @@ cargo test --workspace --locked
 Для GitHub.com и GitLab.com в клиенте уже есть публичные идентификаторы приложений. Для своего сервера укажите HTTPS-адрес и открытый Client ID. Подключение даёт доступ к REST API, включая PR/MR и релизы. Для clone, fetch и push настройте SSH или помощник учётных данных Git. [Профили, хранение и выход](docs/native.md#серверы), [Настройки Forgejo при сборке](docs/build.md#профиль-forgejo-при-сборке).
 
 ## Демонстрационные макеты
+
 Распакуйте архив прототипа целиком. Откройте **[prototype/index.html](prototype/index.html)** в Chrome. Для самих макетов не нужны сервер, npm или Python. Вверху переключаются режимы и оболочка, внизу — меню проводника. Перезагрузка сбрасывает демо. Интерфейсы передают друг другу путь демонстрационного проекта, состояния Git в них независимы.
 
 | Экран | Что попробовать |
@@ -49,7 +139,7 @@ cargo test --workspace --locked
 | [Консольный интерфейс](prototype/terminal.html) | Выбрать «Матрица» или монохромную тему. Клавиши 1–4 переключают панели, / ищет проекты, Space меняет индекс, C открывает коммит, F — Git Flow, R — PR/MR, Y — cherry-pick, ? — справку |
 | [Проводник и ПКМ](prototype/shell.html) | ПКМ по session.ts -> EGit -> Кто менял строки -> строка -> назад. «Найти все Git» -> выбрать вторую orbit-api -> «EGit для папки» -> открыть в консоли |
 
-## Сравнение файлов
+### Сравнение файлов в макете
 
 При наличии изменений клиент начинает с «Правок». В истории выберите коммит и файл, в PR/MR нажмите «Посмотреть изменения». Сравнение занимает основную область. Переключатель «Рядом / В строку» меняет раскладку, новый файл выводится в одну колонку. У каждой ревизии есть снимок файлов. Для одного коммита показаны изменения относительно первого родителя, для корневого — относительно пустого дерева. Правки и PR используют учебные данные.
 
@@ -60,7 +150,7 @@ cargo test --workspace --locked
 | Alt+↓ / Alt+↑ | Следующий / предыдущий файл |
 | Ctrl+Enter | Создать демокоммит из отмеченных файлов |
 
-## История и граф веток
+### История и граф веток в макете
 
 В GUI откройте «История». Отметьте два квадрата слева от графа, нажмите «Сравнить A -> B». Можно выбрать строку и нажать Ctrl/Cmd при клике по второй. Стрелки перемещают выделение, A и B задают стороны, Enter открывает сравнение. Для поиска подойдут путь, автор, часть SHA или сообщения. Выбор ветки показывает её предков. Метки сохраняются при поиске и возврате из редактора.
 
@@ -68,7 +158,7 @@ cargo test --workspace --locked
 
 Попробуйте 5ef82bc -> a91f82c. У них семь отличающихся файлов. Откройте src/metrics.ts и переключите оболочку. Для встроенных ревизий передаются обе стороны и выбранный путь. Коммиты текущей сессии и созданные проекты остаются в своей странице. Пара 2c14e00 -> c693ac0 показывает разные коммиты с одинаковым содержимым.
 
-## Создать проект и настроить сервер
+### Создание проекта и настройка сервера в макете
 
 Нажмите «Создать Git» в любой оболочке. Из проводника доступен путь Orbit -> «EGit для папки» -> «Создать Git здесь». Укажите папку, автора, ветку, шаблон .gitignore и сообщение. Можно остаться локально или выбрать «На сервер». Кнопка «Сервер» открывает настройку существующей рабочей копии. Мастер поддерживает новый проект и готовый URL, перед отправкой показывает проверку назначения и видимости.
 
@@ -87,11 +177,14 @@ python tools/discover.py "D:\Projects" --json | Set-Content -Encoding ascii "$HO
 
 ## Проектирование
 
+- [Дизайн-система](docs/design-system.md)
 - [Сравнение клиентов и измеримые критерии удобства](docs/alternatives.md)
 - [План продукта, архитектура, Git Flow, ИИ и выпуск всех сборок](docs/plan.md)
 - [Команды ПКМ и нативная интеграция по ОС](docs/shell.md)
 
 ## Проверки
+
+Основные тесты и порядок работы описаны в [руководстве для участников](CONTRIBUTING.md). Для проверки макетов выполните следующие команды.
 
 ~~~sh
 python -m unittest tools.test_discover -v

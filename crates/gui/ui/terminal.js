@@ -877,7 +877,12 @@ const clock = () => ($('time').textContent = new Date().toLocaleTimeString('ru-R
 clock();
 setInterval(clock, 1000);
 async function start() {
-  $('#theme').value = document.documentElement.dataset.theme = localStorage.terminalTheme || 'Кибер';
+  const picker = $('#theme');
+  picker.innerHTML += window.egitPalettes.map(([id, name]) =>
+    '<option value="' + id + '">' + name + '</option>').join('');
+  const saved = localStorage.terminalTheme;
+  const valid = ['Кибер','Матрица','Чёрно-белая','Бело-чёрная',...window.egitPalettes.map(([id]) => id)];
+  picker.value = document.documentElement.dataset.theme = valid.includes(saved) ? saved : 'Кибер';
   taskBox.oncancel = (e) => {
     if (busy || pending) e.preventDefault();
   };
