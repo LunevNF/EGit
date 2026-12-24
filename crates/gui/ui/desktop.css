@@ -495,10 +495,7 @@ body {
   width: auto;
   margin-right: 8px;
 }
-.brand svg {
-  color: var(--accent);
-  stroke: currentColor;
-}
+.brand img { flex:none; }
 #context,
 #sync,
 .fileTitle,
@@ -1121,7 +1118,8 @@ header > [data-do='theme'] {
   nav button {
     font-size: 10px;
   }
-  .brand,
+  .brand { margin-right: 0; }
+  header a[data-icon="terminal"] { font-size: 0; gap: 0; }
   .editorTop .ts,
   .editorTop .md,
   footer span[data-icon] {

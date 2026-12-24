@@ -107,14 +107,15 @@ h2,
   align-items: center;
   gap: 0.7rem;
 }
-h1 {
-  color: var(--hot);
-  margin: 0 0.7rem 0 0;
-  line-height: 0;
-  transform: skewX(-9deg);
-}
-h1 svg {
-  width: 6.4rem;
+header > h1 {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin:0;
+  flex:none;
+  color:var(--fg);
+  font:700 23px/32px "Segoe UI",sans-serif;
+  letter-spacing:-.8px;
 }
 #location,
 .clip,

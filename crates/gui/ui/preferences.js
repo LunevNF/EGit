@@ -224,3 +224,13 @@ document.addEventListener('keydown', e => {
     window.shellPreferences();
   }
 }, true);
+async function loadFileLayout() {
+  const mode = await invoke('file_view').catch(() => null);
+  if (mode === 'list' || mode === 'tree') localStorage.fileLayout = mode;
+}
+
+async function setFileLayout(mode) {
+  if (mode !== 'tree' && mode !== 'list') return;
+  await invoke('file_view_save', { mode });
+  localStorage.fileLayout = mode;
+}

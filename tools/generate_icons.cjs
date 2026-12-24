@@ -55,3 +55,13 @@ output('icon.ico', ico([16, 20, 24, 32, 40, 48, 64, 128, 256]));
 output('icon.icns', chunk('icns', Buffer.concat(
   Object.entries(mac).map(([type, size]) => chunk(type, png(size)))
 )));
+
+// Keep the standalone prototype and Explorer illustration self-contained.
+const mark = svg.toString('utf8').replaceAll('\r\n', '\n').split('</title>')[1].split('</svg>')[0];
+writeFileSync(path.resolve(__dirname, '../prototype/egit.svg'), svg);
+const diagram = path.resolve(__dirname, '../docs/media/explorer.svg');
+const drawing = readFileSync(diagram, 'utf8').replaceAll('\r\n', '\n');
+const updated = drawing.replace(/<g id="logo"[^>]*>[\s\S]*?<g id="folder">/,
+  () => '<g id="logo" transform="scale(.75)">' + mark + '    </g>\n    <g id="folder">');
+assert.ok(updated.includes(mark));
+writeFileSync(diagram, updated);

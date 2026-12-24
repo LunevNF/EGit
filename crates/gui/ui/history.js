@@ -224,9 +224,18 @@ async function loadDetail(c, token, id) {
   const ids = files.map((_, n) => n);
   if (!ids.includes(state.file)) state.file = 0;
   $('#changed').innerHTML =
-    `<div class="row"><h3>${t('ui.fileCount',{count:ids.length})}</h3><span class="spacer"></span>${totals(ids)}</div>
-  <div>${fileList(ids)}</div>${ids.length ? btn('file:' + state.file, t('ui.openChanges'), 'file', 'outline') : ''}
-  ${btn('reviewNew', t('ui.createPr'), 'pr')}${state.pro ? btn('revert', t('ui.revertCommit'), 'back') : ''}`;
+    `<div class="row"><h3>${t('ui.fileCount',{count:ids.length})}</h3>${fileLayoutSwitch()}<span class="spacer"></span>${totals(ids)}</div>
+  <div class="commitFiles">${fileList(ids).html}</div>
+  <div class="commitActions">
+    ${ids.length ? btn('file:' + state.file, t('ui.diffAction'), 'file', 'primary') : ''}
+    ${btn('reviewNew', t('ui.createPr'), 'pr', 'outline')}
+    ${state.pro ? symbol('revert', t('ui.revertCommit'), 'back') : ''}
+  </div>`;
+  const list = $('#changed .commitFiles');
+  trackFolders(list);
+  const selected = $('#changed .selected');
+  if (list && selected && selected.offsetTop + selected.offsetHeight > list.clientHeight)
+    list.scrollTop = selected.offsetTop + selected.offsetHeight - list.clientHeight;
 }
 
 function ancestors(rows, hash) {
@@ -355,12 +364,12 @@ function detail() {
   }
   state.selected = c.hash;
   $('#details').innerHTML =
-    pairBar() +
+    '<div class="commitSummary">' + pairBar() +
     `<div class="block">
  <div class="row commitMeta"><code class="sha" title="${esc(c.hash)}">${short(c.hash)}</code>${c.ref ? tag(c.ref, c.lane) : ''}<small class="spacer" title="${esc(c.date)}">${esc(c.age)}</small></div>
- <h2>${esc(c.title)}</h2><div class="row">${avatar(c.author, c.by)}${esc(c.by)}</div>
+ <h2 title="${esc(c.title)}">${esc(c.title)}</h2><div class="row">${avatar(c.author, c.by)}${esc(c.by)}</div>
  <div class="row parents"><small>${c.parents.length ? t('ui.parents') : t('ui.initialCommit')}</small>${c.parents.map((hash) => btn('locate:' + hash, '<code>' + short(hash) + '</code>')).join('')}</div>
- <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? t('ui.unmark') : !state.pair.length ? t('ui.selectA') : state.pair.length === 1 ? t('ui.selectB') : t('ui.replaceB'), 'split', 'outline')}${btn('pick', state.pro ? 'Cherry-pick' : t('ui.cherryPick'), 'branch', 'outline')}</div></div>
+ <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? t('ui.unmark') : !state.pair.length ? t('ui.selectA') : state.pair.length === 1 ? t('ui.selectB') : t('ui.replaceB'), 'split', 'outline')}${btn('pick', state.pro ? 'Cherry-pick' : t('ui.cherryPick'), 'branch', 'outline')}</div></div></div>
  <div class="block" id="changed">${t('ui.loading')}</div>`;
   const token = ++detailToken;
   if (state.pair.length === 2) {

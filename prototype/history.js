@@ -122,15 +122,16 @@ function detail() {
   const ids = patches.map((_, n) => n);
   if (!ids.includes(state.file)) state.file = ids[0];
   $('#details').innerHTML =
-    pairBar() +
+    '<div class="commitSummary">' + pairBar() +
     `<div class="block">
  <div class="row"><code class="sha">${esc(c.hash)}</code>${c.ref ? tag(c.ref, c.lane) : ''}<small class="spacer">${c.age}</small></div>
  <h2>${esc(c.title)}</h2><div class="row">${avatar(c.author, c.by)}${esc(c.by || people[c.author])}</div>
  <div class="row parents"><small>${c.parents.length ? 'Родители' : 'Первый коммит'}</small>${c.parents.map((hash) => btn('locate:' + hash, '<code>' + esc(hash) + '</code>')).join('')}</div>
- <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? 'Снять метку' : !state.pair.length ? 'Выбрать A' : state.pair.length === 1 ? 'Выбрать B' : 'Заменить B', 'split', 'outline')}${btn('pick', pro ? 'Cherry-pick' : 'Перенести', 'branch', 'outline')}</div></div>
- <div class="block"><div class="row"><h3>Файлы - ${ids.length}</h3><span class="spacer"></span>${totals(ids)}</div>
- <div>${fileList(ids)}</div>${ids.length ? btn('file:' + state.file, 'Открыть изменения', 'file', 'outline') : ''}
- ${btn('reviewNew', 'Создать PR', 'pr')}</div>`;
+ <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? 'Снять метку' : !state.pair.length ? 'Выбрать A' : state.pair.length === 1 ? 'Выбрать B' : 'Заменить B', 'split', 'outline')}${btn('pick', pro ? 'Cherry-pick' : 'Перенести', 'branch', 'outline')}</div></div></div>
+ <div class="block" id="changed"><div class="row"><h3>Файлы: ${ids.length}</h3><span class="spacer"></span>${totals(ids)}</div>
+ <div class="commitFiles">${fileList(ids)}</div>
+ <div class="commitActions">${ids.length ? btn('file:' + state.file, 'Изменения', 'file', 'primary') : ''}
+ ${btn('reviewNew', 'Создать PR', 'pr', 'outline')}</div></div>`;
 }
 function pin(n) {
   const hash = entries()[n].hash;

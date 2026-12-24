@@ -80,6 +80,7 @@ use crate::{
 #[derive(Clone, Copy)]
 pub enum Target {
     Key(char),
+    FileView(bool),
     Sync(u8),
     Pin(usize),
     Themes,
@@ -122,6 +123,7 @@ pub struct App {
     working_file: usize,
     pub page: [usize; 4],
     pub zoom: bool,
+    pub file_tree: bool,
     pub theme: usize,
     pub picker: Option<crate::view::ThemePicker>,
     pub language_picker: Option<usize>,
@@ -157,6 +159,7 @@ impl App {
             working_file: 0,
             page: [1; 4],
             zoom: false,
+            file_tree: false,
             theme: 0,
             picker: None,
             language_picker: None,
@@ -170,6 +173,7 @@ impl App {
 
     pub fn start(root: String, dump: bool) -> Self {
         let mut app = Self::new(root);
+        app.file_tree = git::shell::file_view() == "tree";
         if dump {
             app.scanned(catalog::indexed_scan(&app.root));
         } else {
@@ -342,6 +346,9 @@ impl App {
                 });
             }
         }
+        // Keep tracked and untracked entries in the same folder together.
+        // Stable ordering retains the index/worktree pair of a partially staged file.
+        files.sort_by(|a, b| a.name.cmp(&b.name));
         self.history_file.clear();
         self.paths = None;
         let commits = git::history(&path).unwrap_or_else(|e| {
@@ -1006,6 +1013,7 @@ impl App {
             Char('t') => self.theme = (self.theme + 1) % git::shell::THEME_COUNT,
             F(7) => self.picker = Some(crate::view::ThemePicker::new(self.theme)),
             F(9) => self.language_picker = Some(crate::i18n::index()),
+            F(10) => self.file_tree = !self.file_tree,
             Char('o') => self.pro = !self.pro,
             Char('z') => {
                 self.focus = Patch;
@@ -1218,6 +1226,7 @@ impl App {
                 Target::Sync(key) => {
                     self.key(KeyCode::F(key).into());
                 }
+                Target::FileView(tree) => self.file_tree = tree,
                 Target::Key(' ') if !self.comparison.active() => self.stage(),
                 Target::Key('u') => {
                     self.focus = Patch;

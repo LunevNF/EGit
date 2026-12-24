@@ -41,6 +41,7 @@ assert.doesNotMatch(read('terminal-tools.js'), /location\.|index\.html/);
 const patch = 'diff --git a/a b/a\nindex abc..def 100644\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-old\n+<script>\n';
 function create(view, conflict = false, terminalPath = '') {
   const calls = [], nodes = new Map();
+  let fileLayout = 'list';
   function element(selector) {
     if (!nodes.has(selector)) nodes.set(selector, {
       value: '', dataset: {}, style:{}, innerHTML: '', classList: { add(){}, toggle(){}, contains(){return false;} },
@@ -63,6 +64,8 @@ function create(view, conflict = false, terminalPath = '') {
   context.__TAURI__ = {core:{invoke:async (command,args) => {
     calls.push({command,args});
     switch (command) {
+      case 'file_view': return fileLayout;
+      case 'file_view_save': fileLayout = args.mode; return;
       case 'root': return '/launch';
       case 'cached': case 'scan': return [{path:'/test',name:'test',branch:'main'}];
       case 'status': return {branch:'main',files:[{path:'a',index:conflict?'U':view === 'partial'?'M':' ',worktree:conflict?'U':'M'}],ahead:0,behind:0};
@@ -95,6 +98,56 @@ function create(view, conflict = false, terminalPath = '') {
 }
 
 async function verify() {
+  const files = create('changes');
+  await files.run('launchTerminal()');
+  files.run(`
+    repo.files = workingRows([
+      {path:'root',index:' ',worktree:'M'},
+      {path:'src/lib/a<&>.js',index:'M',worktree:'M'},
+      {path:'src/api/a.js',index:' ',worktree:'M'}
+    ]);
+    repo.staged = new Set(repo.files.filter(row => row.mode === 'staged'));
+    repo.file = 2;
+    renderFiles();
+  `);
+  const filePanel = files.element('#files');
+  assert.equal(filePanel.dataset.layout,'list');
+  assert.match(filePanel.innerHTML,/a&lt;&amp;&gt;\.js<\/span><small dir="ltr">src\/lib<\/small>/);
+  assert.doesNotMatch(filePanel.innerHTML,/data-action="folder-/);
+  await files.run("run('layout-tree')");
+  assert.equal(filePanel.dataset.layout,'tree');
+  assert.equal(files.run("visibleFiles.map(r => r.action).join(',')"),'folder-0,folder-1,file-1,file-2,folder-4,file-3,file-0');
+  assert.match(filePanel.innerHTML,/row file selected" style="--depth:2"><button[^>]*data-action="stage-2" aria-pressed="true"/);
+  assert.doesNotMatch(filePanel.innerHTML,/dir="ltr">src\/lib/);
+  await files.run("run('folder-1')");
+  assert.doesNotMatch(filePanel.innerHTML,/stage-2/);
+  assert.match(filePanel.innerHTML,/data-action="folder-1" aria-expanded="false"/);
+  assert.equal(files.run('repo.file'),2);
+  files.run("trigger = action => run(action)");
+  await files.run("navigateFiles('ArrowRight','folder-1')");
+  await files.run("navigateFiles('ArrowDown','folder-1')");
+  assert.equal(files.run('repo.file'),1);
+  await files.run("navigateFiles('ArrowDown','file-1')");
+  assert.equal(files.run('repo.file'),2);
+  assert.equal(files.calls.filter(c=>c.command==='diff').at(-1).args.mode,'staged');
+  await files.run("run('folder-0')");
+  assert.equal(files.run("visibleFiles.map(r=>r.action).join(',')"), 'folder-0,file-0');
+  await files.run("navigateFiles('ArrowDown','folder-0')");
+  assert.equal(files.run('repo.file'),0);
+  files.run(`
+    [repo.a,repo.b] = repo.log;
+    repo.comparison = [{path:'src/lib/a.js',added:3,removed:1}];
+    renderFiles();
+  `);
+  assert.match(filePanel.innerHTML,/data-action="patch-0".*\+3.*−1/);
+  assert.doesNotMatch(filePanel.innerHTML,/data-action="stage-/);
+  await files.run("run('folder-0')");
+  assert.doesNotMatch(filePanel.innerHTML,/patch-0/);
+  await files.run("run('layout-list')");
+  assert.match(filePanel.innerHTML,/a\.js<\/span><small dir="ltr">src\/lib/);
+  await files.run("localStorage.fileLayout='tree'; loadFileLayout()");
+  assert.equal(files.run('localStorage.fileLayout'),'list');
+  assert.equal(files.calls.some(c=>c.command==='stage'),false);
   const sync = create('history');
   await sync.run('launchTerminal()');
   assert.match(sync.element('#termSync').innerHTML, /data-action="publish"/);

@@ -1,6 +1,8 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const paths = {
+  list: 'M3 5h1M8 5h13M3 12h1M8 12h13M3 19h1M8 19h13',
+  tree: 'M3 3h7v5H3zM6 8v11h7M6 12h7M13 10h8v4h-8zM13 17h8v4h-8z',
   incoming: 'M12 3v17M5 13l7 7 7-7',
   outgoing: 'M12 21V4M5 11l7-7 7 7',
   swap: 'M3 8h17l-4-4M21 16H4l4 4',

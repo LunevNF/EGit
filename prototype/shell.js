@@ -23,6 +23,7 @@ const paths = {
   info: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 11v6m0-10v.5',
 };
 function icon(name) {
+  if (name === 'egit') return '<img src="egit.svg" width="18" height="18" alt="">';
   return `<svg aria-hidden="true" class="${name}" viewBox="0 0 24 24" fill="${name === 'folder' ? '#ffca6833' : 'none'}" stroke="currentColor" stroke-width="${name === 'more' ? 3 : 1.75}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 }
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
@@ -168,7 +169,7 @@ function openMenu(path, el, x, y, expanded = false) {
     button('open', isFile(path) ? 'file' : 'folder', 'Открыть') +
     button('copy', 'copy', 'Копировать путь') +
     '<hr>' +
-    button('git', 'branch', 'EGit', icon('right')) +
+    button('git', 'egit', 'EGit', icon('right')) +
     '<hr>' +
     button('info', 'info', 'Свойства');
   place(system, x, y);

@@ -259,6 +259,71 @@ main > section > h2 {
 #commits .author { flex:0 1 15ch; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #commits .age { flex:0 0 8ch; width:8ch; }
 :root[data-history-density="compact"] #commits small { font-size:12px; }
+#fileToolbar {
+  display:flex;
+  align-items:center;
+  gap:2px;
+  margin:0 var(--term-inset) 4px;
+}
+#fileToolbar #summary {
+  flex:1;
+  min-width:0;
+  color:var(--muted);
+  overflow-wrap:anywhere;
+}
+#fileToolbar button {
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:28px;
+  height:24px;
+  min-height:0;
+  padding:0;
+  color:var(--muted);
+  border:1px solid var(--line);
+}
+#fileToolbar button:is(:hover,[aria-pressed=true]) {
+  color:var(--hot);
+  border-color:currentColor;
+  background:color-mix(in srgb,var(--hot) 10%,var(--bg));
+}
+#fileToolbar svg, #files .folder svg {
+  flex:none;
+  width:15px;
+  height:15px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.5;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+#changes #files .row {
+  text-align:start;
+  padding-inline-start:calc(var(--term-inset) + min(32%, var(--depth) * 13px));
+  padding-block:0;
+}
+#files .folder { color:var(--hot); }
+#files .folder svg { width:12px; height:12px; }
+#files .folder[aria-expanded=true] svg { transform:rotate(90deg); }
+:root[dir=rtl] #files .folder[aria-expanded=false] svg { transform:rotate(180deg); }
+#files .toggle { flex:none; font-size:inherit; }
+#files .file .clip {
+  display:flex;
+  align-items:center;
+  text-align:start;
+  gap:4px;
+}
+#files .filename > * {
+  display:block;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#files .selected .filename > small { color:inherit; }
+#files[data-layout=list] .row.file:has(.filename small) {
+  height:max(var(--term-row), 2.8em);
+  line-height:1.22;
+}
 @media (min-width:781px) and (min-height:591px), (orientation:portrait) and (min-width:701px) and (min-height:960px) {
   :root[data-history-density="compact"] main {
     grid-template-columns:clamp(250px,23%,344px) minmax(0,1fr);

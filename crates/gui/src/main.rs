@@ -116,6 +116,8 @@ macro_rules! command {
 }
 command!(language()->String,Ok(core::shell::language()));
 command!(language_save(lang:String)->(),core::shell::set_language(&lang));
+command!(file_view()->String,Ok(core::shell::file_view()));
+command!(file_view_save(mode:String)->(),core::shell::set_file_view(&mode));
 command!(shell_default()->String,Ok(core::shell::default_shell()));
 command!(git_info()->core::GitInfo,core::git_info());
 command!(git_check(path:String)->core::GitInfo,core::git_check(&path));
@@ -218,6 +220,8 @@ fn main() {
             launch,
             language,
             language_save,
+            file_view,
+            file_view_save,
             shell_default,
             choose_git,
             git_info,

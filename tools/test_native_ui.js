@@ -357,6 +357,33 @@ async function verifyGitSettings() {
     }
   }
 }
-verifyPendingRead().then(verifyLazyDiff).then(verifyHistoryNavigation).then(verifyMergePreview).then(verifyGitSettings).then(() => {
+function verifyFileLayouts() {
+  const run = text => vm.runInContext(text, sandbox);
+  run(`
+    state = {file:299, staged:new Set([299]), collapsed:new Set(['src'])};
+    patches = Array.from({length:300}, (_, i) => ({
+      path: 'src/' + (i % 2 ? 'deep/<folder>' : 'other') + '/same.rs',
+      partial: i === 297 || i === 299, mode:i === 299 ? 'staged' : 'worktree'
+    }));
+  `);
+  const render = () => run('fileList(patches.map((_, i) => i), true)');
+  const flat = render();
+  assert.equal(flat.order.length, 300);
+  assert.equal(flat.order[299], 299);
+  assert.match(flat.html, /<small class="ell" dir="auto">src\/deep\/&#60;folder&#62;<\/small>/);
+  assert.doesNotMatch(flat.html, /<details/);
+  sandbox.localStorage.fileLayout = 'tree';
+  const tree = render();
+  assert.equal(new Set(tree.order).size, 300);
+  assert.equal(tree.order[1], 2);
+  assert.match(tree.html, /data-folder="src" open/);
+  assert.match(tree.html, /data-depth="3" class="item selected">\s*<input [^>]+data-stage="299" checked/);
+  assert.equal(tree.html.match(/data-stage=/g).length, 300);
+  assert.equal(tree.html.match(/data-folder="src\/deep"/g).length, 1);
+  assert.doesNotMatch(tree.html, /<folder>|class="fileLabel"[^>]*>[^<]*<small class="ell"/);
+  assert.ok(tree.html.includes('data-do="file:297"'));
+  delete sandbox.localStorage.fileLayout;
+}
+verifyPendingRead().then(verifyLazyDiff).then(verifyHistoryNavigation).then(verifyMergePreview).then(verifyGitSettings).then(verifyFileLayouts).then(() => {
   console.log('EGit GUI - styles, IPC, diff, staging, blame, graph, search, pending reads OK');
 }).catch(error => { console.error(error); process.exitCode = 1; });

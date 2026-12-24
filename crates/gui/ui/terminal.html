@@ -17,6 +17,8 @@
   <script defer src="setup.js"></script>
   <script defer src="merge-preview.js"></script>
   <script defer src="operations.js"></script>
+  <link rel="stylesheet" href="file-layout.css">
+  <script defer src="file-layout.js"></script>
   <script defer src="review.js"></script>
     <link rel="stylesheet" href="accounts.css">
   <script defer src="accounts.js"></script>
@@ -29,15 +31,7 @@
   <script defer src="palettes.js"></script>
   <script defer src="terminal.js"></script>
   <header>
-    <h1 aria-label="EGit">
-      <svg viewBox="0 0 124 36" aria-hidden="true">
-        <path
-          fill="currentColor"
-          fill-rule="evenodd"
-          d="M0 0h32v7H9v7h19v7H9v8h23v7H0zM43 0h26v7H45v22h15v-8H51v-7h18v22H43l-7-7V7zM75 0h9v7h-9zM75 11h9v25h-9zM98 2h9v9h15v7h-15v11h15v7h-18l-6-6V18h-9v-7h9z"
-        />
-      </svg>
-    </h1>
+    <h1 dir="ltr"><img src="egit.svg" width="32" height="32" alt="">EGit</h1>
     <div id="location"></div>
     <div id="termSync"></div>
     <div class="activity"></div>
@@ -79,7 +73,16 @@
       <div class="rows" id="commits"></div>
     </section>
     <section id="changes">
-      <h2><kbd>3</kbd> <strong id="fileMode"></strong> <span id="summary"></span></h2>
+      <h2><kbd>3</kbd> <strong id="fileMode"></strong></h2>
+      <div id="fileToolbar">
+        <span id="summary"></span>
+        <button type="button" data-action="layout-list" data-i18n-title="ui.fileListMode" data-i18n-aria-label="ui.fileListMode">
+          <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 3h1m3 0h8M2 8h1m3 0h8M2 13h1m3 0h8"/></svg>
+        </button>
+        <button type="button" data-action="layout-tree" data-i18n-title="ui.fileTreeMode" data-i18n-aria-label="ui.fileTreeMode">
+          <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 2h3v3H2zM3.5 5v8H9M3.5 8H9M9 6.5h4v3H9zM9 11.5h4v3H9z"/></svg>
+        </button>
+      </div>
       <div class="rows" id="files"></div>
       <div id="stage"></div>
     </section>

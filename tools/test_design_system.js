@@ -89,3 +89,13 @@ for (const w of [881, 900, 1090, 1091, 1280, 1281, 1366, 1400, 1401, 1490, 1491,
   assert.ok(w - rail - files >= 550, 'Reader at ' + w + 'px');
 }
 console.log('Desktop grid, prototype palette, typography and compact widths passed');
+
+const logo = ui('egit.svg');
+assert.equal(template('egit.svg'), logo);
+assert.ok(read('docs/media/explorer.svg').includes(logo.split('</title>')[1].split('</svg>')[0]));
+for (const html of [ui('index.html'), ui('terminal.html'), ...['index.html', 'terminal.html', 'shell.html'].map(template)]) {
+  assert.ok(html.includes('href="egit.svg"'));
+  assert.ok(html.includes('<img src="egit.svg" width="32" height="32" alt="">EGit'));
+}
+assert.match(history, /\.commitFiles\s*\{[^}]*overflow: auto/);
+assert.match(history, /#details #changed\s*\{[^}]*grid-template-rows: auto minmax\(0, 1fr\) auto/);
