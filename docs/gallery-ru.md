@@ -1,15 +1,46 @@
 [EGit](../README.md#russian) | [English](gallery.md) | [Telegram](https://t.me/LNF777)
 
-## Галерея
+# Галерея EGit
 
-Откройте снимок в полном размере. На снимках интерфейс EGit с демонстрационными данными.
+[Смотреть демонстрацию](media/ru/tour.gif)
 
-| История и граф | Встроенная консоль |
+Графический интерфейс и встроенная консоль на демонстрационных данных. Нажмите на миниатюру, чтобы открыть снимок в разрешении 1920 x 1080 или 1080 x 1920.
+
+## Рабочая область
+
+| Граф и рабочая копия | Встроенная консоль |
 |---|---|
-| [![История и граф](media/ru/history.jpg)](media/ru/history.jpg) | [![Встроенная консоль](media/ru/console.jpg)](media/ru/console.jpg) |
-| **Сравнение коммитов** | **Разрешение конфликтов** |
-| [![Сравнение коммитов](media/ru/compare.jpg)](media/ru/compare.jpg) | [![Разрешение конфликтов](media/ru/conflicts.jpg)](media/ru/conflicts.jpg) |
-| **Сравнение в консоли** | **Конфликты в консоли** |
-| [![Сравнение в консоли](media/ru/console-compare.jpg)](media/ru/console-compare.jpg) | [![Конфликты в консоли](media/ru/console-conflicts.jpg)](media/ru/console-conflicts.jpg) |
+| [![Граф и рабочая копия](media/ru/history-thumb.webp)](media/ru/history.jpg) | [![Встроенная консоль](media/ru/console-thumb.webp)](media/ru/console.jpg) |
 
-[Демонстрация](media/tour.gif)
+| Проекты, репозитории и избранное | Сервер и синхронизация |
+|---|---|
+| [![Проекты, репозитории и избранное](media/ru/projects-thumb.webp)](media/ru/projects.jpg) | [![Сервер и синхронизация](media/ru/server-thumb.webp)](media/ru/server.jpg) |
+
+
+## Файлы и коммиты
+
+| Индекс и сообщение коммита | Действия с файлом |
+|---|---|
+| [![Индекс и сообщение коммита](media/ru/changes-thumb.webp)](media/ru/changes.jpg) | [![Действия с файлом](media/ru/menu-thumb.webp)](media/ru/menu.jpg) |
+
+| Два коммита рядом | Локальная правка коммита |
+|---|---|
+| [![Два коммита рядом](media/ru/compare-thumb.webp)](media/ru/compare.jpg) | [![Локальная правка коммита](media/ru/edit-thumb.webp)](media/ru/edit.jpg) |
+
+
+## Конфликты
+
+| Разрешение конфликта | Конфликт во встроенной консоли |
+|---|---|
+| [![Разрешение конфликта](media/ru/conflicts-thumb.webp)](media/ru/conflicts.jpg) | [![Конфликт во встроенной консоли](media/ru/console-conflicts-thumb.webp)](media/ru/console-conflicts.jpg) |
+
+
+## Настройки вида
+
+| Увеличенная высота строк графа | Сравнение в теме «Матрица» |
+|---|---|
+| [![Увеличенная высота строк графа](media/ru/original-thumb.webp)](media/ru/original.jpg) | [![Сравнение в теме «Матрица»](media/ru/console-compare-thumb.webp)](media/ru/console-compare.jpg) |
+
+| Вертикальный экран | Консоль на вертикальном экране |
+|---|---|
+| [![Вертикальный экран](media/ru/portrait-thumb.webp)](media/ru/portrait.jpg) | [![Консоль на вертикальном экране](media/ru/terminal-portrait-thumb.webp)](media/ru/terminal-portrait.jpg) |

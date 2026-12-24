@@ -4,8 +4,8 @@
 
 <p align="center"><img src="crates/gui/icons/icon.png" width="82" alt="EGit"></p>
 <h1 align="center">EGit</h1>
-<p align="center"><strong>Find a repository. Compare any two commits. Ship a release.</strong><br>
-Windows and Linux, desktop and terminal, one Rust core.</p>
+<p align="center"><strong>One project, many repositories. See what changed across all of them.</strong><br>
+A Git client for Windows and Linux with a desktop interface and a standalone terminal.</p>
 
 <p align="center">
   <a href="https://t.me/LNF777"><img src="docs/media/telegram.svg" height="42" alt="Telegram @LNF777"></a>
@@ -20,57 +20,56 @@ Windows and Linux, desktop and terminal, one Rust core.</p>
 
 [![Commit graph and history with sample data](docs/media/history-preview.webp)](docs/media/history.jpg)
 
-**[Download EGit for Debian and Ubuntu (.deb), Linux (.tar.gz) or Windows (.exe and .zip)](https://github.com/LunevNF/EGit/releases)**
+## Start with a folder
 
-Use the download links at the top of the newest release. The Tags page lists source archives. Avoid version 0.1.4 on working copies due to a risk of losing ignored files or staged changes.
+Open the folder that holds your projects and choose **Find nested**. If two projects both contain a repository called `backend`, the tree keeps them under their respective parents. Mark a folder as a **project root** to work with its repositories together. This mark lives in EGit and leaves files on disk untouched.
 
-[Official repository](https://github.com/LunevNF/EGit) | [Releases](https://github.com/LunevNF/EGit/releases) | [License](LICENSE) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md)
-
-EGit is a Git client for Windows and Linux. Point it at a folder of projects, find nested repositories by path or branch, compare any two commits, and review a release from the same workspace.
-
-The GUI, built-in console, standalone terminal and CLI share a Rust core. Commands can change files, the index, branches and remote projects. Use a trusted working copy. To explore with sample data, try the [prototypes](#prototypes).
-
-EGit is free for personal and business use under its [own license](LICENSE). You can inspect the code, modify it internally and submit changes to the official repository. The license prohibits selling EGit, charging for access and redistributing unofficial builds, including free copies. Preserve the original author and publisher credits, contacts and donation details in all copies, including forks. See section 4.1.
+| What you want to do | Where to start |
+|---|---|
+| Find the right working copy | Search by name, path or branch with `Ctrl+K`. Star a repository or a whole folder, then open **Favorites**. |
+| Check a project before pulling | Filter by changed files, incoming commits or outgoing commits. The last known status appears while EGit checks local copies. Use **Fetch** for fresh remote data. |
+| Update several repositories | Check the rows, choose Fetch, Pull or Push and review the branches. Pull requires a clean fast-forward. Check each result. Stopping the queue leaves completed operations in place. |
+| Inspect a single repository | One click opens its history. The first row takes you to any uncommitted changes. Pick A and B to compare revisions without switching branches. |
 
 <a id="gallery"></a>
 
 ## Gallery
 
-[12 full-resolution screenshots](docs/media/README.md) | [Animated tour](docs/media/tour.gif) | [Project tree](docs/media/projects.jpg) | [Server](docs/media/server.jpg) | [Compare commits](docs/media/compare.jpg)
+[14 screenshots](docs/media/README.md) | [Animated tour](docs/media/tour.gif) | [Project tree](docs/media/projects.jpg) | [File menu](docs/media/menu.jpg) | [Portrait layout](docs/media/portrait.jpg)
 
 [![Built-in console with sample data](docs/media/console-preview.webp)](docs/media/console.jpg)
 
 ## Install and start
 
-Choose one package for Debian or Ubuntu. The full `egit_*.deb` includes the GUI. For SSH or a machine without a desktop, install `egit-terminal_*.deb` and run `egit-tui /path/to/repository`. The standalone terminal needs no WebKitGTK or WebView2. See [Linux installation options](docs/linux-install.md).
+[Download the latest release](https://github.com/LunevNF/EGit/releases/latest) and install Git. Choose one package for your system. The Tags page contains source archives.
 
-1. Install Git. The Windows GUI uses WebView2. See [Linux dependencies](docs/linux.md) and [installer details](docs/installer.md).
-2. Pick the package for your OS on the Releases page. For a portable build, extract the entire archive and keep all three executables together. The archive includes `native.md` and `build.md`.
-3. Launch `egit-gui` or run `egit-tui` in a UTF-8 terminal. Select the parent directory and choose “Find nested”. Search by name, path or branch. Open a result to inspect it without changing branches.
+| Platform | Package | How to start |
+|---|---|---|
+| Windows x64 | EXE installer or portable ZIP | Start EGit or extract the whole ZIP and run `egit-gui.exe`. The desktop window uses WebView2. |
+| Debian or Ubuntu x64 | `egit_*.deb` | Install the desktop package for the GUI, console and command line. |
+| Linux x64 over SSH | `egit-terminal_*.deb` | Run `egit-tui /path/to/repository` without a graphical desktop or WebKitGTK. |
+| Other Linux x64 systems | Portable tar.gz | Check [system dependencies](docs/linux.md) before extracting. |
 
-After a pull request merges into `main`, the [GitHub workflow](.github/workflows/release.yml) checks the merge commit and tests both platforms before publishing a GitHub release. Changes limited to README.md and `docs/media/` skip publication. Windows x64 targets an EXE installer and portable ZIP. Linux x64 targets two DEB packages and a portable tar.gz. These automated builds are unsigned. Verify the repository owner and compare the file hash with `SHA256SUMS` before installing. See [build instructions](docs/build.md) to build locally.
+The builds are unsigned. Compare the package hash with `SHA256SUMS`. Avoid version 0.1.4 on working copies because it can lose staged changes or ignored files. [Windows setup](docs/installer.md) | [Linux installation](docs/linux-install.md)
 
-## Daily workflows
+## Review and commit
 
-Switch between a flat file list and a folder tree in history, changes or comparisons. The list shows the directory below the file name. The tree keeps each checkbox with its file. The standalone terminal uses F10. All three interfaces remember the same preference.
+1. Open **Uncommitted changes** above the graph. Choose a file to see its diff. Switch between a folder tree and a flat list with paths.
+2. **Checked means staged.** A file with both staged and newer local edits appears twice. Only the indexed version goes into the commit. Review the entire index, including changes staged outside EGit. Pro mode also supports individual hunks.
+3. Right-click a file in **Changes** to open an external editor, copy the path, stage or unstage it, discard unstaged edits or delete the file. The menu depends on its status. Discard restores the indexed version. Deletion offers recovery from the Git directory under `egit-trash`.
+4. Enter a message, review the files and commit. Check the outgoing count, branch and destination before pushing.
 
-In **Projects**, choose the parent folder with **Browse** or paste its path and press Enter. Select a folder on the left to limit the repository list and search to that project. Open History or Changes for a repository. Click its name in the header to switch within the project. Ctrl+K searches the full catalog. Scanning is local and can be stopped.
+The graphical diff remembers side-by-side or inline view, wrapping, focus mode and text zoom. The initial scale is 80%. Use `F` for focus mode, `Esc` to leave it, `F7` and `Shift+F7` for hunks, and `Alt+Down` and `Alt+Up` for files. Compact history uses 22 px rows. Choose the original density in Settings.
 
-Open the folder menu and choose **Set as project root** to group repositories without moving files. In the standalone terminal press E in the projects pane to open its menu. Star a folder to find it under **Favorites**. **Newest first** preserves the tree. **Activity feed** shows repositories in a flat list. Activity is an estimate based on local metadata, including HEAD, the reflog and directory timestamps. Refresh status to include modified files. Checks are limited to the first 1,024 changed paths and a 100 ms metadata budget per repository. The folder menu and filters are available in the [interactive prototype](prototype/explorer.html).
+### Editing a published commit
 
-Select a project folder to see each current branch, changed files and incoming and outgoing commits. **Refresh status** uses local tracking data. Check individual repositories or use the header checkbox to select all visible rows. Filtering removes hidden rows from the selection. **Fetch** updates tracking data. **Pull** only fast-forwards clean branches with known incoming commits. **Push** sends outgoing commits without force. Review branches and skipped repositories before confirming. Results are per repository. Stopping the queue does not undo completed operations. Press U on a group in the native terminal. Use Space to toggle one row, A for all rows, and F2, F3 or F4 to preview Fetch, Pull or Push.
+[Edit commit](docs/media/edit.jpg) changes the message, author and email. Only the tip of the current branch can also include staged changes. The selected commit must be among the last 300 first-parent commits. The range through HEAD must be linear and unsigned. Active merges, rebases and signing requirements can block editing.
 
-EGit opens maximized on first launch. The GUI and built-in console share a window and remember its size, position and maximized state. Double-click empty space in the header to toggle maximization. On Wayland, the compositor controls window placement.
+Saving changes the SHA of the edited commit and its descendants. EGit keeps the previous tip under `refs/egit/undo/`. Publishing is a separate confirmation and sends the entire branch, including local commits. Coordinate with collaborators first. EGit checks the expected upstream SHA with `--force-with-lease`. If it changed, inspect the remote history before proceeding.
 
-Open **About EGit** from the logo or Settings, or press F12 in the standalone terminal. It shows the version, publisher, [Telegram](https://t.me/LNF777) and optional USDT donations on Ethereum (ERC-20).
+## Desktop, console and terminal
 
-EGit follows the system language and falls back to English. Choose English, Russian, Simplified Chinese, German, French, Arabic or Spanish under **Settings** (`Ctrl+,`) in either desktop layout, or press F9 on the standalone terminal home screen. The choice is shared. Windows updates the registered Explorer menu when you change the language. Git output, server responses and repository data retain their original language. Arabic text shaping in the standalone terminal depends on the terminal emulator.
-
-In a tall desktop window, the graph and diff use the full width. The built-in console places projects and files side by side above them. In the GUI, commit details move below the graph and the file list moves above the editor.
-
-Use **Fetch** to refresh the incoming and outgoing counts without changing working files. **Pull** only fast-forwards. **Push** shows the destination before sending. If both counts are positive, review the divergence first. In the standalone terminal use F2, F3 and F4 on the main screen. The desktop history uses 22 px rows by default. Change the density with `Ctrl+,`.
-
-Choose Easy for routine changes and Git Flow. Pro adds advanced operations such as staging selected hunks. The TUI button switches the current window to a console layout. The separate `egit-tui` runs in a system terminal.
+The GUI, built-in console, standalone terminal and CLI share a Rust core. The **TUI** button switches the current window to the console layout. Use `egit-tui` for an independent terminal session. The desktop layouts adapt to portrait windows and remember the last window position and size.
 
 | Task | EGit window | Standalone terminal |
 |---|---|---|
@@ -83,9 +82,24 @@ Choose Easy for routine changes and Git Flow. Pro adds advanced operations such 
 | Cherry-pick or prepare a release | History, branches and Git Flow | G opens Git commands |
 | Open PRs, MRs, checks and releases | “Server” | S opens hosting commands |
 
-In history, filter by path, author, message or SHA. Compare side by side or inline without checking out either revision. In the GUI editor, F toggles focus mode, Esc returns, F7 and Shift+F7 move between changes, and Alt+Down and Alt+Up switch files. The context menu supports file history, blame, comparison with HEAD and staging. See the [context menu guide](docs/shell.md).
+The interface follows the system language and falls back to English. Choose English, Russian, Simplified Chinese, German, French, Arabic or Spanish in Settings. Use F9 on the standalone terminal home screen. Repository content and server messages keep their original language.
 
-Before committing, review the entire index, including changes staged outside EGit. Create `develop` from `main` before using Git Flow. Finishing a release merges locally and creates a tag. Push branches and the tag explicitly before publishing a release. The [client guide](docs/native.md) covers conflict resolution, rebase and AI commit suggestions. AI is off until configured.
+## Branches, reviews and releases
+
+Use the merge preview before integrating branches, inspect the predicted conflicts and resolve individual files in the [conflict editor](docs/media/conflicts.jpg). For Git Flow, create `develop` from `main` first. Finishing a release merges locally and creates a tag. Push the branches and tag before publishing.
+
+## Connect a hosting account
+
+In either window view press Ctrl+K and open “Accounts”. In `egit-tui` press S and choose `login`. Choose GitHub, GitLab or Forgejo, check the permissions and confirm in your browser. Enter the GitHub device code only on GitHub. Run these commands in the CLI.
+
+~~~sh
+egit hosting github _ login
+egit hosting github _ whoami
+~~~
+
+GitHub.com and GitLab.com have built-in public client IDs. For your own server provide its HTTPS address and public client ID. OAuth authorizes the REST API for reviews and releases. Configure SSH or a Git credential helper separately for clone, fetch and push. See [profiles and logout](docs/native.md#hosting-services), [Forgejo build settings](docs/build.md#forgejo-profile-at-build-time) and [provider support](docs/hosting.md).
+
+Use the [server view](docs/media/server.jpg) for pull requests, merge requests, checks and releases. Keep API profiles, Git transport credentials and commit author identity separate. See the [client guide](docs/native.md) for rebase, review and optional AI assistance.
 
 <a id="explorer"></a>
 
@@ -111,16 +125,11 @@ Check file history, compare with HEAD or stage a file. On a folder, find nested 
 
 <img src="docs/media/usdt-erc20.png" width="174" alt="USDT ERC-20 QR">
 
-## Connect a hosting account
+## Source and contributions
 
-In either window view press Ctrl+K and open “Accounts”. In `egit-tui` press S and choose `login`. Choose GitHub, GitLab or Forgejo, check the permissions and confirm in your browser. Enter the GitHub device code only on GitHub. Run these commands in the CLI.
+EGit is free for personal and business use under its [own license](LICENSE). You can inspect the code, modify it internally and submit changes to the official repository. The license prohibits selling EGit, charging for access and redistributing unofficial builds, including free copies. Preserve the original author and publisher credits, contacts and donation details in all copies, including forks. See section 4.1.
 
-~~~sh
-egit hosting github _ login
-egit hosting github _ whoami
-~~~
-
-GitHub.com and GitLab.com have built-in public client IDs. For your own server provide its HTTPS address and public client ID. OAuth authorizes the REST API for reviews and releases. Configure SSH or a Git credential helper separately for clone, fetch and push. See [profiles and logout](docs/native.md#hosting-services), [Forgejo build settings](docs/build.md#forgejo-profile-at-build-time) and [provider support](docs/hosting.md).
+[Official repository](https://github.com/LunevNF/EGit) | [Releases](https://github.com/LunevNF/EGit/releases) | [License](LICENSE) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md)
 
 ## Build from source
 
@@ -133,13 +142,13 @@ cargo run --locked --bin egit -- status .
 cargo test --workspace --locked
 ~~~
 
+Pull requests merged into `main` trigger [Windows and Linux builds](.github/workflows/release.yml). Changes limited to README.md and `docs/media/` skip publication. [Build guide](docs/build.md) | [Design system](docs/design-system.md) | [Roadmap](docs/plan.md)
+
 ## Prototypes
 
-Open the extracted [desktop](prototype/index.html), [console](prototype/terminal.html) and [file manager](prototype/shell.html) in Chrome. They use independent sample data and reset on reload. Try comparing `5ef82bc` with `a91f82c`, selecting `src/metrics.ts` and switching views. Do not enter real credentials.
+Try the [desktop](prototype/index.html), [console](prototype/terminal.html) or [shell](prototype/shell.html) mockups with sample data. They are separate from the installed client. Do not enter credentials.
 
-## Project notes
-
-[Client comparison](docs/alternatives.md) | [Roadmap](docs/plan.md) | [Design system](docs/design-system.md) | [Acceptance tests](docs/acceptance.md) | [Prototype parity](docs/parity.md) | [Release audit](docs/audit.md)
+---
 
 <a id="russian"></a>
 
@@ -158,68 +167,56 @@ Open the extracted [desktop](prototype/index.html), [console](prototype/terminal
 
 [Галерея](#gallery-ru) | [Проводник](#explorer-ru) | [Поддержать проект](#donate-ru)
 
-**[Скачать EGit для Debian и Ubuntu (.deb), Linux (.tar.gz) или Windows (.exe и .zip)](https://github.com/LunevNF/EGit/releases)**
+## Начните с папки
 
-Ссылки на пакеты находятся в начале последнего выпуска. В разделе Tags лежат архивы исходников. Не используйте версию 0.1.4 на рабочих копиях из-за риска потери игнорируемых файлов и изменений в индексе.
+Откройте общую папку проектов и нажмите **Найти вложенные**. Если в двух проектах есть свой `backend`, в дереве каждый останется под своей родительской папкой. Назначьте папку **корнем проекта**, чтобы работать с её репозиториями вместе. EGit сохраняет метку без перемещения файлов.
 
-[Официальный репозиторий](https://github.com/LunevNF/EGit) | [Выпуски](https://github.com/LunevNF/EGit/releases) | [Лицензия](LICENSE) | [Предложить изменение](CONTRIBUTING.md) | [Безопасность](SECURITY.md)
-
-EGit бесплатен для личного и корпоративного использования. Исходный код доступен для изучения, внутренней доработки и подготовки PR. Продажа, платный доступ и распространение сторонних сборок запрещены. Во всех копиях, включая форки, сохраняйте данные автора и издателя, контакты и реквизиты для донатов согласно пункту 4.1 [лицензии](LICENSE).
-
-EGit помогает работать с десятками проектов в Windows и Linux. Укажите родительскую папку, найдите вложенный репозиторий по пути или ветке, сравните два коммита и подготовьте выпуск.
-
-Графическое окно, встроенная консоль, отдельный терминал и CLI используют общее ядро на Rust. Команды меняют файлы, индекс, ветки и серверные проекты. Для знакомства без записи используйте макеты ниже.
+| Задача | Как это сделать |
+|---|---|
+| Найти рабочую копию | Нажмите `Ctrl+K` и введите имя, путь или ветку. Звёздочкой можно добавить в **Избранное** как отдельный репозиторий, так и целую папку. |
+| Проверить проект перед обновлением | Отфильтруйте репозитории по правкам, входящим или исходящим коммитам. Пока идёт локальная проверка, виден последний сохранённый статус. Чтобы получить свежие данные с сервера, нажмите **Извлечь**. |
+| Обновить несколько репозиториев | Поставьте галочки, выберите «Извлечь», «Вытянуть» или «Отправить» и проверьте список веток. Вытягивание требует чистой рабочей копии и возможности fast-forward. Результат виден для каждого репозитория. Остановка очереди сохраняет уже выполненные операции. |
+| Открыть репозиторий | Один клик по строке открывает историю. Если есть правки, первая строка ведёт к ним. Отметьте A и B для сравнения двух коммитов без переключения ветки. |
 
 <a id="gallery-ru"></a>
 
 ## Галерея
 
-[12 снимков в полном разрешении](docs/media/ru/README.md) | [Демонстрация в GIF](docs/media/ru/tour.gif) | [Дерево проектов](docs/media/ru/projects.jpg) | [Сервер](docs/media/ru/server.jpg)
+[14 снимков](docs/media/ru/README.md) | [Демонстрация в GIF](docs/media/ru/tour.gif) | [Дерево проектов](docs/media/ru/projects.jpg) | [Меню файла](docs/media/ru/menu.jpg) | [Вертикальный экран](docs/media/ru/portrait.jpg)
 
-[История и граф](docs/media/ru/history.jpg) | [Консоль](docs/media/ru/console.jpg) | [Сравнение коммитов](docs/media/ru/compare.jpg) | [Разрешение конфликтов](docs/media/ru/conflicts.jpg)
+[![Граф коммитов на демонстрационных данных](docs/media/ru/history-preview.webp)](docs/media/ru/history.jpg)
 
 ## Установка и запуск
 
-Для Debian и Ubuntu выберите один пакет. Полный `egit_*.deb` включает графическую оболочку. Для SSH или системы без рабочего стола установите `egit-terminal_*.deb` и запустите `egit-tui /путь/к/репозиторию`. Отдельный терминал работает без WebKitGTK и WebView2. [Настройка в Linux](docs/linux-install.md).
+Установите Git и выберите один пакет из [последнего релиза](https://github.com/LunevNF/EGit/releases/latest). В разделе Tags лежат архивы исходного кода.
 
-1. Установите Git. Для GUI в Windows нужен WebView2. См. [зависимости Linux](docs/linux.md) и [установщики](docs/installer.md).
-2. В разделе «Выпуски» выберите пакет для своей ОС. Переносимый архив распакуйте целиком, оставив три программы в одной папке.
-3. Откройте `egit-gui` или запустите `egit-tui` в терминале с UTF-8. Укажите родительскую папку и выберите «Найти вложенные». Поиск учитывает имя проекта, путь и ветку. Открытие результата не переключает ветку.
+| Платформа | Пакет | Запуск |
+|---|---|---|
+| Windows x64 | Установщик EXE или переносимый ZIP | Запустите EGit после установки или распакуйте весь ZIP и откройте `egit-gui.exe`. Для окна нужен WebView2. |
+| Debian или Ubuntu x64 | `egit_*.deb` | Полный пакет включает графический клиент, консоль и командную строку. |
+| Linux x64 по SSH | `egit-terminal_*.deb` | Запустите `egit-tui /путь/к/репозиторию`. Графическая среда и WebKitGTK не требуются. |
+| Другие дистрибутивы Linux x64 | Архив tar.gz | Перед распаковкой проверьте [зависимости](docs/linux.md). |
 
-После слияния PR в `main` [GitHub Actions](.github/workflows/release.yml) проверяет коммит слияния и запускает тесты для обеих платформ перед автоматической публикацией релиза на GitHub. Если изменились только README.md и файлы в `docs/media/`, выпуск пропускается. Для Windows x64 предусмотрены установщик EXE и переносимый ZIP, для Linux x64 два пакета DEB и архив tar.gz. Эти сборки не подписаны. Перед установкой проверьте владельца репозитория и сверьте хеш файла с `SHA256SUMS`.
+Пакеты без цифровой подписи. Сверьте хеш с `SHA256SUMS`. Не используйте версию 0.1.4 на рабочих копиях из-за риска потери игнорируемых файлов и изменений в индексе. [Установка в Windows](docs/installer.md) | [Установка в Linux](docs/linux-install.md)
 
-Для сборки из исходников нужны Rust и [зависимости Tauri](https://v2.tauri.app/start/prerequisites/). Из корня репозитория выполните команду для нужной оболочки.
+## Проверка правок и коммит
 
-~~~sh
-cargo run --locked -p egit-gui -- . --projects
-cargo run --locked -p egit-tui -- .
-cargo run --locked --bin egit -- status .
-cargo test --workspace --locked
-~~~
+1. Откройте **Незакоммиченные изменения** над графом. Выберите файл для просмотра правок. Список с путями и дерево папок переключаются над файлами.
+2. **Галочка означает, что изменения в индексе.** Если файл изменился после индексации, видны две строки. В коммит войдёт только версия из индекса. Проверьте весь индекс, включая изменения, добавленные вне EGit. В режиме «Профи» можно подготовить отдельные блоки.
+3. Нажмите правой кнопкой на файл в «Правках». В зависимости от состояния можно открыть внешний редактор, скопировать путь, добавить файл в индекс, убрать из индекса, отменить правки или удалить файл. Отмена правок возвращает версию из индекса. После удаления можно восстановить копию из `egit-trash` в служебном каталоге Git.
+4. Введите сообщение, проверьте список и создайте коммит. Перед отправкой сверьте счётчик исходящих коммитов, ветку и сервер.
 
-[Руководство](docs/native.md), [Сборка и системные меню](docs/build.md), [План](docs/plan.md), [Интеграции](docs/hosting.md). В переносимом архиве native.md и build.md лежат рядом с программами.
+Редактор запоминает режим «Рядом» или «В строку», перенос строк, развёрнутый вид и масштаб текста. Начальный масштаб 80%. Клавиша `F` разворачивает редактор, `Esc` возвращает список файлов. `F7` и `Shift+F7` переключают правки, `Alt+Down` и `Alt+Up` переключают файлы. Высота строки истории по умолчанию 22 пикселя. Исходный вид доступен в настройках.
 
-## Повседневная работа
+### Правка опубликованного коммита
 
-В истории, изменениях и сравнении можно переключаться между списком и деревом. В списке каталог виден под именем файла. В дереве флажок сдвигается вместе с файлом. В отдельном терминале нажмите F10. Все три интерфейса сохраняют выбор в общем профиле.
+Команда [«Изменить коммит»](docs/media/ru/edit.jpg) позволяет изменить сообщение, имя автора и почту. В последний коммит ветки можно также включить изменения из индекса. Выберите один из последних 300 коммитов по первому родителю. В отрезке от него до HEAD не должно быть слияний и подписанных коммитов. Незавершённые операции и обязательная подпись могут блокировать правку.
 
-В разделе «Проекты» выберите корневую папку через «Обзор» или вставьте путь и нажмите Enter. Выберите папку слева, чтобы ограничить список и поиск репозиториями этого проекта. Откройте историю или изменения нужного репозитория. Нажмите на его имя в шапке для переключения внутри проекта. Ctrl+K ищет по всему каталогу. Поиск по диску работает локально, его можно остановить.
+При сохранении меняются SHA выбранного и последующих коммитов. Прежняя вершина остаётся в `refs/egit/undo/`. Отправка на сервер требует отдельного подтверждения и включает все локальные коммиты ветки. Сначала договоритесь с коллегами. EGit проверяет ожидаемый SHA серверной ветки через `--force-with-lease`. Если ветка изменилась, проверьте её историю.
 
-В меню папки выберите «Сделать корнем проекта». Файлы останутся на месте. В отдельном терминале нажмите E в панели проектов для вызова меню. Звезда добавляет папку в «Избранное». Режим «Сначала свежие» сохраняет дерево, а «Лента изменений» показывает репозитории одним списком. Время активности оценивается по локальным данным HEAD, журнала Git и каталога. Обновите статус, чтобы учесть правки файлов. Проверка метаданных ограничена первыми 1024 изменёнными путями и бюджетом в 100 мс на репозиторий. Меню и фильтры можно попробовать в [интерактивном макете](prototype/explorer.html).
+## Окно EGit и терминал
 
-Выберите папку проекта, чтобы увидеть текущую ветку, число изменённых файлов, входящих и исходящих коммитов каждого репозитория. «Обновить статус» использует локальные данные. Отметьте отдельные репозитории или выберите все видимые строки верхним флажком. Скрытые фильтром строки исключаются из выбора. «Извлечь» обновляет сведения об удалённых ветках. «Вытянуть» обновляет чистые ветки с известными входящими коммитами только в режиме fast-forward. «Отправить» публикует исходящие коммиты без принудительной перезаписи. Перед подтверждением проверьте ветки и пропущенные репозитории. Результат виден по каждому репозиторию. Остановка очереди сохраняет уже выполненные операции. В нативном терминале нажмите U на группе. Пробел переключает выбор строки, A выбирает все строки. F2, F3 и F4 открывают подтверждение извлечения, вытягивания и отправки соответственно.
-
-При первом запуске EGit разворачивается в пределах рабочего стола. Графический интерфейс и встроенная консоль используют одно окно и запоминают его размер, положение и развёрнутое состояние. Двойной щелчок по свободному месту в шапке переключает размер окна. В Wayland положение окна выбирает оконный менеджер.
-
-Нажмите на логотип или откройте «О программе» в настройках. В отдельном терминале нажмите F12. Здесь указаны версия, издатель, [Telegram](https://t.me/LNF777) и реквизиты для добровольной поддержки в USDT через Ethereum (ERC-20).
-
-EGit определяет язык системы. Если он не поддерживается, используется английский. В настройках (`Ctrl+,`) обеих оболочек или по F9 на главном экране отдельного терминала можно выбрать английский, русский, китайский (упрощённый), немецкий, французский, арабский или испанский. Выбор общий. В Windows при смене языка обновляется и зарегистрированное меню Проводника. Вывод Git, ответы серверов и данные репозитория сохраняют исходный язык. Отображение арабской письменности в системной консоли зависит от терминала.
-
-В вертикальном окне граф и сравнение занимают всю ширину рабочей области. Встроенная консоль показывает проекты и файлы рядом над графом. В GUI сведения о коммите переходят под граф, а файлы располагаются над редактором.
-
-**Извлечь** обновляет сведения о ветках и счётчики без изменения рабочих файлов. **Вытянуть** выполняет только прямое обновление ветки. **Отправить** показывает назначение перед отправкой. Если есть и входящие, и исходящие коммиты, сначала изучите расхождение веток. На главном экране отдельного терминала используйте F2, F3 и F4 соответственно. По умолчанию высота строки истории в окне EGit составляет 22 пикселя. Плотность можно изменить через `Ctrl+,`.
-
-В лёгком режиме доступны основные операции и Git Flow. В режиме «Профи» можно выбирать отдельные блоки изменений. Перед коммитом проверьте весь индекс, включая файлы, добавленные вне EGit.
+Графический клиент, встроенная консоль, отдельный терминал и CLI используют общее ядро на Rust. Кнопка **TUI** переключает текущее окно в консольный режим. Для отдельного сеанса запустите `egit-tui`. Обе компоновки окна адаптируются к вертикальному монитору и запоминают размер и положение.
 
 | Задача | Окно EGit | Отдельный терминал |
 |---|---|---|
@@ -232,11 +229,19 @@ EGit определяет язык системы. Если он не подде
 | Перенести коммит, выпустить версию | История и ветки, GitFlow | G для команд Git |
 | Открыть PR/MR и проверки | Сервер -> PR, MR и релизы | S для API хостингов |
 
-Код использует Git CLI, SQLite и REST API. Открывайте доверенные репозитории. ИИ отключён без явной настройки. Доступны OAuth, разбор конфликтов, rebase и ревью. Кнопка TUI переключает вид в текущем окне. Отдельный egit-tui запускается из палитры Ctrl+K. Выбор оболочки по умолчанию применяется к следующим запускам и действиям из [меню файла или папки](docs/shell.md).
+EGit выбирает язык системы. Если он не поддерживается, включается английский. В настройках доступны английский, русский, упрощённый китайский, немецкий, французский, арабский и испанский. В терминале нажмите F9. Сообщения сервера и данные репозитория сохраняют исходный язык.
 
-Для Git Flow создайте `develop` от `main`. Завершение релиза выполняет локальное слияние и создаёт тег. Явно отправьте ветки и тег перед публикацией.
+## Ветки, ревью и выпуски
 
-[Результаты приёмки](docs/acceptance.md), [Сравнение с прототипом](docs/parity.md), [Установщики](docs/installer.md), [Linux](docs/linux.md). Среди оставшихся задач проверка на чистых системах, подпись и обновления. Версия для macOS отложена.
+Перед слиянием проверьте прогноз конфликтов. Для отдельных файлов доступен [редактор конфликтов](docs/media/ru/conflicts.jpg). Для Git Flow сначала создайте `develop` от `main`. Завершение релиза выполняет локальное слияние и создаёт тег. Перед публикацией отправьте ветки и тег на сервер.
+
+## Подключить аккаунт
+
+В GUI и встроенной консоли нажмите Ctrl+K -> «Аккаунты» и выберите GitHub, GitLab или Forgejo. В отдельном egit-tui нажмите S -> login. В CLI используйте `egit hosting github _ login`, затем `egit hosting github _ whoami`. Код GitHub вводится на сайте в браузере.
+
+Для GitHub.com и GitLab.com в клиенте уже есть публичные идентификаторы приложений. Для своего сервера укажите HTTPS-адрес и открытый Client ID. Подключение даёт доступ к REST API, включая PR/MR и релизы. Для clone, fetch и push настройте SSH или помощник учётных данных Git. [Профили, хранение и выход](docs/native.md#серверы), [Настройки Forgejo при сборке](docs/build.md#профиль-forgejo-при-сборке).
+
+В разделе [«Сервер»](docs/media/ru/server.jpg) доступны PR, MR, проверки и релизы. Профиль API, доступ Git и автор коммитов настраиваются отдельно. [Руководство](docs/native.md) описывает rebase, ревью и подключение ИИ.
 
 <a id="explorer-ru"></a>
 
@@ -262,69 +267,25 @@ EGit определяет язык системы. Если он не подде
 
 <img src="docs/media/usdt-erc20.png" width="174" alt="USDT ERC-20 QR">
 
-## Подключить аккаунт
+## Исходный код и участие
 
-В GUI и встроенной консоли нажмите Ctrl+K -> «Аккаунты» и выберите GitHub, GitLab или Forgejo. В отдельном egit-tui нажмите S -> login. В CLI используйте `egit hosting github _ login`, затем `egit hosting github _ whoami`. Код GitHub вводится на сайте в браузере.
+EGit бесплатен для личного и корпоративного использования. Исходный код доступен для изучения, внутренней доработки и подготовки PR. Продажа, платный доступ и распространение сторонних сборок запрещены. Во всех копиях, включая форки, сохраняйте данные автора и издателя, контакты и реквизиты для донатов согласно пункту 4.1 [лицензии](LICENSE).
 
-Для GitHub.com и GitLab.com в клиенте уже есть публичные идентификаторы приложений. Для своего сервера укажите HTTPS-адрес и открытый Client ID. Подключение даёт доступ к REST API, включая PR/MR и релизы. Для clone, fetch и push настройте SSH или помощник учётных данных Git. [Профили, хранение и выход](docs/native.md#серверы), [Настройки Forgejo при сборке](docs/build.md#профиль-forgejo-при-сборке).
+[Официальный репозиторий](https://github.com/LunevNF/EGit) | [Выпуски](https://github.com/LunevNF/EGit/releases) | [Лицензия](LICENSE) | [Предложить изменение](CONTRIBUTING.md) | [Безопасность](SECURITY.md)
 
-## Демонстрационные макеты
+## Сборка из исходников
 
-Распакуйте архив прототипа целиком. Откройте **[prototype/index.html](prototype/index.html)** в Chrome. Для самих макетов не нужны сервер, npm или Python. Вверху переключаются режимы и оболочка, внизу — меню проводника. Перезагрузка сбрасывает демо. Интерфейсы передают друг другу путь демонстрационного проекта, состояния Git в них независимы.
-
-| Экран | Что попробовать |
-|---|---|
-| [Графический клиент](prototype/index.html) | Ctrl+K -> ввести `tools release` -> Enter. В исходном проекте выбрать коммит, файл, Cherry-pick. В разделе «Правки» выбрать файлы и создать коммит. Переключиться в лёгкий режим. Git Flow -> Подготовить релиз -> Создать и перейти к PR |
-| [Консольный интерфейс](prototype/terminal.html) | Выбрать «Матрица» или монохромную тему. Клавиши 1–4 переключают панели, / ищет проекты, Space меняет индекс, C открывает коммит, F — Git Flow, R — PR/MR, Y — cherry-pick, ? — справку |
-| [Проводник и ПКМ](prototype/shell.html) | ПКМ по session.ts -> EGit -> Кто менял строки -> строка -> назад. «Найти все Git» -> выбрать вторую orbit-api -> «EGit для папки» -> открыть в консоли |
-
-### Сравнение файлов в макете
-
-При наличии изменений клиент начинает с «Правок». В истории выберите коммит и файл, в PR/MR нажмите «Посмотреть изменения». Сравнение занимает основную область. Переключатель «Рядом / В строку» меняет раскладку, новый файл выводится в одну колонку. У каждой ревизии есть снимок файлов. Для одного коммита показаны изменения относительно первого родителя, для корневого — относительно пустого дерева. Правки и PR используют учебные данные.
-
-| Клавиши | Действие |
-|---|---|
-| F / Esc | Развернуть редактор на окно / вернуться |
-| F7 / Shift+F7 | Следующая / предыдущая правка |
-| Alt+↓ / Alt+↑ | Следующий / предыдущий файл |
-| Ctrl+Enter | Создать демокоммит из отмеченных файлов |
-
-### История и граф веток в макете
-
-В GUI откройте «История». Отметьте два квадрата слева от графа, нажмите «Сравнить A -> B». Можно выбрать строку и нажать Ctrl/Cmd при клике по второй. Стрелки перемещают выделение, A и B задают стороны, Enter открывает сравнение. Для поиска подойдут путь, автор, часть SHA или сообщения. Выбор ветки показывает её предков. Метки сохраняются при поиске и возврате из редактора.
-
-В TUI нажмите 2, выберите строку и нажмите A. Перейдите стрелками на другой коммит и нажмите B. Сравнение откроется сразу. Панель 3 выбирает файл, X меняет направление, Z разворачивает diff, Esc возвращает. H открывает поиск. Доступны также кнопки мыши.
-
-Попробуйте 5ef82bc -> a91f82c. У них семь отличающихся файлов. Откройте src/metrics.ts и переключите оболочку. Для встроенных ревизий передаются обе стороны и выбранный путь. Коммиты текущей сессии и созданные проекты остаются в своей странице. Пара 2c14e00 -> c693ac0 показывает разные коммиты с одинаковым содержимым.
-
-### Создание проекта и настройка сервера в макете
-
-Нажмите «Создать Git» в любой оболочке. Из проводника доступен путь Orbit -> «EGit для папки» -> «Создать Git здесь». Укажите папку, автора, ветку, шаблон .gitignore и сообщение. Можно остаться локально или выбрать «На сервер». Кнопка «Сервер» открывает настройку существующей рабочей копии. Мастер поддерживает новый проект и готовый URL, перед отправкой показывает проверку назначения и видимости.
-
-Это демонстрация без доступа к диску и сети. Путь вводится вручную. Мастер проверяет дубли в каталоге и моделирует первый коммит из README и .gitignore. Не вводите реальные секреты. Полный сценарий работы с API и Git описан в [плане интеграций](docs/hosting.md).
-
-## Проектирование
-
-- [Дизайн-система](docs/design-system.md)
-- [Сравнение клиентов и измеримые критерии удобства](docs/alternatives.md)
-- [План продукта, архитектура, Git Flow, ИИ и выпуск всех сборок](docs/plan.md)
-- [Команды ПКМ и нативная интеграция по ОС](docs/shell.md)
-
-## Проверки
-
-Основные тесты и порядок работы описаны в [руководстве для участников](CONTRIBUTING.md). Для проверки макетов выполните следующие команды.
+Установите Rust, Git и [зависимости Tauri](https://v2.tauri.app/start/prerequisites/). Из корня проекта выполните нужную команду.
 
 ~~~sh
-python -m unittest tools.test_discover -v
-node tools/test_revisions.js
-node --check prototype/catalog.js
-node --check prototype/desktop.js
-node --check prototype/editor.js
-node --check prototype/patches.js
-node --check prototype/terminal.js
-node --check prototype/shell.js
+cargo run --locked -p egit-gui -- . --projects
+cargo run --locked -p egit-tui -- .
+cargo run --locked --bin egit -- status .
+cargo test --workspace --locked
 ~~~
 
-Для макетов на Windows проверены пять тестов сканера и синтаксис JavaScript. В Google Chrome проверены граф и инспектор, индекс и демокоммит, лёгкий режим, переход от релиза к PR, клавиши и смена темы консоли, авторство строки и возврат, переход ПКМ -> TUI -> GUI по полному пути одноимённого проекта, поиск по пути и ветке. Нативная установка, работа на других ОС и сравнительные замеры не проверялись.
+После слияния PR в `main` запускаются [сборки Windows и Linux](.github/workflows/release.yml). Если менялись только README.md и файлы в `docs/media/`, выпуск пропускается. [Сборка](docs/build.md) | [Дизайн-система](docs/design-system.md) | [План](docs/plan.md)
 
-[Аудит архитектуры и готовности к публикации](docs/audit.md)
+## Прототипы
+
+[Графическое окно](prototype/index.html), [консоль](prototype/terminal.html) и [контекстное меню](prototype/shell.html) можно попробовать на демонстрационных данных отдельно от клиента. Не вводите в макеты настоящие учётные данные.
