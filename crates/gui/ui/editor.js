@@ -190,6 +190,8 @@ async function readFile(row) {
 const editorOptions = { layout: innerWidth < 1000 ? 'inline' : 'split', wrap: true, focus: false };
 const positions = new Map();
 function totals(ids, source = patches) {
+  const conflicts = ids.filter(id => source[id].conflict).length;
+  if (conflicts) return '<small class="modified">' + (ids.length === 1 ? 'Конфликт' : 'Конфликтов - ' + conflicts) + '</small>';
   if (ids.some((id) => source[id].added === undefined))
     return '<small data-count="' + (ids.length === 1 ? ids[0] : 'all') + '">…</small>';
   const sum = (k) => ids.reduce((n, id) => n + source[id][k], 0);
@@ -216,7 +218,7 @@ function fileList(ids, stage = false) {
       return `<div class="item ${state.file === f ? 'selected' : ''}">
  ${stage ? '<input type="checkbox" aria-label="Включить ' + esc(patch.path) + '" data-stage="' + f + '" ' + (state.staged.has(f) ? 'checked' : '') + '>' : ''}
  <button data-do="file:${f}" title="${esc(patch.path)}">${fileMark(f)}<span class="ell">${esc(name)}${patch.partial ? '<small>' + (patch.mode === 'staged' ? ' - индекс' : ' - копия') + '</small>' : ''}</span>
- <span class="spacer"></span>${totals([f])}<b class="${patch.created ? 'good' : 'modified'}">${patch.created ? 'A' : patch.deleted ? 'D' : 'M'}</b></button></div>`;
+ <span class="spacer"></span>${totals([f])}<b class="${patch.created ? 'good' : 'modified'}">${patch.conflict ? 'U' : patch.created ? 'A' : patch.deleted ? 'D' : 'M'}</b></button></div>`;
     })
     .join('');
 }
@@ -346,7 +348,7 @@ function openEditor() {
  <div class="jumps">${symbol('prevBlock', 'Предыдущая правка - Shift F7', 'prev')}<small id="blockNumber">${pos.block || '–'} / ${patch.blocks}</small>${symbol('nextBlock', 'Следующая правка - F7', 'next')}</div>
  </div>
  <div class="canvas ${split ? 'two' : 'unified'} ${editorOptions.wrap ? 'wrap' : ''}" tabindex="0" aria-label="Изменения ${esc(patch.path)}"><div class="source">${patch.raw === undefined ? '<div class="empty" role="status">Чтение...</div>' : patch.error ? '<div class="empty">' + esc(patch.error) + '</div>' : renderPatch(patch, split)}</div></div>
- <div class="editorFoot"><span>Файл ${index + 1} из ${ids.length}</span><span>${{ ts: 'TypeScript', tsx:'TypeScript', js:'JavaScript', rs:'Rust', py:'Python', cs:'C#', go:'Go', cpp:'C++', sh:'Shell', toml:'TOML', css:'CSS', html:'HTML', yml:'YAML', yaml:'YAML', md: 'Markdown', sql: 'SQL', json: 'JSON', gitignore: 'Git' }[patch.path.split('.').pop()] || 'Текст'}</span><div class="spacer"></div><span>F7 - Следующая правка</span>${working && state.conflicts.has(patch.path) ? btn('conflict', 'Разрешить конфликт', 'edit') : ''}${canStageBlock ? btn('hunk', patch.mode === 'staged' ? 'Снять блок' : 'В индекс блок', 'check') : ''}${working ? btn('toggle', state.staged.has(f) ? 'Из индекса' : 'В индекс', state.staged.has(f) ? 'check' : 'plus') : btn(back, label, 'back')}</div>
+ <div class="editorFoot"><span>Файл ${index + 1} из ${ids.length}</span><span>${{ ts: 'TypeScript', tsx:'TypeScript', js:'JavaScript', rs:'Rust', py:'Python', cs:'C#', go:'Go', cpp:'C++', sh:'Shell', toml:'TOML', css:'CSS', html:'HTML', yml:'YAML', yaml:'YAML', md: 'Markdown', sql: 'SQL', json: 'JSON', gitignore: 'Git' }[patch.path.split('.').pop()] || 'Текст'}</span><div class="spacer"></div><span>F7 - Следующая правка</span>${working && state.conflicts.has(patch.path) ? btn('conflict', 'Разрешить конфликт', 'edit') : ''}${canStageBlock ? btn('hunk', patch.mode === 'staged' ? 'Снять блок' : 'В индекс блок', 'check') : ''}${working ? patch.conflict ? '' : btn('toggle', state.staged.has(f) ? 'Из индекса' : 'В индекс', state.staged.has(f) ? 'check' : 'plus') : btn(back, label, 'back')}</div>
  </section>`;
   document.querySelectorAll('details[data-folder]').forEach(
     (node) =>

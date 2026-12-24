@@ -35,9 +35,9 @@ async function advanced(kind, opts = {}) {
     let choose;
     const versions = [['base','База'],['ours','Наша версия'],['theirs','Входящая версия']];
     const panes = versions.map(([key,label]) =>
-      '<label style="min-width:0">' + button(key, 'Весь файл - ' + label) +
-      '<textarea readonly spellcheck="false" style="margin-top:8px;height:25vh;font:14px/1.5 monospace;white-space:pre;overflow:auto">' +
-      esc(data[key]) + '</textarea></label>').join('');
+      '<div style="min-width:0">' + button(key, 'Весь файл - ' + label) +
+      '<textarea readonly aria-label="' + label + '" spellcheck="false" style="margin-top:8px;height:25vh;font:14px/1.5 monospace;white-space:pre;overflow:auto">' +
+      esc(data[key]) + '</textarea></div>').join('');
     show('Разрешение конфликтов - ' + files.length,
       '<select id="conflicted" aria-label="Файл">' + files.map(option).join('') + '</select>' +
       '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">' + panes + '</div>' +
@@ -60,22 +60,17 @@ async function advanced(kind, opts = {}) {
         message('Все конфликты разрешены. Продолжите операцию в разделе веток.');
       });
     const draft = resolutionDrafts.get(draftKey);
+    const original = data.result.replace(/\r\n/g,'\n');
     const editor = $('#resolution');
     editor.value = draft?.original === data.result ? draft.result : data.result;
     if(draft?.original === data.result) message('Восстановлен черновик');
     function rememberDraft() {
-      if (editor.value === data.result.replace(/\r\n/g,'\n')) resolutionDrafts.delete(draftKey);
+      if (editor.value === original) resolutionDrafts.delete(draftKey);
       else resolutionDrafts.set(draftKey, {original:data.result,result:editor.value});
     }
     choose = resolutionEditor(editor, data, rememberDraft);
     box.addEventListener('close', () => {
-      if (!editor.isConnected || editor.disabled) return;
-      if (editor.value === data.result.replace(/\r\n/g,'\n')) {
-        resolutionDrafts.delete(draftKey);
-        return;
-      }
-      if (!box.open && !editor.disabled) {
-        resolutionDrafts.set(draftKey, {original:data.result,result:editor.value});
+      if (editor.isConnected && !box.open && !editor.disabled && editor.value !== original) {
         message('Черновик сохранён в этом окне');
       }
     }, {once:true});
