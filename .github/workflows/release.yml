@@ -5,6 +5,9 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'docs/media/**'
 
 permissions:
   contents: read
