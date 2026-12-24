@@ -53,9 +53,21 @@ pub(crate) fn write_setting(directory: &Path, key: &str, value: &str) -> Result<
     fs::create_dir_all(directory).map_err(|e| e.to_string())?;
     let mut tmp = NamedTempFile::new_in(directory).map_err(|e| e.to_string())?;
     writeln!(tmp, "{value}").map_err(|e| e.to_string())?;
-    tmp.persist(directory.join(key))
-        .map_err(|e| e.to_string())?;
-    Ok(())
+    let dest = directory.join(key);
+    // Windows may briefly deny atomic replacement while another process
+    // scans the file. Retry the same temporary file without unlinking data.
+    #[cfg(windows)]
+    for delay in [10, 30, 80] {
+        match tmp.persist(&dest) {
+            Ok(_) => return Ok(()),
+            Err(e) if matches!(e.error.raw_os_error(), Some(5 | 32 | 33)) => {
+                tmp = e.file;
+                std::thread::sleep(std::time::Duration::from_millis(delay));
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    tmp.persist(dest).map(drop).map_err(|e| e.to_string())
 }
 
 pub fn default_shell() -> String {
@@ -63,6 +75,8 @@ pub fn default_shell() -> String {
 }
 
 mod explorer;
+#[cfg(windows)]
+pub use explorer::set_project_root;
 pub use explorer::{explorer_load, explorer_save, Explorer, ExplorerMode, ExplorerOrder};
 
 fn read_file_view(dir: &Path) -> &'static str {

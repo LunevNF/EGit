@@ -1,4 +1,6 @@
 //! Read-only project summaries and separately confirmed synchronization.
+mod cache;
+pub use cache::cached_statuses;
 mod runner;
 mod sync;
 use super::{bare, parse_status};
@@ -19,6 +21,8 @@ pub use sync::project_sync;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct ProjectStatus {
+    /// Unix seconds for a display-only snapshot. Live checks return None.
+    pub cached_at: Option<u64>,
     pub branch: String,
     pub changed: usize,
     pub activity: u64,
@@ -335,6 +339,7 @@ fn inspect(path: &str, deadline: Instant) -> Result<(ProjectStatus, Option<Desti
     }
     let mut destination = settings.destination(path, &status.branch, deadline);
     let mut result = ProjectStatus {
+        cached_at: None,
         branch: status.branch,
         changed,
         activity,
@@ -369,7 +374,14 @@ fn inspect(path: &str, deadline: Instant) -> Result<(ProjectStatus, Option<Desti
 }
 
 pub fn project_status(path: &str) -> Result<ProjectStatus, String> {
-    inspect(path, Instant::now() + Duration::from_secs(10)).map(|(summary, _)| summary)
+    check_and_remember(path, Instant::now() + Duration::from_secs(10))
+}
+
+fn check_and_remember(path: &str, deadline: Instant) -> Result<ProjectStatus, String> {
+    let started = std::time::SystemTime::now();
+    let (status, _) = inspect(path, deadline)?;
+    cache::remember(path, &status, started);
+    Ok(status)
 }
 
 pub fn project_fetch(path: &str, remote: &str, fetch_id: &str) -> Result<ProjectStatus, String> {
@@ -400,7 +412,7 @@ pub fn project_fetch(path: &str, remote: &str, fetch_id: &str) -> Result<Project
     ];
     args.extend(dest.specs.iter().map(String::as_str));
     run(path, &args, deadline, true)?;
-    inspect(path, deadline).map(|(summary, _)| summary)
+    check_and_remember(path, deadline)
 }
 
 #[cfg(test)]

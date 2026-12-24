@@ -51,13 +51,15 @@ function explorerButton(actionId,iconName,label,checked) {
     '" title="' + title + '" aria-label="' + title + '"' +
     (checked == null ? '' : ' aria-pressed="' + checked + '"') + '>' + icon(iconName,14) + '</button>';
 }
+function termFolderMark(path,index) {
+  if (path == null) return icon('folder',15);
+  const marked = projectMarks.get('roots').has(projectKey(path));
+  return explorerButton('rootMark-' + index,marked ? 'project' : 'folder',marked ? 'term.dropRoot' : 'term.addRoot',marked);
+}
 function termProjectMarks(path,index,folder) {
   if (path == null) return '';
-  const key = projectKey(path);
-  const rootMark = projectMarks.get('roots').has(key);
-  const star = projectMarks.get('stars').has(key);
-  return (folder ? explorerButton('rootMark-' + index,'project',rootMark ? 'term.dropRoot' : 'term.addRoot',rootMark) : '') +
-    explorerButton((folder ? 'starMark-' : 'starRepo-') + index,'star',star ? 'term.dropStar' : 'term.addStar',star);
+  const star = projectMarks.get('stars').has(projectKey(path));
+  return explorerButton((folder ? 'starMark-' : 'starRepo-') + index,'star',star ? 'term.dropStar' : 'term.addStar',star);
 }
 function explorerTools() {
   const tools = $('#projectTools');
@@ -65,8 +67,10 @@ function explorerTools() {
     '" data-explorer="' + kind + '">' + Object.entries(items).map(([key,label]) =>
       '<option value="' + key + '"' + (key === termExplorer[kind] ? ' selected' : '') + '>' +
       esc(t(label)) + '</option>').join('') + '</select>';
+  const closed = projectQuery ? closedMatches : closedProjects;
+  const expand = explorerFolders.some(path=>closed.has(projectGroupKey({path})));
   const content = select('mode',explorerModes) + select('order',explorerSorts) +
-    explorerButton('collapse','fold','term.foldAll') + explorerButton('expand','unfold','term.unfoldAll');
+    (expand ? explorerButton('expand','unfold','term.unfoldAll') : explorerButton('collapse','fold','term.foldAll'));
   if (tools.dataset.content === content) return;
   tools.dataset.content = content;
   tools.innerHTML = content;
@@ -113,6 +117,7 @@ async function explorerAction(op,id) {
   mark(1);
   renderTree();
   if (op === 'mode' || op === 'order') $('#projectTools [data-explorer="' + op + '"]')?.focus();
+  else if (op === 'collapse' || op === 'expand') $('#projectTools .explorerButton')?.focus({preventScroll:true});
   else if (op === 'starRepo') focusProjectRow('repo-' + id);
   else if (group) focusProjectRow('group-' + id);
   return saveTerminalExplorer();
@@ -130,4 +135,55 @@ function projectDate(item) {
   const lang = document.documentElement.lang || 'en';
   return '<small title="' + esc(date.toLocaleString(lang)) + '">' +
     esc(date.toLocaleDateString(lang,{day:'2-digit',month:'2-digit'})) + '</small>';
+}
+
+// Windows Explorer can edit project roots while this console is in the background.
+window.addEventListener?.('focus',async () => {
+  const write=explorerWrite;
+  const settings=await write.then(()=>invoke('explorer_load')).catch(()=>null);
+  if(write!==explorerWrite || !Array.isArray(settings?.roots))return;
+  if(JSON.stringify(termExplorer.roots)===JSON.stringify(settings.roots))return;
+  termExplorer.roots=settings.roots;
+  renderTree();
+});
+
+function terminalFolderMenu(index) {
+  const path=projectGroups[index]?.path;
+  const anchor=$('#tree [data-action="folderMenu-'+index+'"]');
+  if(!path || !anchor || !termDisk)return;
+  const menu=document.createElement('div');
+  menu.className='terminalFolderMenu';
+  menu.popover='auto';
+  menu.setAttribute('role','menu');
+  const choices=[
+    ['folder','explorer.newFolder',()=>termDisk.create(path)],
+    ['plus','ui.initGit',()=>createRepository(path)],
+    ['pull','ui.clone',()=>window.openClone(path)]
+  ];
+  const close=()=>{menu.remove(); anchor.focus({preventScroll:true});};
+  for(const [glyph,label,act] of choices) {
+    const b=document.createElement('button');
+    b.type='button';
+    b.setAttribute('role','menuitem');
+    b.innerHTML=icon(glyph,15)+esc(t(label));
+    b.onclick=e=>{e.stopPropagation();close();act();};
+    menu.append(b);
+  }
+  menu.onkeydown=e=>{
+    e.stopPropagation();
+    const i=[...menu.children].indexOf(e.target);
+    if(e.key==='Escape'||e.key==='Tab')close();
+    else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      menu.children[(i+(e.key==='ArrowDown'?1:2))%3].focus();
+    }
+  };
+  document.body.append(menu);
+  menu.showPopover?.();
+  menu.onbeforetoggle=e=>{if(e.newState==='closed')menu.remove();};
+  if(!menu.showPopover)menu.onfocusout=e=>{if(!menu.contains(e.relatedTarget))menu.remove();};
+  const rect=anchor.getBoundingClientRect();
+  menu.style.left=Math.max(4,Math.min(rect.right+4,innerWidth-menu.offsetWidth-4))+'px';
+  menu.style.top=Math.max(4,Math.min(rect.top,innerHeight-menu.offsetHeight-4))+'px';
+  menu.firstChild.focus();
 }

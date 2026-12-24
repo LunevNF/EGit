@@ -64,6 +64,7 @@
           <button data-tab="folders">${mark('folder')}Папки</button>
           <button data-tab="roots">${mark('project')}Проекты</button>
           <button data-tab="stars">${mark('star')}Избранное</button>
+          <div class="treeTools"><button type="button" class="mini" data-act="treeFoldAll"></button></div>
         </div>
         <div class="catalogNodes"></div>
       </aside>
@@ -138,8 +139,26 @@
         stack[depth]=row;
       }
     }
+    const searchClosed=new Set();
+    const groups=()=>nodes.filter(n=>n.path.startsWith(current.path+'/')&&!n.leaf&&n.items.length);
+    const groupState=()=>query.value.trim()?searchClosed:closed;
+    const treeBranches=()=>nodes.filter(n=>n.children.length);
+    const canExpand=branches=>branches.some(n=>folded.has(n.path));
     function drawLeft() {
-      container.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===mode)));
+      const tools=container.querySelector('.treeTools');
+      tools.hidden=mode!=='folders';
+      const button=tools.querySelector('[data-act=treeFoldAll]');
+      const branches=treeBranches();
+      const expand=canExpand(branches);
+      const label=expand?'Развернуть всё':'Свернуть всё';
+      button.disabled=!branches.length;
+      button.setAttribute('aria-label',label);
+      button.setAttribute('data-tip',label);
+      button.innerHTML=mark(expand?'unfold':'fold');
+      container.querySelectorAll('[data-tab]').forEach(b=>{
+        b.setAttribute('aria-pressed',String(b.dataset.tab===mode));
+        b.setAttribute('aria-label',b.textContent.trim());
+      });
       const filtered=nodes.filter(mode==='stars'?isStar:isRoot).sort(compare);
       left.innerHTML=mode==='folders'?leftRow(tree,0):filtered.map(n=>leftRow(n,0,true)).join('') ||
         `<div class="empty">${mode==='stars'?'Добавьте папку в избранное звёздочкой.':'Выберите папку и нажмите «Сделать проектом».'}<button data-act="folders">К папкам</button></div>`;
@@ -149,13 +168,13 @@
       const chain=nodes.filter(n=>current===n||current.path.startsWith(n.path+'/'));
       const crumb=chain.map(n=>`<button data-node="${n.id}" data-act="choose" data-tip="${esc(n.path)}">${esc(name(n))}</button>`).join(mark('right',12));
       const root=isRoot(current);
-      const hasClosed=nodes.some(n=>n.path.startsWith(current.path+'/')&&closed.has(n.path));
+      const hasClosed=nodes.some(n=>n.path.startsWith(current.path+'/')&&groupState().has(n.path));
       bar.innerHTML=`<div class="crumb">${mark(kind(current))}${crumb}</div>
         <button data-act="root" class="projectToggle" aria-pressed="${root}" data-tip="${root?'Снять отметку корня проекта':'Назначить эту папку корнем проекта'}">
         ${mark(root?'check':'project')}${root?'Корень проекта':'Сделать проектом'}</button>
         ${action('star','star',isStar(current)?'Убрать из избранного':'В избранное',isStar(current))}
         ${action('foldAll',hasClosed?'unfold':'fold',hasClosed?'Развернуть группы':'Свернуть группы')}`;
-      bar.querySelector('[data-act=foldAll]').disabled=order==='feed'||!current.children.length;
+      bar.querySelector('[data-act=foldAll]').disabled=order==='feed'||!groups().length;
     }
 
     function repoRow(p,level) {
@@ -166,7 +185,7 @@
       return `<div class="repoLine ${order==='feed'?'inFeed':''}" data-row="${i}" style="--level:${level}">
         <label><input type="checkbox" aria-label="Выбрать ${esc(p.path)}" ${sync.checked(p)?'checked':''}></label>
         <button data-act="history" class="repoTitle" data-tip="${esc(p.path)}">
-          ${mark('repository',16)}<span class="ell">${esc(p.name)}${order==='feed'?`<small class="ell">${esc(parent)}</small>`:''}</span>
+          ${mark(window.repoGlyph(p.provider),16)}<span class="ell">${esc(p.name)}${order==='feed'?`<small class="ell">${esc(parent)}</small>`:''}</span>
           <span class="catalogBranch" data-tip="${esc(sync.branch(p))}">${mark('branch',14)}<bdi class="ell">${esc(sync.branch(p))}</bdi></span>
         </button>
         ${sync.row(p)}
@@ -189,13 +208,13 @@
         for(const child of children) {
           const count=child.items.filter(p=>visible.has(p)).length;
           if (!count) continue;
-          const open=!closed.has(child.path);
+          const open=!groupState().has(child.path);
           result+=`<div class="groupLine ${kind(child)}Line" data-node="${child.id}" style="--level:${level}">
             <button data-act="group" aria-expanded="${open}" class="groupTitle">
               ${mark('down',14)}${mark(kind(child),17)}<bdi class="ell">${esc(child.name)}</bdi>
               <small>${count}</small>
             </button>
-            ${action('choose','right','Открыть папку')}${action('menu','more','Действия с папкой')}
+            ${action('choose','folder-open','Открыть папку')}${action('menu','more','Действия с папкой')}
           </div>`;
           if(open) result+=section(child,level+1);
         }
@@ -216,7 +235,7 @@
       popup.setAttribute('role','menu');
       popup.setAttribute('aria-label',name(n));
       popup.innerHTML=`
-        <button role="menuitem" data-menu="choose">${mark('folder')}Открыть папку</button>
+        <button role="menuitem" data-menu="choose">${mark('folder-open')}Открыть папку</button>
         <button role="menuitem" data-menu="root">${mark('project')}${isRoot(n)?'Снять отметку корня проекта':'Сделать корнем проекта'}</button>
         <button role="menuitem" data-menu="star">${mark('star')}${isStar(n)?'Убрать из избранного':'Добавить в избранное'}</button>`;
       const rect=anchor.getBoundingClientRect();
@@ -285,11 +304,23 @@
         case 'choose': choose(n);break;
         case 'root': toggleRoot(n);break;
         case 'star': toggle(stars,n.path);refreshMarks();break;
-        case 'group': toggle(closed,n.path);draw();break;
+        case 'treeFoldAll': {
+          const branches=treeBranches();
+          const expand=canExpand(branches);
+          for(const node of branches) {
+            // Keep top-level folders visible when collapsing a deeper tree.
+            if(expand || (node===tree && branches.length>1))folded.delete(node.path);
+            else folded.add(node.path);
+          }
+          persist();drawLeft();
+          if(expand)left.querySelector('.chosen')?.scrollIntoView({block:'nearest'});
+          break;
+        }
+        case 'group': toggle(groupState(),n.path);draw();break;
         case 'foldAll': {
-          const sub=nodes.filter(c=>c.path.startsWith(current.path+'/'));
-          if(sub.some(c=>closed.has(c.path))) sub.forEach(c=>closed.delete(c.path));
-          else sub.forEach(c=>closed.add(c.path));
+          const sub=groups();
+          if(sub.some(c=>groupState().has(c.path))) sub.forEach(c=>groupState().delete(c.path));
+          else sub.forEach(c=>groupState().add(c.path));
           persist();draw();break;
         }
         case 'folders': mode='folders';drawLeft();break;
@@ -343,9 +374,7 @@
     };
     query.oninput=()=>{
       model.onQuery(query.value);
-      if(query.value.trim()) for(const n of nodes) {
-        if(n.path.startsWith(current.path+'/'))closed.delete(n.path);
-      }
+      searchClosed.clear();
       draw();
       list.scrollTop=0;
     };

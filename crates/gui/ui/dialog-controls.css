@@ -1,0 +1,96 @@
+/* Semantic controls shared by the GUI, terminal shell and setup shadow root.
+   Only command buttons participate. Lists, file rows, code and palette swatches
+   keep their own selection and keyboard focus rules. */
+dialog {
+  --field-size:var(--term-control,34px);
+  --control-gap:8px;
+  --control-inset:10px;
+  --control-radius:var(--btn-radius,0px);
+  --control-fg:var(--text,var(--fg));
+  --control-accent:var(--blue,var(--hot));
+  --control-face:var(--btn-surface,color-mix(in srgb,var(--fg) 7%,var(--bg)));
+  --control-edge:color-mix(in srgb,var(--muted) 42%,var(--control-face));
+  --control-hover:var(--btn-over,color-mix(in srgb,var(--hot) 14%,var(--bg)));
+  --control-down:var(--btn-down,color-mix(in srgb,var(--hot) 22%,var(--bg)));
+  --control-main:var(--btn-main,var(--hot));
+  --control-ink:var(--btn-ink,var(--ink));
+  --control-danger:var(--red,var(--del));
+}
+
+dialog :is(.dialog-actions,.accounts .row,.shell-actions,.git-row,.cloneFooter) {
+  display:flex;
+  align-items:center;
+  gap:var(--control-gap);
+  flex-wrap:wrap;
+}
+dialog :is(.accounts,.cloneServer,.cloneFilters,.git-row,.cloneDestination,.cloneAddress,#newFolder)
+  :is(input:not([type=checkbox],[type=radio]),select,.egSelect) {
+  min-height:var(--field-size);
+  height:var(--field-size);
+  box-sizing:border-box;
+}
+:is(dialog,#cloneWindow,#task,#confirm,#workspace) :is(
+  .dialog-action, .accounts button[data-op], .accounts .providers button,
+  [data-do=close], [data-close], [data-move], [data-adv], [data-cmd=choose], [data-cmd=back],
+  [data-do=finish], .lrbar button, .browseFiles,
+  .cloneBrowse, .cloneAccounts, .cloneCancel, .clonePages button, .cloneProtocols button, .cloneSources button,
+  form[method=dialog] button, .bottom button, .shell-actions button, .git-row button, .settings-heading button,
+  .about-copy, .about-close, button.primary, .batchDialog footer button, [data-do=back]
+):not([hidden],[aria-pressed=true],.symbol,.egSelect) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  box-sizing:border-box;
+  min-height:var(--field-size);
+  padding:0 var(--control-inset);
+  border-radius:var(--control-radius);
+  border:1px solid var(--command-edge,var(--control-edge));
+  background:var(--command-face,var(--control-face));
+  color:var(--command-text,var(--control-fg));
+  cursor:pointer;
+  line-height:1.25;
+  box-shadow:none;
+  transition:background-color 90ms ease,border-color 90ms ease;
+  &:enabled:hover {
+    background:var(--command-hover,var(--control-hover));
+    border-color:var(--command-outline,var(--control-accent));
+  }
+  &:enabled:active { background:var(--command-down,var(--control-down)); }
+  &:focus-visible { outline:2px solid var(--control-accent); outline-offset:1px; }
+  &:disabled { cursor:default; opacity:.5; }
+}
+dialog :is(.primary,.shell-actions button:last-child,.lrsend) {
+  --command-edge:transparent;
+  --command-face:var(--control-main);
+  --command-text:var(--control-ink);
+  --command-hover:var(--btn-main-hover,color-mix(in srgb,var(--hot) 90%,var(--fg)));
+  --command-down:var(--btn-main-down,var(--hot));
+}
+dialog :is([data-op=logout],[data-op=reset-profile]) {
+  --command-outline:var(--control-danger);
+  --command-hover:color-mix(in srgb,var(--control-danger) 12%,var(--control-face));
+}
+dialog :is(.accounts,.cloneServer,.cloneFilters) .egSelect { min-width:0; }
+dialog .accounts button svg { flex:none; }
+dialog .accounts button[data-op=add] { white-space:nowrap; }
+dialog .accounts .providers button { height:var(--field-size); }
+dialog .accounts .providers button[aria-pressed=true] {
+  background:var(--control-down); border:1px solid var(--control-accent); color:var(--control-accent);
+}
+dialog .accounts .scope { line-height:1.5; }
+dialog .accounts .identity + .scope { margin-block-start:calc(-1 * var(--control-gap)); }
+dialog .accounts .row:not(:has(button:not([hidden]),select)) { display:none; }
+dialog .accounts .dialog-actions { padding-block-start:var(--control-gap); border-top:1px solid var(--line); }
+@media(prefers-reduced-motion:reduce) { dialog button {transition:none;} }
+
+:host(#egit-setup) dialog { --field-size:38px; }
+dialog #modalTitle { min-width:0; overflow-wrap:anywhere; }
+dialog .row:has(>#modalTitle) button { flex:none; }
+dialog :is(#reply + .row, #newBranch .row, .resolveTools, #newFolder .row) { flex-wrap:wrap; gap:var(--control-gap); }
+dialog .spacer { margin-left:0; margin-inline-start:auto; }
+dialog [data-move] { min-width:var(--field-size); }
+dialog [hidden] { display:none!important; }
+#cloneWindow .egSelect, .accounts .row .egSelect { min-height:var(--field-size); height:var(--field-size); }
+#cloneWindow .cloneProtocols button, #cloneWindow .cloneSources button { border:1px solid var(--control-edge); }
+#cloneWindow .cloneProtocols button[aria-pressed=true], #cloneWindow .cloneSources button[aria-pressed=true] { border-color:var(--control-accent); }

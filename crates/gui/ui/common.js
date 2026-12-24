@@ -6,6 +6,10 @@ document
   .forEach((n) => n.insertAdjacentHTML('afterbegin', icon(n.dataset.icon)));
 const btn = (id, label, i = '', cl = '') =>
   `<button data-do="${id}" class="${cl}">${icon(i)}${label}</button>`;
+// Dialog commands share a stable hit area, icon size and semantic button style.
+function dialogAction(op, label, glyph='', primary=false) {
+  return `<button type="button" class="dialog-action${primary?' primary':''}" data-op="${esc(op)}">${glyph?icon(glyph,16):''}${esc(label)}</button>`;
+}
 function syncCount(status, incoming) {
   const count = incoming ? status.behind : status.ahead;
   if (!status.upstream || status.upstream_gone || !count) return '';

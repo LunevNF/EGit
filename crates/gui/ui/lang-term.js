@@ -1,4 +1,5 @@
 registerMessages({
+  'term.cachedStatus': ["Cached", "Кеш", "缓存", "Cache", "Cache", "مخزن", "Caché"],
   'term.explorer': ["Explorer", "Проводник", "浏览器", "Explorer", "Explorateur", "المستكشف", "Explorador"],
   'term.allFolders': ["Folders", "Папки", "文件夹", "Ordner", "Dossiers", "المجلدات", "Carpetas"],
   'term.projectRoots': ["Project roots", "Проекты", "项目根目录", "Projektordner", "Projets", "المشاريع", "Proyectos"],

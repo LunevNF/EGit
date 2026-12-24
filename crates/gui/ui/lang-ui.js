@@ -22,6 +22,8 @@ registerMessages({
   "batch.ok": ["Fetched","Извлечено","已获取","Abgerufen","Récupéré","تم الجلب","Obtenido"],
   "batch.stop": ["Stop queue","Остановить очередь","停止队列","Warteschlange stoppen","Arrêter la file","إيقاف قائمة الانتظار","Detener cola"],
   "batch.pending": ["Checking","Проверка","检查中","Prüfung","Vérification","جارٍ الفحص","Comprobando"],
+  "batch.cached": ["Cached","Из кеша","已缓存","Zwischengespeichert","En cache","من الذاكرة المؤقتة","En caché"],
+  "batch.unknownHint": ["No local status yet. Refresh status to check the repositories in this folder.","Для этих репозиториев ещё нет локального статуса. Нажмите «Обновить статус», чтобы проверить репозитории в этой папке.","暂无本地状态。请刷新状态以检查此文件夹中的仓库。","Kein lokaler Status. Status aktualisieren, um die Repositorys in diesem Ordner zu prüfen.","État local inconnu. Actualisez pour vérifier les dépôts de ce dossier.","لا توجد حالة محلية بعد. حدّث الحالة لفحص مستودعات هذا المجلد.","Aún no hay estado local. Actualiza el estado para comprobar los repositorios de esta carpeta."],
   "batch.unknown": ["Not checked","Не проверено","未检查","Nicht geprüft","Non vérifié","لم يُفحص","Sin comprobar"],
   "batch.filters": ["Git filters disabled for this check","Проверено без фильтров Git","检查时禁用 Git 过滤器","Ohne Git-Filter geprüft","Vérifié sans filtres Git","فحص بدون مرشحات Git","Comprobado sin filtros Git"],
   "batch.conflicts": ["Conflicts","Конфликты","冲突","Konflikte","Conflits","تعارضات","Conflictos"],

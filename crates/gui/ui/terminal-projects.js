@@ -1,12 +1,111 @@
 'use strict';
 
+let termDisk;
 let projectScope = '', projectGroups = [], visibleProjectRows = [];
 const closedProjects = new Set();
 const closedMatches = new Set();
 let projectQuery = '';
 const projectGroupKey = group => group.path === null ? '@outside' : '/' + projectKey(group.path);
 const projectArrow = icon('right',14);
-const projectFolder = icon('folder',15);
+
+// A tree snapshot is display-only. The summary acquires its own tickets
+// after checking every repository in the chosen group.
+const projectSnapshots = new Map();
+let treeStatusRevision = 0;
+function snapshotStatus(s, cached = false) {
+  const {branch,changed,conflicts,ahead,behind,upstream,upstream_gone,remote,filters_disabled,activity} = s;
+  return {branch,changed,conflicts,ahead,behind,upstream,upstream_gone,remote,filters_disabled,activity,
+    cached_at:cached ? s.cached_at ?? Math.floor(Date.now()/1000) : null};
+}
+function cachedCaption(s) {
+  const date = new Date(s.cached_at * 1000);
+  return t('term.cachedStatus') + ' ' + date.toLocaleString(document.documentElement.lang || 'en');
+}
+function projectCounters(r) {
+  const snapshot = projectSnapshots.get(projectKey(r.path));
+  const status = r.files ? r : snapshot;
+  if (!status) return '';
+  const count = r.files?.length ?? status.changed;
+  if (status.cached_at != null) {
+    return '<small class="warn" title="' + esc(cachedCaption(status)) + '">' +
+      esc(t('term.cachedStatus')) + ' ' + count + '</small><small class="snapshotSync">' +
+      syncCount(status,true) + syncCount(status,false) + '</small>';
+  }
+  return '<small class="' + (count ? 'warn' : 'ok') + '">' + (count ? '± ' + count : '✓') +
+    '</small><small>' + syncCount(status,true) + syncCount(status,false) + '</small>';
+}
+// Row order can change as the reader discovers recent edits. A folder action
+// uses a numeric index, so recover it by path before restoring keyboard focus.
+function refreshProjectRows() {
+  const panel = $('#tree');
+  const current = document.activeElement;
+  const action = current?.closest?.('#tree') === panel && current.dataset.action;
+  const folder = action && /^(group|scope|report|folderMenu|rootMark|starMark)-/.test(action)
+    ? projectGroups[Number(action.split('-')[1])] : null;
+  const top = action && current.getBoundingClientRect?.().top;
+  renderTree();
+  if (!action) return;
+  const id = folder ? projectGroups.findIndex(g => projectGroupKey(g) === projectGroupKey(folder)) : -1;
+  const next = folder ? action.split('-')[0] + '-' + id : action;
+  const target = $('#tree [data-action="' + next + '"]') || $('#search');
+  target.focus({preventScroll:true});
+  if (typeof top === 'number' && target.id !== 'search') panel.scrollTop += target.getBoundingClientRect().top - top;
+}
+
+async function refreshTreeStatuses(list) {
+  const version = ++treeStatusRevision;
+  if (!list.length) return;
+  const paths = list.map(r => r.path);
+  const cached = await invoke('cached_statuses',{paths}).catch(() => []);
+  if (version !== treeStatusRevision || !Array.isArray(cached)) return;
+  const known = [];
+  let repaint = false;
+  function paintChanges() {
+    if (repaint && version === treeStatusRevision) refreshProjectRows();
+    repaint = false;
+  }
+  function display(i,status) {
+    const path = paths[i];
+    projectSnapshots.set(projectKey(path),status);
+    const counter = $('#tree [data-counters="' + i + '"]');
+    const item = repos[i];
+    if (item?.path !== path || item.files) return;
+    if (counter) counter.innerHTML = projectCounters(item);
+    if (status.cached_at != null) return;
+    const activity = Math.max(status.activity || 0,item.activity || 0);
+    if (item.branch === status.branch && item.activity === activity) return;
+    item.branch = status.branch;
+    item.activity = activity;
+    // Keep the focused DOM node mounted unless sorting or filtering can change.
+    if (!projectQuery && termExplorer.order === 'name') {
+      const button = $('#tree [data-action="branches-' + i + '"]');
+      if (button) {
+        button.title = t('ops.localBranches') + ': ' + (status.branch || '');
+        button.querySelector('span').textContent = status.branch || '';
+      }
+      const target = $('#tree [data-action="repo-' + i + '"]');
+      if (target) target.title = displayPath(item) + '\n' + (status.branch || '');
+    } else if (!repaint) {
+      repaint = true;
+      window.setTimeout?.(paintChanges,180);
+    }
+  }
+  cached.forEach((s,i) => {
+    if (!s || !paths[i] || list[i].files) return;
+    display(i,snapshotStatus(s,true));
+    known.push(i);
+  });
+  // Discovery alone must not run Git on a previously unchecked worktree.
+  for (const i of known) {
+    if (version !== treeStatusRevision) return;
+    try {
+      const fresh = await invoke('project_status',{path:paths[i]});
+      if (version !== treeStatusRevision) return;
+      display(i,snapshotStatus(fresh));
+    } catch { /* Leave the dated snapshot visible. */ }
+  }
+  paintChanges();
+}
 
 function restoreProjectScope() {
   const saved = prefs.projectFolder;
@@ -50,11 +149,26 @@ function renderTree() {
   if (query !== projectQuery) closedMatches.clear();
   projectQuery = query;
   const tokens = query.split(/\s+/);
-  const matches = r => tokens.every(token => (displayPath(r) + ' ' + r.branch).toLowerCase().includes(token));
-  explorerTools();
+  const matches = r => tokens.every(token => (displayPath(r) + ' ' + r.branch + ' ' + (r.provider || '')).toLowerCase().includes(token));
   for (const kind of ['roots','stars']) projectMarks.set(kind,new Set(termExplorer[kind].map(projectKey)));
   const included = repos.filter(r => inExplorer(r.path));
-  const tree = projectTree(root || '', included);
+  if (root && window.__TAURI__ && window.folderBrowser && termDisk?.root!==root) {
+    const browser = window.folderBrowser(root,path=>{
+      if(termDisk!==browser)return;
+      if(path) {
+        termExplorer.mode='folders';
+        projectScope='/'+projectKey(path);
+        prefs.projectFolder=path;
+        $('#search').value='';
+      }
+      refreshProjectRows();
+    },found=>termDisk===browser && !dirtyOnly && window.mergeDiscovered(repos,found));
+    termDisk=browser;
+    browser.read(root,true);
+    if(projectScope)browser.read(prefs.projectFolder,true);
+  }
+  const browse = termDisk?.root===root && termDisk && !dirtyOnly && termExplorer.mode==='folders' && !query;
+  const tree = projectTree(root || '', included,browse ? termDisk.paths() : [],projectScope && prefs.projectFolder ? [prefs.projectFolder] : []);
   const feed = termExplorer.order === 'feed';
   const names = new Intl.Collator(undefined,{numeric:true});
   const byTime = termExplorer.order !== 'name';
@@ -68,6 +182,7 @@ function renderTree() {
   }
   prepare(tree);
   if (tree.outside.length) explorerFolders.push(null);
+  explorerTools();
   const recent = {name:t('term.recent'), path:null, items:tree.outside, children:[]};
   function find(group) {
     if (projectGroupKey(group) === projectScope) return group;
@@ -85,25 +200,28 @@ function renderTree() {
     const own = r => !feed && group.path !== null && projectKey(r.path) === projectKey(group.path);
     const items = group.items.filter(matches);
     const ordered = [...items].sort((a,b) => Number(own(b)) - Number(own(a)) || compare(a,b));
-    if (!items.length && !scope) return;
+    if (!items.length && !scope && !(browse && group.path)) return;
     const index = projectGroups.push({...group, items}) - 1;
     const key = projectGroupKey(group);
-    const expanded = !(query ? closedMatches : closedProjects).has(key);
+    const lazy=browse && group.path && !group.children.length && !items.length && !termDisk.loaded(group.path);
+    const expanded = !lazy && !(query ? closedMatches : closedProjects).has(key);
     const action = 'group-' + index;
     const title = escapeText(group.path ?? group.name);
     const label = escapeText(group.name);
     visibleProjectRows.push({action, parent, expanded});
     html.push(`<div class="group" style="--level:0">${projectLines(lines)}
       <button type="button" class="groupToggle" data-action="${action}" aria-expanded="${expanded}" aria-label="${title}">${projectArrow}</button>
+      ${termFolderMark(group.path,index)}
       <button type="button" class="groupName" data-action="scope-${index}" aria-pressed="${scope === group}" title="${title}&#10;${escapeText(t(scope === group ? 'term.allGroups' : 'term.onlyGroup'))}">
-        ${projectFolder}<span dir="auto">${label}</span><small>${items.length}</small>
+        <span dir="auto">${label}</span><small>${items.length}</small>
       </button>
       ${termProjectMarks(group.path,index,true)}
+      ${termDisk && group.path ? explorerButton('folderMenu-'+index,'more','explorer.actions') : ''}
       <button type="button" class="groupReport" data-action="report-${index}" title="${escapeText(t('term.groupReport'))} (U)" aria-label="${escapeText(t('term.groupReport'))}: ${title}"${items.length ? '' : ' disabled'}>
         ${icon('graph',15)}
       </button></div>`);
     if (!expanded) return;
-    const children = feed ? [] : group.children.filter(child => child.items.some(matches));
+    const children = feed ? [] : group.children.filter(child => browse || child.items.some(matches));
     const nested = new Set(children.flatMap(child => child.items));
     const direct = ordered.filter(r => !nested.has(r));
     direct.forEach((r,j) => {
@@ -115,9 +233,8 @@ function renderTree() {
       const title = esc(displayPath(r));
       html.push('<div class="projectRow">' + projectLines([...lines,!children.length && j === direct.length - 1]) +
         '<button type="button" data-action="' + actionId + '" class="row' + (current ? ' selected' : '') +
-        '" title="' + title + '&#10;' + esc(r.branch || '') + '"><span dir="ltr">' + esc(name) + '</span>' +
-        (r.files ? '<small class="' + (r.files.length ? 'warn' : 'ok') + '">' + (r.files.length ? '± ' + r.files.length : '✓') + '</small>' : '') +
-        '<small>' + syncCount(r,true) + syncCount(r,false) + '</small></button>' + projectDate(r) +
+        '" title="' + title + '&#10;' + esc(r.branch || '') + '">' + icon(window.repoGlyph(r.provider),14) + '<span dir="ltr">' + esc(name) + '</span>' +
+        '<small class="projectCounters" data-counters="' + i + '">' + projectCounters(r) + '</small></button>' + projectDate(r) +
         '<button class="repoBranch" data-action="branches-' + i + '" title="' + esc(t('ops.localBranches')) + ': ' +
         esc(r.branch || '') + '">' + icon('branch',14) + '<span dir="ltr">' + esc(r.branch || '') + '</span></button>' +
         termProjectMarks(r.path,i,false) + '</div>');
@@ -136,6 +253,12 @@ function renderTree() {
   $('#count').textContent = count + ' / ' + total.length;
   if (!count) html.push('<p class="empty">' + t(!included.length && termExplorer.mode !== 'folders' ? 'term.noMarks' : 'term.noProjects') + '</p>');
   $('#tree').innerHTML = html.join('');
+  $('#tree').oncontextmenu=event=>{
+    const button=event.target.closest('.group')?.querySelector('[data-action^="folderMenu-"]');
+    if(!button)return;
+    event.preventDefault();
+    button.click();
+  };
 }
 
 function focusProjectRow(action) {
@@ -150,7 +273,7 @@ function selectProjectGroup(op, index) {
   const key = group ? projectGroupKey(group) : '';
   const closed = projectQuery ? closedMatches : closedProjects;
   if (op === 'group') {
-    if (closed.has(key)) closed.delete(key);
+    if (closed.has(key) || (termDisk && group.path && !group.items.length && !termDisk.loaded(group.path))) closed.delete(key);
     else closed.add(key);
   } else {
     projectScope = key === projectScope ? '' : key;
@@ -159,6 +282,7 @@ function selectProjectGroup(op, index) {
     $('#tree').scrollTop = 0;
   }
   if (group && group.path !== null && !projectQuery) {
+    if(!closed.has(key))termDisk?.read(group.path);
     termMark('closed',group.path,closed.has(key));
     saveTerminalExplorer();
   }
@@ -168,7 +292,7 @@ function selectProjectGroup(op, index) {
 }
 
 function navigateProjects(key, action) {
-  const i = visibleProjectRows.findIndex(row => row.action === action.replace(/^(scope|report|rootMark|starMark)-/, 'group-').replace(/^(branches|starRepo)-/,'repo-'));
+  const i = visibleProjectRows.findIndex(row => row.action === action.replace(/^(scope|report|folderMenu|rootMark|starMark)-/, 'group-').replace(/^(branches|starRepo)-/,'repo-'));
   const row = visibleProjectRows[i];
   if (!row) return;
   if (key === 'ArrowLeft') {
@@ -235,6 +359,7 @@ async function scanProjects(directory, dirty = false, background = false) {
     // Keep the earlier catalog intact on cancel, including search and folded groups.
     if (!background) {
       const retain = !dirty && projectKey(root || '') === projectKey(directory);
+      termDisk=undefined;
       root = prefs.root = directory;
       if (!retain) {
         prefs.projectFolder = root;
@@ -246,6 +371,7 @@ async function scanProjects(directory, dirty = false, background = false) {
     }
     dirtyOnly = dirty;
     if (dirty) {
+      ++treeStatusRevision;
       repos = changed;
       renderTree();
     } else synchronize(projects);

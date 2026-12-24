@@ -103,7 +103,10 @@
   display:flex;
   align-items:center;
   gap:4px 10px;
-  flex-wrap:wrap;
+  flex-wrap:nowrap;
+  min-width:0;
+  overflow-x:auto;
+  scrollbar-width:none;
   padding:5px 10px;
   border-bottom:var(--divider);
 }
@@ -140,7 +143,16 @@
   .scopeSelection .scopeCommands button { font-size:11px; }
 }
 .scopeStats b,.repoFacts { font-variant-numeric:tabular-nums; }
-.catalogSync small { flex-basis:100%; font-size:11px; line-height:1.35; }
+.catalogSync small {
+  min-width:min(10ch,12vw); white-space:pre; text-overflow:ellipsis; overflow:hidden;
+  color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums;
+  border-inline-start:var(--divider); padding-inline-start:10px;
+}
+.catalogSync .scopeStats,.catalogSync .scopeSelection label { flex:none; }
+@media(max-width:1100px) {
+  .catalogView .scopeSelection label span { min-inline-size:0; }
+  .catalogSync small { padding-inline-start:6px; }
+}
 .catalogRepo { grid-template-columns:28px minmax(0,1fr) 230px auto auto; }
 .repoFacts {
   display:grid;
@@ -155,6 +167,7 @@
 .repoFacts .repoClean,.repoFacts.placeholder,.repoFacts .noTracking,.repoFacts [data-zero=true] { color:var(--muted); }
 .repoFacts.placeholder { display:block; }
 .repoFacts .repoClean svg { color:var(--a); }
+.repoFacts.cached > span:first-child svg { color:var(--gold); }
 .catalogSync .changed svg,.repoFacts .changed { color:var(--gold); }
 .catalogSync .behind svg,.repoFacts .behind { color:var(--blue); }
 .catalogSync .ahead svg,.repoFacts .ahead,.batchDialog .success { color:var(--a); }

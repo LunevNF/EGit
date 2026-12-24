@@ -23,6 +23,7 @@ fn keyboard_search_and_layout() {
     let mut app = russian_app("workspace".into());
     for name in ["Бета", "Альфа"] {
         app.projects.push(Project {
+            provider: None,
             activity: 0,
             name: name.into(),
             path: format!("workspace/{name}"),
@@ -320,6 +321,54 @@ fn list_and_tree_share_comparison_indices_and_scroll_offsets() {
 }
 
 #[test]
+fn hub_keyboard_tabs_guarded_commands_and_resizes() {
+    use commands::Step;
+    let mut app = russian_app("workspace".into());
+    app.repo = Some(app::Repo {
+        path: "workspace/project".into(),
+        branch: "main".into(),
+        upstream: Some("origin/main".into()),
+        upstream_gone: false,
+        ahead: 3,
+        behind: 4,
+        files: vec![],
+        commits: vec![],
+    });
+    type_keys(&mut app, "s");
+    let screen = snapshot(&mut app, 128, 40).unwrap();
+    assert!(
+        screen.contains("Входящие 4") && screen.contains("Исходящие 3"),
+        "{screen}"
+    );
+    type_keys(&mut app, "l");
+    assert!(app.commands.step == Step::Confirm);
+    press(&mut app, KeyCode::Esc);
+    assert!(app.commands.step == Step::Closed);
+    type_keys(&mut app, "4x");
+    assert!(app.commands.step == Step::Closed);
+    assert!(!snapshot(&mut app, 120, 40)
+        .unwrap()
+        .contains("Завершить текущую"));
+    type_keys(&mut app, "j");
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.commands.items(true)[app.commands.cursor].0, "release");
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.hub.as_ref().unwrap().cursor, 1);
+    for c in "1234a".chars() {
+        press(&mut app, KeyCode::Char(c));
+        for (w, h) in [(26, 8), (80, 20), (65, 80), (120, 35), (180, 42)] {
+            snapshot(&mut app, w, h).unwrap();
+        }
+    }
+    press(&mut app, KeyCode::Esc);
+    assert!(matches!(
+        app.hub.as_ref().map(|h| h.page),
+        Some(hub::Page::Flow)
+    ));
+    press(&mut app, KeyCode::Esc);
+    assert!(app.hub.is_none());
+}
+#[test]
 fn command_palette_guards_writes_and_returns_to_context() {
     use crate::commands::Step;
     let mut app = russian_app("workspace".into());
@@ -347,7 +396,12 @@ fn command_palette_guards_writes_and_returns_to_context() {
     }
     assert!(app.commands.step == Step::Closed);
     assert_eq!(app.focus, Panel::Files);
-    type_keys(&mut app, "sj");
+    type_keys(&mut app, "s");
+    assert!(matches!(
+        app.hub.as_ref().map(|h| h.page),
+        Some(hub::Page::Server)
+    ));
+    type_keys(&mut app, "mj");
     press(&mut app, KeyCode::Enter);
     press(&mut app, KeyCode::Right);
     assert_eq!(app.commands.fields[0], "gitlab");
@@ -782,6 +836,7 @@ fn live_filter_and_mouse_menu() {
     let mut app = russian_app("workspace".into());
     for name in ["editor", "tools"] {
         app.projects.push(Project {
+            provider: None,
             activity: 0,
             name: name.into(),
             path: format!("workspace/{name}"),
@@ -1406,6 +1461,7 @@ fn language_picker_can_restore_auto_or_pin_same_language() {
 fn nested_project_groups_preserve_selection_and_namesakes() {
     let mut app = russian_app("workspace".into());
     let projects = ["Cinema", "Cinema/api", "Cinema/web", "Other/api"].map(|part| Project {
+        provider: None,
         activity: 0,
         path: format!("workspace/{part}"),
         name: part.rsplit('/').next().unwrap().into(),
@@ -1573,6 +1629,7 @@ fn summary_checks_only_selected_group_and_requires_fetch_confirmation() {
         "ref: refs/heads/main"
     );
     drop(chooser);
+    app.tree.live_status = true;
     let before = snapshot(&mut app, 128, 36).unwrap();
     assert!(before.contains("Сводка"), "{before}");
     let hit = app
@@ -1588,6 +1645,10 @@ fn summary_checks_only_selected_group_and_requires_fetch_confirmation() {
         modifiers: KeyModifiers::NONE,
     });
     assert_eq!(app.summary.as_ref().unwrap().items.len(), 2);
+    assert!(app.summary.as_ref().unwrap().busy());
+    type_keys(&mut app, "a");
+    assert_eq!(app.summary.as_ref().unwrap().selected(), 2);
+    type_keys(&mut app, "a");
     assert_eq!(app.summary.as_ref().unwrap().selected(), 0);
     press(&mut app, KeyCode::F(2));
     assert!(!app.summary.as_ref().unwrap().confirming);
@@ -1603,6 +1664,43 @@ fn summary_checks_only_selected_group_and_requires_fetch_confirmation() {
     }
     press(&mut app, KeyCode::F(2));
     assert!(!app.summary.as_ref().unwrap().confirming);
+    let mut previous = app.summary.as_ref().unwrap().items[0]
+        .status
+        .clone()
+        .unwrap();
+    previous.cached_at = Some(123);
+    previous.ahead = 3;
+    previous.behind = 2;
+    let mut tree_check = russian_app(root.to_str().unwrap().into());
+    tree_check.scanned(Ok(app.projects.clone()));
+    tree_check
+        .tree
+        .snapshots
+        .insert(tracked.to_str().unwrap().into(), previous.clone());
+    let tree_view = snapshot(&mut tree_check, 180, 36).unwrap();
+    assert!(
+        tree_view.contains("Кеш") && tree_view.contains("↑ 3") && tree_view.contains("↓ 2"),
+        "{tree_view}"
+    );
+    let status = app.summary.as_mut().unwrap().items[0]
+        .status
+        .replace(previous)
+        .unwrap();
+    assert!(app
+        .tree
+        .snapshots
+        .get(tracked.to_str().unwrap())
+        .unwrap()
+        .fetch_id
+        .is_none());
+    type_keys(&mut app, " ");
+    press(&mut app, KeyCode::F(2));
+    assert!(!app.summary.as_ref().unwrap().confirming);
+    let dated = snapshot(&mut app, 130, 36).unwrap();
+    assert!(dated.contains("Кеш"), "{dated}");
+    app.summary.as_mut().unwrap().items[0].status = Some(status);
+    type_keys(&mut app, " ");
+    snapshot(&mut app, 130, 36).unwrap();
     let checkbox = app
         .targets
         .iter()
@@ -1761,6 +1859,7 @@ fn summary_fits_its_rows_while_resizing_and_loading() {
     let mut app = russian_app("workspace".into());
     app.scanned(Ok((0..3)
         .map(|i| Project {
+            provider: None,
             activity: 0,
             path: format!("workspace/team/project{i}"),
             name: format!("project{i}"),
@@ -1774,6 +1873,7 @@ fn summary_fits_its_rows_while_resizing_and_loading() {
         if loaded {
             for row in &mut report.items {
                 row.status = Some(egit_core::ProjectStatus {
+                    cached_at: None,
                     activity: 0,
                     branch: "main".into(),
                     changed: 1,
@@ -1844,6 +1944,7 @@ fn explorer_filters_order_tree_lines_and_summary_share_selection() {
         .iter()
         .enumerate()
         .map(|(i, part)| Project {
+            provider: None,
             activity: [12, 19, 30][i],
             path: format!("workspace/{part}"),
             name: part.rsplit('/').next().unwrap().into(),

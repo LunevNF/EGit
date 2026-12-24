@@ -22,6 +22,9 @@ Graph|Graph in terminal|Граф в терминале|终端提交图|Graph im 
 Gui|Use GUI once|Разово в GUI|本次使用图形界面|Einmal in der GUI|Interface graphique cette fois|واجهة رسومية لمرة واحدة|Usar GUI esta vez
 Console|Use EGit console once|Разово в консоли EGit|本次使用 EGit 控制台|Einmal in der EGit-Konsole|Console EGit cette fois|وحدة تحكم EGit لمرة واحدة|Usar consola EGit esta vez
 Projects|Find nested repositories|Найти вложенные репозитории|查找嵌套仓库|Untergeordnete Repositorys suchen|Chercher les dépôts imbriqués|البحث عن مستودعات متداخلة|Buscar repositorios anidados
+MarkRoot|Set as project root|Сделать корнем проекта|设为项目根目录|Als Projektstamm festlegen|Définir comme racine du projet|تعيين كمجلد جذر المشروع|Marcar como raíz del proyecto
+UnmarkRoot|Remove project root mark|Снять метку корня проекта|取消项目根目录标记|Projektstamm-Markierung entfernen|Retirer le marquage de racine du projet|إزالة علامة جذر المشروع|Quitar la marca de raíz del proyecto
+ToggleRoot|Toggle project root mark|Переключить метку корня проекта|切换项目根目录标记|Projektstamm-Markierung umschalten|Basculer le marquage de racine du projet|تبديل علامة جذر المشروع|Alternar la marca de raíz del proyecto
 Dirty|Projects with changes only...|Только проекты с правками...|仅显示有更改的项目...|Nur Projekte mit Änderungen...|Projets modifiés uniquement...|المشاريع المعدلة فقط...|Solo proyectos con cambios...
 New|Create repository...|Создать репозиторий...|创建仓库...|Repository erstellen...|Créer un dépôt...|إنشاء مستودع...|Crear repositorio...
 Head|Compare with HEAD|Сравнить с HEAD|与 HEAD 比较|Mit HEAD vergleichen|Comparer avec HEAD|مقارنة مع HEAD|Comparar con HEAD
@@ -42,11 +45,13 @@ if (!$Remove -and (!(Test-Path -LiteralPath $gui) -or !(Test-Path -LiteralPath $
 $icons = @{}
 if (!$Remove) {
     foreach ($name in $labels.Keys) {
-        $icon = Join-Path $Bin "menu-icons\$name.ico"
+        $iconName = if ($name -in 'MarkRoot','UnmarkRoot','ToggleRoot') { 'Projects' } else { $name }
+        $icon = Join-Path $Bin "menu-icons\$iconName.ico"
         if (!(Test-Path -LiteralPath $icon -PathType Leaf)) { throw "Missing $icon" }
         $icons[$name] = $icon
     }
 }
+$refresh = $false
 foreach ($kind in @('*','Directory','Directory\Background')) {
     $root = "Software\Classes\$kind\shell\MySoft.EGit"
     $argument = if ($kind -eq 'Directory\Background') { '%V' } else { '%1' }
@@ -78,6 +83,14 @@ foreach ($kind in @('*','Directory','Directory\Background')) {
               @('10','Dirty', $gui, '--dirty'),
               @('06','New', $gui, '--new')
             )
+            if ($kind -eq 'Directory') {
+                $items += ,@('13','MarkRoot', $gui, '--mark-root')
+                $items += ,@('14','UnmarkRoot', $gui, '--unmark-root')
+            } else {
+                # Explorer cannot evaluate item filters on the folder background.
+                $items += ,@('13','ToggleRoot', $gui, '--toggle-root')
+            }
+            $refresh = $true
         }
         if ($kind -eq '*') {
             $items += ,@('08','Head', $gui, '--head')
@@ -90,7 +103,8 @@ foreach ($kind in @('*','Directory','Directory\Background')) {
             try {
                 $key.SetValue('', $labels[$item[1]])
                 $key.SetValue('Icon', $icons[$item[1]])
-                if ($item[0] -in '03','05','07','09','11') {
+                if ($item[0] -eq '14') { $key.SetValue('AppliesTo', 'System.ItemPathDisplay:=""') }
+                if ($item[0] -in '03','05','07','09','11','13','14') {
                     $key.SetValue('CommandFlags', 0x20, [Microsoft.Win32.RegistryValueKind]::DWord)
                 }
                 $cmd = $key.CreateSubKey('command')
@@ -99,4 +113,8 @@ foreach ($kind in @('*','Directory','Directory\Background')) {
             } finally { $key.Dispose() }
         }
     } finally { $menu.Dispose() }
+}
+if ($refresh) {
+    $process = Start-Process -FilePath $gui -ArgumentList '--refresh-menu' -WindowStyle Hidden -Wait -PassThru
+    if ($process.ExitCode) { throw "EGit menu refresh failed with exit code $($process.ExitCode)" }
 }

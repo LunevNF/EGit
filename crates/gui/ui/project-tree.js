@@ -12,7 +12,7 @@
 
   // Every folder represents a workspace. A repository that contains other
   // repositories can be both a workspace and an entry in its own list.
-  function tree(root, projects) {
+  function tree(root, projects, folders = [], pinned = []) {
     const folder = (name, path) => ({name, path, children: [], items: []});
     const base = normalize(root);
     const prefix = key(root);
@@ -40,6 +40,24 @@
         }
         parent = nodes.get(k);
         parent.items.push(project);
+      }
+    }
+    // A filesystem-only folder is navigable, never a Git operation target.
+    const anchors=new Set(pinned.map(key));
+    for (const dir of [...folders,...pinned.filter(p=>unique.has(key(p)))]) {
+      const id = key(dir);
+      if (!root || !id.startsWith(prefix + '/') || (unique.has(id) && !anchors.has(id))) continue;
+      let parent = top;
+      let path = base;
+      for (const part of normalize(dir).slice(base.length + 1).split('/')) {
+        path += '/' + part;
+        const k = key(path);
+        if (!nodes.has(k)) {
+          const child = folder(part, path.replaceAll('/', separator));
+          parent.children.push(child);
+          nodes.set(k, child);
+        }
+        parent = nodes.get(k);
       }
     }
     const compare = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'});
@@ -86,6 +104,28 @@
     }
   };
 
+  // Refresh in place so active selections and running Git operations keep their identity.
+  window.mergeDiscovered = (items, found) => {
+    const index=new Map(items.map(item=>[key(item.path),item]));
+    let changed=false;
+    for(const entry of found) {
+      const current=index.get(key(entry.path));
+      if(!current) {
+        items.push(entry);
+        index.set(key(entry.path),entry);
+        changed=true;
+        continue;
+      }
+      if(entry.branch==='?' && entry.kind!=='repository') continue;
+      for(const field of ['branch','kind','provider']) {
+        if(current[field]===entry[field]) continue;
+        current[field]=entry[field];
+        changed=true;
+      }
+    }
+    return changed;
+  };
+  window.repoGlyph = provider => ['github','gitlab','forgejo'].includes(provider) ? provider : 'repository';
   window.projectTree = tree;
   window.projectKey = key;
 })();

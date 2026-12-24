@@ -5,6 +5,12 @@ const path = require('node:path');
 const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8').replaceAll('\r\n', '\n');
 const ui = file => read('crates/gui/ui/' + file);
 const desktop = ui('desktop.css');
+// Empty folders use the standard action group. Link styling must not leak into its buttons.
+assert.match(ui('explorer.js'), /class="nextSteps"><button data-act="mkdir"/);
+assert.doesNotMatch(ui('explorer.css'), /[.]empty +button *[{]/);
+assert.match(ui('controls.css'), /[.]nextSteps button *[{][^}]*display:inline-flex;[^}]*align-items:center;/);
+assert.match(ui('catalog-sync.js'), /class="scopeStats"><\/div><small role="status"/);
+assert.doesNotMatch(ui('explorer.js'), /action\('choose','right'/);
 const compactRules = /:root\[data-history-density="compact"\][^{}]+\{[^{}]*\}/g;
 const portraitQuery = '@media (orientation:portrait) and (min-width:701px) and (min-height:960px)';
 const [history, portrait] = ui('history.css').replace(compactRules, '').split(portraitQuery);
@@ -160,3 +166,23 @@ for (const file of ['desktop','history','editor','explorer','shell','terminal','
 }
 assert.match(template('setup.js'), /watchTooltips\(root\)/);
 assert.doesNotMatch(syncDemo, /setAttribute\(['"]role['"],\s*['"]tooltip['"]\)/);
+
+// Dialog buttons use the same resting surface before any pointer interaction.
+const dialogs=ui('dialog-controls.css');
+for(const file of ['index.html','terminal.html','setup.js']){
+  assert.ok(ui(file).includes('href="dialog-controls.css"'), file);
+}
+for (const name of ['control-face','control-edge','control-hover','control-down','control-gap','field-size']) {
+  assert.ok(dialogs.includes('--'+name+':'),name);
+}
+assert.doesNotMatch(dialogs, /#[0-9a-f]{6}\b/i);
+assert.match(dialogs,/border:1px solid var\(--command-edge/);
+assert.match(dialogs,/background:var\(--command-face/);
+assert.match(dialogs,/:focus-visible/);
+assert.doesNotMatch(dialogs,/\.lrpatch|\.cloneRepos|#paletteResults|\.themeChoices/);
+for (const action of ['add','login','whoami','logout']) {
+  assert.ok(ui('accounts.js').includes("dialogAction('"+action+"'"));
+}
+assert.ok(ui('clone.css').includes('grid-template-columns:minmax(0,1fr) max-content'));
+assert.ok(ui('clone.css').includes(':is(.cloneAddress,.cloneDestination) { display:contents; }'));
+assert.ok(ui('clone.css').includes(':is(#cloneAddress,#clonePath) { grid-column:1; }'));

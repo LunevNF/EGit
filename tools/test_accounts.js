@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(__dirname, '../crates/gui/ui', file), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function shell(terminal, respond) {
+function shell(terminal, respond, checkout) {
   const nodes = new Map(), calls = [], handlers = new Set();
   const providers = ['github','gitlab','forgejo'].map(service => ({
     dataset: {service}, setAttribute(attr, value) { this[attr] = value; },
@@ -18,7 +18,7 @@ function shell(terminal, respond) {
       isConnected: true, value: '', dataset: {}, style: {}, classList: {add(){}, toggle(){}},
       querySelector: node, querySelectorAll: s => s === '[data-service]' ? providers : [],
       showModal() { this.open = true; }, close() { this.open = false; },
-      focus(){}, reset(){}, elements: [{},{}],
+      focus(){}, reset(){}, elements: {server:{value:"",focus(){}},client:{value:""},alias:{focus(){}}},
       addEventListener(type, cb, options) {
         if (type !== 'close') return;
         const once = () => { handlers.delete(once); cb(); };
@@ -29,13 +29,22 @@ function shell(terminal, respond) {
     return nodes.get(selector);
   }
   const ctx = vm.createContext({
-    addEventListener(){}, TextEncoder, TextDecoder, innerWidth: 1366, localStorage: {language:'ru'}, sessionStorage: {removeItem(){}}, setInterval(){},
+    CustomEvent: class { constructor(type, data) { this.type=type; this.detail=data.detail; } },
+    addEventListener(){}, URL, TextEncoder, TextDecoder, innerWidth: 1366, localStorage: {language:'ru'}, sessionStorage: {removeItem(){}}, setInterval(){},
     document: {body:node('body'),documentElement:node('html'),querySelector:node,
-      querySelectorAll:()=>[],addEventListener(){}},
+      querySelectorAll:()=>[],addEventListener(){},
+      dispatchEvent(event){checkout.events.push(event);}},
     __TAURI__: {core: {invoke: async (cmd, args) => {
       if (cmd === 'window_control' && args.action === 'state') return false;
+      if(checkout){
+        if(cmd==='repo_profile')return checkout.profile;
+        if(cmd==='action' && args.op==='origin')return 'git@git.example:work/app.git';
+        if(cmd==='bind_account'){checkout.bindings.push(args);return;}
+        if(cmd==='hosting' && args.op==='profiles')return JSON.stringify([{provider:'gitlab'},{provider:'gitlab:work'}]);
+      }
       assert.equal(cmd, 'hosting');
       assert.equal(args.project, '');
+      if(args.op==='profiles')return JSON.stringify([{provider:args.provider,host:'https://git.example',connected:false}]);
       calls.push(args);
       if (args.op === 'profile') return JSON.stringify({
         host: 'https://git.example', configured: true, managed: false, connected: false, externalToken:false,
@@ -57,10 +66,14 @@ function shell(terminal, respond) {
     assert.match(list, /data-do="oauth"/);
     if (!terminal) box.showModal();
     await run(terminal ? 'routeTerminal("oauth")' : 'route("oauth")');
-    assert.match(box.innerHTML, /data-op="login"/);
-    assert.equal(providers[0]['aria-pressed'], 'true');
+    assert.match(node('.accountList').innerHTML, /data-op="(login|whoami)"/);
+    assert.equal(providers.find(p=>p.dataset.service==='github')['aria-pressed'], 'true');
   }
-  const click = async dataset => { node('.accounts').onclick({target:{dataset}}); await tick(); };
+  const click = async (dataset,id) => {
+    const target={dataset,closest:s=>s==='button'?target:id?{dataset:{profile:id}}:null};
+    node('.accounts').onclick({target});
+    await tick();
+  };
   return {run,open,node,click,calls,box,dispatchClose: () => [...handlers].forEach(cb => cb())};
 }
 
@@ -102,35 +115,73 @@ async function verify(terminal) {
     if (op === 'configure') throw Error('Неверный адрес');
     return op === 'whoami' ? 'test-user' : 'OK';
   });
-  if (terminal) await client.run('run("server")');
-  else await client.open();
+  await client.open();
   await client.click({service:'gitlab'});
   assert.match(client.node('.scope').textContent,/API/);
   await client.click({op:'login'});
-  assert.equal(client.node('[data-op="logout"]').hidden,false);
+  assert.match(client.node('.accountList').innerHTML,/data-op="logout"/);
   await client.click({op:'whoami'});
   assert.equal(client.node('[role=status]').textContent,'test-user');
   await client.click({op:'logout'});
-  assert.equal(client.node('[data-op="login"]').hidden,false);
+  assert.match(client.node('.accountList').innerHTML,/data-op="login"/);
   assert.deepEqual(client.calls.filter(a=>a.op !== 'profile').map(a=>a.op),['login','whoami','logout']);
   await client.click({service:'forgejo'});
-  assert.equal(client.node('details').open,true);
+  assert.match(client.node('.accountList').innerHTML,/data-op="edit"/);
+  await client.click({op:'edit'});
   const form = client.node('form');
-  form.elements[0].value = 'http://git.example';
-  form.elements[1].value = 'public-id';
+  form.elements.server.value = 'http://git.example';
+  form.elements.client.value = 'public-id';
   form.onsubmit({preventDefault(){}});
   await tick();
   const {provider,op,value,base} = client.calls.at(-1);
   assert.deepEqual([provider,op,value,base],['forgejo','configure','http://git.example','public-id']);
-  assert.equal(form.elements[1].value,'public-id');
+  assert.equal(form.elements.client.value,'public-id');
   assert.match(client.node('[role=status]').textContent,/Неверный адрес/);
 
   const managed = shell(terminal, () => ({connected:true,externalToken:true,managed:true}));
   await managed.open();
-  for (const selector of ['details','[data-op="logout"]','[data-op="login"]']) {
-    assert.equal(managed.node(selector).hidden,true);
-  }
-  assert.equal(managed.node('[data-op="whoami"]').hidden,false);
+  const card = managed.node('.accountList').innerHTML;
+  assert.doesNotMatch(card,/data-op="(logout|login|edit)"/);
+  assert.match(card,/data-op="whoami"/);
+
+  const added = shell(terminal, ({op}) => op === 'profile' ? {} : 'OK');
+  await added.open();
+  await added.click({service:'gitlab'});
+  await added.click({op:'add'});
+  const aliasForm=added.node('form');
+  assert.equal(added.node('.accountServer').hidden,true);
+  aliasForm.elements.alias.value='Work';
+  aliasForm.onsubmit({preventDefault(){}});
+  await tick();
+  const ops=added.calls.filter(a=>a.provider==='gitlab:work').map(a=>a.op);
+  assert.deepEqual(ops,['configure','login']);
+  await added.click({op:'custom'});
+  assert.equal(added.node('.accountServer').hidden,false);
+  await added.click({op:'back'});
+  assert.equal(aliasForm.hidden,true);
+  const checkout={profile:{provider:'gitlab',project:'work/app',explicit:false},bindings:[],events:[]};
+  const link=shell(terminal,()=>({connected:true}),checkout);
+  link.run(terminal?'repo.path="/work/app"':'state.path="/work/app";state.view="reviews"');
+  await link.run('openAccounts()');
+  assert.match(link.node('.accountList').innerHTML,/data-profile="gitlab:work"/);
+  assert.match(link.node('.accountList').innerHTML,/data-op="bind"/);
+  await link.click({op:'bind'},'gitlab:work');
+  assert.equal(checkout.bindings[0].provider,'gitlab:work');
+  assert.equal(checkout.bindings[0].path,'/work/app');
+  assert.equal(link.box.open,false);
+  link.dispatchClose();
+  assert.equal(checkout.events[0].type,'egit:accounts-changed');
+  assert.equal(checkout.events[0].detail.path,'/work/app');
+  checkout.profile={provider:'gitlab:work',explicit:true,project:'work/app'};
+  await link.run('openAccounts()');
+  assert.match(link.node('.accountList').innerHTML,/Снять привязку/);
+  await link.click({op:'bind'},'gitlab:work');
+  assert.equal(checkout.bindings[1].provider,'');
+  const matches = added.run('accountMatchesOrigin');
+  assert.ok(matches('https://git.example','git@git.example:org/project.git'));
+  assert.ok(matches('https://git.example/root','https://git.example/root/org/name.git'));
+  assert.ok(!matches('https://git.example','https://git.example.net/org/name.git'));
+  assert.ok(!matches('https://git.example/root','https://git.example/root2/org/name.git'));
 }
 
 Promise.all([verify(false),verify(true)])

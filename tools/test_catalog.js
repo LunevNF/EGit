@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+require('./test_clone');
 
 const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8').replaceAll('\r\n', '\n');
 const ui = file => read('crates/gui/ui/' + file);
@@ -94,6 +95,7 @@ async function verifyExplorer() {
   function element(selector) {
     if (!elements.has(selector)) elements.set(selector,{
       scrollTop:0, children:[], classList:{add(){}}, querySelectorAll:()=>[],
+      setAttribute(name,value){this[name]=value;},
       querySelector:element, scrollIntoView(){},
     });
     return elements.get(selector);
@@ -103,7 +105,7 @@ async function verifyExplorer() {
   let visible, selected, opened, resumed=0, auto=0;
   const writes=[];
   mount.isConnected=true;
-  const window={__TAURI__:{},projectTree,projectKey,catalogSync:()=>({
+  const window={__TAURI__:{},repoGlyph:ctx.window.repoGlyph,projectTree,projectKey,catalogSync:()=>({
     paint(){},select(){},stop(){},auto(){auto++;},
     visible:rows=>{visible=Array.from(rows,p=>p.name);},
     match:()=>true,checked:()=>false,branch:p=>p.branch,row:()=>'',
@@ -117,9 +119,9 @@ async function verifyExplorer() {
       assert.equal(command,'explorer_save');
       writes.push(args.settings);
     },
-    document:{addEventListener(){}}, icon:()=>'',esc:vm.runInContext('esc',common)});
+    document:{addEventListener(){}}, icon:name=>'<svg data-test="'+name+'"></svg>',esc:vm.runInContext('esc',common)});
   window.invoke=sandbox.invoke;
-  for(const file of ['i18n.js','lang-ui.js','lang-explorer.js','explorer.js']) vm.runInContext(ui(file),sandbox);
+  for(const file of ['i18n.js','lang-ui.js','lang-term.js','lang-explorer.js','explorer.js']) vm.runInContext(ui(file),sandbox);
   const items=tree.items.map((p,i)=>({...p,activity:100+i,last:p.name==='player'?500:0}));
   const view=window.mountCatalog(mount,{
     root:'d:\\Sources\\',items:[],busy:true,selected:'D:/SOURCES/studio',query:'',
@@ -151,6 +153,22 @@ async function verifyExplorer() {
   assert.deepEqual(JSON.parse(prefs.projectExplorer).roots,['d:\\Sources\\Studio']);
   click('foldAll');
   assert.deepEqual(visible,['Studio']);
+  const closed=JSON.parse(prefs.projectExplorer).closed;
+  const search=element('#query');
+  search.value='player';search.oninput();
+  assert.deepEqual(visible,['player']);
+  search.value='';search.oninput();
+  assert.deepEqual(visible,['Studio']);
+  assert.deepEqual(JSON.parse(prefs.projectExplorer).closed,closed);
+  const toggleButton=element('[data-act=treeFoldAll]');
+  assert.equal(toggleButton['aria-label'],'Свернуть всё');
+  click('treeFoldAll');
+  assert.equal(toggleButton['data-tip'],'Развернуть всё');
+  assert.ok(JSON.parse(prefs.projectExplorer).folded.length);
+  click('treeFoldAll');
+  assert.equal(toggleButton['aria-label'],'Свернуть всё');
+  assert.deepEqual(JSON.parse(prefs.projectExplorer).closed,closed);
+  assert.deepEqual(JSON.parse(prefs.projectExplorer).folded,[]);
   click('foldAll');
   const sort=element('#sortProjects');
   sort.value='feed';sort.onchange();
@@ -175,11 +193,29 @@ async function verifyExplorer() {
   tab('folders');
   query.value='';query.oninput();
   view.update({root:'D:/Sources', selected:'D:/Sources', items:[
-    {path:'D:/Sources/Studio',name:'Studio',branch:'main'}]});
+    {path:'D:/Sources/Studio',name:'Studio',branch:'main',provider:'forgejo'}]});
+  sort.value='name';sort.onchange();
+  assert.deepEqual(visible,['Studio']);
+  assert.doesNotMatch(list.innerHTML,/class="groupLine/);
+  assert.match(list.innerHTML,/data-test="forgejo"/);
   tab('roots');
+  assert.match(left.innerHTML,/data-test="project"/);
+  assert.doesNotMatch(left.innerHTML,/data-test="(repository|forgejo)"/);
+  assert.doesNotMatch(element('.locationBar').innerHTML,/data-test="(repository|forgejo)"/);
   assert.match(left.innerHTML,/Studio/);
   assert.match(list.innerHTML,/main/);
   tab('folders');
+  // Marking an ordinary folder is independent of its own Git metadata.
+  const nested={path:'D:/Sources/Team/api',name:'api',branch:'main',provider:'github'};
+  view.update({root:'D:/Sources', selected:'D:/Sources/Team',items:[nested]});
+  const crumb=()=>element('.locationBar').innerHTML.split('</div>')[0];
+  assert.match(crumb(),/data-test="folder"/);
+  click('root');
+  assert.match(crumb(),/data-test="project"/);
+  assert.doesNotMatch(crumb(),/data-test="(folder|github|repository)"/);
+  assert.match(list.innerHTML,/data-test="github"/);
+  click('root');
+  assert.match(crumb(),/data-test="folder"/);
   const edited={path:'/src/a"<img>/repo&one',name:'repo&one',branch:'feature/<tag>'};
   view.update({root:'/src',selected:'/src/a"<img>',items:[edited]});
   assert.doesNotMatch(left.innerHTML+list.innerHTML+element('.locationBar').innerHTML,/<img>|<tag>/);
@@ -316,3 +352,107 @@ async function verifyBatch() {
   console.log('Project filters, confirmation, skipped remotes, partial failure and stop passed');
 }
 verifyBatch().catch(error=>{console.error(error);process.exitCode=1;});
+
+async function verifyCachedStatuses() {
+  const elements=new Map();
+  const element=name=>{
+    if(!elements.has(name)) elements.set(name,{});
+    return elements.get(name);
+  };
+  const toolbar={querySelector:element};
+  const container={isConnected:true,querySelector:()=>toolbar};
+  const sandbox=vm.createContext({window:{projectKey},setTimeout,clearTimeout,uiLanguage:()=> 'en',
+    icon:key=>key, t:key=>key, esc:String});
+  vm.runInContext(ui('catalog-sync.js'),sandbox);
+  const items=Array.from({length:191},(_,i)=>project('D:/Home/Team/app'+i));
+  const home={path:'d:\\Home',items};
+  const directory={path:'d:\\Home\\Team',items};
+  let scope=home;
+  const saved={branch:'old',changed:2,cached_at:1700000000,remote:'origin',fetch_id:'bad-token'};
+  const fresh={branch:'main',changed:0,remote:'origin',cached_at:null,fetch_id:'new-token'};
+  const chunks=[],checked=[];
+  let finish;
+  const model={
+    root:'D:/Home',
+    readCached:async paths=>{
+      chunks.push(paths.length);
+      return paths.map(path=>[items[0].path,items[190].path].includes(path)?saved:null);
+    },
+    readStatus:async p=>{
+      checked.push(p.path);
+      if(p===items[0]) return new Promise(resolve=>{finish=resolve;});
+      throw Error('unavailable');
+    },
+    fetchProject(){assert.fail('background network access');},
+    syncProject(){assert.fail('background write');},
+  };
+  const sync=sandbox.window.catalogSync(container,model,()=>{sync.paint(scope);sync.visible(scope.items);});
+  const recentOnly={path:home.path,items:items.slice(1,4)};
+  sync.paint(recentOnly);sync.visible(recentOnly.items);
+  model.indexState='loading';
+  await sync.auto();
+  assert.deepEqual(chunks,[]);
+  model.indexState='unavailable';
+  await sync.auto();
+  assert.deepEqual(chunks,[3]);
+  assert.deepEqual(checked,[]);
+  chunks.length=0;
+  model.indexState='ready';
+  sync.paint(scope);sync.visible(scope.items);
+  const background=sync.auto();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(chunks,[128,63]);
+  assert.deepEqual(checked,[items[0].path,items[190].path]);
+  const formatted=new Intl.DateTimeFormat('en',{dateStyle:'short',timeStyle:'short'}).format(saved.cached_at*1000);
+  assert.ok(sync.row(items[0]).includes('batch.cached: '+formatted));
+  assert.match(sync.row(items[0]),/clock/);
+  assert.match(sync.row(items[190]),/batch.error/);
+  assert.match(sync.row(items[190]),/batch.cached/);
+  assert.match(sync.row(items[4]),/batch.unknown/);
+  assert.equal(element('.scopeSelection input').disabled,false);
+  sync.toggle(items[0],true);
+  assert.equal(element('[data-command="fetch"]').disabled,false);
+  finish(fresh);
+  await background;
+  assert.doesNotMatch(sync.row(items[0]),/batch.cached/);
+  assert.equal(sync.branch(items[0]),'main');
+  assert.match(sync.row(items[4]),/batch.unknown/);
+
+  // A slow cache response must not overwrite live results after changing scope.
+  let resolveCache;
+  model.readCached=()=>new Promise(resolve=>{resolveCache=resolve;});
+  const late=sync.auto();
+  scope=directory;
+  sync.paint(scope);sync.visible(scope.items);
+  model.readCached=async()=>{throw Error('cache offline');};
+  checked.length=0;
+  model.readStatus=async p=>{checked.push(p.path);return fresh;};
+  await sync.select();
+  resolveCache(Array(128).fill(saved));
+  await late;
+  assert.equal(checked.length,191);
+  assert.ok(items.every(p=>sync.branch(p)==='main'));
+
+  // Explicit actions interrupt the background job and always check fresh
+  // eligibility, even if a stale payload unexpectedly contains a ticket.
+  scope={path:model.root,items:[items[0]]};
+  sync.paint(scope);sync.visible(scope.items);
+  model.readCached=async()=>[saved];
+  model.readStatus=()=>new Promise(resolve=>{finish=resolve;});
+  const small=sync.auto();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sync.branch(items[0]),'main');
+  const dialog={querySelector:element,querySelectorAll:()=>[{}],setAttribute(){},showModal(){}};
+  sandbox.document={body:{append(){}},createElement:()=>dialog};
+  sync.toggle(items[0],true);
+  model.readStatus=async()=>saved;
+  await sync.refresh('fetch');
+  assert.match(dialog.innerHTML,/0\/1/);
+  assert.doesNotMatch(dialog.innerHTML,/bad-token/);
+  assert.match(dialog.innerHTML,/class="primary" disabled/);
+  finish(fresh);
+  await small;
+  assert.match(sync.row(items[0]),/batch.error/);
+  console.log('Cached timestamps, bounded root checks, local refresh, interruption and stale ticket rejection passed');
+}
+verifyCachedStatuses().catch(error=>{console.error(error);process.exitCode=1;});

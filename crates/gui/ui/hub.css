@@ -1,0 +1,127 @@
+/* The hub mounts inside desktop #body or the terminal command window. */
+dialog#workspace:has(.remoteHub){width:min(97vw,1540px);height:94dvh;padding:12px}
+#body:has(.remoteHub){display:block;overflow:auto;padding:0}
+#body .remoteHub{
+  --fg:var(--text);--accent:var(--blue);--ok:var(--a);
+  --control:var(--panel);--edge:var(--btn-edge,var(--line));
+  --r:6px;--pad:16px;--h:32px;
+  width:min(1280px,96%);margin:0 auto 16px;
+  color:var(--fg);font:14px/1.45 "Segoe UI",sans-serif;
+}
+dialog#workspace #body .remoteHub{
+  --fg:inherit;--ok:inherit;--accent:var(--hot);--active:color-mix(in srgb,var(--hot) 14%,var(--bg));
+  --panel:color-mix(in srgb,var(--fg) 5%,var(--bg));--control:var(--panel);
+  --r:0;--pad:12px;--h:28px;width:100%;max-width:1500px;font:14px/1.4 Consolas,monospace;
+}
+.hubForm,.hubForm label{display:grid;gap:8px}
+.hubForm button{justify-self:end}
+#body .remoteHub button,#body .remoteHub input,#body .remoteHub textarea{font:inherit;color:inherit;border:1px solid var(--edge);background:var(--control);border-radius:var(--r);min-height:var(--h);padding:0 10px;min-width:0}
+#body .remoteHub button,#body .remoteHub .flex,#body .remoteHub .end,#body .remoteHub b,#body .remoteHub .hubHead,#body .remoteHub .hubNav,#body .remoteHub .top,#body .remoteHub .tabs,#body .remoteHub .route,#body .remoteHub .actions,#body .remoteHub .event,#body .remoteHub .branch,#body .remoteHub .ok,#body .remoteHub .hubKeys{display:flex;align-items:center;gap:8px}
+#body .remoteHub button{justify-content:center;cursor:pointer;font-size:13px;font-weight:500;white-space:nowrap;gap:6px}
+#body .remoteHub button[aria-label]{width:var(--h);padding:0;flex:none}
+#body .remoteHub button:hover,#body .remoteHub .row:hover,#body .remoteHub .tab:hover{background:color-mix(in srgb,var(--accent) 12%,var(--panel));border-color:var(--accent)}
+#body .remoteHub button:active{background:var(--active)}
+#body .remoteHub :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#body .remoteHub button.primary{background:var(--btn-main,#6353ce);border-color:transparent;color:white;font-weight:600}
+#body .remoteHub .primary:hover{background:color-mix(in srgb,var(--btn-main,#6353ce),white 10%);border-color:var(--accent)}
+#body .remoteHub svg{width:16px;height:16px;flex:none;pointer-events:none}
+#body .remoteHub small,#body .remoteHub .hubKeys{color:var(--muted);font-size:13px}
+#body .remoteHub .end{margin-inline-start:auto}
+#body .remoteHub .hubNav,#body .remoteHub .tabs{gap:4px;overflow:auto}
+#body .remoteHub .hubNav{margin:10px 0 20px;border-bottom:1px solid var(--line)}
+#body .remoteHub .tab{background:none;border:none;color:var(--muted);border-radius:0;height:38px;box-shadow:inset 0 -2px transparent}
+#body .remoteHub .tab[aria-pressed=true]{color:var(--fg);box-shadow:inset 0 -2px var(--accent)}
+#body .remoteHub .tab[aria-pressed=true] svg,#body .remoteHub .commit code,#body .remoteHub .route code,#body .remoteHub .lucide-arrow-down{color:var(--accent)}
+#body .remoteHub .hubNav .tab{height:44px;font-size:14px;padding:0 16px}
+#body .remoteHub .columns{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(325px,1fr);gap:18px}
+#body .remoteHub .columns>*{min-width:0}
+#body .remoteHub section{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:16px;background:color-mix(in srgb,var(--panel) 34%,var(--bg))}
+#body .remoteHub .hubHead{background:var(--panel);border-bottom:1px solid var(--line);padding:8px var(--pad);min-height:49px;gap:6px;flex-wrap:wrap}
+#body .remoteHub h2,#body .remoteHub h3,#body .remoteHub p{margin:0;overflow-wrap:anywhere}
+#body .remoteHub h2{font-size:15px;margin-inline-end:auto}
+#body .remoteHub h3{font-size:18px}
+#body .remoteHub section>p{padding:var(--pad);color:var(--muted)}
+#body .remoteHub .pad{padding:var(--pad)}
+#body .remoteHub .stack,#body .remoteHub article,#body .remoteHub label{display:grid;gap:12px;min-width:0;grid-template-columns:100%}
+#body .remoteHub input{width:100%;height:34px;background:var(--bg)}
+#body .remoteHub #find{max-width:215px;margin-inline-start:auto}
+#body .remoteHub .wrap,#body .remoteHub .route,#body .remoteHub section .flex{flex-wrap:wrap}
+#body .remoteHub section>.tabs{padding:0 10px}
+#body .remoteHub code,#body .remoteHub .branch{font:13px/1.5 Consolas,monospace;overflow-wrap:anywhere;min-width:0}
+#body .remoteHub .branch,#body .remoteHub .route code{padding:3px 7px;background:var(--active);border-radius:4px}
+#body .remoteHub .branch,#body .remoteHub .ok,#body .remoteHub .ahead,#body .remoteHub .lucide-arrow-up,#body .remoteHub .event svg,#body .remoteHub .host-forgejo{color:var(--ok)}
+#body .remoteHub .ok{font-size:13px}
+#body .remoteHub .commit,#body .remoteHub .event,#body .remoteHub .row{border:0;border-top:1px solid var(--line);padding:0 var(--pad);height:auto;min-height:40px}
+#body .remoteHub .commit{display:grid;align-items:center;gap:10px;grid-template-columns:18px 1fr 70px 66px 54px}
+#body .remoteHub .commit>span:first-child{display:flex;color:var(--muted)}
+#body .remoteHub .commit small:last-child{text-align:right}
+#body .remoteHub .event{font-size:13px;overflow-wrap:anywhere}
+#body .remoteHub .row{width:100%;border-radius:0;justify-content:start;background:none;text-align:left;gap:12px;min-height:56px;font-size:14px;white-space:normal;overflow-wrap:anywhere}
+#body .remoteHub .row>.route{margin-left:auto}
+#body .remoteHub .row>svg:first-child{color:var(--ok)}
+#body .remoteHub .row small{display:block;margin-top:3px}
+#body .remoteHub .row[aria-pressed=true]{background:var(--active);box-shadow:inset 3px 0 var(--accent)}
+#body .remoteHub.term button,#body .remoteHub.term input,#body .remoteHub.term small,#body .remoteHub.term .event,#body .remoteHub.term .hubKeys,#body .remoteHub.term .tab{font-family:inherit}
+#body .remoteHub.term .primary,#body .remoteHub.term kbd{background:var(--accent);color:var(--bg);border-radius:0}
+#body .remoteHub.term .hubNav{margin:6px 0 16px}
+#body .remoteHub.term .hubNav button{height:36px}
+#body .remoteHub.term section{overflow:visible;margin:12px 0 24px;position:relative;background:var(--bg)}
+#body .remoteHub.term section .hubHead{background:none;border:none;min-height:24px;padding-top:12px;justify-content:flex-end}
+#body .remoteHub.term section h2{position:absolute;top:-11px;left:10px;background:var(--bg);padding:0 8px 0 0;text-transform:uppercase;font-size:14px}
+#body .remoteHub.term section h2:before{content:"";display:inline-block;background:var(--accent);width:3px;height:12px;margin:0 7px;vertical-align:middle}
+#body .remoteHub.term .commit,#body .remoteHub.term .event{min-height:30px}
+#body .remoteHub.term .row{min-height:46px}
+#body .remoteHub.term .row small{display:inline;margin-left:12px}
+#body .remoteHub.term .commit:nth-child(even){background:var(--panel)}
+#body .remoteHub.term .row:focus-visible{outline-offset:-2px}
+#body .remoteHub .tab:focus-visible,#body .remoteHub .row:focus-visible{outline-offset:-3px;outline:1px dashed var(--accent)}
+#body .remoteHub section .ssh{flex-wrap:nowrap}
+#body .remoteHub .ssh code{flex:1}
+#body .remoteHub.term section .hubHead:not(:has(button)){min-height:0;padding:6px 0}
+#body .remoteHub.term section .hubHead:not(:has(button))+.row{border-top:none}
+#body .remoteHub.term section h2{color:var(--accent)}
+#body .remoteHub.term .row>.route{margin-left:auto}
+#body .remoteHub.term .row>span:first-of-type{min-width:0}
+#body .remoteHub.term .row small{white-space:nowrap}
+#body .remoteHub .host-gitlab{color:#ffac73}
+
+#body .remoteHub :is(.row,.commit,.hubHead,.tabs,.pad,.event,.branch){margin:0;max-width:none;flex:none}
+#body .remoteHub :is(.row,.commit,.hubHead,.tabs,.pad,.event){width:100%}
+#body .remoteHub .hubHead{display:flex;align-items:center}
+#body .remoteHub button{height:auto;line-height:1.35;box-shadow:none}
+#body .remoteHub .tab[aria-pressed=true]{box-shadow:inset 0 -2px var(--accent)}
+#body .remoteHub .row[aria-pressed=true]{box-shadow:inset 3px 0 var(--accent)}
+#body .remoteHub .row{padding-block:6px}
+#body .remoteHub .row:hover{border-color:var(--line)}
+#body .remoteHub .branch{width:auto;display:inline-flex}
+#body .remoteHub code{overflow-wrap:anywhere;white-space:normal}
+#body .remoteHub .hubLog>p,#body .remoteHub .hubLog>small{padding:12px;display:block}
+#body .remoteHub .commit{grid-template-columns:18px minmax(0,1fr) minmax(55px,17%) 74px 68px}
+#body .remoteHub .commit>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#body .remoteHub .hubKeys{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+#body .remoteHub .hubKeys kbd,#body .remoteHub .tab kbd{padding:1px 5px}
+@media(max-width:1100px){
+  #body .remoteHub{--pad:10px}
+  #body .remoteHub .columns{gap:12px}
+  #body .remoteHub .commit{gap:5px;font-size:13px}
+}
+@media(max-width:970px){
+  #body .remoteHub .columns{display:flex;flex-direction:column;gap:0}
+  #body .remoteHub .hubNav .tab{padding:0 8px}
+}
+@media(max-width:620px){
+  #body .remoteHub .commit{grid-template-columns:16px minmax(0,1fr) 68px}
+  #body .remoteHub .commit small{display:none}
+  #body .remoteHub .tab svg{display:none}
+  #body .remoteHub .row{flex-wrap:wrap}
+}
+
+#body .remoteHub .hubHead button.primary{padding-inline:10px;width:auto;background:var(--btn-main,#6353ce);color:var(--btn-ink,white)}
+#body .remoteHub.term .hubHead button.primary{background:var(--hot);color:var(--ink)}
+#body .remoteHub .hubHead button.primary:hover{filter:brightness(1.09)}
+#body .remoteHub .hubLog{max-height:calc(100dvh - 306px);min-height:44px;overflow:auto}
+#body .remoteHub.term .hubLog{max-height:max(120px,calc(94dvh - 314px))}
+#body .remoteHub .hubLog .commit code{direction:ltr}
+#body .remoteHub .event{white-space:pre-wrap}
+#body .remoteHub .hubHead button:not([aria-label]){max-width:100%;white-space:normal}
+#body .remoteHub .hubNav{position:sticky;top:0;background:var(--bg);z-index:2}

@@ -102,20 +102,6 @@ function createBranch(index) {
     if (success && e.submitter?.value === 'pr') dispatch('reviewNew');
   };
 }
-function cloneRepo() {
-  modal(
-    t('ui.clone'),
-    '<form id="clone"><label>' + t('ui.repository') + '<input name="url" required placeholder="' + t('ui.urlWithoutPasswordOrToken') + '"></label><label>' + t('ui.newOrEmptyFolder') + '<div class="row"><input id="root" name="path" required>' +
-      btn('choose', t('ui.browse'), 'folder') +
-      '</div></label><button class="primary">' + t('ui.clone') + '</button></form>',
-  );
-  $('#clone').onsubmit = (e) => {
-    e.preventDefault();
-    const data = new FormData(e.target);
-    box.close();
-    perform('clone', data.get('url').trim(), data.get('path').trim()).catch(failure);
-  };
-}
 async function pickCommit() {
   const id = revision;
   const c = state.view === 'revision' ? state.snapshot : entries()[state.commit];
@@ -159,7 +145,7 @@ async function builds() {
   if (id !== revision) return;
   if (
     !(await dialog(
-      t('ui.buildAndPublish'),
+      t('ui.openBuilds'),
       origin +
         '\n\n' + t('ui.openBuildJobsInThe'),
       t('ui.openBuilds'),
@@ -202,7 +188,7 @@ async function route(id) {
     case 'open':
       return openRepo($('#root').value.trim(), false, { scanFolder: true });
     case 'choose': {
-      const input = $('#clone #root') || $('#root');
+      const input = $('#root');
       const path = await invoke('choose', { root: input.value || state.root });
       if (path && input.isConnected) {
         input.value = path;
@@ -213,9 +199,9 @@ async function route(id) {
     case 'scan':
       return scan($('#root')?.value || state.root);
     case 'clone':
-      return cloneRepo();
+      return globalThis.openClone(workspace.view?.selectedPath?.() || $('#root')?.value || state.root);
     case 'init':
-      return startSetup(false, { path: $('#root')?.value || '', paths: projects.map((p) => p.path) });
+      return startSetup(false, { path: state.view==='catalog' && $('#root')?.value===state.root ? workspace.view?.selectedPath?.() || state.root : $('#root')?.value || '', paths: projects.map((p) => p.path) });
     case 'publish':
       return startSetup(true, { path: state.path, name: fileName(state.path), branch: state.branch });
     case 'fetch':
@@ -419,7 +405,7 @@ function chooseTheme() {
   modal(t('ui.theme'), '<div class="themeChoices">' +
     Array.from(themes, ([id, name]) =>
       '<button data-palette="' + id + '" aria-pressed="' + (document.documentElement.className === id) +
-      '"><span aria-hidden="true"></span>' + name + '</button>').join('') + '</div>');
+      '"><span aria-hidden="true"></span>' + name + (document.documentElement.className===id?icon('check',16):'') + '</button>').join('') + '</div>');
   const list = box.querySelector('.themeChoices');
   const current = list.querySelector('[aria-pressed=true]');
   current.focus();
@@ -467,13 +453,16 @@ async function start() {
     return startSetup(false, { path, paths: projects.map((p) => p.path) });
   }
   const previousScan = workspace.generation;
-  const cached = invoke('cached', { root: state.root }).catch(() => []);
+  // Recents alone cannot tell us whether this is a large discovery root.
+  workspace.indexState = 'loading';
+  const cached = invoke('cached', { root: state.root }).catch(() => null);
   if (launch.view === 'projects') await render('catalog');
   else await openRepo(path, true, launch);
   if (['new','flow','reviews','reviewNew','publish','clone','operations','server','oauth','conflict','rebase','init'].includes(launch.command)) dispatch(launch.command);
   const saved = await cached;
   if (previousScan !== workspace.generation) return;
-  projects = uniqueProjects(saved);
+  workspace.indexState = saved ? 'ready' : 'unavailable';
+  projects = uniqueProjects(saved || []);
   if (state.view === 'catalog') drawCatalog(true);
 }
 start().catch(failure);

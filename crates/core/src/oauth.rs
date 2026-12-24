@@ -3,7 +3,7 @@ mod profile;
 mod vault;
 use crate::i18n::{format_message, hosting::*, text};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-pub(crate) use profile::Profile;
+pub(crate) use profile::{Account, Profile};
 use reqwest::{blocking::Client, Url};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -38,9 +38,10 @@ impl<'a> Attempt<'a> {
     fn start(key: &'a str, prefix: &str) -> Result<Self, String> {
         let value = nonce()?;
         let mut active = ACTIVE.lock().unwrap();
-        let provider = prefix.trim_start_matches("EGIT_").to_ascii_lowercase();
-        let current = Profile::load(&provider, prefix)?;
-        if key != format!("{provider}@{}#{}", current.host, current.id) {
+        let (name, _) = key.split_once('@').ok_or(text(AUTH_CHANGED))?;
+        let account = Account::parse(name)?;
+        let current = Profile::load(account, prefix)?;
+        if (account.named() && !current.custom) || key != account.key(&current) {
             return Err(text(AUTH_CHANGED).into());
         }
         DEVICES.lock().unwrap().remove(key);
@@ -347,6 +348,7 @@ mod tests {
         let keys = [
             "github@https://egit.invalid#one",
             "github@https://egit.invalid#two",
+            "github:work@https://egit.invalid#one",
             "github@https://egit.invalid/git#one",
             "gitlab@https://egit.invalid#one",
         ];

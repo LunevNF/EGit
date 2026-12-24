@@ -1,0 +1,61 @@
+.remoteHub .library .libFind {
+  max-width:215px;
+  margin-inline-start:auto;
+}
+.remoteHub .library .row {
+  text-align:start;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.remoteHub .library .row small {
+  white-space:pre-wrap;
+  unicode-bidi:isolate;
+}
+.remoteHub .library .libBody,
+.remoteHub .library .libChecks {
+  max-height:40vh;
+  overflow:auto;
+  margin:0;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  font:inherit;
+}
+.remoteHub .library .libChecks[hidden] {display:none}
+.remoteHub .library .libChecks {font-family:Consolas,monospace}
+.remoteHub .library .stack > h3 {overflow-wrap:anywhere}
+:is(#hubCompose,#hubTag), :is(#hubCompose,#hubTag) label {
+  display:grid;
+  min-width:0;
+  gap:6px;
+  grid-template-columns:100%;
+}
+:is(#hubCompose,#hubTag) {
+  gap:12px;
+  margin:0;
+  overflow-wrap:anywhere;
+}
+:is(#hubCompose,#hubTag) :is(input,textarea) {
+  width:100%;
+  min-width:0;
+}
+#hubCompose textarea {min-height:84px;resize:vertical}
+#hubCompose [role=alert]:empty {display:none}
+.libActions {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+}
+#body .remoteHub .libRows {
+  max-height:clamp(150px,calc(100vh - 360px),840px);
+  overflow:auto;
+}
+#body .remoteHub .libRows p {
+  margin:0;
+  padding:var(--pad);
+  overflow-wrap:anywhere;
+}
+@media (max-width:970px) {
+  #body .remoteHub .libRows {max-height:30vh}
+}

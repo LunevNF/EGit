@@ -1,0 +1,97 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#101117;--panel:#191b24;--line:#303341;--edge:#45495b;--control:#222530;--fg:#edf0fb;--muted:#a6afc6;--accent:#acafff;--active:#302e4d;--ok:#60e6bc;--primary:#6353ce;--r:6px;--pad:16px;--h:32px}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 "Segoe UI",sans-serif}
+button,input,textarea{font:inherit;color:inherit;border:1px solid var(--edge);background:var(--control);border-radius:var(--r);min-height:var(--h);padding:0 10px;min-width:0}
+button,.flex,.end,b,header,nav,.top,.tabs,.route,.actions,.event,.branch,.ok,footer{display:flex;align-items:center;gap:8px}
+button{justify-content:center;cursor:pointer;font-size:13px;font-weight:500;white-space:nowrap;gap:6px}
+button[aria-label]{width:var(--h);padding:0;flex:none}
+button:hover,.row:hover,.tab:hover{background:color-mix(in srgb,var(--accent) 12%,var(--panel));border-color:var(--accent)}
+button:active{background:var(--active)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.primary{background:var(--primary);border-color:transparent;color:white;font-weight:600}
+.primary:hover{background:color-mix(in srgb,var(--primary),white 10%);border-color:var(--accent)}
+svg{width:16px;height:16px;flex:none;pointer-events:none}
+img{width:29px;height:29px;border-radius:6px}
+strong{font-size:19px}
+small,footer{color:var(--muted);font-size:13px}
+.demo,kbd{font-size:12px;background:var(--control);padding:1px 5px;border:1px solid var(--line);border-radius:4px}
+.sep{height:22px;border-left:1px solid var(--line);margin:0 6px}
+.top{background:var(--panel);padding:9px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.end{margin-inline-start:auto}
+main{width:min(1280px,96%);margin:0 auto 60px}
+nav,.tabs{gap:4px;overflow:auto}
+nav{margin:10px 0 20px;border-bottom:1px solid var(--line)}
+.tab{background:none;border:none;color:var(--muted);border-radius:0;height:38px;box-shadow:inset 0 -2px transparent}
+.tab[aria-pressed=true]{color:var(--fg);box-shadow:inset 0 -2px var(--accent)}
+.tab[aria-pressed=true] svg,.commit code,.route code,.lucide-arrow-down{color:var(--accent)}
+nav .tab{height:44px;font-size:14px;padding:0 16px}
+.columns{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(325px,1fr);gap:18px}
+.columns>*{min-width:0}
+section{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:16px;background:color-mix(in srgb,var(--panel) 34%,var(--bg))}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:8px var(--pad);min-height:49px;gap:6px;flex-wrap:wrap}
+h2,h3,p{margin:0;overflow-wrap:anywhere}
+h2{font-size:15px;margin-inline-end:auto}
+h3{font-size:18px}
+section>p{padding:var(--pad);color:var(--muted)}
+.pad{padding:var(--pad)}
+.stack,article,label{display:grid;gap:12px;min-width:0;grid-template-columns:100%}
+label{gap:6px;font-size:13px}
+input{width:100%;height:34px;background:var(--bg)}
+textarea{padding:8px;height:96px;resize:vertical}
+#find{max-width:215px;margin-inline-start:auto}
+.wrap,.route,section .flex{flex-wrap:wrap}
+section>.tabs{padding:0 10px}
+code,.branch{font:13px/1.5 Consolas,monospace;overflow-wrap:anywhere;min-width:0}
+.branch,.route code{padding:3px 7px;background:var(--active);border-radius:4px}
+.branch,.ok,.ahead,.lucide-arrow-up,.event svg,.host-forgejo{color:var(--ok)}
+.ok{font-size:13px}
+.commit,.event,.row{border:0;border-top:1px solid var(--line);padding:0 var(--pad);height:auto;min-height:40px}
+.commit{display:grid;align-items:center;gap:10px;grid-template-columns:18px 1fr 70px 66px 54px}
+.commit>span:first-child{display:flex;color:var(--muted)}
+.commit small:last-child{text-align:right}
+.event{font-size:13px;overflow-wrap:anywhere}
+.row{width:100%;border-radius:0;justify-content:start;background:none;text-align:left;gap:12px;min-height:56px;font-size:14px;white-space:normal;overflow-wrap:anywhere}
+.row>.route{margin-left:auto}
+.row>svg:first-child{color:var(--ok)}
+.row small{display:block;margin-top:3px}
+.row[aria-pressed=true]{background:var(--active);box-shadow:inset 3px 0 var(--accent)}
+dialog{background:var(--panel);color:inherit;width:min(510px,96%);padding:0;border:1px solid var(--edge);border-radius:var(--r);box-shadow:0 15px 48px #0006;overflow-wrap:anywhere}
+dialog::backdrop{background:#02030aab}
+dialog .stack{gap:16px}
+article{background:var(--bg);padding:12px;border:1px solid var(--line);border-radius:var(--r)}
+article .flex{flex-wrap:wrap}
+.actions{padding:12px var(--pad);border-top:1px solid var(--line);justify-content:flex-end}
+footer{position:fixed;bottom:0;left:0;right:0;background:var(--panel);border-top:1px solid var(--line);padding:7px 16px;flex-wrap:wrap}
+#notice:not(:empty){position:fixed;bottom:56px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--accent);border-radius:var(--r);padding:10px 18px}
+.term{--bg:#090f1c;--panel:#10192a;--control:#121f32;--line:#35475e;--edge:#50647a;--accent:#61f2ff;--active:#133448;--primary:#65ebfd;--ok:#77efc5;--r:0;--pad:12px;--h:28px;font:14px/1.4 Consolas,monospace}
+.term main{width:calc(100% - 32px);max-width:1500px;}
+.term :is(button,input,small,.event,footer,.tab){font-family:inherit}
+.term .primary,.term kbd{background:var(--accent);color:var(--bg);border-radius:0}
+.term nav{margin:6px 0 16px}
+.term nav button{height:36px}
+.term section{overflow:visible;margin:12px 0 24px;position:relative;background:var(--bg)}
+.term section header{background:none;border:none;min-height:24px;padding-top:12px;justify-content:flex-end}
+.term section h2{position:absolute;top:-11px;left:10px;background:var(--bg);padding:0 8px 0 0;text-transform:uppercase;font-size:14px}
+.term section h2:before{content:"";display:inline-block;background:var(--accent);width:3px;height:12px;margin:0 7px;vertical-align:middle}
+.term .commit,.term .event{min-height:30px}
+.term .row{min-height:46px}
+.term .row small{display:inline;margin-left:12px}
+.term .commit:nth-child(even){background:var(--panel)}
+.term .row:focus-visible{outline-offset:-2px}
+@media(max-width:1050px){:root{--pad:10px}.columns{gap:12px}.commit{font-size:13px;gap:5px}}
+@media(max-width:879px){.columns{display:flex;flex-direction:column;gap:0}main,.term main{max-width:680px;margin-bottom:90px}nav .tab{padding:0 9px}.term section{margin-bottom:16px}.top{padding:8px}}
+@media(max-width:600px){.commit{grid-template-columns:16px 1fr 64px}.commit small,.demo,.sep{display:none}.tab{padding:0 6px}nav .tab{padding:0 6px;font-size:12px}.tab svg{display:none}.term section header:has(button){padding-top:22px}.row{flex-wrap:wrap}.top{gap:6px}footer{position:static}main,.term main{margin-bottom:15px}}
+
+.tab:focus-visible,.row:focus-visible{outline-offset:-3px;outline:1px dashed var(--accent)}
+section .ssh{flex-wrap:nowrap}
+.ssh code{flex:1}
+.term section header:not(:has(button)){min-height:0;padding:6px 0}
+.term section header:not(:has(button))+.row{border-top:none}
+.term section h2{color:var(--accent)}
+.term .row>.route{margin-left:auto}
+.term .row>span:first-of-type{min-width:0}
+.term .row small{white-space:nowrap}
+.top button[data-do=repos]{background:none;border-color:transparent;font-weight:600}
+.top button[data-do=repos]:hover{border-color:var(--edge);background:var(--control)}
+.host-gitlab{color:#ffac73}
+@media(min-width:1350px){.top{padding-inline:max(18px,calc((100% - 1280px)/2))}.term .top{padding-inline:max(16px,calc((100% - 1500px)/2))}}

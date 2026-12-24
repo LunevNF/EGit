@@ -80,8 +80,8 @@ async function perform(op, value = '', path = state.path) {
     if (['cherry-pick', 'revert'].includes(op)) origin.view = 'history';
     if (origin.view === 'history' && !['push','pull','fetch'].includes(op))
       Object.assign(state, { selected: '', filter: '', historyFile: '', graphScroll: 0, scope: '' });
-    await openRepo(path, false, origin);
     state.log.unshift(label + (value ? ': ' + (op === 'remote' ? 'origin' : value) : ''));
+    await openRepo(path, false, origin);
     if (!$('dialog').open) message(t('ops.completed', {action: label}));
     if (result?.trim() && !$('dialog').open) dialog('Git: ' + label, result);
     return true;
@@ -115,24 +115,15 @@ async function loadWorktrees() {
   }
 }
 async function operations(view, scroll = 0) {
-  const server = view === 'server';
   const id = frame(view);
+  if (view === 'server') return window.openHub(view);
   main.classList.add('operationsScreen');
   const path = state.path;
   const read = (op) => invoke('action', { op, path, value: '' });
   const { branch } = state.status;
-  const label = server ? t('ops.server') : t('ops.branches');
-  main.innerHTML = `<div class="bar"><h1>${label}</h1><span class="branch">${icon('branch')}${esc(branch)}</span>${server ? btn('oauth', t('ops.accounts'), 'server', 'spacer outline') + btn('hosting', t('ops.hosting'), 'branch', 'outline') : ''}</div><div class="operations">${t('ops.loading')}</div>`;
+  main.innerHTML = `<div class="bar"><h1>${t('ops.branches')}</h1><span class="branch">${icon('branch')}${esc(branch)}</span></div><div class="operations">${t('ops.loading')}</div>`;
   const body = $('.operations');
   try {
-    if (server) {
-      const remotes = await read('remotes');
-      if (id !== revision) return;
-      body.innerHTML = `<div class="connectionSummary"><h2>${t('ops.connections')}</h2><pre>${esc(remotes || t('ops.noConnections'))}</pre></div>
- ${remotes.split(/\r?\n/).includes('origin') ? '' : btn('publish', t('ops.configureOrigin'), 'server', 'primary') + operation('remote')}
- <h2>${t('ops.sync')}</h2><div class="serverSync">${operation('fetch')}${operation('pull')}${operation('push')}</div>${operation('push-tag')}
- <h2>${t('ops.localSettings')}</h2>${operation('identity')}`;
-    } else {
       const [branches, tags, stashes] = await Promise.all(['branches', 'tags', 'stashes'].map(read));
       if (id !== revision) return;
       const names = branches.split(/\r?\n/).filter(Boolean);
@@ -154,7 +145,6 @@ async function operations(view, scroll = 0) {
         const b = e.target.closest('button');
         if (b) perform(b.dataset.op, names[b.dataset.index]);
       };
-    }
     body.scrollTop = scroll;
     body.onsubmit = (e) => {
       e.preventDefault();
@@ -164,6 +154,14 @@ async function operations(view, scroll = 0) {
     if (id === revision) body.textContent = String(e);
   }
 }
+async function repositoryProfiles(path) {
+  const [binding,...sets]=await Promise.all([
+    invoke('repo_profile',{path}).catch(()=>null),
+    ...['forgejo','github','gitlab'].map(kind=>window.accountList(kind).catch(()=>[{provider:kind}]))
+  ]);
+  return {binding,profiles:sets.flat()};
+}
+
 function hosting(initial = 'list') {
   const id = frame('hosting');
   main.classList.add('operationsScreen');
@@ -186,7 +184,17 @@ function hosting(initial = 'list') {
     op = $('#operation'),
     project = $('#projectName'),
     output = $('#response');
-  provider.value = prefs[prefix] || 'forgejo';
+  let binding;
+  async function loadProviders() {
+    const path=state.path;
+    const {binding:bound,profiles}=await repositoryProfiles(path);
+    if(!provider.isConnected || state.path!==path)return;
+    binding=bound;
+    provider.innerHTML=profiles.map(p=>'<option value="'+esc(p.provider)+'">'+esc(p.provider)+'</option>').join('');
+    provider.value=bound?.provider || prefs[prefix] || 'forgejo';
+    if(!provider.value)provider.selectedIndex=0;
+    provider.onchange();
+  }
   let generation = 0;
   const writes = new Set(['repo', 'release', 'create', 'comment', 'merge']);
   const reviews = new Set(['detail', 'merge', 'comment']);
@@ -221,7 +229,7 @@ function hosting(initial = 'list') {
     if (op.value === 'checks') $('#args').innerHTML = shaField('head');
     $('#hostingHint').textContent =
       op.value === 'repo'
-        ? (provider.value === 'gitlab' ? t('ops.namespaceHint') : t('ops.ownerHint'))
+        ? (provider.value.split(':')[0] === 'gitlab' ? t('ops.namespaceHint') : t('ops.ownerHint'))
         : t('ops.projectHint');
     if (op.value === 'merge')
       $('#hostingHint').textContent =
@@ -235,7 +243,7 @@ function hosting(initial = 'list') {
   }
   provider.onchange = () => {
     reviewNumber = '';
-    project.value = prefs[prefix + ':' + provider.value] || '';
+    project.value = binding?.provider===provider.value ? binding.project : prefs[prefix + ':' + provider.value] || '';
     refreshProfile();
     fields();
   };
@@ -259,11 +267,12 @@ function hosting(initial = 'list') {
   $('#accountSettings').onclick = () => {
     window.openAccounts(provider.value);
     box.addEventListener('close', () => {
-      if (provider.isConnected) refreshProfile();
+      if (provider.isConnected) loadProviders().catch(failure);
     }, {once:true});
   };
   op.value = initial;
-  provider.onchange();
+  fields();
+  loadProviders().catch(failure);
   op.onchange = fields;
   project.oninput = () => {
     reviewNumber = '';
@@ -340,38 +349,8 @@ async function reviews(id) {
     '</div>';
   main.innerHTML = toolbar + '<div class="cards">' + t('ops.loading') + '</div>';
   const prefix = 'host:' + state.path;
-  let provider = prefs[prefix],
-    project = provider && prefs[prefix + ':' + provider];
-  if (!project) {
-    try {
-      const remote = (await action('origin')).trim().replace(/^git@([^:]+):/, 'https://$1/');
-      if (id !== revision) return;
-      const url = new URL(remote);
-      for (const key of ['github', 'gitlab', 'forgejo']) {
-        const info = await invoke('hosting', {
-          provider: key,
-          project: '',
-          op: 'profile',
-          base: '',
-          head: '',
-          value: '',
-        }).catch(() => '');
-        if (!info) continue;
-        const address = JSON.parse(info).host;
-        if (!address) continue;
-        const host = new URL(address);
-        if (host.host !== url.host) continue;
-        const base = host.pathname.replace(/\/$/, '');
-        if (!url.pathname.startsWith(base + '/')) continue;
-        const rel = url.pathname.slice(base.length);
-        project = rel.replace(/^\//, '').replace(/\.git$/, '');
-        provider = key;
-        break;
-      }
-    } catch {
-      /* A local repository may not have a network origin. */
-    }
-  }
+  const account=await invoke('repo_profile',{path:state.path}).catch(()=>null);
+  const provider=account?.provider, project=account?.project;
   if (id !== revision) return;
   if (!project) {
     $('.cards').textContent = t('ops.missingProfile');
@@ -380,7 +359,7 @@ async function reviews(id) {
   prefs[prefix] = provider;
   prefs[prefix + ':' + provider] = project;
   state.profile = { provider, project };
-  const type = provider === 'gitlab' ? 'MR' : 'PR';
+  const type = provider.split(':')[0] === 'gitlab' ? 'MR' : 'PR';
   try {
     const raw = await invoke('hosting', { provider, project, op: 'reviews', value: '', base: '', head: '' });
     if (id !== revision) return;
@@ -409,7 +388,7 @@ async function showReview(i) {
     head: String(item.number),
   });
   if (id !== revision) return;
-  state.snapshot = { ...item, files: parsePatch(raw), type: profile.provider === 'gitlab' ? 'MR' : 'PR' };
+  state.snapshot = { ...item, files: parsePatch(raw), type: profile.provider.split(':')[0] === 'gitlab' ? 'MR' : 'PR' };
   state.file = 0;
   return render('reviewDiff');
 }
@@ -421,14 +400,19 @@ async function newReview() {
   if (id !== revision) return;
   const base = /^(release|hotfix)\//.test(state.branch) ? 'main' : 'develop';
   const prefix = 'host:' + path;
-  const platforms = { forgejo: 'PR Forgejo', gitlab: 'MR GitLab', github: 'PR GitHub' };
+  const {binding,profiles}=await repositoryProfiles(path);
+  if(id!==revision || path!==state.path)return;
+  const labels = {forgejo:'PR Forgejo',gitlab:'MR GitLab',github:'PR GitHub'};
+  const platforms=profiles.map(({provider,host})=>{
+    const [kind,alias]=provider.split(':');
+    const label=[labels[kind],alias,host].filter(Boolean).join(' ');
+    return '<option value="'+esc(provider)+'">'+esc(label)+'</option>';
+  });
   modal(
     t('ops.newRequest'),
     tag(state.branch) +
       `<form id="newReview">
-      <select id="type" aria-label="${t('ops.platform')}">${Object.entries(platforms)
-        .map(([v, k]) => '<option value="' + v + '">' + k + '</option>')
-        .join('')}</select>
+      <select id="type" aria-label="${t('ops.platform')}">${platforms.join('')}</select>
       <label>${t('ops.project')}<input name="project" placeholder="${t('ops.slug')}" required></label>
       <label>${t('ops.targetBranch')}<input id="target" list="refs" required value="${esc(refs.includes(base) ? base : refs[0] || base)}"><datalist id="refs">${refs.map((name) => '<option>' + esc(name) + '</option>').join('')}</datalist></label>
       <label>${t('ops.title')}<input id="subject" required value="${esc(state.branch)}"></label>
@@ -438,8 +422,11 @@ async function newReview() {
   const form = $('#newReview'),
     type = $('#type'),
     target = $('#target');
-  type.value = prefs[prefix] || 'forgejo';
-  type.onchange = () => (form.elements.project.value = prefs[prefix + ':' + type.value] || '');
+  type.value = binding?.provider || prefs[prefix] || 'forgejo';
+  if(!type.value)type.selectedIndex=0;
+  type.onchange = () => {
+    form.elements.project.value = binding?.provider===type.value ? binding.project : prefs[prefix + ':' + type.value] || '';
+  };
   target.oninput = () =>
     ($('#preview').textContent =
       t('ops.route', {from: state.branch, to: target.value}) + '\n' + t('ops.pushSource'));

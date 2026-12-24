@@ -501,7 +501,7 @@ html[dir=rtl] #repos #tree .group { direction:rtl; }
 }
 #projectTools {
   display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(0,1.19fr) auto auto;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.19fr) auto;
   align-items:center;
   gap:2px;
   padding:2px 6px;
@@ -567,3 +567,21 @@ html[dir=rtl] #repos #tree .group { direction:rtl; }
 
 #projectTools button.egSelect { gap:2px; padding-inline:3px 1px; }
 #projectTools button.egSelect svg { width:12px; }
+
+#tree .projectCounters { display:inline-flex; align-items:center; gap:4px; }
+#tree .projectCounters:empty { display:none; }
+#tree .projectCounters small { font-size:inherit; }
+
+#tree .projectRow { container-type:inline-size; }
+#tree .snapshotSync { display:inline-flex; gap:3px; }
+@container (max-width:279px) {
+  #tree .projectCounters .snapshotSync { display:none; }
+}
+
+.terminalFolderMenu { position:fixed; inset:auto; margin:0; z-index:999; padding:4px; background:var(--bg); color:var(--fg); border:1px solid var(--line); }
+.terminalFolderMenu button { display:flex; gap:8px; align-items:center; justify-content:start; width:100%; min-height:30px; border:none; }
+.terminalFolderMenu button:is(:hover,:focus-visible) { color:var(--hot); background:color-mix(in srgb,var(--hot) 10%,var(--bg)); }
+
+#tree .projectRow .repoGit { flex:none; margin-inline-end:4px; color:var(--ok); }
+#tree .projectRow .host-github { color:var(--alt); }
+#tree .projectRow .host-gitlab { color:var(--warn); }

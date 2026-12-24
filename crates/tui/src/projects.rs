@@ -1,4 +1,5 @@
 pub mod explorer;
+pub(crate) mod status;
 use crate::{
     app::{App, Panel},
     i18n::{self, Label as L},
@@ -59,6 +60,7 @@ impl App {
     }
 
     pub fn poll_scan(&mut self) {
+        self.tree.poll_status();
         let Some(job) = &mut self.scan else { return };
         let result = loop {
             match job.updates.try_recv() {
@@ -92,6 +94,9 @@ impl App {
                     .project_path()
                     .map(|p| (p.to_owned(), self.project_folder()));
                 self.projects = items;
+                if self.summary.is_none() {
+                    self.tree.load_status(&self.projects, !self.scanning());
+                }
                 self.filter(Panel::Projects);
                 if let Some((path, group)) = old {
                     self.project_cursor(&path, group);
@@ -221,7 +226,11 @@ impl Row {
 
 #[derive(Default)]
 pub struct Tree {
+    pub live_status: bool,
+    pub snapshots: BTreeMap<String, egit_core::ProjectStatus>,
+    reader: Option<status::Reader>,
     pub menu: Option<explorer::Menu>,
+    pub returning: Option<explorer::Menu>,
     pub settings: egit_core::shell::Explorer,
     persist: bool,
     pub rows: Vec<Row>,
@@ -371,6 +380,7 @@ mod tests {
         i18n::select("ru");
         let mut app = App::new("workspace".into());
         app.scanned(Ok(vec![Project {
+            provider: None,
             activity: 0,
             name: "old".into(),
             path: "workspace/old".into(),

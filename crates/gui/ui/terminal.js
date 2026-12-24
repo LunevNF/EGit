@@ -406,6 +406,7 @@ function promptTask(title, content, accept, callback) {
 }
 
 function synchronize(list = []) {
+  const previous = repos;
   let recent = [];
   try {
     const stored = JSON.parse(localStorage.recent || '[]');
@@ -413,7 +414,7 @@ function synchronize(list = []) {
   } catch {
     message(t('term.recentRead'));
   }
-  const times = new Map(list.map(r => [projectKey(r.path),r.activity || 0]));
+  const indexed = new Map(list.map(r => [projectKey(r.path),r]));
   repos = [
     ...new Map(
       [
@@ -426,8 +427,13 @@ function synchronize(list = []) {
         .filter(([,r]) => !dirtyOnly || r.files?.length),
     ).values(),
   ];
-  for (const r of repos) r.activity = times.get(projectKey(r.path)) || r.activity || 0;
+  for (const r of repos) {
+    const item=indexed.get(projectKey(r.path));
+    r.activity=item?.activity || r.activity || 0;
+    if(item) r.provider=item.provider;
+  }
   renderTree();
+  if (list !== previous && !dirtyOnly) refreshTreeStatuses(repos).catch(e => message(String(e)));
 }
 async function load(path, options = {}) {
   const token = ++request;
@@ -447,6 +453,7 @@ async function load(path, options = {}) {
   Object.assign(repo, {
     ...status,
     activity: repos.find(r => projectKey(r.path) === projectKey(path))?.activity || 0,
+    provider: repos.find(r => projectKey(r.path) === projectKey(path))?.provider,
     cache: null,
     historyFile,
     files: rows,
@@ -694,6 +701,7 @@ async function run(key) {
   if (op === 'group' || op === 'scope' || op === 'allGroups') return selectProjectGroup(op,i);
   if (op === 'refresh') return memory.has(repo.path) ? load(repo.path) : scanProjects(root);
   if (['order','mode','collapse','expand','rootMark','starMark','starRepo','branches'].includes(op)) return explorerAction(op,index);
+  if (op === 'folderMenu') return terminalFolderMenu(i);
   if (op === 'report') return openGroupReport(projectGroups[i]);
   if (op === 'scan') return routeTerminal('scan');
   if (op === 'stopScan') return cancelProjectScan();

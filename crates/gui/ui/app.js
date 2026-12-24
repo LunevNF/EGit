@@ -83,7 +83,7 @@ function remember(item) {
   const indexed = projects.find(p => !other(p));
   // Opening a repository updates its branch. Keep scanner metadata so returning
   // to a large catalog doesn't drop the activity date until the next scan.
-  if (indexed) item = {...item, kind:indexed.kind || item.kind, activity:indexed.activity || 0};
+  if (indexed) item = {...item, kind:indexed.kind || item.kind, provider:indexed.provider, activity:indexed.activity || 0};
   const recent = recentProjects().filter(other);
   recent.push(item);
   try {
@@ -112,7 +112,7 @@ function frame(view) {
   sidebar();
   for (const key of ['easy', 'pro'])
     $('[data-do=' + key + ']').classList.toggle('on', state.pro === (key === 'pro'));
-  if (!state.pro && state.path && view !== 'catalog') {
+  if (!state.pro && state.path && !['catalog','server','flow','reviews','releases'].includes(view)) {
     const step = state.working.length
       ? ['changes', t('ui.stageChanges')]
       : state.status.behind
@@ -156,9 +156,9 @@ async function render(view = state.view) {
       case 'reviewDiff':
         return openEditor();
       case 'flow':
-        return flow();
       case 'reviews':
-        return await reviews(id);
+      case 'releases':
+        return await window.openHub(view);
       case 'blame':
         return await blameView();
       case 'hosting':
@@ -396,7 +396,7 @@ async function ai() {
 }
 
 const projectIcon = (p, i) =>
-  `<span class="badge" ${tone(i)}>${esc(p.name.slice(0, 1).toUpperCase())}</span>`;
+  `<span class="badge" ${tone(i)}>${icon(window.repoGlyph(p.provider),16)}</span>`;
 function sidebar() {
   const { path, view, pro } = state;
   const p = { name: path ? fileName(path) : t('ui.projects'), path: path || state.root, kind: !path };
@@ -429,7 +429,7 @@ function sidebar() {
     (p.kind ? btn('oauth',t('ui.accounts'),'server') : btn('server', t('ui.server'), 'server')) +
     (view === 'catalog' ? '' : btn('init', t('ui.initGit'), 'plus'));
   $('#context').innerHTML =
-    btn('switchProject', '<strong class="ell">' + esc(p.name) + '</strong>' + icon('down', 13), p.kind ? 'layers' : 'repository') +
+    btn('switchProject', '<strong class="ell">' + esc(p.name) + '</strong>' + icon('down', 13), p.kind ? 'layers' : window.repoGlyph(projects.find(r=>window.projectKey(r.path)===window.projectKey(p.path))?.provider)) +
     (p.kind
       ? ''
       : btn('branches', '<span class="ell">' + esc(state.branch) + '</span>' + icon('down', 13), 'branch') +
@@ -437,13 +437,13 @@ function sidebar() {
   $('#context [data-do=switchProject]').title = p.path;
   if (!p.kind) $('#context [data-do=branches]').title = state.branch;
   $('header .search').title = t('ui.quickSearch') + ' (Ctrl+K)';
-  $('#sync').innerHTML = state.view === 'catalog' || p.kind
+  $('#sync').innerHTML = ['catalog','server','flow','reviews','releases'].includes(state.view) || p.kind
     ? ''
     : syncBar(state.status);
   $('footer span').textContent = p.path;
 }
 function matches(p, q) {
-  const data = [p.name, p.path, p.branch, p.kind].join(' ').toLowerCase().replaceAll('\\', '/');
+  const data = [p.name, p.path, p.branch, p.kind, p.provider].join(' ').toLowerCase().replaceAll('\\', '/');
   return q
     .trim()
     .toLowerCase()
@@ -508,7 +508,7 @@ function quickSwitch(scoped) {
   paletteProjects = group ? group.items : projects.slice();
   modal(group ? group.path : t('ui.quickSwitch'),
     '<input id="paletteQuery" aria-label="' + t('ui.search') + '" placeholder="' + t('ui.nameBranchPath') +
-    '"><div class="list" id="paletteResults"></div>' + (group ? btn('catalog', t('ui.allProjects'), 'tree') : ''));
+    '"><div class="list" id="paletteResults"></div>' + (group ? btn('catalog', t('ui.allProjects'), 'tree', 'dialog-action') : ''));
   const input = $('#paletteQuery');
   const paint = () => { $('#paletteResults').innerHTML = results(input.value, !group, paletteProjects); };
   paint();
@@ -520,23 +520,4 @@ function quickSwitch(scoped) {
       if (first) e.key === 'Enter' ? first.click() : first.focus();
     }
   };
-}
-
-function flow() {
-  $('#body').innerHTML =
-    '<div class="flowActions"><h2>' + t('ui.currentBranch') + '</h2>' +
-    tag(state.branch) +
-    '<div class="flowCommands">' +
-    btn('reviewNew', t('ui.preparePrMr'), 'pr', 'outline') +
-    btn('finish', t('ui.finish'), 'check', 'outline') +
-    btn('build', t('ui.buildAndPublish'), 'box', 'primary') +
-    '</div></div>' +
-    '<div class="cards flowCards">' +
-    [t('ui.newTask'), t('ui.prepareRelease'), t('ui.hotfix')]
-      .map(
-        (title, i) =>
-          `<section class="block card"><span class="cap">${kinds[i]}</span><h2>${title}</h2><div class="row">${tag(i === 2 ? 'main' : 'develop', 1)} -> ${tag(kinds[i] + '/*', i)}</div><p>${[t('ui.workOnASeparateBranch'), t('ui.stabilizeOpenAPrTo'), t('ui.fixFromMainPublishA')][i]}</p>${btn('flowStart:' + i, t('ui.start'), 'plus', 'outline')}</section>`,
-      )
-      .join('') +
-    '</div>';
 }

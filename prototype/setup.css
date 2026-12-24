@@ -9,10 +9,10 @@
 dialog {
   --main: var(--accent);
   --control: var(--bg);
-  --radius: 7px;
+  --radius: var(--btn-radius,7px);
   --error: var(--red);
-  --action: #6757dc;
-  --action-text: white;
+  --action: var(--btn-main,#6757dc);
+  --action-text: var(--btn-ink,white);
   padding: 0;
   width: min(620px, 96vw);
   max-width: 96vw;

@@ -1,4 +1,11 @@
 registerMessages({
+  'ops.profileName': ["Profile name","Имя профиля","配置名称","Profilname","Nom du profil","اسم الملف الشخصي","Nombre del perfil"],
+  'ops.addAccount': ["Add account","Добавить аккаунт","添加账户","Konto hinzufügen","Ajouter un compte","إضافة حساب","Añadir cuenta"],
+  'ops.useAccount': ["Use for this repository","Привязать к репозиторию","用于此仓库","Für dieses Repository verwenden","Associer au dépôt","استخدام لهذا المستودع","Usar para este repositorio"],
+  'ops.unbind': ["Remove binding","Снять привязку","解除绑定","Zuordnung entfernen","Dissocier","إلغاء الربط","Desvincular"],
+  'ops.removeAccount': ["Remove profile","Удалить профиль","删除配置","Profil entfernen","Supprimer le profil","حذف الملف الشخصي","Eliminar perfil"],
+  'ops.apiOnly': ["Profile for the server API. Git uses its credential manager or SSH. Commit email is set separately.","Профиль для API сервера. Git использует менеджер учётных данных или SSH. Почта автора коммитов задаётся отдельно.","服务器 API 配置。Git 使用凭据管理器或 SSH。提交邮箱单独设置。","Profil für die Server-API. Git nutzt die Anmeldeverwaltung oder SSH. Commit-E-Mail separat einstellen.","Profil API du serveur. Git utilise le gestionnaire d’identifiants ou SSH. Adresse des commits distincte.","ملف لواجهة الخادم. يستخدم Git مدير بيانات الاعتماد أو SSH. يضبط بريد المؤلف بشكل منفصل.","Perfil de API. Git usa el gestor de credenciales o SSH. El correo se configura aparte."],
+  'ops.builtinId': ["Optional for built-in servers","Для встроенных серверов можно оставить пустым","内置服务器可留空","Für integrierte Server optional","Facultatif pour les serveurs intégrés","اختياري للخوادم المدمجة","Opcional para servidores integrados"],
   'ops.route': ["From {from} to {to}", "Из {from} в {to}", "从 {from} 到 {to}", "Von {from} nach {to}", "De {from} vers {to}", "من {from} إلى {to}", "De {from} a {to}"],
   'ops.cherryPick': ["Cherry-pick", "Перенести", "拣选", "Übernehmen", "Appliquer", "انتقاء", "Aplicar"],
   'ops.revert': ["Revert commit", "Обратный коммит", "还原提交", "Commit umkehren", "Inverser le commit", "عكس التثبيت", "Revertir commit"],

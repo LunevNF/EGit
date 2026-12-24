@@ -19,6 +19,9 @@ fn counts(item: &Item, t: Palette) -> Vec<Span<'static>> {
     };
     let mut parts =
         vec![format!("{}: {}", L::Files, s.changed).fg(if s.changed > 0 { t.warn } else { t.dim })];
+    if s.cached_at.is_some() {
+        parts.insert(0, format!("{} ", L::CachedStatus).fg(t.warn));
+    }
     if s.conflicts > 0 {
         parts.push(format!("  ! {}", s.conflicts).fg(t.del));
     }
@@ -67,6 +70,10 @@ fn actions(
     };
     if report.busy() {
         add(KeyCode::Esc, L::Cancel.get().into());
+        if report.checking() {
+            add(KeyCode::Char('a'), format!(" A {} ", L::All));
+            add(KeyCode::Char(' '), "Space".into());
+        }
     } else if report.confirming {
         add(KeyCode::Esc, " Esc ".into());
         add(
@@ -235,7 +242,11 @@ pub(super) fn draw(
         if report.skipped > 0 {
             parts.push(format!("  {}: {}", L::Skipped, report.skipped).fg(t.warn));
         }
-        let statuses = report.items.iter().filter_map(|row| row.status.as_ref());
+        let statuses = report
+            .items
+            .iter()
+            .filter_map(|row| row.status.as_ref())
+            .filter(|s| s.cached_at.is_none());
         let changes: usize = statuses.clone().map(|s| s.changed).sum();
         let tracked = statuses.filter(|s| s.upstream.is_some() && !s.upstream_gone);
         let incoming: usize = tracked.clone().map(|s| s.behind).sum();
@@ -267,10 +278,13 @@ pub(super) fn draw(
         let row = Rect::new(body.x, y, body.width, height);
         y += height;
         let branch = item.status.as_ref().map_or(&item.branch, |s| &s.branch);
-        let remote = item
-            .status
-            .as_ref()
-            .map_or("", |s| s.remote.as_deref().unwrap_or(L::Local.get()));
+        let remote = item.status.as_ref().map_or("", |s| {
+            s.remote.as_deref().unwrap_or(if s.cached_at.is_some() {
+                ""
+            } else {
+                L::Local.get()
+            })
+        });
         let relative = std::path::Path::new(&item.path)
             .strip_prefix(&report.root)
             .ok()
@@ -322,7 +336,7 @@ pub(super) fn draw(
             row,
         );
         targets.push((row, Target::Menu(i)));
-        if !report.confirming && !report.busy() {
+        if !report.confirming && (!report.busy() || report.checking()) {
             targets.push((Rect::new(row.x, row.y, 4, 1), Target::Check(i)));
         }
     }
@@ -334,9 +348,27 @@ pub(super) fn draw(
         let mut fields = vec![format!(
             "{}  {}",
             clean(&s.branch),
-            clean(s.remote.as_deref().unwrap_or(L::Local.get()))
+            clean(s.remote.as_deref().unwrap_or(if s.cached_at.is_some() {
+                ""
+            } else {
+                L::Local.get()
+            }))
         )
         .fg(t.alt)];
+        if let Some(date) = s
+            .cached_at
+            .and_then(|ts| chrono::DateTime::from_timestamp(ts as i64, 0))
+        {
+            fields.insert(
+                0,
+                format!(
+                    "{} {}  ",
+                    L::CachedStatus,
+                    date.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M")
+                )
+                .fg(t.warn),
+            );
+        }
         if s.upstream_gone {
             fields.push(format!("  {}", L::Gone).fg(t.warn));
         } else if let Some(upstream) = &s.upstream {

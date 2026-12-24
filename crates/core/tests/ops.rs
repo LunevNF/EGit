@@ -501,3 +501,21 @@ fn init_template_is_additive() {
         .unwrap()
         .contains("/target/"));
 }
+
+#[test]
+fn hub_uses_tracking_branch_and_configured_author() {
+    let (_dir, path) = setup();
+    assert_eq!(action(&path, "author", "").unwrap(), "EGit Tests\ntests@example.invalid");
+    git(&path, &["branch", "peer"]);
+    git(&path, &["branch", "--set-upstream-to=peer"]);
+    git(&path, &["commit", "--allow-empty", "-m", "out"]);
+    git(&path, &["switch", "peer"]);
+    git(&path, &["commit", "--allow-empty", "-m", "in"]);
+    git(&path, &["switch", "main"]);
+    for (mode, subject) in [("incoming", "in"), ("outgoing", "out")] {
+        let log = action(&path, "hub-log", mode).unwrap();
+        assert_eq!(log.lines().count(), 1);
+        assert_eq!(log.split('\0').nth(1), Some(subject));
+    }
+    assert!(action(&path, "hub-log", "--all").is_err());
+}

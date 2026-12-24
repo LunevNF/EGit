@@ -265,7 +265,9 @@ def generate():
         notices.extend(["=" * 72, *refs, "", text, ""])
     print(f"{len(packages)} archives verified, {len(references)} distinct texts, {len(missing)} for manual review")
     print(f"Архивы ({len(packages)}), уникальные тексты ({len(references)}), ручная проверка ({len(missing)}).")
-    notices.extend(["Lucide static 0.468.0", (ROOT / "crates/gui/ui/lucide-LICENSE.txt").read_text("utf8"),
+    notices.extend(["GitHub, GitLab and Forgejo marks from Simple Icons 13.21.0, CC0 1.0",
+                    "https://github.com/simple-icons/simple-icons/tree/13.21.0",
+                    "Lucide static 0.468.0", (ROOT / "crates/gui/ui/lucide-LICENSE.txt").read_text("utf8"),
                     "Git logo by Jason Long, https://git-scm.com/downloads/logos",
                     "CC BY 3.0 https://creativecommons.org/licenses/by/3.0/"])
     return "\n".join(inventory) + "\n", "\n".join(notices) + "\n"

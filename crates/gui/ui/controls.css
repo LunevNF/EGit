@@ -1,6 +1,7 @@
 /* Desktop controls. Only paint changes between resting, hover, pressed and focus. */
 :root {
   --btn-h:32px;
+  --btn-ink:#fff;
   --btn-main:#6757dc;
   --btn-main-hover:#7565e3;
   --btn-main-down:#5646c3;
@@ -20,6 +21,12 @@ body :is(button,a):focus-visible {
   outline-offset:-2px;
 }
 body :is(button,a):disabled { cursor:default; opacity:.5; }
+body .nextSteps { display:flex; flex-wrap:wrap; align-items:center; }
+body .nextSteps button {
+  display:inline-flex; align-items:center; justify-content:center;
+  gap:6px; padding-inline:10px; white-space:nowrap; line-height:1;
+}
+body .nextSteps button svg { display:block; flex:none; margin:0; }
 body>header :is(#context,#sync,.switch), .editorTop .switch,
 body .commitActions,body .flowActions,body .nextSteps { gap:var(--btn-gap); }
 body>header :is(button,a):not(.switch button,.brand,.windowControls button),body .catalogTools button,
@@ -52,7 +59,7 @@ body :is(button.outline,#context button,header a,.catalogTools button,
 .commitActions button,.flowActions button,.batchDialog button,.nextSteps button):not(.primary,:disabled):active {
   --surface:var(--btn-down);
 }
-body button.primary { color:#fff; background:var(--btn-main); border:0; border-radius:var(--btn-radius); font-weight:650; }
+body button.primary { color:var(--btn-ink); background:var(--btn-main); border:0; border-radius:var(--btn-radius); font-weight:650; }
 body button.primary:hover { filter:none; }
 body button.primary:enabled:hover { background:var(--btn-main-hover); }
 body button.primary:enabled:active { background:var(--btn-main-down); }
@@ -171,6 +178,8 @@ body>header #sync:empty {display:none}
   body>header #context { max-width:27vw; }
   body>header #context button:not(.symbol) { padding-inline:6px; gap:4px; }
 }
-body>header #context .repoGit { color:var(--a); }
+body>header #context .repoGit, .badge .repoGit { color:var(--a); }
+body>header #context .host-github,.badge .host-github { color:var(--purple); }
+body>header #context .host-gitlab,.badge .host-gitlab { color:var(--gold); }
 #branchPicker { max-height:calc(100dvh - 16px); overflow:auto; }
 #branchPicker.floating { display:grid; gap:6px; z-index:1000; }
