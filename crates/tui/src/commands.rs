@@ -2,6 +2,7 @@ use crate::app::App;
 use crossterm::event::KeyCode;
 use egit_core as git;
 mod account;
+mod preview;
 pub use account::PROVIDERS;
 pub mod session;
 use session::Session;
@@ -59,6 +60,16 @@ const GIT: &[Item] = &[
         "Создать README и .gitignore",
         &["Шаблон - Базовый / Node.js / Python / .NET / Rust"],
     ),
+    (
+        "merge-preview",
+        "Проверить слияние локально",
+        &["Цель - ветка или SHA", "Источник - ветка или SHA"],
+    ),
+    (
+        "conflict",
+        "Редактор конфликта",
+        &["Путь относительно корня проекта"],
+    ),
     ("tag", "Создать тег на HEAD", &["Имя тега"]),
     ("merge", "Влить ветку в текущую", &["Ветка-источник"]),
     (
@@ -99,11 +110,6 @@ const GIT: &[Item] = &[
         "rebase-plan",
         "Интерактивный rebase - порядок, edit, squash, fixup, drop",
         &["Базовая локальная ветка"],
-    ),
-    (
-        "conflict",
-        "Редактор конфликта",
-        &["Путь относительно корня проекта"],
     ),
     (
         "rebase",
@@ -251,6 +257,8 @@ pub enum Step {
     Form,
     Choose,
     Comment,
+    Previewing,
+    Preview,
     Confirm,
     Busy,
     Result,
@@ -272,6 +280,7 @@ pub struct Commands {
     direct: bool,
     provider: usize,
     pub cancelling: bool,
+    pub warning: bool,
     progress: Option<Receiver<String>>,
     rx: Option<Receiver<Result<String, String>>>,
 }
@@ -284,7 +293,7 @@ impl Commands {
         } else if pro {
             GIT
         } else {
-            &GIT[..19]
+            &GIT[..21]
         }
     }
     pub fn open(&mut self, host: bool) {
@@ -296,7 +305,7 @@ impl Commands {
         };
     }
     pub fn busy(&self) -> bool {
-        self.step == Step::Busy
+        matches!(self.step, Step::Busy | Step::Previewing)
     }
     pub fn select_provider(&mut self, provider: usize) {
         if self.host && self.step == Step::Form {
@@ -323,6 +332,7 @@ fn readonly(op: &str) -> bool {
             | "blame"
             | "worktrees"
             | "conflicts"
+            | "merge-preview"
             | "conflict"
             | "review-diff"
             | "line-comments"
@@ -346,6 +356,12 @@ impl App {
     pub fn git_flow(&mut self) {
         self.commands.open(false);
         self.commands.flow = true;
+    }
+    pub fn edit_conflict(&mut self) {
+        self.shortcut(false, "conflict");
+        if self.commands.step == Step::Form {
+            self.command_key(KeyCode::Enter);
+        }
     }
     pub fn blame(&mut self) {
         let Some(file) = self.file() else { return };
@@ -387,6 +403,7 @@ impl App {
             cmd.step = match cmd.step {
                 Result if cmd.direct => Closed,
                 Step::Menu => Closed,
+                Preview if !labels.is_empty() => Form,
                 Confirm if cmd.session.is_some() && cmd.host => Comment,
                 Confirm if cmd.session.is_some() => Choose,
                 Comment => Choose,
@@ -413,6 +430,7 @@ impl App {
                     cmd.left = 0;
                     cmd.field = 0;
                     cmd.context = String::new();
+                    cmd.warning = false;
                     if cmd.host {
                         cmd.fields[0] = account::PROVIDERS[cmd.provider].into();
                         if op == "create" {
@@ -444,6 +462,9 @@ impl App {
                                 }
                             }
                         }
+                        if op == "merge-preview" {
+                            cmd.fields[0] = "HEAD".into();
+                        }
                         if op == "clone" {
                             cmd.context.clear();
                         }
@@ -465,6 +486,8 @@ impl App {
                     }
                     if !labels.is_empty() {
                         cmd.step = Form;
+                    } else if op == "finish" {
+                        self.preview_merge(op);
                     } else if readonly(op) {
                         self.run_command();
                     } else {
@@ -523,7 +546,9 @@ impl App {
                             }
                         }
                     }
-                    if readonly(op) {
+                    if matches!(op, "merge-preview" | "merge" | "create") {
+                        self.preview_merge(op);
+                    } else if readonly(op) {
                         self.run_command();
                     } else {
                         cmd.step = Confirm;
@@ -562,7 +587,14 @@ impl App {
                 }
             }
             Confirm if key == Enter => self.run_command(),
-            Result => match key {
+            Preview if key == KeyCode::F(10) || (key == Enter && !cmd.warning) => {
+                cmd.step = Confirm;
+                cmd.scroll = 0;
+            }
+            Preview if key == Enter => {
+                self.notice = "Для продолжения с риском нажмите F10. Esc вернёт к форме.".into();
+            }
+            Result | Preview => match key {
                 Up => cmd.scroll = cmd.scroll.saturating_sub(1),
                 Down => cmd.scroll = cmd.scroll.saturating_add(1),
                 PageUp => cmd.scroll = cmd.scroll.saturating_sub(8),
@@ -574,6 +606,23 @@ impl App {
             },
             _ => {}
         }
+    }
+
+    fn preview_merge(&mut self, op: &'static str) {
+        let (path, branch) = self
+            .repo
+            .as_ref()
+            .map(|r| (r.path.clone(), r.branch.clone()))
+            .unwrap_or_default();
+        let cmd = &mut self.commands;
+        let host = cmd.host;
+        let fields = cmd.fields.clone();
+        let (tx, rx) = mpsc::channel();
+        cmd.rx = Some(rx);
+        cmd.step = Step::Previewing;
+        thread::spawn(move || {
+            let _ = tx.send(preview::run(&path, &branch, host, op, &fields));
+        });
     }
 
     fn run_command(&mut self) {
@@ -661,6 +710,16 @@ impl App {
         cmd.cancelling = false;
         cmd.scroll = 0;
         cmd.left = 0;
+        if cmd.step == Step::Previewing {
+            cmd.warning = result.is_err();
+            cmd.output = result.unwrap_or_else(|s| s);
+            cmd.step = if op == "merge-preview" {
+                Step::Result
+            } else {
+                Step::Preview
+            };
+            return;
+        }
         cmd.step = Step::Result;
         let success = result.is_ok();
         let submitted = cmd.session.is_some();

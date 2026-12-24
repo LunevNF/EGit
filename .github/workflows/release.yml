@@ -84,12 +84,12 @@ jobs:
             egit status /tmp/repo > /tmp/status
             grep -F example.txt /tmp/status
             egit-tui --help
+            cmp /packages/THIRD_PARTY_NOTICES.txt /usr/share/doc/mysoft-egit/THIRD_PARTY_NOTICES.txt
             dpkg --purge mysoft-egit
             test ! -e /usr/bin/egit
             test -f /tmp/repo/example.txt
           '
-          cargo fetch --locked
-          python3 tools/third_party.py
+          tar -xOf dist/*.tar.gz THIRD_PARTY_NOTICES.txt | cmp - dist/THIRD_PARTY_NOTICES.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: needs.plan.outputs.merged != ''
         with:

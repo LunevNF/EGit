@@ -38,9 +38,16 @@ for (const [selector, token] of [
   assert.ok(block?.includes('height: var(--' + token + ');'), selector);
 }
 assert.ok(desktop.includes('grid-template-rows: var(--toolbar) var(--subbar) minmax(0, 1fr) var(--list-row);'));
-assert.ok(history.includes('grid-template-rows: var(--toolbar) minmax(0, 1fr) var(--list-row);'));
+assert.ok(history.includes('grid-template-rows: var(--toolbar) minmax(0, 1fr) var(--control-height);'));
+assert.ok(template('desktop.css').includes('grid-template-rows: ' + px('titlebar') + 'px minmax(0, 1fr) ' + px('statusbar') + 'px;'));
+assert.ok(template('desktop.css').includes('grid-template-rows: ' + values(desktop, 'toolbar')[0] +
+  'px ' + values(desktop, 'subbar')[0] + 'px minmax(0, 1fr) ' + px('list-row') + 'px;'));
+assert.ok(template('history.css').includes('grid-template-rows: auto minmax(0, 1fr) ' + px('control-height') + 'px;'));
 assert.ok(history.includes('grid-template-columns: var(--choose-width) var(--cols);'));
 assert.ok(history.includes('grid-template-columns: var(--cols);'));
+assert.match(history, /\.commitMeta \.sha,\s*\.commitMeta small\s*\{[^}]*white-space: nowrap;[^}]*flex: none;/);
+assert.match(history, /\.commitMeta \.tag\s*\{[^}]*min-width: 0;/);
+assert.ok(ui('history.js').includes('class="row commitMeta"'));
 assert.ok(desktop.includes('--divider: var(--stroke) solid var(--line);'));
 assert.equal(px('stroke'), 1);
 assert.ok(native.includes('min-height: var(--toolbar);'));

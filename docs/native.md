@@ -52,6 +52,20 @@ In the GUI the TUI button switches views in the same window. To start a separate
 5. If the remote project does not exist, create a private one in the PR/MR and releases section. Enter a name for a personal project, `organization/name` for GitHub or Forgejo, or `numeric_namespace_id/name` for a GitLab group. Verify the server and copy the returned URL.
 6. Add `origin` and push the current branch to set its upstream. Git uses SSH keys or its credential helper. Interactive terminal password prompts are disabled. The REST API token is separate. Pull uses `--ff-only`. For diverged histories, choose an explicit merge.
 
+## Predict and resolve conflicts
+
+Run Fetch before checking a pull or merge request. The check compares the locally stored origin branches. A missing branch or an unavailable check is not a clean result. A fork may have a different origin. Check the project and SHAs before continuing. The server can receive new commits after the check.
+
+For local work, compare a source branch with its destination before switching branches. The preview uses Git 2.38 or newer and merge-tree. Git can write temporary objects to its object database. HEAD, branches, the index and working files stay in place. The calculation excludes uncommitted changes, server policies and CI. A clean prediction does not guarantee a successful merge.
+
+To check the current branch against main from the CLI, run this in Bash or PowerShell 7.3 or later.
+
+~~~sh
+egit action . merge-preview '{"base":"main","head":"HEAD"}'
+~~~
+
+If a merge stops, open a conflicted text file, review each block, keep one side or both, and review the final text before staging. Continue only after all conflicts are resolved. During rebase the current side is the new base. If the file changed externally, reopen it before saving.
+
 ## History and releases
 
 The graph shows up to 300 commits in topological order. Select A and B on any branches. Comparing trees leaves HEAD and the index unchanged. Enter two full SHAs to go beyond the list. In the TUI use D for manual comparison, A and B for graph rows, X to reverse direction and M to switch merge parents. The first parent is the default. File history follows the current path only. Filtered history uses a simplified graph.
@@ -60,7 +74,7 @@ Git Flow uses local `main` and `develop`. After the first commit create `develop
 
 Steps run sequentially. A conflict can leave earlier steps complete. Inspect history, resolve files in the built-in or an external editor, stage them, then continue or abort the current operation. Push branches and the tag explicitly. Verify the remote tag before publishing a release.
 
-Rebase supports preserving merges, autosquash, continue, skip and abort. During rebase, “ours” refers to the new base. The conflict editor accepts UTF-8 text up to 2 MiB. In the TUI use F2, F3 and F4 for base, ours and theirs. F5 restores the original text. F10 saves and stages the result. Resolve modify/delete conflicts, links and binary content with Git.
+Rebase supports preserving merges, autosquash, continue, skip and abort. During rebase, “ours” refers to the new base. The conflict editor accepts UTF-8 text up to 2 MiB. In the TUI use F2, F3 and F4 for base, ours and theirs. F5 restores the original text. F9 moves to the next block. F6, F7 and F8 keep the current side, the incoming side or both for the active block. Ctrl+Z undoes a selection. F10 saves and stages the result. Resolve modify/delete conflicts, links and binary content with Git.
 
 To inspect another revision without switching the main checkout, create a detached worktree in a new directory. Create a branch there before committing. Blame identifies the last commit for each line at HEAD while ignoring whitespace changes.
 
@@ -187,13 +201,27 @@ Git ищется в PATH, затем в стандартных каталога�
 5. Если проекта на сервере нет, создайте приватный через раздел PR/MR и релизов. Для личного проекта введите имя. Для организации GitHub или Forgejo введите организация/имя, для группы GitLab — числовой namespace_id/имя. Проверьте сервер и скопируйте возвращённый URL.
 6. Добавьте origin и отправьте текущую ветку. Push настраивает upstream. Для Git-транспорта используются штатные SSH-ключи и credential helper, интерактивный запрос пароля в терминале отключён. Токен REST API отдельно. Pull работает с --ff-only. При расхождении историй выберите явное слияние.
 
+## Прогноз и разрешение конфликтов
+
+Перед проверкой PR или MR выполните Fetch. Прогноз сравнивает локальные снимки веток origin. Если ветки нет или проверка недоступна, результат неизвестен. У форка может быть другой origin. Сверьте проект и SHA перед продолжением. После проверки на сервере могут появиться новые коммиты.
+
+Для локальной работы выберите исходную и целевую ветки без переключения между ними. Прогноз использует merge-tree из Git 2.38 или новее. Git может записать временные объекты в базу. HEAD, ветки, индекс и рабочие файлы сохраняются. Прогноз не учитывает незакоммиченные правки, ограничения сервера и CI. Даже при отсутствии конфликтов слияние может не пройти.
+
+Проверка текущей ветки перед слиянием в main из Bash или PowerShell 7.3 и новее.
+
+~~~sh
+egit action . merge-preview '{"base":"main","head":"HEAD"}'
+~~~
+
+Если слияние остановилось, откройте конфликтующий текстовый файл. Пройдите по блокам, оставьте одну сторону или обе и просмотрите результат перед добавлением в индекс. Продолжайте операцию после разрешения всех конфликтов. При rebase текущая сторона соответствует новой базе. При внешнем изменении файла заново откройте его перед сохранением.
+
 ## История и выпуск
 
 Граф показывает до 300 коммитов в топологическом порядке. Выбрать A и B можно на разных ветках. Прямое сравнение деревьев сохраняет HEAD и индекс. Введите два полных SHA, чтобы сравнить коммиты за пределами списка. В TUI используйте D, A/B для строк графа, X для обратного направления, M для смены родителя merge. По умолчанию выбран первый родитель. История файла ограничена его путём, без отслеживания старого имени. В отфильтрованной истории граф упрощён.
 
 GitFlow использует локальные main и develop. После первого коммита создайте develop от main. Feature и release стартуют от develop, hotfix от main. Завершение feature объединяет её с develop. Для release и hotfix выполняется слияние с main, создаётся тег v<версия>, затем исходная ветка вливается в develop. Ветки сохраняются. Операции выполняются последовательно. При конфликте предыдущие шаги могут уже быть завершены. Проверьте историю, исправьте файлы встроенным или внешним редактором, добавьте их в индекс и выберите продолжение или отмену текущей операции. Ветки и отдельный тег отправляются явно. Сверьте удалённый тег перед публикацией релиза.
 
-Можно запустить rebase с сохранением слияний или autosquash, продолжить, пропустить коммит либо отменить операцию. Во время rebase «наша» сторона относится к новой базе. Редактор конфликтов принимает текст UTF-8 до 2 МиБ. В TUI F2–F4 подставляют базу, нашу или входящую версию, F5 возвращает исходный текст, F10 сохраняет результат с добавлением в индекс. При конфликте изменения и удаления, ссылках или бинарных данных разрешите конфликт средствами Git.
+Можно запустить rebase с сохранением слияний или autosquash, продолжить, пропустить коммит либо отменить операцию. Во время rebase «наша» сторона относится к новой базе. Редактор конфликтов принимает текст UTF-8 до 2 МиБ. В TUI F2–F4 подставляют базу, нашу или входящую версию, F5 возвращает исходный текст. F9 переходит к следующему фрагменту. F6, F7 и F8 оставляют в выбранном фрагменте нашу сторону, входящую или обе по порядку. Ctrl+Z отменяет выбор. F10 сохраняет результат с добавлением в индекс. При конфликте изменения и удаления, ссылках или бинарных данных разрешите конфликт средствами Git.
 
 Для отдельного просмотра можно создать рабочее дерево с detached HEAD в новой папке. Переключение ветки основного проекта не требуется. Перед коммитом в такой копии создайте ветку. Blame показывает последний коммит для строк файла на HEAD, игнорируя пробельные изменения.
 

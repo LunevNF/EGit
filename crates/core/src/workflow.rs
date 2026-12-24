@@ -81,6 +81,49 @@ struct Resolution {
     original: String,
     result: String,
 }
+
+fn marker_size(path: &str, file: &str) -> Result<usize, String> {
+    let attr = run(
+        path,
+        &["check-attr", "-z", "conflict-marker-size", "--", file],
+    )?;
+    Ok(attr
+        .split_terminator('\0')
+        .nth(2)
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|&n| n > 0)
+        .unwrap_or(7))
+}
+
+fn contains_markers(path: &str, file: &str, text: &str) -> Result<bool, String> {
+    let width = marker_size(path, file)?;
+    // Include the base section from diff3/zdiff3, even if the other markers
+    // were removed. Keep recognizing standard markers after attribute changes.
+    Ok(text.lines().any(|line| {
+        let Some(marker @ (b'<' | b'>' | b'|' | b'=')) = line.bytes().next() else {
+            return false;
+        };
+        let n = line.bytes().take_while(|&b| b == marker).count();
+        let suffix = &line[n..];
+        (n == 7 || n == width)
+            && (suffix.trim().is_empty() || (marker != b'=' && suffix.starts_with(' ')))
+    }))
+}
+
+// Also protect the direct stage command used by the CLI and shell shortcuts.
+pub(crate) fn check_resolution(path: &str, file: &str) -> Result<(), String> {
+    // A user can resolve modify/delete outside EGit by removing the file.
+    if matches!(Path::new(path).join(file).symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+    {
+        return Ok(());
+    }
+    let text = snapshot(path, file)?;
+    if contains_markers(path, file, &text)? {
+        return Err("В файле остались маркеры конфликта".into());
+    }
+    Ok(())
+}
+
 pub fn conflict(path: &str, op: &str, value: &str) -> Result<String, String> {
     if op == "conflicts" {
         return Ok(unresolved(path)?.join("\n"));
@@ -110,8 +153,9 @@ pub fn conflict(path: &str, op: &str, value: &str) -> Result<String, String> {
             Ok(String::new())
         };
         return Ok(
-            json!({"base":read("1")?,"ours":read("2")?,"theirs":read("3")?,"result":result})
-                .to_string(),
+            json!({"base":read("1")?,"ours":read("2")?,"theirs":read("3")?,"result":result,
+                   "markerSize":marker_size(path,value)?})
+            .to_string(),
         );
     }
     let Resolution {
@@ -125,11 +169,7 @@ pub fn conflict(path: &str, op: &str, value: &str) -> Result<String, String> {
     if result.len() > 2 * 1024 * 1024 {
         return Err("Размер результата превышает 2 МиБ".into());
     }
-    if result.contains('\0')
-        || result
-            .lines()
-            .any(|s| s.starts_with("<<<<<<< ") || s.starts_with(">>>>>>> ") || s == "=======")
-    {
+    if result.contains('\0') || contains_markers(path, &file, &result)? {
         return Err("В файле остались маркеры конфликта".into());
     }
     let target = Path::new(path).join(&file);

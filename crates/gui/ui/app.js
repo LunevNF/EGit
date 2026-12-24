@@ -87,7 +87,7 @@ function remember(item) {
 }
 function frame(view) {
   state.view = view;
-  if (!['changes', 'revision', 'pair', 'reviewDiff'].includes(view)) editorOptions.focus = false;
+  if (!['changes', 'revision', 'pair', 'head', 'reviewDiff'].includes(view)) editorOptions.focus = false;
   document.body.classList.toggle('focus', editorOptions.focus);
   document.body.classList.toggle('pro', state.pro);
   $('#top').innerHTML = '';
@@ -112,6 +112,7 @@ function frame(view) {
 }
 async function render(view = state.view) {
   if (!state.path) view = 'catalog';
+  const returnToGraph = ['pair', 'revision'].includes(state.view);
   if (view === 'history' && state.view === 'pair') state.file = state.beforePair || 0;
   const id = frame(view);
   try {
@@ -119,7 +120,7 @@ async function render(view = state.view) {
       case 'catalog':
         return catalog();
       case 'history':
-        return await loadHistory(id);
+        return await loadHistory(id, returnToGraph);
       case 'changes':
         state.file = state.currentFiles.get('changes') || 0;
         if (!state.working[state.file]) state.file = 0;
@@ -210,7 +211,7 @@ async function openRepo(path, initial = false, launch = {}) {
       const mode = working.some(r=>r.path===file && r.mode==='untracked') ? 'untracked' : 'head';
       const raw = await invoke('diff',{path,file,mode,a:'',b:''});
       if (token !== revision) return;
-      state.snapshot = {files:parsePatch(raw)};
+      state.snapshot = {file, files:parsePatch(raw)};
       state.file = 0;
       return render('head');
     }
@@ -363,7 +364,7 @@ const projectIcon = (i) =>
 function sidebar() {
   const { path, view, pro } = state;
   const p = { name: path ? fileName(path) : 'Проекты', path: path || state.root, kind: !path };
-  const selected = ['revision', 'pair'].includes(view)
+  const selected = view === 'head' ? 'changes' : ['revision', 'pair'].includes(view)
     ? 'history'
     : ['reviewDiff', 'hosting'].includes(view)
       ? 'reviews'
@@ -423,6 +424,7 @@ function results(q, commands = false) {
     ['server', 'Настроить сервер', 'server'],
     ['refresh', 'Обновить', 'sync'],
     ['operations', 'Операции', 'branch'],
+    ['mergePreview', 'Проверить слияние', 'branch'],
     ['conflict', 'Разрешить конфликты', 'edit'],
     ['rebase', 'Rebase', 'branch'],
     ['externalTUI', 'Открыть в системном терминале - TUI', 'branch'],

@@ -167,7 +167,11 @@ async function route(id) {
     case 'theme':
       return chooseTheme();
     case 'refresh':
-      return state.path ? openRepo(state.path, false, { view: state.view }) : scan(state.root);
+      if (!state.path || state.view === 'catalog') return scan($('#root')?.value || state.root);
+      return openRepo(state.path, false, {
+        view: state.view,
+        file: state.view === 'head' ? state.snapshot.file : '',
+      });
     case 'search':
       modal('Быстрый переход', searchBox.replace('id="query"','id="paletteQuery"').replace('id="results"','id="paletteResults"'));
       $('#paletteResults').innerHTML = results('', true);
@@ -227,19 +231,14 @@ async function route(id) {
       return pin(i);
     case 'manual':
       return manualPair();
+    case 'mergePreview':
+      return inspectMerge();
     case 'compare':
       return openPair();
     case 'reverse':
+      if (state.view === 'pair') return openPair(true);
       state.pair.reverse();
-      if (state.view === 'pair') {
-        try {
-          await openPair(true);
-        } catch (e) {
-          state.pair.reverse();
-          throw e;
-        }
-      } else drawRows();
-      return;
+      return drawRows();
     case 'clearPair':
       state.pair = [];
       return drawRows();
@@ -345,6 +344,8 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     return dispatch('refresh');
   }
+  if (e.key === 'Escape' && e.target.id === 'needle' && !e.target.value)
+    return $('#rows .on')?.focus();
   if (e.target.matches('input:not([type=checkbox]),textarea,select')) return;
   if (state.view === 'history' && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (['KeyA', 'KeyB'].includes(e.code) && $('#rows .on')) {
@@ -363,7 +364,9 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && state.pair.length) return dispatch('clearPair');
   }
   if (e.key === 'Escape') {
+    e.preventDefault();
     if (main.classList.contains('expanded')) return main.classList.remove('expanded');
+    if (state.view === 'head') return dispatch('changes');
     if (state.view === 'reviewDiff') return dispatch('reviews');
     if (state.view === 'hosting') return dispatch('server');
     if (state.view !== 'history') return dispatch('history');

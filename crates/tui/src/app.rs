@@ -64,6 +64,9 @@ impl Comparison {
     pub fn paired(&self) -> bool {
         !self.a.is_empty() && !self.b.is_empty()
     }
+    pub fn pinned(&self) -> bool {
+        !self.a.is_empty() || !self.b.is_empty()
+    }
 }
 
 use crate::{
@@ -108,6 +111,7 @@ pub struct App {
     pub indices: [Vec<usize>; 2],
     pub focus: Panel,
     pub cursor: [usize; 4],
+    working_file: usize,
     pub page: [usize; 4],
     pub zoom: bool,
     pub theme: usize,
@@ -141,6 +145,7 @@ impl App {
             indices: Default::default(),
             focus: Projects,
             cursor: [0; 4],
+            working_file: 0,
             page: [1; 4],
             zoom: false,
             theme: 0,
@@ -336,6 +341,18 @@ impl App {
         });
         self.queries[1].clear();
         self.filter(History);
+        // --all can list another branch or a remote ahead of the checked-out tip.
+        if let Some(head) = self.repo.as_ref().and_then(|r| {
+            r.commits.iter().position(|commit| {
+                commit
+                    .refs
+                    .split(", ")
+                    .any(|name| name == "HEAD" || name.starts_with("HEAD -> "))
+            })
+        }) {
+            self.cursor[1] = head;
+        }
+        self.working_file = 0;
         self.reset_comparison();
     }
     pub fn show_history(&mut self, file: String) {
@@ -361,8 +378,19 @@ impl App {
     }
     fn reset_comparison(&mut self) {
         self.comparison = Default::default();
-        self.cursor[2] = 0;
+        self.cursor[2] = self.working_file;
         self.update_patch();
+    }
+    // Keep an explicit A/B selection fixed while looking up the other endpoint.
+    pub(crate) fn preview_selection(&mut self) {
+        if self.comparison.pinned() {
+            return;
+        }
+        match self.selected_commit() {
+            Some(c) if c.hash != self.comparison.single => self.compare(' '),
+            None if self.comparison.active() => self.reset_comparison(),
+            _ => {}
+        }
     }
     pub fn hunk_index(&self) -> Option<usize> {
         if !self.pro || self.patch.hunks.is_empty() {
@@ -391,6 +419,7 @@ impl App {
                 .or_else(|| repo.files.iter().position(|f| f.name == name))
             {
                 self.cursor[2] = i;
+                self.working_file = i;
                 self.request_patch(After::Hunk(index));
             }
         }
@@ -448,7 +477,11 @@ impl App {
                 }
             }
         }
-        self.cursor[2] = 0;
+        self.cursor[2] = if self.comparison.active() {
+            0
+        } else {
+            self.working_file
+        };
         self.update_patch();
     }
 
@@ -464,6 +497,9 @@ impl App {
         let panel = self.focus;
         let index = index.min(self.count(panel).saturating_sub(1));
         self.cursor[panel as usize] = index;
+        if panel == History {
+            self.preview_selection();
+        }
         if panel == Patch && self.comparison.active() {
             self.cursor[3] = index.clamp(
                 self.patch.offsets.get(self.cursor[2]).copied().unwrap_or(0),
@@ -475,6 +511,7 @@ impl App {
                 self.cursor[3] = self.patch.offsets.get(index).copied().unwrap_or(0);
                 self.patch.left = 0;
             } else {
+                self.working_file = index;
                 self.update_patch();
             }
         }
@@ -584,6 +621,9 @@ impl App {
         if matches!(self.prompt, Some(Project | HistorySearch)) {
             self.queries[self.focus as usize] = self.input.clone();
             self.filter(self.focus);
+            if self.focus == History {
+                self.preview_selection();
+            }
         }
     }
     fn answer(&mut self, prompt: Prompt, key: KeyCode) {
@@ -666,7 +706,7 @@ impl App {
                     Project | HistorySearch => {
                         self.focus = if prompt == Project { Projects } else { History };
                         self.live_filter();
-                        if self.count(self.focus) > 0 {
+                        if self.focus == Projects && self.count(Projects) > 0 {
                             self.activate();
                         }
                     }
@@ -735,7 +775,8 @@ impl App {
                     }
                 }
             }
-            History => self.compare(' '),
+            History if self.comparison.pinned() => self.pin(self.cursor[1]),
+            History => self.preview_selection(),
             Files => self.focus = Patch,
             Patch => self.zoom = !self.zoom,
         }
@@ -743,8 +784,7 @@ impl App {
     fn stage(&mut self) {
         if let (Some(repo), Some(file)) = (&self.repo, self.file()) {
             if file.code == "U" {
-                self.pro = true;
-                self.shortcut(false, "conflict");
+                self.edit_conflict();
                 return;
             }
             let pos = self.cursor[2];
@@ -760,10 +800,7 @@ impl App {
     fn escape(&mut self) {
         if self.zoom {
             self.zoom = false;
-        } else if self.comparison.active()
-            || !self.comparison.a.is_empty()
-            || !self.comparison.b.is_empty()
-        {
+        } else if self.comparison.active() || self.comparison.pinned() {
             self.reset_comparison();
             self.focus = History;
         } else if matches!(self.focus, Projects | History)
@@ -794,7 +831,18 @@ impl App {
                             Ok(msg) => {
                                 self.editor = None;
                                 self.load(path);
-                                self.notice = msg;
+                                self.focus = Files;
+                                self.zoom = false;
+                                if let Some(index) = self
+                                    .repo
+                                    .as_ref()
+                                    .and_then(|r| r.files.iter().position(|f| f.code == "U"))
+                                {
+                                    self.select(index);
+                                    self.notice = format!("{msg}. Space - следующий конфликт");
+                                } else {
+                                    self.notice = msg;
+                                }
                             }
                             Err(e) => {
                                 editor.confirm = None;
@@ -901,15 +949,11 @@ impl App {
                     Tab => (i + 1) % 4,
                     _ => (i + 3) % 4,
                 }];
-                if self.focus == Files && !self.comparison.single.is_empty() {
+                if code == Char('3') && !self.comparison.single.is_empty() {
                     self.reset_comparison();
                 }
-                if self.focus == History
-                    && !self.comparison.paired()
-                    && self.comparison.a.is_empty()
-                    && self.comparison.b.is_empty()
-                {
-                    self.compare(' ');
+                if self.focus == History {
+                    self.preview_selection();
                 }
             }
             Char('t') => self.theme = (self.theme + 1) % git::shell::THEME_COUNT,
@@ -955,6 +999,7 @@ impl App {
             Char(' ') if self.focus == History => self.pin(self.cursor[1]),
             Char(' ') if !self.comparison.active() => self.stage(),
             Char(c @ ('a' | 'b')) => {
+                self.zoom = false;
                 self.focus = History;
                 self.compare(c);
             }
@@ -1026,7 +1071,9 @@ impl App {
                         return;
                     }
                     Target::Confirm => {
-                        self.key(KeyCode::Enter.into());
+                        let risk = self.commands.step == crate::commands::Step::Preview
+                            && self.commands.warning;
+                        self.key(if risk { KeyCode::F(10) } else { KeyCode::Enter }.into());
                         return;
                     }
                     Target::Escape
@@ -1047,6 +1094,7 @@ impl App {
             self.commands.step,
             crate::commands::Step::Menu
                 | crate::commands::Step::Result
+                | crate::commands::Step::Preview
                 | crate::commands::Step::Choose
         ) {
             match event.kind {
@@ -1086,6 +1134,10 @@ impl App {
                 }
                 Target::Escape => self.escape(),
                 Target::Key(' ') if !self.comparison.active() => self.stage(),
+                Target::Key('u') => {
+                    self.focus = Patch;
+                    self.key(KeyCode::Char('u').into());
+                }
                 Target::Key(c) => {
                     self.key(KeyCode::Char(c).into());
                 }
@@ -1093,11 +1145,7 @@ impl App {
                 Target::Row(p, row) => {
                     self.focus = p;
                     self.select(row);
-                    if p == Projects
-                        || (p == History
-                            && self.comparison.a.is_empty()
-                            && self.comparison.b.is_empty())
-                    {
+                    if p == Projects {
                         self.activate();
                     }
                 }

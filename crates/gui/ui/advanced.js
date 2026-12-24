@@ -32,26 +32,25 @@ async function advanced(kind, opts = {}) {
     const data = JSON.parse(await call('conflict', file));
     if (path !== state.path) return;
     const draftKey = JSON.stringify([path,file]);
+    let choose;
     const versions = [['base','База'],['ours','Наша версия'],['theirs','Входящая версия']];
     const panes = versions.map(([key,label]) =>
-      '<label style="min-width:0">' + button(key, 'Взять - ' + label) +
+      '<label style="min-width:0">' + button(key, 'Весь файл - ' + label) +
       '<textarea readonly spellcheck="false" style="margin-top:8px;height:25vh;font:14px/1.5 monospace;white-space:pre;overflow:auto">' +
       esc(data[key]) + '</textarea></label>').join('');
     show('Разрешение конфликтов - ' + files.length,
       '<select id="conflicted" aria-label="Файл">' + files.map(option).join('') + '</select>' +
       '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">' + panes + '</div>' +
+      resolutionTools(button) +
       '<div class="row"><strong>Результат</strong>' + button('reset','Исходный текст') + '<div class="spacer"></div>' +
       button('save','Сохранить и добавить в индекс', true) + '</div>' +
       '<textarea id="resolution" spellcheck="false" aria-label="Результат" style="height:25vh;font:14px/1.5 monospace;white-space:pre;overflow:auto"></textarea>' + alert,
       async (key) => {
         const editor = $('#resolution');
-        if (key !== 'save') {
-          editor.value = key === 'reset' ? data.result : data[key];
-          editor.focus();
-          return;
-        }
-        let result = editor.value;
-        if (data.result.includes('\r\n')) result = result.replace(/\n/g, '\r\n');
+        if (key !== 'save') return choose(key);
+        if (conflictBlocks(editor.value, data.markerSize ?? 7).length)
+          throw Error('Разрешите оставшиеся фрагменты');
+        const result = resolutionText(data.result, editor.value);
         await call('resolve', JSON.stringify({file, original: data.result, result}));
         editor.disabled=true;
         resolutionDrafts.delete(draftKey);
@@ -60,12 +59,15 @@ async function advanced(kind, opts = {}) {
         if (files.length > 1) return advanced('conflict');
         message('Все конфликты разрешены. Продолжите операцию в разделе веток.');
       });
-    box.style.width = '95vw';
-    box.addEventListener('close', () => box.style.removeProperty('width'), {once:true});
     const draft = resolutionDrafts.get(draftKey);
     const editor = $('#resolution');
     editor.value = draft?.original === data.result ? draft.result : data.result;
     if(draft?.original === data.result) message('Восстановлен черновик');
+    function rememberDraft() {
+      if (editor.value === data.result.replace(/\r\n/g,'\n')) resolutionDrafts.delete(draftKey);
+      else resolutionDrafts.set(draftKey, {original:data.result,result:editor.value});
+    }
+    choose = resolutionEditor(editor, data, rememberDraft);
     box.addEventListener('close', () => {
       if (!editor.isConnected || editor.disabled) return;
       if (editor.value === data.result.replace(/\r\n/g,'\n')) {
@@ -80,11 +82,7 @@ async function advanced(kind, opts = {}) {
     $('#conflicted').value = file;
     $('#conflicted').onchange = async (e) => {
       const next = e.target.value;
-      if ($('#resolution').value !== data.result.replace(/\r\n/g,'\n')) {
-        e.target.value = file;
-        return message('Сохраните результат или верните исходный текст');
-      }
-      resolutionDrafts.delete(draftKey);
+      rememberDraft();
       box.close();
       try { await advanced('conflict',{file:next}); } catch (err) { failure(err); }
     };
@@ -146,8 +144,12 @@ async function advanced(kind, opts = {}) {
       if(!value) return;
       const title = {comment:'Опубликовать комментарий',approve:'Одобрить изменения',merge:'Выполнить слияние'}[op];
       const server=await api('server');
+      const reports = op === 'merge' ? [await previewRequest(path, {
+        provider, project: opts.project, op, head: opts.head, value,
+      })] : [];
+      if (state.path !== path || !box.open || !$('#reply')) return;
       box.close();
-      if(!(await dialog(title+'?',server+'\n'+opts.project+' #'+opts.head+'\n'+value,'Подтвердить')))return;
+      if(!(await confirmMerge(title+'?',server+'\n'+opts.project+' #'+opts.head+'\n'+value,'Подтвердить',reports)))return;
       lock(true);
       try { message(await api(op,value)); await render('reviews'); }
       finally { lock(false); }
@@ -161,8 +163,6 @@ function editRebasePlan(plan, path) {
     '</p><p>Первым применяется верхний коммит. Объединение присоединяет изменения к предыдущему коммиту.</p>' +
     '<div id="sequence" style="overflow:auto;max-height:46vh"></div>' +
     '<p role="status" id="planInfo"></p><button class="primary" type="button" id="applySequence">Проверить план</button>');
-  box.style.width = 'min(900px,95vw)';
-  box.addEventListener('close', () => box.style.removeProperty('width'), {once:true});
   const list = $('#sequence'), submit = $('#applySequence'), info = $('#planInfo');
   let confirmed = false;
   function draw() {

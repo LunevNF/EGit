@@ -97,8 +97,7 @@ fn mouse_switches_theme_and_focus() {
     assert!(app.focus == Panel::Patch);
 }
 
-#[test]
-fn comparison_swaps_and_returns() {
+fn history_app() -> App {
     use egit_core::Commit;
     let mut app = App::new("workspace".into());
     let commits = ["aaaaaaa1", "bbbbbbb2", "ccccccc3"]
@@ -123,6 +122,64 @@ fn comparison_swaps_and_returns() {
         commits,
     });
     app.filter(Panel::History);
+    app
+}
+
+#[test]
+fn history_navigation_keeps_preview_selection_and_working_file_in_sync() {
+    let mut app = history_app();
+    app.repo.as_mut().unwrap().files = ["first", "second"]
+        .map(|name| app::File {
+            name: name.into(),
+            mode: "worktree",
+            code: "M".into(),
+        })
+        .into();
+    type_keys(&mut app, "3j2");
+    assert_eq!(app.comparison.single, "aaaaaaa1".repeat(5));
+    press(&mut app, KeyCode::Down);
+    assert_eq!(app.comparison.single, "bbbbbbb2".repeat(5));
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.focus, Panel::Files);
+    assert!(app.comparison.active());
+    type_keys(&mut app, "y");
+    assert_eq!(app.commands.fields[0], app.comparison.single);
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Esc);
+    type_keys(&mut app, "3");
+    assert_eq!(app.file().unwrap().name, "second");
+}
+
+#[test]
+fn searching_for_second_commit_preserves_pin() {
+    let mut app = history_app();
+    type_keys(&mut app, "2a");
+    app.prompt = Some(Prompt::HistorySearch);
+    type_keys(&mut app, "ccccccc3");
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.comparison.a, "aaaaaaa1".repeat(5));
+    assert_eq!(app.selected_commit().unwrap().hash, "ccccccc3".repeat(5));
+    assert!(snapshot(&mut app, 128, 36)
+        .unwrap()
+        .contains("Выберите второй коммит"));
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.comparison.b, "ccccccc3".repeat(5));
+    assert!(app.comparison.paired());
+}
+
+#[test]
+fn narrow_search_keeps_cursor_and_end_of_path_visible() {
+    let mut app = history_app();
+    type_keys(&mut app, "/workspace/long-name/документы/文件.txt");
+    for (width, height) in [(26, 8), (80, 24), (128, 36)] {
+        let screen = snapshot(&mut app, width, height).unwrap();
+        assert!(screen.contains("文件.txt█"), "{screen}");
+    }
+}
+
+#[test]
+fn comparison_swaps_and_returns() {
+    let mut app = history_app();
     type_keys(&mut app, "2ajjbxz");
     let text = snapshot(&mut app, 128, 36).unwrap();
     assert!(text.contains("ccccccc3 -> aaaaaaa1") && !text.contains("ПРОЕКТЫ"));
@@ -244,6 +301,27 @@ fn hunk_navigation_and_confirmation() {
     assert_eq!(app.hunk_index(), Some(1));
     type_keys(&mut app, "[");
     assert_eq!(app.hunk_index(), Some(0));
+    app.patch.files.push(crate::patch::Delta::default());
+    app.focus = Panel::Files;
+    let screen = snapshot(&mut app, 80, 24).unwrap();
+    assert!(
+        screen.contains("U блок") && screen.contains("Z Развернуть"),
+        "{screen}"
+    );
+    let rect = app
+        .targets
+        .iter()
+        .find(|(_, target)| matches!(target, app::Target::Key('u')))
+        .unwrap()
+        .0;
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: rect.x,
+        row: rect.y,
+        modifiers: KeyModifiers::empty(),
+    });
+    assert_eq!(app.prompt, Some(Prompt::Hunk));
+    assert_eq!(app.focus, Panel::Patch);
 }
 
 #[test]
@@ -316,6 +394,9 @@ fn patch_alignment_and_file_navigation() {
         app.compare_args(),
         ["--compare", "aaaaaaa1", "bbbbbbb2", "b"]
     );
+    app.patch.files[1].name = "long/path/to/some/repository/отчёт.md".into();
+    let screen = snapshot(&mut app, 128, 36).unwrap();
+    assert!(screen.contains("отчёт.md +1 −0"), "{screen}");
 }
 
 #[test]
@@ -418,6 +499,167 @@ fn review_and_direct_commands() {
         assert!(app.commands.items(true).iter().any(|entry| entry.0 == op));
     }
 }
+#[test]
+fn block_resolution_preserves_manual_edits_line_endings_and_undo() {
+    let mut app = App::new("workspace".into());
+    let first = "<<<<<<<<< HEAD\r\nнаша\r\n||||||||| base\r\nбаза\r\n=========\r\nих\r\n>>>>>>>>> topic\r\n";
+    let second = "<<<<<<<<< HEAD\r\na\r\n=========\r\nb\r\n>>>>>>>>> topic\r\n";
+    let input = serde_json::json!({"base":"","ours":"","theirs":"","markerSize":9,"result":format!("вручную\r\n{first}между\r\n{second}хвост")});
+    app.editor = Some(conflict::Editor::new("demo", &input.to_string()).unwrap());
+    let screen = snapshot(&mut app, 80, 24).unwrap();
+    assert!(screen.contains("F6 наши") && screen.contains("F9 следующий"));
+    press(&mut app, KeyCode::F(6));
+    let after_first = format!("вручную\r\nнаша\r\nмежду\r\n{second}хвост");
+    assert_eq!(app.editor.as_ref().unwrap().text(), after_first);
+    press(&mut app, KeyCode::F(8));
+    assert_eq!(
+        app.editor.as_ref().unwrap().text(),
+        "вручную\r\nнаша\r\nмежду\r\na\r\nb\r\nхвост"
+    );
+    app.key(crossterm::event::KeyEvent::new(
+        KeyCode::Char('z'),
+        KeyModifiers::CONTROL,
+    ));
+    assert_eq!(app.editor.as_ref().unwrap().text(), after_first);
+    press(&mut app, KeyCode::F(7));
+    assert_eq!(
+        app.editor.as_ref().unwrap().text(),
+        "вручную\r\nнаша\r\nмежду\r\nb\r\nхвост"
+    );
+}
+
+fn wait_command(app: &mut App) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    while app.commands.busy() {
+        app.poll_command();
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn failed_merge_preview_needs_risk_acknowledgement_and_separate_confirmation() {
+    let mut app = history_app();
+    app.shortcut(false, "merge");
+    type_keys(&mut app, "feature");
+    press(&mut app, KeyCode::Enter);
+    wait_command(&mut app);
+    assert!(app.commands.step == commands::Step::Preview && app.commands.warning);
+    assert!(snapshot(&mut app, 80, 24)
+        .unwrap()
+        .contains("Проверка не выполнена"));
+    press(&mut app, KeyCode::Enter);
+    assert!(app.commands.step == commands::Step::Preview);
+    press(&mut app, KeyCode::F(10));
+    assert!(app.commands.step == commands::Step::Confirm);
+    press(&mut app, KeyCode::Esc);
+    assert!(app.commands.step == commands::Step::Form);
+    assert_eq!(app.commands.fields[0], "feature");
+    app.pro = false;
+    app.shortcut(false, "merge-preview");
+    assert!(app.commands.step == commands::Step::Form);
+    assert_eq!(app.commands.fields[0], "HEAD");
+}
+
+#[test]
+fn release_preview_checks_both_targets_without_changing_the_checkout() {
+    let dir = env::temp_dir().join(format!(
+        "egit-merge-preview-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let path = dir.to_str().unwrap();
+    egit_core::init(path, "main").unwrap();
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .current_dir(&dir)
+            .args([
+                "-c",
+                "user.name=EGit",
+                "-c",
+                "user.email=t@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let commit = |value: &str| {
+        fs::write(dir.join("page"), value).unwrap();
+        git(&["add", "page"]);
+        git(&["commit", "-m", value]);
+    };
+    commit("База");
+    git(&["branch", "develop"]);
+    commit("Основа");
+    git(&["switch", "-c", "release/1", "develop"]);
+    commit("Релиз");
+    let mut app = App::new(path.into());
+    app.load(path.into());
+    let before = git(&["show-ref"]);
+    app.shortcut(false, "finish");
+    wait_command(&mut app);
+    assert!(app.commands.step == commands::Step::Preview && app.commands.warning);
+    let screen = snapshot(&mut app, 128, 36).unwrap();
+    for label in [
+        "release/1 -> main",
+        "page",
+        "release/1 -> develop",
+        "Конфликтов не найдено",
+    ] {
+        assert!(screen.contains(label), "{label} {screen}");
+    }
+    press(&mut app, KeyCode::Esc);
+    assert!(app.commands.step == commands::Step::Menu);
+    app.shortcut(false, "merge");
+    type_keys(&mut app, "main");
+    press(&mut app, KeyCode::Enter);
+    wait_command(&mut app);
+    assert!(app.commands.warning && app.commands.output.contains("page"));
+    press(&mut app, KeyCode::Esc);
+    app.shortcut(false, "merge-preview");
+    press(&mut app, KeyCode::Enter);
+    type_keys(&mut app, "develop");
+    press(&mut app, KeyCode::Enter);
+    wait_command(&mut app);
+    assert!(app.commands.step == commands::Step::Result && !app.commands.warning);
+    assert_eq!(git(&["show-ref"]), before);
+    assert_eq!(git(&["branch", "--show-current"]).trim(), "release/1");
+    assert!(git(&["status", "--porcelain"]).is_empty());
+    assert_eq!(fs::read_to_string(dir.join("page")).unwrap(), "Релиз");
+
+    // Now deliberately merge in this disposable repository. Opening a
+    // conflict from the simple mode must not stage it or enable pro mode.
+    assert!(egit_core::action(path, "merge", "main").is_err());
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Esc);
+    assert!(app.commands.step == commands::Step::Closed);
+    app.load(path.into());
+    app.pro = false;
+    type_keys(&mut app, "3 ");
+    wait_command(&mut app);
+    assert!(!app.pro && app.editor.is_some(), "{}", app.commands.output);
+    press(&mut app, KeyCode::F(7));
+    press(&mut app, KeyCode::F(10));
+    assert!(!git(&["ls-files", "-u"]).is_empty());
+    press(&mut app, KeyCode::Enter);
+    assert!(app.editor.is_none(), "{}", app.notice);
+    assert!(git(&["ls-files", "-u"]).is_empty());
+    assert_eq!(git(&["show", ":page"]).trim(), "Основа");
+    fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn conflict_editor_keeps_exact_source_and_guards_writes() {
     let mut app = App::new("workspace".into());

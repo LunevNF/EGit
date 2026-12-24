@@ -1,6 +1,6 @@
 mod process;
 use process::{execute, output};
-pub(crate) use process::{rebase_sequence, run};
+pub(crate) use process::{merge_tree, rebase_sequence, run};
 use serde::Serialize;
 use std::path::{Component, Path};
 
@@ -57,7 +57,7 @@ pub(crate) fn check_file(file: &str) -> Result<(), String> {
     }
     Ok(())
 }
-fn oid(hash: &str) -> Result<(), String> {
+pub(crate) fn oid(hash: &str) -> Result<(), String> {
     if !matches!(hash.len(), 40 | 64) || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err("Нужен полный идентификатор коммита".into());
     }
@@ -318,7 +318,11 @@ pub fn stage(path: &str, file: &str, staged: bool) -> Result<(), String> {
     // A literal pathspec still matches a directory recursively. If the selected
     // file turned into a folder, never stage its new children by accident.
     let head = !staged && run(path, &["rev-parse", "--verify", "HEAD"]).is_ok();
-    let mut args = vec!["ls-files", "--cached", "-z"];
+    let mut args = vec![
+        "ls-files",
+        if staged { "--stage" } else { "--cached" },
+        "-z",
+    ];
     if head {
         args.push("--with-tree=HEAD");
     }
@@ -328,12 +332,29 @@ pub fn stage(path: &str, file: &str, staged: bool) -> Result<(), String> {
         .join(file)
         .symlink_metadata()
         .is_ok_and(|m| m.is_dir());
-    if tracked.split_terminator('\0').any(|entry| entry != file)
-        || (staged
-            && directory
-            && !run(path, &["ls-files", "--stage", "-z", "--", file])?.starts_with("160000 "))
-    {
+    let mut conflicted = false;
+    for entry in tracked.split_terminator('\0') {
+        let name = if staged {
+            let (meta, name) = entry
+                .split_once('\t')
+                .ok_or("Не удалось прочитать индекс")?;
+            conflicted |= !meta.ends_with(" 0");
+            name
+        } else {
+            entry
+        };
+        if name != file {
+            return Err("Путь содержит несколько файлов. Выберите отдельный файл".into());
+        }
+    }
+    if staged && directory && !tracked.starts_with("160000 ") {
         return Err("Путь указывает на каталог. Обновите список и выберите отдельные файлы".into());
+    }
+    if conflicted {
+        crate::workflow::check_resolution(path, file)?;
+    }
+    if !staged && !run(path, &["ls-files", "-u", "-z", "--", file])?.is_empty() {
+        return Err("Сначала разрешите конфликт. Снятие с индекса удалит данные сторон.".into());
     }
     if staged {
         run(path, &["add", "--", file])

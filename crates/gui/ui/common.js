@@ -55,7 +55,11 @@ const avatar = (i, name = '') =>
       .join(''),
   )}</span>`;
 const tag = (s, i = 0) =>
-  `<span class="tag" ${tone(i)}>${icon('branch', 12)}<span class="ell">${esc(s)}</span></span>`;
+  `<span class="tag" ${tone(i)} title="${esc(s)}">${icon('branch', 12)}<span class="ell">${esc(s)}</span></span>`;
+
+function shortCommitDate(date) {
+  return date.slice(2).split('-').reverse().join('.');
+}
 
 function workingRows(files) {
   const rows = [];

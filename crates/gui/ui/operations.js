@@ -59,7 +59,17 @@ async function perform(op, value = '', path = state.path) {
   const [label, detail] = commands[op];
   const origin = { view: op === 'clone' ? 'history' : state.view, scroll: $('.operations')?.scrollTop || 0 };
   const context = op === 'clone' ? path : path + '\nТекущая ветка - ' + state.status.branch;
-  if (!(await dialog(label + '?', detail + '\n\n' + context + (value ? '\n' + value : ''), label))) return;
+  const prompt = detail + '\n\n' + context + (value ? '\n' + value : '');
+  if (op === 'merge' || op === 'finish') {
+    lock(true);
+    try {
+      const checks = op === 'merge'
+        ? [previewMerge(path, 'HEAD', 'refs/heads/' + value)]
+        : (/^(release|hotfix)\//.test(state.branch) ? ['main', 'develop'] : ['develop'])
+          .map(base => previewMerge(path, 'refs/heads/' + base, 'HEAD'));
+      if (!(await confirmMerge(label + '?', prompt, label, checks))) return;
+    } finally { lock(false); }
+  } else if (!(await dialog(label + '?', prompt, label))) return;
   pending = true;
   $('#workspace').inert = $('header').inert = true;
   message('Git - ' + label + '…');
@@ -134,7 +144,7 @@ async function operations(view, scroll = 0) {
       const [branches, tags, stashes] = await Promise.all(['branches', 'tags', 'stashes'].map(read));
       if (id !== revision) return;
       const names = branches.split(/\r?\n/).filter(Boolean);
-      body.innerHTML = `<h2>Локальные ветки</h2>${operation('branch')}
+      body.innerHTML = `<div class="row"><h2>Локальные ветки</h2>${btn('mergePreview', 'Проверить слияние', 'branch', 'outline')}</div>${operation('branch')}
  <div class="branches-list">${names
    .map(
      (name, i) => `<div class="operation"><span class="grow ell" title="${esc(name)}">${esc(name)}</span>
@@ -304,7 +314,10 @@ function hosting(initial = 'list') {
         ]
           .filter(Boolean)
           .join('\n');
-        if (!(await dialog(op.selectedOptions[0].textContent + '?', detail, 'Подтвердить'))) {
+        const title = op.selectedOptions[0].textContent + '?';
+        const reports = ['create', 'merge'].includes(args.op) ? [await previewRequest(state.path, args)] : [];
+        if (!active()) return;
+        if (!(await confirmMerge(title, detail, 'Подтвердить', reports)) || !active()) {
           output.textContent = '';
           return;
         }
@@ -456,10 +469,11 @@ async function newReview() {
     try {
       const server = await invoke('hosting', { ...args, op: 'server' });
       if (
-        !(await dialog(
+        !(await confirmMerge(
           'Создать запрос на слияние?',
           [server, args.project, args.head + ' -> ' + args.base, args.value].join('\n'),
-          'Подтвердить',
+          'Создать запрос',
+          [previewRequest(path, args)],
         ))
       )
         return;

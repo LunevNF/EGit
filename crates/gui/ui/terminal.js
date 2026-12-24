@@ -74,17 +74,25 @@ function renderTree() {
 }
 
 const laneColors = ['hot', 'alt', 'ok', 'warn'];
-const currentCommit = () => repo.log[repo.commit];
+function currentCommit() {
+  const commit = repo.log[repo.commit];
+  return commit && matchesQuery(commit) ? commit : undefined;
+}
 const comparing = () => Boolean(repo.a && repo.b);
 
-const selectedCommits = () =>
-  repo.log.filter((c) =>
+const matchesQuery = (c) =>
     repo.query
       .toLowerCase()
       .trim()
       .split(/\s+/)
-      .every((t) => [c.title, c.hash, c.ref, c.author, c.date].join(' ').toLowerCase().includes(t)),
-  );
+      .every((t) => [c.title, c.hash, c.ref, c.author, c.date].join(' ').toLowerCase().includes(t));
+const selectedCommits = () => repo.log.filter(matchesQuery);
+function alignHistorySelection() {
+  if (currentCommit()) return;
+  const first = repo.log.findIndex(matchesQuery);
+  if (first >= 0) repo.commit = first;
+  if (!comparing()) repo.patch = 0;
+}
 function graph(row) {
   const x = (lane) => 10 + lane * repo.laneWidth;
   const c = repo.log[row];
@@ -166,7 +174,7 @@ function renderHistory() {
         const name = escapeText(c.title);
         return `<div class="historyRow${i === repo.commit ? ' selected' : ''}">
  <button type="button" class="marker ${marker === 'A' ? 'from' : marker === 'B' ? 'to' : ''}" aria-label="Сравнить ${hash}" aria-pressed="${marker !== ' '}" title="Выбрать для сравнения - A / B" data-action="pin-${i}">[${marker}]</button>
- <button class="commit" data-action="commit-${i}" title="${name} - ${escapeText(c.author)} - ${escapeText(c.date.slice(2))}">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip">${name}</span><small class="author">${escapeText(c.author)}</small><small class="age">${escapeText(c.date.slice(2))}</small></button></div>`;
+ <button class="commit" data-action="commit-${i}" title="${name} - ${escapeText(c.author)} - ${escapeText(shortCommitDate(c.date))}">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip">${name}</span><small class="author">${escapeText(c.author)}</small><small class="age">${escapeText(shortCommitDate(c.date))}</small></button></div>`;
       })
       .join('') ||
     '<p class="empty">Нет коммитов ' + (repo.query ? button('resetQuery', 'Очистить фильтр') : '') + '</p>';
@@ -247,7 +255,7 @@ function paint() {
 
   $('#location').title = displayPath(repo);
   $('#location').innerHTML =
-    `<b>${escapeText(displayPath(repo))}</b><br>└─ <span class="ok">${escapeText(repo.branch)}</span>`;
+    `<b><bdi dir="ltr">${escapeText(displayPath(repo))}</bdi></b><br>└─ <span class="ok">${escapeText(repo.branch)}</span>`;
   $('#mode').textContent = pro ? 'Профи ⇄' : 'Лёгкий ⇄';
 
   const counts = Array(21).fill(0);
@@ -386,6 +394,7 @@ async function load(path, options = {}) {
     repo.requested = options.file;
     repo.commit = repo.indices.get(options.selectedSha) ?? repo.indices.get(options.b) ?? 0;
   }
+  alignHistorySelection();
   if (options.view === 'history' || !rows.length) repo.source = 'log';
   if (options.view === 'changes' || options.working) repo.source = 'files';
   for (const key of ['a', 'b'])
@@ -433,7 +442,7 @@ async function renderDiff() {
   hint.innerHTML = '';
   $('#path').textContent = '';
   if (!pair && (single ? !c : !row)) {
-    diff.textContent = '  Нет изменений';
+      diff.textContent = single && repo.query ? '  Нет подходящих коммитов' : '  Нет изменений';
     hint.innerHTML = button(single ? 'focus-3' : 'focus-2', single ? 'К рабочей копии' : 'Перейти к истории');
     return;
   }
@@ -755,15 +764,12 @@ $('#mode').onclick = () => {
 };
 $('#commitQuery').onfocus = () => mark(2);
 $('#commitQuery').oninput = (e) => {
+  const previous = currentCommit();
   repo.query = e.target.value;
-  const found = selectedCommits();
-  if (found.length && !found.includes(currentCommit())) {
-    repo.commit = repo.log.indexOf(found[0]);
-    if (!comparing()) {
-      repo.patch = 0;
-      repo.source = 'log';
-      renderDiff();
-    }
+  alignHistorySelection();
+  if (!comparing() && (previous !== currentCommit() || repo.source !== 'log')) {
+    repo.source = 'log';
+    renderDiff();
   }
   renderHistory();
 };

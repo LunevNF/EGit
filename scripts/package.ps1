@@ -15,6 +15,10 @@ try {
         throw 'The Windows installer currently requires x86_64-pc-windows-msvc'
     }
 
+    cargo fetch --locked
+    if ($LASTEXITCODE) { throw 'Failed to fetch locked dependency archives' }
+    python tools/third_party.py
+    if ($LASTEXITCODE) { throw 'Failed to generate third-party notices' }
     cargo build --workspace --bins --release --locked --target-dir target
     if ($LASTEXITCODE -ne 0) { throw 'Cargo build failed' }
 
@@ -27,6 +31,7 @@ try {
         'scripts/context-menu.ps1'
         'README.md'
         'LICENSE'
+        'dist/THIRD_PARTY_NOTICES.txt'
         'docs/build.md'
         'docs/native.md'
     )

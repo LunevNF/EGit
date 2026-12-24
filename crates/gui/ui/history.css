@@ -4,10 +4,12 @@
 }
 .log {
   display: grid;
+  --toolbar: 66px;
+  --subbar: 34px;
   --commit-row: 50px;
   --column-gap: var(--gap);
   --choose-width: var(--list-row);
-  grid-template-rows: var(--toolbar) minmax(0, 1fr) var(--list-row);
+  grid-template-rows: var(--toolbar) minmax(0, 1fr) var(--control-height);
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   --cols: 104px minmax(0, 1fr) 160px 88px 66px;
@@ -24,12 +26,13 @@
 }
 .historyTools {
   gap: var(--gap-lg);
-  padding: 0 var(--inset);
+  padding: 0 var(--panel-inset);
   border-bottom: var(--divider);
   background: var(--nav);
 }
 .historyTools select {
   font-size: 13px;
+  margin-left: 10px;
   max-width: 29%;
   min-width: 0;
 }
@@ -165,6 +168,12 @@
 .historyHint kbd {
   margin: 0;
 }
+.timeline #details {
+  --inset: 20px;
+}
+.timeline #details .block {
+  padding-block: var(--panel-inset);
+}
 .pair {
   display: grid;
   gap: var(--gap-lg);
@@ -211,6 +220,17 @@
 .sha {
   color: var(--accent);
   font-size: 14px;
+}
+.commitMeta .sha,
+.commitMeta small {
+  white-space: nowrap;
+  flex: none;
+}
+.commitMeta .tag {
+  min-width: 0;
+}
+#details h2 {
+  overflow-wrap: anywhere;
 }
 .pairInfo {
   display: grid;
@@ -263,6 +283,7 @@
 }
 @media (max-width: 1280px) {
   .log {
+    --toolbar: 62px;
     --cols: 92px minmax(0, 1fr) 36px 68px 58px;
   }
   .who .ell,
@@ -275,6 +296,9 @@
   .historyTools {
     gap: 6px;
     padding: 0 var(--inset);
+  }
+  .timeline #details {
+    --inset: 16px;
   }
 }
 @media (max-width: 1090px) {

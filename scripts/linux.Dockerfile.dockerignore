@@ -3,6 +3,8 @@
 !Cargo.lock
 !README.md
 !LICENSE
+!licenses/*.txt
+!tools/third_party.py
 !crates/*/Cargo.toml
 !crates/*/build.rs
 !crates/windows-icon.rs

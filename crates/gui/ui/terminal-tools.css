@@ -8,6 +8,9 @@
 }
 
 /* Terminal command windows inherit the active palette and monospace grid. */
+#mergeCheck, #mergeCheck label { display:grid; gap:var(--term-gap); }
+#mergeCheck input { width:100%; }
+#confirm .resolveTools strong { margin-right:auto; }
 #workspace, #confirm, #task {
   padding: clamp(.85rem,2vw,1.5rem);
   max-height: 94dvh;
@@ -16,6 +19,9 @@
 }
 #workspace { width: min(94vw, 72rem); }
 #confirm { width: min(92vw, 48rem); }
+#confirm:has(#resolution) { width:95vw; }
+#confirm:has(#sequence) { width:min(900px,95vw); }
+#confirm:has(#resolution) [data-adv] { white-space:normal; }
 #task:has(#piece), #workspace:has(#reviewBody,#fileData) { width: 95vw; }
 #workspace .topline, #workspace .bar, #workspace .operation, #workspace .tag,
 #workspace .branch, #workspace .row, #confirm .row {
@@ -131,7 +137,15 @@ body > header, body > main, body > footer, #location, header > .tools, #pair, #h
   max-width:100%;
 }
 #location { flex:1 1 0; }
-#location b { display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
+#location b {
+  display:inline-block;
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  vertical-align:bottom;
+  direction:rtl;
+  text-align:left;
+}
 header > .activity { flex-shrink:0; white-space:nowrap; }
 header > .tools {
   flex:none;
@@ -214,6 +228,10 @@ main > section > h2 {
   min-height:calc(var(--term-control) + var(--term-gap) + 1px);
   flex:none;
   flex-wrap:wrap;
+}
+@media (min-width:781px) and (min-height:591px) {
+  nav button { height:max(26px, 1.85rem); }
+  #files { --term-row:max(35px, 2.5rem); }
 }
 @media (max-width:1080px) {
   :root { --term-inline:.3rem; --term-gap:.3rem; --term-inset:.55rem; }

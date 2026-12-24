@@ -51,6 +51,36 @@ pub(super) fn execute(
     input: Option<&str>,
     sequence: Option<(&Path, &str, &str)>,
 ) -> Result<String, String> {
+    capture(path, args, no_index, input, sequence).map(|(_, text)| text)
+}
+
+// For merge-tree, exit 1 is a completed prediction with conflicts. The
+// filenames alone cannot tell us this (e.g. some directory rename conflicts).
+pub(crate) fn merge_tree(path: &str, base: &str, head: &str) -> Result<(bool, String), String> {
+    capture(
+        path,
+        &[
+            "merge-tree",
+            "--write-tree",
+            "--name-only",
+            "--no-messages",
+            "-z",
+            base,
+            head,
+        ],
+        true,
+        None,
+        None,
+    )
+}
+
+fn capture(
+    path: &str,
+    args: &[&str],
+    accept_one: bool,
+    input: Option<&str>,
+    sequence: Option<(&Path, &str, &str)>,
+) -> Result<(bool, String), String> {
     let mut cmd = Command::new(executable()?);
     for key in [
         "EGIT_AI_TOKEN",
@@ -151,7 +181,7 @@ pub(super) fn execute(
     if data.len() > LIMIT {
         return Err("Вывод Git больше 16 МиБ. Сузьте выборку.".into());
     }
-    if !(status.success() || no_index && status.code() == Some(1)) {
+    if !(status.success() || accept_one && status.code() == Some(1)) {
         return Err(if error.is_empty() {
             format!(
                 "git {} - {status}\n{}",
@@ -162,11 +192,12 @@ pub(super) fn execute(
             error
         });
     }
-    if matches!(args[0], "status" | "ls-files" | "cat-file") || args.contains(&"-z") {
-        String::from_utf8(data).map_err(|_| "Имя файла не в UTF-8".into())
+    let text = if matches!(args[0], "status" | "ls-files" | "cat-file") || args.contains(&"-z") {
+        String::from_utf8(data).map_err(|_| "Имя файла не в UTF-8")?
     } else {
-        Ok(String::from_utf8_lossy(&data).into_owned())
-    }
+        String::from_utf8_lossy(&data).into_owned()
+    };
+    Ok((status.success(), text))
 }
 pub(crate) fn run(path: &str, args: &[&str]) -> Result<String, String> {
     output(path, args, false)

@@ -2,7 +2,8 @@ const short = (hash) => hash?.slice(0, 8) || '';
 const entries = () => state.commits || [];
 const validHash = (value) => /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(value);
 let selectionToken = 0;
-async function loadHistory(id) {
+let detailToken = 0;
+async function loadHistory(id, returnToGraph = false) {
   const { path, historyFile: file } = state;
   if (!state.commits) {
     main.innerHTML = '<div class="empty">Чтение истории...</div>';
@@ -14,7 +15,7 @@ async function loadHistory(id) {
       by: c.author,
       author: authors.indexOf(c.author),
       ref: c.refs,
-      age: c.date.slice(2).replaceAll('-', '.'),
+      age: shortCommitDate(c.date),
     }));
     state.commit = Math.max(
       0,
@@ -26,15 +27,25 @@ async function loadHistory(id) {
   const scroll = $('.scroll');
   if (state.graphScroll != null) scroll.scrollTop = state.graphScroll;
   else $('#rows .on')?.scrollIntoView({ block: 'nearest' });
-  scroll.onscroll = () => (state.graphScroll = scroll.scrollTop);
+  if (returnToGraph) {
+    requestAnimationFrame(() => {
+      if (id === revision && document.activeElement === document.body)
+        $('#rows .on')?.focus({ preventScroll: true });
+    });
+  }
+  const target = state;
+  scroll.onscroll = () => {
+    if (scroll.isConnected) target.graphScroll = scroll.scrollTop;
+  };
   if (!file && !state.paths && state.filter) loadPaths(id);
 }
 async function loadPaths(id) {
-  if (state.paths || state.searchBusy) return;
+  if (state.paths || state.searchBusy === id) return;
   const target = state;
-  target.searchBusy = true;
+  target.searchBusy = id;
   try {
     const raw = await action('paths');
+    if (id !== revision || target !== state) return;
     const paths = new Map();
     let sha;
     for (const line of raw.split(/\r?\n/)) {
@@ -48,7 +59,7 @@ async function loadPaths(id) {
   } catch (e) {
     if (id === revision) message(String(e));
   } finally {
-    target.searchBusy = false;
+    if (target.searchBusy === id) target.searchBusy = null;
   }
 }
 function fileHistory(file) {
@@ -81,8 +92,9 @@ function parentChoice(c) {
   );
 }
 async function showCommit(parentIndex = 0) {
-  const c = entries()[state.commit];
+  const c = state.view === 'revision' ? state.snapshot : entries()[state.commit];
   if (!c) return;
+  const previousFile = state.view === 'revision' ? patches[state.file]?.path : null;
   const token = ++selectionToken,
     id = revision;
   const parent = c.parents[parentIndex];
@@ -93,6 +105,8 @@ async function showCommit(parentIndex = 0) {
         ? await getPatch('pair', parent, c.hash)
         : await getPatch('commit', c.hash);
   if (token !== selectionToken || id !== revision) return;
+  if (state.view === 'history' && c !== entries()[state.commit]) return;
+  if (previousFile) state.file = Math.max(0, files.findIndex(file => file.path === previousFile));
   state.snapshot = { ...c, files, parent };
   return render('revision');
 }
@@ -119,22 +133,46 @@ function manualPair() {
     dispatch('compare');
   };
 }
-async function openPair(keepFile = false, requestedFile = '') {
-  const [a, b] = state.pair;
+async function openPair(reverse = false, requestedFile = '') {
+  const [first, second] = state.pair;
+  const [a, b] = reverse ? [second, first] : [first, second];
   if (!validHash(a) || !validHash(b)) return manualPair();
   const token = ++selectionToken,
     id = revision;
-  if (state.view === 'history') state.beforePair = state.file;
-  const file = keepFile ? patches[state.file]?.path : requestedFile;
-  const key = [state.historyFile, a, b].join(':');
-  const files = state.pairCache?.key === key ? state.pairCache.files : await getPatch('pair', a, b);
-  if (token !== selectionToken || id !== revision) return;
+  if (state.view === 'history') {
+    state.beforePair = state.file;
+    state.graphScroll = $('.scroll')?.scrollTop ?? state.graphScroll;
+  }
+  const current = () => token === selectionToken && id === revision &&
+    first === state.pair[0] && second === state.pair[1];
+  let files;
+  try {
+    files = await pairFiles(a, b);
+  } catch (error) {
+    if (current()) throw error;
+    return;
+  }
+  if (!current()) return;
+  const file = reverse ? patches[state.file]?.path : requestedFile;
+  state.pair = [a, b];
   state.file = Math.max(
     0,
     files.findIndex((p) => p.path === file),
   );
   state.snapshot = { a, b, files };
   return render('pair');
+}
+// The count and the editor often request the same comparison before Git returns.
+function pairFiles(a, b) {
+  const target = state;
+  const key = [state.historyFile, a, b].join(':');
+  if (target.pairCache?.key === key) return target.pairCache.promise;
+  const promise = getPatch('pair', a, b).catch(error => {
+    if (target.pairCache?.promise === promise) target.pairCache = null;
+    throw error;
+  });
+  target.pairCache = { key, promise };
+  return promise;
 }
 function pairInfo(a, b) {
   const label = (hash, k) =>
@@ -180,7 +218,7 @@ function pairBar() {
 }
 async function loadDetail(c, token, id) {
   const files = state.inspected?.hash === c.hash ? state.inspected.files : await getPatch('commit', c.hash);
-  if (token !== selectionToken || id !== revision) return;
+  if (token !== detailToken || id !== revision) return;
   state.inspected = { hash: c.hash, files };
   patches = files;
   const ids = files.map((_, n) => n);
@@ -199,14 +237,15 @@ function ancestors(rows, hash) {
 // Split long links at row boundaries so every edge stays attached while scrolling.
 function rails(rows) {
   const drawings = rows.map(() => '');
+  const indices = new Map(rows.map((c, i) => [c.hash, i]));
   const maxLane = Math.max(1, ...rows.map((c) => c.lane));
   const x = (lane) => 13 + lane * Math.min(22, 70 / maxLane);
   const path = (lane, to, y, end, color) =>
     `<path d="M${x(lane)} ${y} C${x(lane)} ${y + 13} ${x(to)} ${end - 13} ${x(to)} ${end}" stroke="var(--${colors[color % colors.length]})" fill="none" stroke-width="2.4"/>`;
   rows.forEach((c, i) =>
     c.parents.forEach((hash, n) => {
-      const j = rows.findIndex((p) => p.hash === hash);
-      if (j <= i) return;
+      const j = indices.get(hash);
+      if (j === undefined || j <= i) return;
       const lane = c.lane,
         parent = rows[j].lane,
         via = n ? parent : lane;
@@ -261,25 +300,29 @@ function historyView() {
   drawRows();
 }
 function drawRows() {
+  const active = document.activeElement;
+  const focused = active?.matches('.entry,.choose') && active.dataset.do;
   const filter = state.filter;
   const all = entries(),
     visible = state.scope ? ancestors(all, state.scope) : null;
   const words = filter.trim().toLowerCase().split(/\s+/);
-  const rows = all.filter((c) => {
+  const indices = new Map();
+  const rows = all.filter((c, index) => {
+    indices.set(c, index);
     if (visible && !visible.has(c.hash)) return false;
     if (!filter) return true;
-    const text = [c.ref, c.title, c.hash, c.by, c.date, ...(state.paths?.get(c.hash) || [])]
+    const text = [c.ref, c.title, c.hash, c.by, c.date, c.age, ...(state.paths?.get(c.hash) || [])]
       .join(' ')
       .toLowerCase();
     return words.every((w) => text.includes(w));
   });
   $('#matches').textContent = rows.length;
   const graph = rails(rows);
-  if (rows.length && !rows.includes(all[state.commit])) state.commit = all.indexOf(rows[0]);
+  if (rows.length && !rows.includes(all[state.commit])) state.commit = indices.get(rows[0]);
   $('#rows').innerHTML =
     rows
       .map((c, index) => {
-        const n = all.indexOf(c),
+        const n = indices.get(c),
           slot = state.pair.indexOf(c.hash);
         const name = c.by;
         return `<div class="logRow ${state.commit === n ? 'current' : ''} ${slot === 0 ? 'from' : slot === 1 ? 'to' : ''}">
@@ -292,12 +335,13 @@ function drawRows() {
     '<div class="clean"><p>Нет совпадений</p>' +
       btn('reset', 'Сбросить фильтры', 'sync', 'outline') +
       '</div>';
+  if (focused) ($('#rows [data-do="' + focused + '"]') || $('#rows .on'))?.focus({ preventScroll: true });
   detail();
 }
 function detail() {
   const c = entries()[state.commit];
   if (!$('#rows .on')) {
-    selectionToken++;
+    detailToken++;
     $('#details').innerHTML = pairBar();
     return;
   }
@@ -305,32 +349,26 @@ function detail() {
   $('#details').innerHTML =
     pairBar() +
     `<div class="block">
- <div class="row"><code class="sha">${short(c.hash)}</code>${c.ref ? tag(c.ref, c.lane) : ''}<small class="spacer">${esc(c.age)}</small></div>
+ <div class="row commitMeta"><code class="sha" title="${esc(c.hash)}">${short(c.hash)}</code>${c.ref ? tag(c.ref, c.lane) : ''}<small class="spacer" title="${esc(c.date)}">${esc(c.age)}</small></div>
  <h2>${esc(c.title)}</h2><div class="row">${avatar(c.author, c.by)}${esc(c.by)}</div>
  <div class="row parents"><small>${c.parents.length ? 'Родители' : 'Первый коммит'}</small>${c.parents.map((hash) => btn('locate:' + hash, '<code>' + short(hash) + '</code>')).join('')}</div>
  <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? 'Снять метку' : !state.pair.length ? 'Выбрать A' : state.pair.length === 1 ? 'Выбрать B' : 'Заменить B', 'split', 'outline')}${btn('pick', state.pro ? 'Cherry-pick' : 'Перенести', 'branch', 'outline')}</div></div>
  <div class="block" id="changed">Чтение...</div>`;
-  const token = ++selectionToken;
+  const token = ++detailToken;
   if (state.pair.length === 2) {
     const [a, b] = state.pair;
     const button = $('[data-do=compare]');
-    const key = [state.historyFile, a, b].join(':');
-    if (state.pairCache?.key === key) button.append(' - ' + state.pairCache.files.length);
-    else {
-      const current = revision;
-      getPatch('pair', a, b)
-        .then((files) => {
-          if (current !== revision || token !== selectionToken || !button.isConnected) return;
-          state.pairCache = { key, files };
-          button.append(' - ' + files.length);
-        })
-        .catch((e) => {
-          if (button.isConnected) button.title = String(e);
-        });
-    }
+    pairFiles(a, b)
+      .then((files) => {
+        if (token === detailToken && button.isConnected) button.append(' - ' + files.length);
+      })
+      .catch((e) => {
+        if (button.isConnected) button.title = String(e);
+      });
   }
-  loadDetail(c, token, revision).catch((e) => {
-    if (token === selectionToken && $('#changed')) $('#changed').textContent = String(e);
+  const id = revision;
+  loadDetail(c, token, id).catch((e) => {
+    if (token === detailToken && id === revision && $('#changed')) $('#changed').textContent = String(e);
   });
 }
 function pin(n) {

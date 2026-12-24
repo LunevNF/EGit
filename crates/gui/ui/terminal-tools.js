@@ -236,6 +236,7 @@ function palette() {
   ];
   if (memory.has(repo.path)) available.unshift(
     ['operations','Ветки, слияния, теги и stash - G'],
+    ['mergePreview','Проверить слияние'],
     ['flow','Git Flow - F'],
     ['server','Сервер, синхронизация, автор - S'],
     ['reviews','PR / MR и ревью - R'],
@@ -416,6 +417,7 @@ async function routeTerminal(id) {
           await load(path,{view:'history'});
         });
     case 'manual': return manualPair();
+    case 'mergePreview': return inspectMerge();
     case 'fileHistory': return inspectFile(key, workspace.open ? state.inspectedFile : selectedPath());
     case 'head':
     case 'blame': return inspectFile(key);

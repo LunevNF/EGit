@@ -4,13 +4,9 @@
 
 # EGit
 
-**Download EGit 0.1.4**
+**[Download EGit for Debian and Ubuntu (.deb), Linux (.tar.gz) or Windows (.exe and .zip)](https://github.com/LunevNF/EGit/releases)**
 
-[Debian / Ubuntu x64 (.deb)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/mysoft-egit_0.1.4_amd64.deb) | [Linux x64 (.tar.gz)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/EGit-x86_64-unknown-linux-gnu.tar.gz)
-
-[Windows x64 (.exe)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/EGit-0.1.4-windows-x64-setup.exe) | [Windows x64 (.zip)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/EGit-x86_64-pc-windows-msvc.zip)
-
-[SHA256SUMS](https://github.com/LunevNF/EGit/releases/download/v0.1.4/SHA256SUMS) | [THIRD_PARTY_NOTICES](https://github.com/LunevNF/EGit/releases/download/v0.1.4/THIRD_PARTY_NOTICES.txt)
+Use the download links at the top of the newest release. The Tags page lists source archives. Avoid version 0.1.4 on working copies due to a risk of losing ignored files or staged changes.
 
 [Official repository](https://github.com/LunevNF/EGit) | [Releases](https://github.com/LunevNF/EGit/releases) | [License](LICENSE) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md)
 
@@ -83,13 +79,9 @@ Open the extracted [desktop](prototype/index.html), [console](prototype/terminal
 
 # EGit на русском языке
 
-**Скачать EGit 0.1.4**
+**[Скачать EGit для Debian и Ubuntu (.deb), Linux (.tar.gz) или Windows (.exe и .zip)](https://github.com/LunevNF/EGit/releases)**
 
-[Debian / Ubuntu x64 (.deb)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/mysoft-egit_0.1.4_amd64.deb) | [Linux x64 (.tar.gz)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/EGit-x86_64-unknown-linux-gnu.tar.gz)
-
-[Windows x64 (.exe)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/EGit-0.1.4-windows-x64-setup.exe) | [Windows x64 (.zip)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/EGit-x86_64-pc-windows-msvc.zip)
-
-[SHA256SUMS](https://github.com/LunevNF/EGit/releases/download/v0.1.4/SHA256SUMS) | [THIRD_PARTY_NOTICES](https://github.com/LunevNF/EGit/releases/download/v0.1.4/THIRD_PARTY_NOTICES.txt)
+Ссылки на пакеты находятся в начале последнего выпуска. В разделе Tags лежат архивы исходников. Не используйте версию 0.1.4 на рабочих копиях из-за риска потери игнорируемых файлов и изменений в индексе.
 
 [Официальный репозиторий](https://github.com/LunevNF/EGit) | [Выпуски](https://github.com/LunevNF/EGit/releases) | [Лицензия](LICENSE) | [Предложить изменение](CONTRIBUTING.md) | [Безопасность](SECURITY.md)
 

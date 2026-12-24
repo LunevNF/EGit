@@ -94,6 +94,7 @@ Section "EGit и ярлыки в меню «Пуск»" Main
   File "${DIST_DIR}\build.md"
   File "${DIST_DIR}\README.md"
   File "${DIST_DIR}\LICENSE"
+  File "${DIST_DIR}\THIRD_PARTY_NOTICES.txt"
   ClearErrors
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateDirectory "$SMPROGRAMS\MySoft EGit"
@@ -185,6 +186,7 @@ Section "Uninstall"
   Delete "$INSTDIR\build.md"
   Delete "$INSTDIR\README.md"
   Delete "$INSTDIR\LICENSE"
+  Delete "$INSTDIR\THIRD_PARTY_NOTICES.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd

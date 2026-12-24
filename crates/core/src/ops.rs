@@ -1,6 +1,7 @@
 use crate::git::{repo, run};
-use std::path::Path;
+use std::{collections::HashSet, path::Path};
 
+mod preview;
 mod rebase;
 
 pub fn validate_remote(url: &str) -> Result<(), String> {
@@ -104,6 +105,14 @@ fn clean(path: &str) -> Result<(), String> {
 // Three-way merge may replace ignored files despite --no-overwrite-ignore.
 // In a clean checkout, new paths in the destination tree must be vacant.
 fn check_incoming(path: &str, target: &str) -> Result<(), String> {
+    check_added_paths(path, target, |_| true)
+}
+
+fn check_added_paths(
+    path: &str,
+    target: &str,
+    affected: impl Fn(&str) -> bool,
+) -> Result<(), String> {
     let additions = run(
         path,
         &[
@@ -118,7 +127,10 @@ fn check_incoming(path: &str, target: &str) -> Result<(), String> {
             "--",
         ],
     )?;
-    for file in additions.split_terminator('\0') {
+    for file in additions
+        .split_terminator('\0')
+        .filter(|file| affected(file))
+    {
         crate::git::check_file(file)?;
         let mut dest = Path::new(path).to_owned();
         let mut parts = Path::new(file).components().peekable();
@@ -133,6 +145,59 @@ fn check_incoming(path: &str, target: &str) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+// A picked commit may come from an unrelated branch. Only paths changed by
+// that commit can be installed. Reverting restores its parent's versions.
+fn check_patch(path: &str, sha: &str, revert: bool) -> Result<(), String> {
+    let parents = run(path, &["rev-list", "--parents", "-n1", sha, "--"])?;
+    let Some(parent) = parents.split_whitespace().nth(1) else {
+        return if revert {
+            Ok(())
+        } else {
+            check_incoming(path, sha)
+        };
+    };
+    let changed = run(
+        path,
+        &[
+            "diff",
+            "--no-ext-diff",
+            "--no-renames",
+            "--name-only",
+            "-z",
+            parent,
+            sha,
+            "--",
+        ],
+    )?;
+    let paths = changed.split_terminator('\0').collect::<HashSet<_>>();
+    check_added_paths(path, if revert { parent } else { sha }, |file| {
+        paths.contains(file)
+    })
+}
+
+fn pull(path: &str) -> Result<String, String> {
+    // pull does not forward --no-overwrite-ignore. Fetch the configured
+    // upstream, verify its identity, then fast-forward without replacing local files.
+    run(path, &["fetch"])?;
+    let upstream = run(path, &["rev-parse", "--verify", "@{upstream}"])?;
+    let fetched = run(path, &["rev-parse", "--verify", "FETCH_HEAD"])?;
+    if fetched != upstream {
+        return Err(
+            "Полученная ветка не совпадает с отслеживаемой. Проверьте настройки ветки.".into(),
+        );
+    }
+    run(
+        path,
+        &[
+            "merge",
+            "--ff-only",
+            "--no-overwrite-ignore",
+            "--no-autostash",
+            upstream.trim_end(),
+        ],
+    )
 }
 
 fn version_tag(name: &str) -> String {
@@ -251,6 +316,7 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
     }
     repo(path)?;
     match op {
+        "merge-preview" => preview::predict(path, value),
         "conflicts" | "conflict" | "resolve" => crate::workflow::conflict(path, op, value),
         "pick-into" => pick_into(path, value),
         "builds" => {
@@ -412,20 +478,24 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
                 path,
                 &["rev-parse", "--verify", &format!("{value}^{{commit}}")],
             )?;
-            run(path, &[op, "--no-edit", sha.trim_end()])
+            let sha = sha.trim_end();
+            check_patch(path, sha, op == "revert")?;
+            run(path, &[op, "--no-edit", sha])
         }
         "stash" if value.is_empty() => run(path, &["stash", "push", "--include-untracked"]),
         "stash" => run(path, &["stash", "push", "--include-untracked", "-m", value]),
         "pop" => {
             clean(path)?;
-            run(path, &["stash", "pop"])
+            check_patch(path, "refs/stash", false)?;
+            check_patch(path, "refs/stash^2", false)?;
+            run(path, &["stash", "pop", "--index"])
         }
         "remote" => {
             validate_remote(value)?;
             run(path, &["remote", "add", "origin", value])
         }
         "fetch" => run(path, &["fetch", "origin"]),
-        "pull" => run(path, &["pull", "--ff-only"]),
+        "pull" => pull(path),
         "push" => run(path, &["push", "-u", "origin", "HEAD"]),
         "tag" => {
             validate_name(path, value, "tags")?;

@@ -34,7 +34,7 @@ for program in egit egit-gui egit-tui; do
     install -m 755 "$package/$program" "$bin/$program"
 done
 install -m 644 "$package/LICENSE" "$share/doc/$name/copyright"
-install -m 644 "$package/README.md" "$package/build.md" "$package/native.md" docs/linux.md "$share/doc/$name/"
+install -m 644 "$package/THIRD_PARTY_NOTICES.txt" "$package/README.md" "$package/build.md" "$package/native.md" docs/linux.md "$share/doc/$name/"
 install -Dm 644 crates/gui/icons/icon.png "$share/icons/hicolor/256x256/apps/$name.png"
 install -Dm 644 crates/gui/ui/egit.svg "$share/icons/hicolor/scalable/apps/$name.svg"
 install -m 755 "$package/nautilus.sh" "$menu/nautilus.sh"
@@ -68,7 +68,8 @@ cat > "$work/debian/control" <<EOF
 Source: $name
 Section: devel
 Priority: optional
-Maintainer: MySoft EGit <egit@example.invalid>
+Maintainer: LunevNF <15741303+LunevNF@users.noreply.github.com>
+Homepage: https://github.com/LunevNF/EGit
 
 Package: $name
 Architecture: any
@@ -84,7 +85,8 @@ Version: $version
 Section: devel
 Priority: optional
 Architecture: $arch
-Maintainer: MySoft EGit <egit@example.invalid>
+Maintainer: LunevNF <15741303+LunevNF@users.noreply.github.com>
+Homepage: https://github.com/LunevNF/EGit
 Installed-Size: $size
 Depends: git (>= 1:2.28), ca-certificates, $deps
 Recommends: x-terminal-emulator, xdg-utils, xdg-desktop-portal-gtk

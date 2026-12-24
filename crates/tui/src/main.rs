@@ -14,6 +14,7 @@ use crossterm::{
 use egit_core::shell;
 use ratatui::{
     backend::{CrosstermBackend, TestBackend},
+    text::Span,
     Terminal,
 };
 use std::{env, io, path::PathBuf, time::Duration};
@@ -34,12 +35,19 @@ impl Drop for Screen {
 }
 
 fn snapshot(app: &mut App, width: u16, height: u16) -> io::Result<String> {
-    let mut term = Terminal::new(TestBackend::new(width, height))?;
-    term.draw(|frame| view::draw(frame, app))?;
+    let mut term = Terminal::new(TestBackend::new(width, height)).map_err(io::Error::other)?;
+    term.draw(|frame| view::draw(frame, app))
+        .map_err(io::Error::other)?;
     let mut out = String::new();
     for row in term.backend().buffer().content.chunks(width as usize) {
+        let mut continuation = 0;
         for cell in row {
+            if continuation > 0 {
+                continuation -= 1;
+                continue;
+            }
             out.push_str(cell.symbol());
+            continuation = Span::raw(cell.symbol()).width().saturating_sub(1);
         }
         out.push('\n');
     }
@@ -116,6 +124,8 @@ fn main() -> io::Result<()> {
         if !relative.is_empty() {
             app.notice.clear();
             app.show_history(relative);
+        } else {
+            app.preview_selection();
         }
     }
     if let Some((a, b, file)) = pair {

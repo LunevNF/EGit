@@ -181,19 +181,45 @@ pub fn activity(commits: &[Commit]) -> String {
         .collect()
 }
 fn fit(text: &str, width: usize) -> String {
+    if width == 0 {
+        return String::new();
+    }
     let mut value = clean(text);
     let mut used = Span::raw(&value).width();
     if used > width {
-        while used >= width && !value.is_empty() {
-            value.pop();
-            used = Span::raw(&value).width();
+        // A commit subject may be huge. Measure its visible prefix only once.
+        used = 1;
+        let mut end = 0;
+        for glyph in Span::raw(&value).styled_graphemes(Style::default()) {
+            let cells = Span::raw(glyph.symbol).width();
+            if used + cells > width {
+                break;
+            }
+            used += cells;
+            end += glyph.symbol.len();
         }
-        if width > 0 {
-            value.push('…');
-            used += 1;
-        }
+        value.truncate(end);
+        value.push('…');
     }
     value + " ".repeat(width.saturating_sub(used)).as_str()
+}
+// Preserve the cursor or the end of a path even for double-width characters.
+fn tail(text: &str, width: usize) -> String {
+    let value = clean(text);
+    if Span::raw(&value).width() <= width {
+        return value;
+    }
+    if width == 0 {
+        return String::new();
+    }
+    let mut start = value.len();
+    for (index, _) in value.char_indices().rev() {
+        if Span::raw(&value[index..]).width() >= width {
+            break;
+        }
+        start = index;
+    }
+    format!("…{}", &value[start..])
 }
 fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> Line<'static> {
     let selected = n == app.cursor[p as usize];
@@ -282,15 +308,10 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
                 'D' => t.del,
                 _ => t.warn,
             }));
-            let added = format!("+{} ", file.added);
+            let added = format!(" +{} ", file.added);
             let removed = format!("−{}", file.removed);
-            parts.push(
-                fit(
-                    &file.name,
-                    w.saturating_sub(4 + added.len() + removed.chars().count()),
-                )
-                .into(),
-            );
+            let available = w.saturating_sub(4 + added.len() + removed.chars().count());
+            parts.push(fit(&tail(&file.name, available), available).into());
             parts.push(added.fg(t.add));
             parts.push(removed.fg(t.del));
         }
@@ -309,7 +330,7 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
                 "D" | "U" => t.del,
                 _ => t.warn,
             }));
-            parts.push(clean(&f.name).into());
+            parts.push(tail(&f.name, w.saturating_sub(7)).into());
         }
         Patch => {
             let line = &app.patch.lines[n];
@@ -455,8 +476,10 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         let pair_width = if p == History {
             if search.width >= 63 {
                 42
-            } else {
+            } else if search.width >= 47 {
                 30
+            } else {
+                13
             }
         } else {
             0
@@ -478,7 +501,9 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                 if (p == Projects && app.prompt == Some(Prompt::Project))
                     || (p == History && app.prompt == Some(Prompt::HistorySearch))
                 {
-                    format!("{}█", clean(query)).fg(t.key)
+                    let prefix = if p == Projects { 3 } else { 5 };
+                    let available = strip.width.saturating_sub(prefix + 1);
+                    format!("{}█", tail(query, available as usize)).fg(t.key)
                 } else if query.is_empty() {
                     hint.fg(t.dim)
                 } else {
@@ -490,7 +515,11 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         );
         app.targets
             .push((strip, Target::Key(if p == Projects { '/' } else { 'h' })));
-        if p == History {
+        if p == History && pair.width < 30 {
+            for (key, label) in [('a', " A "), ('x', "⇄"), ('b', " B "), ('\x1b', " × ")] {
+                button(frame, &mut app.targets, &mut pair, t, label, key, false);
+            }
+        } else if p == History {
             let wide = pair.width >= 42;
             let from = if c.a.is_empty() {
                 "начало".to_string()
@@ -584,11 +613,30 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                     '\x1b',
                     true,
                 );
+            } else if app.file().is_some_and(|f| f.code == "U") {
+                button(
+                    frame,
+                    &mut app.targets,
+                    &mut strip,
+                    t,
+                    " Решить конфликт ",
+                    ' ',
+                    true,
+                );
             } else {
                 let all = if count == len && len > 0 {
                     " Снять все "
                 } else {
                     " Выбрать все "
+                };
+                let all = if strip.width < 27 {
+                    if count == len && len > 0 {
+                        " Снять "
+                    } else {
+                        " Все "
+                    }
+                } else {
+                    all
                 };
                 button(frame, &mut app.targets, &mut strip, t, all, '*', false);
                 button(
@@ -601,6 +649,16 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                     true,
                 );
             }
+        } else if app.file().is_some_and(|f| f.code == "U") {
+            button(
+                frame,
+                &mut app.targets,
+                &mut strip,
+                t,
+                " Space Открыть редактор конфликта ",
+                ' ',
+                true,
+            );
         } else if let Some(delta) = file {
             let total = app.patch.files.len();
             let working = app.file().map(|f| f.mode == "staged");
@@ -616,7 +674,15 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                 format!("−{} ", delta.removed).fg(t.del),
                 text.fg(t.dim),
             ]);
-            let w = (hint.width() as u16).min(strip.width.saturating_sub(31));
+            let controls = 14
+                + if total > 1 { 18 } else { 0 }
+                + if app.hunk_index().is_some() { 15 } else { 0 }
+                + if working.is_some() || (app.pro && !app.comparison.paired()) {
+                    14
+                } else {
+                    0
+                };
+            let w = (hint.width() as u16).min(strip.width.saturating_sub(controls));
             frame.render_widget(hint, Rect::new(strip.x, strip.y, w, 1));
             strip.x += w + 1;
             strip.width = strip.width.saturating_sub(w + 1);
@@ -738,9 +804,10 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                 if y + 1 >= inside.bottom() {
                     break;
                 }
-                let name = fit(
-                    &format!(" ▾ {}/", group.replace('\\', "/")),
-                    inside.width as usize,
+                let folder = format!("{}/", group.replace('\\', "/"));
+                let name = format!(
+                    " ▾ {}",
+                    tail(&folder, inside.width.saturating_sub(3) as usize)
                 );
                 frame.render_widget(name.fg(t.dim), Rect::new(inside.x, y, inside.width, 1));
                 parent = Some(group);
@@ -994,21 +1061,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     .areas(header);
     frame.render_widget(" EGit ".fg(t.key).bold(), brand);
     let r = app.repo.as_ref();
-    let path = clean(r.map_or(&app.root, |r| &r.path));
+    let path = r.map_or(&app.root, |r| &r.path);
     // Keep the repository name and a gutter before the activity chart.
     let path_width = context.width.saturating_sub(2) as usize;
-    let path = if Span::raw(&path).width() > path_width {
-        let mut start = path.len();
-        for (index, _) in path.char_indices().rev() {
-            if Span::raw(&path[index..]).width() >= path_width {
-                break;
-            }
-            start = index;
-        }
-        format!("…{}", &path[start..])
-    } else {
-        path
-    };
+    let path = tail(path, path_width);
     let label = r.map_or("Проекты", |r| r.branch.as_str());
     let label_width = if controls.width == 0 {
         context.width.saturating_sub(13)
@@ -1108,7 +1164,8 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         }
     }
     if !app.zoom {
-        let [live, msg, clock] = Layout::horizontal([Length(8), Min(0), Length(9)]).areas(status);
+        let [live, msg, _, clock] =
+            Layout::horizontal([Length(8), Min(0), Length(1), Length(9)]).areas(status);
         frame.render_widget(" ● GIT ".fg(t.key).bold(), live);
         let notice = if !app.notice.is_empty() {
             clean(&app.notice).fg(t.warn)
@@ -1116,6 +1173,17 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             format!("Поиск репозиториев - {}", clean(&app.root)).fg(t.key)
         } else if app.focus == Projects {
             clean(app.selected_project().map_or(&app.root, |p| &p.path)).fg(t.dim)
+        } else if app.comparison.pinned() && !app.comparison.paired() {
+            let slot = if app.comparison.a.is_empty() {
+                "A"
+            } else {
+                "B"
+            };
+            format!("Выберите второй коммит - {slot} или Enter - H поиск - Esc сброс").fg(t.key)
+        } else if !app.comparison.single.is_empty() {
+            "Tab файлы коммита - N следующий файл - 3 рабочая копия"
+                .to_owned()
+                .fg(t.dim)
         } else {
             "Локальная сессия - G команды - F5 обновить - Q выход"
                 .to_owned()
@@ -1131,6 +1199,16 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
                 ('x', "Поменять"),
                 ('z', "Развернуть"),
                 ('\x1b', "Выйти"),
+            ]
+        } else if app.focus == History || app.comparison.active() || app.comparison.pinned() {
+            vec![
+                ('h', "История"),
+                ('a', "Начало"),
+                ('b', "Конец"),
+                ('d', "Два SHA"),
+                ('z', "Развернуть"),
+                ('y', "Cherry-pick"),
+                ('?', "Клавиши"),
             ]
         } else {
             vec![
@@ -1181,7 +1259,7 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
         items.len() as u16 + 5
     } else if cmd.step == Choose {
         area.height
-    } else if cmd.step == Result {
+    } else if matches!(cmd.step, Result | Preview) {
         24
     } else {
         15
@@ -1198,6 +1276,8 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
         } else {
             " Git - Лёгкий - O для всех команд после выхода ".to_owned()
         }
+    } else if matches!(cmd.step, Preview | Previewing) {
+        " Проверка слияния ".to_owned()
     } else {
         format!(" {op} - {desc} ")
     };
@@ -1362,7 +1442,15 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
             " Enter проверить отправку - Esc назад"
         }
         Confirm => {
-            let mut rows = vec![Line::from(clean(&cmd.context).fg(t.key).bold())];
+            let mut rows = Vec::new();
+            if cmd.warning {
+                rows.push(
+                    Line::from(" Возможны конфликты. Продолжить?")
+                        .fg(t.warn)
+                        .bold(),
+                );
+            }
+            rows.push(Line::from(clean(&cmd.context).fg(t.key).bold()));
             for (i, label) in labels.iter().enumerate() {
                 rows.push(Line::from(format!(" {label} - {}", clean(&cmd.fields[i]))));
             }
@@ -1400,6 +1488,10 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
             );
             " Вход через браузер"
         }
+        Previewing => {
+            frame.render_widget(" Проверяю слияние...".fg(t.key), body);
+            " Дождитесь ответа"
+        }
         Busy => {
             frame.render_widget(" Выполняется...".fg(t.key), body);
             " Дождитесь ответа"
@@ -1415,7 +1507,7 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
             frame.render_widget(Paragraph::new(lines).fg(t.fg).scroll((0, cmd.left)), body);
             " ↑↓ строки - ← -> код - Enter к командам - Esc назад"
         }
-        Result => {
+        Result | Preview => {
             let lines = cmd
                 .output
                 .lines()
@@ -1423,12 +1515,18 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
                 .collect::<Vec<_>>();
             frame.render_widget(
                 Paragraph::new(lines)
-                    .fg(t.fg)
+                    .fg(if cmd.warning { t.warn } else { t.fg })
                     .wrap(Default::default())
                     .scroll((cmd.scroll, 0)),
                 body,
             );
-            " ↑↓ прокрутка - Enter к командам - Esc назад"
+            if cmd.step == Preview && cmd.warning {
+                " F10 продолжить с риском - Esc вернуться"
+            } else if cmd.step == Preview {
+                " Enter далее - Esc вернуться"
+            } else {
+                " ↑↓ прокрутка - Enter к командам - Esc назад"
+            }
         }
         Closed => return,
     };
@@ -1440,7 +1538,7 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
     );
     let [help, mut actions] = Layout::horizontal([Min(1), Length(27)]).areas(hint);
     frame.render_widget(footer.fg(t.alt), help);
-    if cmd.step != Busy || (op == "login" && !cmd.cancelling) {
+    if !cmd.busy() || (op == "login" && !cmd.cancelling) {
         button(
             frame,
             &mut app.targets,
@@ -1454,9 +1552,13 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
             '\x1b',
             false,
         );
-        if matches!(cmd.step, Form | Confirm | Result | Comment | Choose) {
+        if matches!(
+            cmd.step,
+            Form | Preview | Confirm | Result | Comment | Choose
+        ) {
             let label = match cmd.step {
-                Form | Comment | Choose => " Далее ",
+                Preview if cmd.warning => " F10 С риском ",
+                Form | Comment | Choose | Preview => " Далее ",
                 Confirm => " Подтвердить ",
                 _ => " К командам ",
             };
@@ -1471,8 +1573,13 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
 }
 
 fn conflict(frame: &mut Frame, editor: &crate::conflict::Editor, notice: &str, t: Palette) {
-    let [title, top, bottom, hint] =
-        Layout::vertical([Length(1), Percentage(40), Min(3), Length(2)]).areas(frame.area());
+    let [title, top, bottom, hint] = Layout::vertical([
+        Length(1),
+        Percentage(40),
+        Min(3),
+        Length(if frame.area().width < 74 { 4 } else { 2 }),
+    ])
+    .areas(frame.area());
     frame.render_widget(
         format!(" EGit - Конфликт - {}", clean(&editor.file)).fg(t.key),
         title,
@@ -1545,7 +1652,7 @@ fn conflict(frame: &mut Frame, editor: &crate::conflict::Editor, notice: &str, t
     let label = match editor.confirm {
         Some(true) => "Сохранить результат и добавить в индекс? Enter да - Esc назад",
         Some(false) => "Отбросить правки? Enter да - Esc назад",
-        None => "F2/F3/F4 заменить весь текст - F5 исходный - F10 сохранить - Esc назад",
+        None => "Блок F6 наши - F7 их - F8 оба - F9 следующий - Ctrl+Z отменить замену\nВесь файл F2/F3/F4 - F5 исходный - F10 сохранить - Esc назад",
     };
     let text = if notice.is_empty() {
         label.to_owned()

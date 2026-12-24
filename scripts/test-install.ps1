@@ -25,6 +25,9 @@ foreach ($name in @('EGit.lnk', 'EGit Terminal.lnk')) {
     Get-Item -LiteralPath (Join-Path $shortcuts $name)
 }
 Get-Item -LiteralPath "$homeDir\egit-gui.exe"
+if ((Get-FileHash "$homeDir\THIRD_PARTY_NOTICES.txt").Hash -ne (Get-FileHash dist/THIRD_PARTY_NOTICES.txt).Hash) {
+    throw 'Installed notices differ from the build'
+}
 $repo = Join-Path $env:RUNNER_TEMP 'EGit test repo'
 git init -b main $repo
 Set-Content -LiteralPath "$repo\example.txt" -Value 'test'
@@ -34,7 +37,25 @@ if ($status -notlike '*example.txt*') {
 }
 & "$homeDir\egit-tui.exe" --help
 Invoke-Setup $installer
+& "$homeDir\context-menu.ps1"
+$menus = @('*', 'Directory', 'Directory\Background')
+foreach ($kind in $menus) {
+    $root = "HKEY_CURRENT_USER\Software\Classes\$kind\shell\MySoft.EGit\shell"
+    $arg = if ($kind -eq 'Directory\Background') { '%V' } else { '%1' }
+    $actions = @{'00'='--open'; '02'='--history'; '11'='--gui'; '12'='--console'}
+    if ($kind -eq '*') { $actions['07'] = '--blame' } else { $actions['05'] = '--projects' }
+    foreach ($id in $actions.Keys) {
+        $actual = [Microsoft.Win32.Registry]::GetValue("$root\$id\command", '', '')
+        $wanted = '"{0}\egit-gui.exe" "{1}" {2}' -f $homeDir, $arg, $actions[$id]
+        if ($actual -ne $wanted) { throw "Incorrect menu command for $kind $id" }
+    }
+}
 Invoke-Setup "$homeDir\Uninstall.exe"
+foreach ($kind in $menus) {
+    if (Test-Path -LiteralPath "HKCU:\Software\Classes\$kind\shell\MySoft.EGit") {
+        throw "Uninstall left the $kind menu"
+    }
+}
 foreach ($path in @($homeDir, $registration, $shortcuts, $settings)) {
     if (Test-Path -LiteralPath $path) { throw "Uninstall left $path" }
 }

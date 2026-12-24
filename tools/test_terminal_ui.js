@@ -92,6 +92,21 @@ function create(view, conflict = false, terminalPath = '') {
 }
 
 async function verify() {
+  const search = create('history');
+  await search.run('launchTerminal()');
+  const filter = value => search.element('#commitQuery').oninput({target:{value}});
+  await search.run("run('pinA')");
+  filter('missing-revision');
+  assert.equal(search.run('currentCommit()'), undefined);
+  assert.match(search.element('#diff').textContent, /Нет подходящих/);
+  const count = search.calls.length;
+  await search.run('pick()');
+  assert.equal(search.calls.length, count);
+  filter('bbbbbbbb');
+  assert.equal(search.run('currentCommit().hash'), 'b'.repeat(40));
+  assert.equal(search.run('repo.a.hash'), 'a'.repeat(40));
+  await search.run("run('pinB')");
+  assert.equal(search.run('comparing()'), true);
   const partial = create('partial');
   await partial.run('launchTerminal()');
   await partial.run('repo.file = 1; load(repo.path)');
@@ -145,6 +160,10 @@ async function verify() {
   assert.equal(run('state.view'),'reviews');
   await run('run("palette")');
   assert.match(element('#actions').innerHTML,/Оболочка по умолчанию/);
+  assert.match(element('#actions').innerHTML,/Проверить слияние/);
+  await run('routeTerminal("mergePreview")');
+  assert.match(element('#confirm').innerHTML,/mergeCheck/);
+  element('#confirm').close();
   element('input').value = 'test main';
   element('input').oninput();
   assert.match(element('#actions').innerHTML,/repo-0/);
@@ -170,6 +189,7 @@ async function verify() {
     const conflict = create(view,true);
     await conflict.run('launchTerminal()');
     assert.match(conflict.element('#confirm').innerHTML,/Разрешение конфликтов/);
+    assert.match(conflict.element('#confirm').innerHTML,/Оба по порядку/);
     assert.equal(conflict.calls.some(c => c.command === 'stage'),false);
     for (const allow of [false,true]) {
       const test = create(view);

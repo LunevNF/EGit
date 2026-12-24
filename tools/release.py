@@ -41,9 +41,13 @@ def stamp(value):
 
 
 def assets(value):
-    return [f"EGit-{value}-windows-x64-setup.exe", "EGit-x86_64-pc-windows-msvc.zip",
-                    f"mysoft-egit_{value}_amd64.deb", "EGit-x86_64-unknown-linux-gnu.tar.gz",
-                    "THIRD_PARTY_NOTICES.txt"]
+    return [
+        f"EGit-{value}-windows-x64-setup.exe",
+        "EGit-x86_64-pc-windows-msvc.zip",
+        f"mysoft-egit_{value}_amd64.deb",
+        "EGit-x86_64-unknown-linux-gnu.tar.gz",
+        "THIRD_PARTY_NOTICES.txt",
+    ]
 
 
 def manifest(folder, value):
