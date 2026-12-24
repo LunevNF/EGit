@@ -418,7 +418,7 @@ function results(q, commands = false) {
     ['catalog', 'Все проекты', 'grid'],
     ['catalog', 'Найти вложенные проекты', 'folder'],
     ['init', 'Создать Git', 'plus'],
-    ['shell', 'Оболочка по умолчанию - GUI / консоль - ПКМ', 'terminal'],
+    ['shell', 'Настройки - путь Git и оболочка по умолчанию - GUI / консоль - ПКМ', 'terminal'],
     ['oauth', 'Аккаунты - GitHub, GitLab, Forgejo', 'server'],
     ['theme', 'Тема оформления', 'sun'],
     ['server', 'Настроить сервер', 'server'],

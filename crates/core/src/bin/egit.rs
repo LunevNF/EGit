@@ -4,7 +4,8 @@ use egit_core::{
 };
 use serde_json::{json, Value};
 
-const HELP: &str = "egit scan|cached|locate|status|history PATH [FILE]
+const HELP: &str = "egit git-info | git-check FILE | git-save FILE | git-auto
+egit scan|cached|locate|status|history PATH [FILE]
 egit diff PATH MODE [A B FILE]
 egit init|stage|unstage|commit PATH VALUE
 egit hunk PATH FILE stage|unstage INDEX < diff.patch
@@ -16,6 +17,10 @@ fn execute() -> Result<Value, String> {
     let a = |i: usize| argv.get(i).map(String::as_str).unwrap_or("");
     let path = if a(1).is_empty() { "." } else { a(1) };
     let result = match a(0) {
+        "git-info" => json!(egit_core::git_info()?),
+        "git-check" if argv.len() == 2 => json!(egit_core::git_check(a(1))?),
+        "git-save" if argv.len() == 2 && !a(1).is_empty() => json!(egit_core::git_save(a(1))?),
+        "git-auto" if argv.len() == 1 => json!(egit_core::git_save("")?),
         "scan" => json!(catalog::indexed_scan(path)?),
         "cached" => json!(catalog::cached(path)?),
         "locate" => json!(locate(path)?),

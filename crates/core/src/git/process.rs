@@ -1,44 +1,44 @@
 //! Shared process boundary for all Git operations.
+use super::installation::selected;
 use std::{
-    env,
     io::Read,
-    path::{Path, PathBuf},
+    path::Path,
     process::{Command, Stdio},
 };
 
-fn executable() -> Result<PathBuf, String> {
-    let mut candidates = Vec::new();
-    if let Some(p) = env::var_os("EGIT_GIT") {
-        candidates.push(PathBuf::from(p));
-    } else {
-        let name = if cfg!(windows) { "git.exe" } else { "git" };
-        candidates.extend(
-            env::split_paths(&env::var_os("PATH").unwrap_or_default()).map(|p| p.join(name)),
-        );
-        #[cfg(windows)]
-        for (var, rel) in [
-            ("ProgramFiles", r"Git\cmd\git.exe"),
-            ("LOCALAPPDATA", r"Programs\Git\cmd\git.exe"),
-            (
-                "LOCALAPPDATA",
-                r"Atlassian\SourceTree\git_local\cmd\git.exe",
-            ),
-        ] {
-            if let Some(p) = env::var_os(var) {
-                candidates.push(PathBuf::from(p).join(rel));
-            }
-        }
-        #[cfg(unix)]
-        candidates.extend([
-            "/usr/bin/git".into(),
-            "/opt/homebrew/bin/git".into(),
-            "/usr/local/bin/git".into(),
-        ]);
+pub(super) fn command(executable: &Path) -> Command {
+    let mut cmd = Command::new(executable);
+    for key in [
+        "EGIT_AI_TOKEN",
+        "EGIT_GITLAB_TOKEN",
+        "EGIT_GITHUB_TOKEN",
+        "EGIT_FORGEJO_TOKEN",
+    ] {
+        cmd.env_remove(key);
     }
-    candidates
-        .into_iter()
-        .find(|p| p.is_absolute() && p.is_file())
-        .ok_or_else(|| "Установите Git или задайте полный путь EGIT_GIT".into())
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    for key in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_COMMON_DIR",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_PREFIX",
+        "GIT_NAMESPACE",
+        "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_GLOB_PATHSPECS",
+        "GIT_NOGLOB_PATHSPECS",
+        "GIT_ICASE_PATHSPECS",
+    ] {
+        cmd.env_remove(key);
+    }
+    cmd
 }
 
 pub(super) fn output(path: &str, args: &[&str], no_index: bool) -> Result<String, String> {
@@ -81,37 +81,7 @@ fn capture(
     input: Option<&str>,
     sequence: Option<(&Path, &str, &str)>,
 ) -> Result<(bool, String), String> {
-    let mut cmd = Command::new(executable()?);
-    for key in [
-        "EGIT_AI_TOKEN",
-        "EGIT_GITLAB_TOKEN",
-        "EGIT_GITHUB_TOKEN",
-        "EGIT_FORGEJO_TOKEN",
-    ] {
-        cmd.env_remove(key);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x08000000);
-    }
-    for key in [
-        "GIT_DIR",
-        "GIT_WORK_TREE",
-        "GIT_INDEX_FILE",
-        "GIT_COMMON_DIR",
-        "GIT_OBJECT_DIRECTORY",
-        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-        "GIT_PREFIX",
-        "GIT_NAMESPACE",
-        "GIT_CONFIG_COUNT",
-        "GIT_CONFIG_PARAMETERS",
-        "GIT_GLOB_PATHSPECS",
-        "GIT_NOGLOB_PATHSPECS",
-        "GIT_ICASE_PATHSPECS",
-    ] {
-        cmd.env_remove(key);
-    }
+    let mut cmd = command(&selected()?.0);
     // Git uses a shell for its editor. Only a fixed program goes there; paths,
     // refs and todo contents are data. Recheck the checkout after pre-rebase.
     let editor = if let Some((todo, branch, head)) = sequence {

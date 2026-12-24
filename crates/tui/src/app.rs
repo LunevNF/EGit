@@ -79,6 +79,8 @@ pub enum Target {
     Key(char),
     Pin(usize),
     Themes,
+    GitPath,
+    GitAuto,
     Theme(usize),
     Check(usize),
     Escape,
@@ -168,17 +170,27 @@ impl App {
             }
             app.rescan();
         }
-        if Path::new(&app.root).join(".git").exists() || Path::new(&app.root).join("HEAD").is_file()
-        {
-            app.load(app.root.clone());
-            if app.repo.is_some() {
-                app.focus = Files;
-            }
-        }
+        app.open_root();
         app
     }
     pub fn scanning(&self) -> bool {
         self.scan.is_some()
+    }
+    fn open_root(&mut self) {
+        if self.repo.is_none()
+            && (Path::new(&self.root).join(".git").exists()
+                || Path::new(&self.root).join("HEAD").is_file())
+        {
+            self.load(self.root.clone());
+            if self.repo.is_some() {
+                self.focus = Files;
+            }
+        }
+    }
+    pub(crate) fn refresh_git(&mut self) {
+        self.open_root();
+        self.scan = None;
+        self.rescan();
     }
     pub(crate) fn rescan(&mut self) {
         if self.scanning() {
@@ -888,6 +900,7 @@ impl App {
             Char('q') => return true,
             Char('g') => self.commands.open(false),
             F(6) => self.shortcut(false, "default-ui"),
+            F(8) => self.shortcut(false, "git-path"),
             Char('p') => self.shortcut(false, "push"),
             Char('f') => self.git_flow(),
             Char('y') if self.pro => self.shortcut(false, "cherry-pick"),
@@ -1070,6 +1083,10 @@ impl App {
                         self.commands.select_provider(n);
                         return;
                     }
+                    Target::GitAuto => {
+                        self.command_key(KeyCode::F(2));
+                        return;
+                    }
                     Target::Confirm => {
                         let risk = self.commands.step == crate::commands::Step::Preview
                             && self.commands.warning;
@@ -1120,6 +1137,10 @@ impl App {
                 Target::Themes => {
                     self.key(KeyCode::F(7).into());
                 }
+                Target::GitPath => {
+                    self.key(KeyCode::F(8).into());
+                }
+                Target::GitAuto => {}
                 Target::Theme(_)
                 | Target::Menu(_)
                 | Target::Field(_)

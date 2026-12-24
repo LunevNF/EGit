@@ -289,6 +289,67 @@ assert.equal(sandbox.conflictBlocks(shortMarkers, 3).length, 1);
 assert.equal(sandbox.resolutionText('a\r\nb\r\n', 'x\ny\n'), 'x\r\ny\r\n');
 assert.equal(sandbox.resolutionText('a\nb', 'x\ny'), 'x\ny');
 assert.throws(() => sandbox.resolutionText('a\r\nb\n', 'x\ny'), /окончания строк/);
-verifyPendingRead().then(verifyLazyDiff).then(verifyHistoryNavigation).then(verifyMergePreview).then(() => {
+async function verifyGitSettings() {
+  const fields = {};
+  const querySelector = key => fields[key] ||= {value:'',textContent:''};
+  const panel = {querySelector};
+  const save = {};
+  const input = querySelector('#git-path');
+  const current = querySelector('#git-current');
+  const status = querySelector('#git-status');
+  const calls = [];
+  let info = {source:'auto',path:'/usr/bin/git',version:'2.45.0'};
+  let picked = null;
+  sandbox.invoke = async (cmd, params) => {
+    calls.push([cmd,params?.path]);
+    if (cmd === 'git_info') {
+      if (typeof info === 'string') throw Error(info);
+      return info;
+    }
+    if (cmd === 'choose_git') return picked;
+    if (params.path === 'missing') throw Error('Абсолютный путь');
+    return {path:params.path || '/usr/bin/git',source:params.path ? 'custom' : 'auto',version:'2.45.0'};
+  };
+  const git = sandbox.gitPreferences(panel, save);
+  await git.load();
+  assert.match(current.textContent,/2.45.0.*автопоиск/);
+  assert.equal(input.value,'');
+  await querySelector('#git-browse').onclick();
+  await git.save();
+  assert.deepEqual(calls.map(c => c[0]),['git_info','choose_git']);
+  input.value = 'missing';
+  input.oninput();
+  await querySelector('#git-check').onclick();
+  assert.match(querySelector('[role=alert]').textContent,/Абсолютный путь/);
+  await assert.rejects(git.save(),/Абсолютный путь/);
+  assert.equal(save.disabled,false);
+  picked = 'D:/Program Files/Git/cmd/git.exe';
+  await querySelector('#git-browse').onclick();
+  await querySelector('#git-check').onclick();
+  assert.equal(input.value,picked);
+  assert.match(status.textContent,/Проверено/);
+  assert.deepEqual(calls.at(-1),['git_check',picked]);
+  assert.equal(await git.save(),true);
+  assert.deepEqual(calls.at(-1),['git_save',picked]);
+  await querySelector('#git-auto').onclick();
+  assert.deepEqual(calls.at(-1),['git_check','']);
+  await git.save();
+  assert.deepEqual(calls.at(-1),['git_save','']);
+  for (info of ['Git не найден','Ошибка EGIT_GIT',{source:'env',path:'/opt/git',version:'2.52'}]) {
+    const prefs = sandbox.gitPreferences(panel, save);
+    await prefs.load();
+    assert.equal(querySelector('fieldset').disabled,info !== 'Git не найден');
+    if (prefs.locked) {
+      input.oninput();
+      await prefs.save();
+      assert.equal(calls.at(-1)[0],'git_info');
+    } else {
+      await querySelector('#git-browse').onclick();
+      await prefs.save();
+      assert.deepEqual(calls.at(-1),['git_save',picked]);
+    }
+  }
+}
+verifyPendingRead().then(verifyLazyDiff).then(verifyHistoryNavigation).then(verifyMergePreview).then(verifyGitSettings).then(() => {
   console.log('EGit GUI - styles, IPC, diff, staging, blame, graph, search, pending reads OK');
 }).catch(error => { console.error(error); process.exitCode = 1; });

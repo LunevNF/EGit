@@ -58,13 +58,13 @@
   transform:none;
 }
 #workspace h2 { margin-top:1.2rem; }
-#workspace section, dialog.shell-options section {
+#workspace section {
   border:none;
   display:block;
   padding:0;
 }
-dialog.shell-options section { flex-direction:row; }
-dialog.shell-options label, dialog.shell-options button, dialog.shell-options { border-radius:0; }
+body dialog.shell-options label, body dialog.shell-options button, body dialog.shell-options,
+body dialog.shell-options #git-path { border-radius:0; }
 #workspace .card { padding:.85rem 0; border-top:1px solid var(--line); }
 #workspace .card h2 { margin:.3rem 0; }
 #workspace .card button { margin-right:.6rem; }

@@ -990,7 +990,7 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
  Space       Добавить файл в индекс / убрать из индекса
  C           Коммит индекса          I              Создать Git в корне
  Z           Diff во весь экран      ← ->            Прокрутка diff
- T           Следующая тема   F7 Все темы   O Режим
+ T Следующая тема   F7 Все темы   O Режим   F8 Путь к Git
  G Git   S Сервер   F5 Обновить   F6 Оболочка   L История файла   Q Выход
  P Push  R PR/MR   F Git Flow   Y Cherry-pick   W GUI   D два SHA",
             )
@@ -1096,6 +1096,11 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         let pos = Rect::new(header.right() - w, header.y + 1, w, 1);
         frame.render_widget(" F7 Все темы ".fg(t.key).bg(t.selection), pos);
         app.targets.push((pos, Target::Themes));
+        if controls.width > 0 {
+            let pos = Rect::new(header.right() - 29, header.y + 1, 15, 1);
+            frame.render_widget(" F8 Путь к Git ".fg(t.key).bg(t.selection), pos);
+            app.targets.push((pos, Target::GitPath));
+        }
     }
     if controls.width >= 63 {
         button(
@@ -1310,6 +1315,32 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
             }
             " ↑↓ выбрать - Enter открыть - Esc закрыть"
         }
+        Form if op == "git-path" => {
+            let [label, field, info] = Layout::vertical([Length(1), Length(1), Min(1)]).areas(body);
+            let [title, auto] = Layout::horizontal([Min(1), Length(10)]).areas(label);
+            frame.render_widget(" Путь к Git".fg(t.dim), title);
+            frame.render_widget(" F2 Авто ".fg(t.key).bg(t.selection), auto);
+            app.targets.push((auto, Target::GitAuto));
+            let path = &cmd.fields[0];
+            let value = if path.is_empty() {
+                " █ Автоматически".into()
+            } else {
+                format!(" {}█", tail(path, field.width.saturating_sub(2) as usize))
+            };
+            frame.render_widget(value.fg(t.key).bg(t.selection), field);
+            let rows = std::iter::once(Line::from(" Сейчас используется".fg(t.dim)))
+                .chain(
+                    cmd.context
+                        .lines()
+                        .map(|line| Line::from(format!(" {}", clean(line)).fg(t.fg))),
+                )
+                .chain([Line::from(
+                    " Выбирайте только доверенный файл Git.".fg(t.warn),
+                )])
+                .collect::<Vec<_>>();
+            frame.render_widget(Paragraph::new(rows).wrap(Default::default()), info);
+            " Enter запустить Git --version - Esc назад"
+        }
         Form => {
             let first = cmd
                 .field
@@ -1441,6 +1472,21 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
             );
             " Enter проверить отправку - Esc назад"
         }
+        Confirm if op == "git-path" => {
+            let prompt = if cmd.fields[0].is_empty() {
+                " Включить автоматический поиск Git?"
+            } else {
+                " Сохранить выбранный путь к Git?"
+            };
+            let mut rows = vec![Line::from(prompt.fg(t.key).bold())];
+            rows.extend(
+                cmd.output
+                    .lines()
+                    .map(|line| Line::from(format!(" {}", clean(line)).fg(t.fg))),
+            );
+            frame.render_widget(Paragraph::new(rows).wrap(Default::default()), body);
+            " Enter сохранить - Esc изменить"
+        }
         Confirm => {
             let mut rows = Vec::new();
             if cmd.warning {
@@ -1490,6 +1536,10 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
         }
         Previewing => {
             frame.render_widget(" Проверяю слияние...".fg(t.key), body);
+            " Дождитесь ответа"
+        }
+        GitInfo | GitCheck => {
+            frame.render_widget(" Проверяю версию Git...".fg(t.key), body);
             " Дождитесь ответа"
         }
         Busy => {
@@ -1557,6 +1607,8 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
             Form | Preview | Confirm | Result | Comment | Choose
         ) {
             let label = match cmd.step {
+                Form if op == "git-path" => " Проверить ",
+                Confirm if op == "git-path" => " Сохранить ",
                 Preview if cmd.warning => " F10 С риском ",
                 Form | Comment | Choose | Preview => " Далее ",
                 Confirm => " Подтвердить ",

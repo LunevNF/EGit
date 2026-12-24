@@ -6,7 +6,7 @@
 
 Packaging needs Python 3.11 or newer and the Cargo registry archives. The build verifies the locked archives and includes THIRD_PARTY_NOTICES.txt in each package.
 
-The archive includes the `egit` CLI, `egit-gui`, `egit-tui`, README and two guides. Git must be on PATH. The GUI uses the system WebView. Developer builds are unsigned. There is no automatic updater.
+The archive includes the `egit` CLI, `egit-gui`, `egit-tui`, README and two guides. Git is detected automatically. Use the settings to choose a custom executable. The GUI uses the system WebView. Developer builds are unsigned. There is no automatic updater.
 
 Build installers separately. Windows uses `pwsh -File scripts/package.ps1 -Installer` with NSIS. On Linux, run `scripts/linux-deb.sh --from-portable` after building the archive. Run `scripts/macos-installer.sh` on a Mac. Signing requires your own Windows code-signing certificate or a pair of Developer ID certificates for the macOS app and installer.
 
@@ -84,7 +84,7 @@ Publishing creates a draft tagged `preview-<first 12 SHA characters>` and upload
 
 Для упаковки требуются Python 3.11 или новее и архивы реестра Cargo. Сборка проверяет архивы из Cargo.lock и включает THIRD_PARTY_NOTICES.txt в каждый пакет.
 
-Архив содержит консольную команду `egit`, графический клиент `egit-gui`, терминальный клиент `egit-tui`, README и два руководства. Для работы нужен Git в PATH. GUI использует системный WebView. Сборка для разработчиков не подписана. Установщики создаются отдельно. Windows использует pwsh -File scripts/package.ps1 -Installer и NSIS, Linux — scripts/linux-deb.sh --from-portable после сборки архива, macOS — scripts/macos-installer.sh на Mac. Для подписи нужны собственный сертификат Windows и пара Developer ID для приложения и установщика macOS. Автообновления пока нет.
+Архив содержит консольную команду `egit`, графический клиент `egit-gui`, терминальный клиент `egit-tui`, README и два руководства. EGit находит установленный Git автоматически. Для нестандартной установки выберите файл в настройках. GUI использует системный WebView. Сборка для разработчиков не подписана. Установщики создаются отдельно. Windows использует pwsh -File scripts/package.ps1 -Installer и NSIS, Linux — scripts/linux-deb.sh --from-portable после сборки архива, macOS — scripts/macos-installer.sh на Mac. Для подписи нужны собственный сертификат Windows и пара Developer ID для приложения и установщика macOS. Автообновления пока нет.
 
 ## Профиль Forgejo при сборке
 

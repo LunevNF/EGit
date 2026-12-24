@@ -51,6 +51,11 @@ const GIT: &[Item] = &[
         &["Открывать EGit - gui или console"],
     ),
     (
+        "git-path",
+        "Путь к Git - F8",
+        &["Полный путь к программе Git или пусто для автовыбора"],
+    ),
+    (
         "suggest",
         "ИИ - отправить diff индекса для подсказки коммита",
         &[],
@@ -259,6 +264,8 @@ pub enum Step {
     Comment,
     Previewing,
     Preview,
+    GitInfo,
+    GitCheck,
     Confirm,
     Busy,
     Result,
@@ -293,7 +300,7 @@ impl Commands {
         } else if pro {
             GIT
         } else {
-            &GIT[..21]
+            &GIT[..22]
         }
     }
     pub fn open(&mut self, host: bool) {
@@ -305,7 +312,34 @@ impl Commands {
         };
     }
     pub fn busy(&self) -> bool {
-        matches!(self.step, Step::Busy | Step::Previewing)
+        matches!(
+            self.step,
+            Step::Busy | Step::Previewing | Step::GitInfo | Step::GitCheck
+        )
+    }
+    fn inspect_git(&mut self, current: bool) {
+        let value = self.fields[0].trim();
+        let path = value
+            .strip_prefix('"')
+            .and_then(|v| v.strip_suffix('"'))
+            .unwrap_or(value)
+            .to_owned();
+        self.fields[0] = path.clone();
+        self.step = if current {
+            Step::GitInfo
+        } else {
+            Step::GitCheck
+        };
+        let (tx, rx) = mpsc::channel();
+        self.rx = Some(rx);
+        thread::spawn(move || {
+            let result = if current {
+                git::git_info()
+            } else {
+                git::git_check(&path)
+            };
+            let _ = tx.send(result.map(git_summary));
+        });
     }
     pub fn select_provider(&mut self, provider: usize) {
         if self.host && self.step == Step::Form {
@@ -314,6 +348,15 @@ impl Commands {
             self.field = 0;
         }
     }
+}
+
+fn git_summary(info: git::GitInfo) -> String {
+    let source = match info.source.as_str() {
+        "env" => "EGIT_GIT имеет приоритет над настройками",
+        "custom" => "Ручной выбор",
+        _ => "Автовыбор",
+    };
+    format!("{}\nGit {}\n{source}", info.path, info.version)
 }
 
 fn readonly(op: &str) -> bool {
@@ -421,7 +464,10 @@ impl App {
                 Up | Char('k') => cmd.cursor = cmd.cursor.saturating_sub(1),
                 Down | Char('j') => cmd.cursor = (cmd.cursor + 1).min(items.len() - 1),
                 Enter => {
-                    if !cmd.host && !matches!(op, "clone" | "default-ui") && self.repo.is_none() {
+                    if !cmd.host
+                        && !matches!(op, "clone" | "default-ui" | "git-path")
+                        && self.repo.is_none()
+                    {
                         self.notice = "Сначала откройте проект".into();
                         return;
                     }
@@ -454,6 +500,10 @@ impl App {
                         if op == "default-ui" {
                             cmd.context = "Открытие EGit и меню файлового менеджера".into();
                             cmd.fields[0] = git::shell::default_shell();
+                        }
+                        if op == "git-path" {
+                            cmd.inspect_git(true);
+                            return;
                         }
                         if op == "conflict" {
                             if let Some(r) = &self.repo {
@@ -497,6 +547,8 @@ impl App {
                 _ => {}
             },
             Form => match key {
+                KeyCode::F(2) if op == "git-path" => cmd.fields[0].clear(),
+                Enter if op == "git-path" => cmd.inspect_git(false),
                 Tab | Down => cmd.field = (cmd.field + 1) % labels.len(),
                 Up | BackTab => cmd.field = (cmd.field + labels.len() - 1) % labels.len(),
                 Backspace | Char(_) if cmd.host && cmd.field == 0 => {}
@@ -678,6 +730,9 @@ impl App {
                 git::hosting(&first, &second, op, &title, &base, &head)
             } else if op == "default-ui" {
                 git::shell::set_default(&first).map(|_| format!("Оболочка по умолчанию - {first}"))
+            } else if op == "git-path" {
+                git::git_save(&first)
+                    .map(|info| format!("Настройки Git сохранены\n{}", git_summary(info)))
             } else if op == "seed" {
                 git::seed(&path, &first)
             } else if op == "pick-into" {
@@ -710,6 +765,32 @@ impl App {
         cmd.cancelling = false;
         cmd.scroll = 0;
         cmd.left = 0;
+        if cmd.step == Step::GitInfo {
+            cmd.context = result.unwrap_or_else(|error| format!("Git недоступен. {error}"));
+            if std::env::var_os("EGIT_GIT").is_some_and(|s| !s.is_empty()) {
+                cmd.output = format!(
+                    "{}\nУберите EGIT_GIT и перезапустите EGit для изменения пути.",
+                    cmd.context
+                );
+                cmd.step = Step::Result;
+            } else {
+                cmd.step = Step::Form;
+            }
+            return;
+        }
+        if cmd.step == Step::GitCheck {
+            match result {
+                Ok(text) => {
+                    cmd.output = text;
+                    cmd.step = Step::Confirm;
+                }
+                Err(error) => {
+                    self.notice = error;
+                    cmd.step = Step::Form;
+                }
+            }
+            return;
+        }
         if cmd.step == Step::Previewing {
             cmd.warning = result.is_err();
             cmd.output = result.unwrap_or_else(|s| s);
@@ -752,6 +833,13 @@ impl App {
                     cmd.step = Step::Closed;
                 }
                 Err(e) => cmd.output = e,
+            }
+        } else if op == "git-path" {
+            if success {
+                self.refresh_git();
+            } else {
+                self.notice = std::mem::take(&mut cmd.output);
+                cmd.step = Step::Form;
             }
         } else if op == "worktree" && success {
             self.rescan();

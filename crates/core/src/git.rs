@@ -1,3 +1,5 @@
+mod installation;
+pub use installation::{git_check, git_info, git_save, GitInfo};
 mod process;
 use process::{execute, output};
 pub(crate) use process::{merge_tree, rebase_sequence, run};

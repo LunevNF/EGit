@@ -48,7 +48,7 @@ fn save(directory: &Path, shell: &str) -> Result<(), String> {
     write_setting(directory, "default-shell", shell)
 }
 
-fn write_setting(directory: &Path, key: &str, value: &str) -> Result<(), String> {
+pub(crate) fn write_setting(directory: &Path, key: &str, value: &str) -> Result<(), String> {
     fs::create_dir_all(directory).map_err(|e| e.to_string())?;
     let mut tmp = NamedTempFile::new_in(directory).map_err(|e| e.to_string())?;
     writeln!(tmp, "{value}").map_err(|e| e.to_string())?;

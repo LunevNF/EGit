@@ -810,6 +810,113 @@ fn default_choice_does_not_need_repo_and_escape_skips_saving() {
 }
 
 #[test]
+fn git_path_roundtrip_without_repo() {
+    let child = "EGIT_TEST_TUI_GIT_PATH";
+    if let Some(dir) = env::var_os(child) {
+        let dir = PathBuf::from(dir);
+        for key in ["APPDATA", "HOME", "XDG_CONFIG_HOME"] {
+            assert_eq!(env::var_os(key).as_deref(), Some(dir.as_os_str()));
+        }
+        let mut app = App::new(dir.to_str().unwrap().into());
+        app.pro = false;
+        press(&mut app, KeyCode::F(8));
+        wait_command(&mut app);
+        if env::var_os("EGIT_GIT").is_some() {
+            assert!(app.commands.step == commands::Step::Result);
+            assert!(app.commands.output.contains("EGIT_GIT"));
+            return;
+        }
+        let auto = egit_core::git_check("").unwrap();
+        assert!(app.commands.step == commands::Step::Form);
+        assert!(app.commands.context.contains("недоступен"));
+        type_keys(&mut app, "relative");
+        press(&mut app, KeyCode::Enter);
+        wait_command(&mut app);
+        assert!(app.commands.step == commands::Step::Form && !app.notice.is_empty());
+        press(&mut app, KeyCode::F(2));
+        type_keys(&mut app, &format!("\"{}\"", auto.path));
+        press(&mut app, KeyCode::Enter);
+        wait_command(&mut app);
+        assert!(app.commands.step == commands::Step::Confirm);
+        assert!(app.commands.output.contains(&auto.version));
+        press(&mut app, KeyCode::Esc);
+        assert!(egit_core::git_info().is_err());
+        for expected in ["custom", "auto"] {
+            press(&mut app, KeyCode::Enter);
+            wait_command(&mut app);
+            assert!(app.commands.step == commands::Step::Confirm);
+            press(&mut app, KeyCode::Enter);
+            wait_command(&mut app);
+            assert!(
+                app.commands.step == commands::Step::Result,
+                "{}",
+                app.notice
+            );
+            assert_eq!(egit_core::git_info().unwrap().source, expected);
+            while app.scanning() {
+                app.poll_scan();
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            press(&mut app, KeyCode::Esc);
+            press(&mut app, KeyCode::Esc);
+            press(&mut app, KeyCode::F(8));
+            wait_command(&mut app);
+            let screen = snapshot(&mut app, 80, 24).unwrap();
+            assert!(
+                screen.contains(&auto.version) && screen.contains("F2 Авто"),
+                "{screen}"
+            );
+            assert!(app.commands.context.contains(&auto.path));
+            press(&mut app, KeyCode::F(2));
+            assert!(app.commands.fields[0].is_empty());
+        }
+        return;
+    }
+
+    // The preference is shared with the GUI. Only write it in isolated child profiles.
+    let dir = env::temp_dir().join(format!(
+        "egit-tui-path-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let profile = if cfg!(target_os = "macos") {
+        dir.join("Library/Application Support")
+    } else {
+        dir.clone()
+    }
+    .join("MySoft/EGit");
+    fs::create_dir_all(&profile).unwrap();
+    fs::write(profile.join("git-path"), "missing").unwrap();
+    for forced in [false, true] {
+        let mut cmd = std::process::Command::new(env::current_exe().unwrap());
+        cmd.args([
+            "--exact",
+            "tests::git_path_roundtrip_without_repo",
+            "--nocapture",
+        ])
+        .env(child, &dir)
+        .env("APPDATA", &dir)
+        .env("HOME", &dir)
+        .env("XDG_CONFIG_HOME", &dir)
+        .env("EGIT_CACHE_DIR", dir.join("cache"))
+        .env_remove("EGIT_GIT");
+        if forced {
+            cmd.env("EGIT_GIT", dir.join("invalid"));
+        }
+        let result = cmd.output().unwrap();
+        if !result.status.success() {
+            fs::remove_dir_all(&dir).unwrap();
+            panic!("{}", String::from_utf8_lossy(&result.stderr));
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn command_modes_keep_distinct_bindings() {
     let mut app = App::new("workspace".into());
     type_keys(&mut app, "og");

@@ -14,7 +14,7 @@ Extract the three programs into a permanent directory. Windows needs a current G
 .\egit.exe status "D:\Projects\EGit"
 ~~~
 
-EGit looks for Git in PATH, then in standard locations including SourceTree on Windows. Set `EGIT_GIT` to an absolute executable path to choose a version. EGit passes arguments directly to Git. Commits respect author, signing and hook settings. Open only trusted working trees. Git configuration, filters, hooks and credential helpers can run programs. Directory discovery does not start Git.
+EGit looks for Git in PATH, then in standard locations including SourceTree on Windows. A standard installation needs no configuration. In either window press Ctrl+, to select a trusted git.exe or git executable. In the standalone terminal press F8, enter its full path and press Enter to check the version. Confirm with Enter or press Esc to cancel. F2 clears the field for automatic detection. The CLI provides `egit git-info`, `egit git-check FILE`, `egit git-save FILE` and `egit git-auto`. The choice is shared by all clients for this user. The `EGIT_GIT` environment variable takes priority. EGit passes arguments directly to Git. Commits respect author, signing and hook settings. Open only trusted working trees. Git configuration, filters, hooks and credential helpers can run programs. Directory discovery does not start Git.
 
 ## Default interface and context menu
 
@@ -176,7 +176,7 @@ egit hosting github rust-lang/rust list
 .\egit.exe status "D:\Projects\EGit"
 ~~~
 
-Git ищется в PATH, затем в стандартных каталогах, включая поставку SourceTree на Windows. Для выбора конкретной версии задайте абсолютный путь к исполняемому файлу в EGIT_GIT. Git выполняется напрямую с аргументами. Для commit действуют настройки автора, подписи и hooks. Открывайте только доверенные рабочие копии. Конфигурация Git, фильтры, hooks и credential helpers могут запускать программы. При сканировании каталога Git не запускается.
+Git ищется в PATH, затем в стандартных каталогах, включая поставку SourceTree на Windows. При стандартной установке настраивать ничего не нужно. Чтобы выбрать другую версию, нажмите Ctrl+, в окне GUI или встроенной консоли и выберите доверенный файл git.exe или git. В отдельном терминале нажмите F8, укажите полный путь и нажмите Enter для проверки версии. Повторный Enter сохранит выбор, Esc отменит его. F2 очищает поле для автоматического поиска. Команды CLI включают `egit git-info`, `egit git-check ФАЙЛ`, `egit git-save ФАЙЛ` и `egit git-auto`. Все клиенты используют общую настройку текущего пользователя. Приоритет имеет переменная окружения `EGIT_GIT`. Git выполняется напрямую с аргументами. Для commit действуют настройки автора, подписи и hooks. Открывайте только доверенные рабочие копии. Конфигурация Git, фильтры, hooks и credential helpers могут запускать программы. При сканировании каталога Git не запускается.
 
 ## Выбор оболочки и контекстное меню
 

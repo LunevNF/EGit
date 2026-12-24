@@ -96,6 +96,14 @@ async fn choose(root: String) -> Option<String> {
         .map(str::to_owned)
 }
 
+#[tauri::command]
+async fn choose_git() -> Option<String> {
+    let dialog = rfd::AsyncFileDialog::new().set_title("Выберите исполняемый файл Git");
+    #[cfg(windows)]
+    let dialog = dialog.add_filter("Git", &["exe"]);
+    dialog.pick_file().await?.path().to_str().map(str::to_owned)
+}
+
 macro_rules! command {
     ($name:ident($($arg:ident:$ty:ty),*) -> $out:ty, $body:expr) => {
         #[tauri::command]
@@ -105,6 +113,9 @@ macro_rules! command {
     };
 }
 command!(shell_default()->String,Ok(core::shell::default_shell()));
+command!(git_info()->core::GitInfo,core::git_info());
+command!(git_check(path:String)->core::GitInfo,core::git_check(&path));
+command!(git_save(path:String)->core::GitInfo,core::git_save(&path));
 command!(shell_save(shell:String)->(),core::shell::set_default(&shell));
 command!(scan(root:String)->Vec<Project>,catalog::indexed_scan(&root));
 command!(cached(root:String)->Vec<Project>,catalog::cached(&root));
@@ -188,6 +199,10 @@ fn main() {
             terminal,
             launch,
             shell_default,
+            choose_git,
+            git_info,
+            git_check,
+            git_save,
             shell_save,
             file_history,
             choose,
