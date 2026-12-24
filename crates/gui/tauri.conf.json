@@ -10,6 +10,9 @@
     "windows": [
       {
         "title": "EGit",
+        "decorations": false,
+        "resizable": true,
+        "visible": false,
         "width": 1440,
         "height": 900,
         "minWidth": 720,

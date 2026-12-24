@@ -1,4 +1,9 @@
 registerMessages({
+  "window.minimize": ["Minimize", "Свернуть", "最小化", "Minimieren", "Réduire", "تصغير", "Minimizar"],
+  "window.maximize": ["Maximize", "Развернуть", "最大化", "Maximieren", "Agrandir", "تكبير", "Maximizar"],
+  "window.restore": ["Restore", "Восстановить", "还原", "Wiederherstellen", "Restaurer", "استعادة", "Restaurar"],
+  "window.close": ["Close window", "Закрыть окно", "关闭窗口", "Fenster schließen", "Fermer la fenêtre", "إغلاق النافذة", "Cerrar ventana"],
+  "window.drag": ["Drag to move the window", "Перетащите, чтобы переместить окно", "拖动以移动窗口", "Ziehen, um das Fenster zu verschieben", "Faites glisser pour déplacer la fenêtre", "اسحب لتحريك النافذة", "Arrastra para mover la ventana"],
   "ui.systemLanguage": ["System language", "Системный", "跟随系统", "Systemsprache", "Langue du système", "لغة النظام", "Idioma del sistema"],
   "ui.invalidLanguage": ["Unsupported language", "Язык не поддерживается", "不支持该语言", "Nicht unterstützte Sprache", "Langue non prise en charge", "لغة غير مدعومة", "Idioma no compatible"],
   "about.title": ["About EGit", "О программе", "关于 EGit", "Über EGit", "À propos d’EGit", "حول EGit", "Acerca de EGit"],

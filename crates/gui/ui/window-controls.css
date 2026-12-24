@@ -1,0 +1,126 @@
+/* Keep the system buttons on the physical right in both writing directions. */
+body > header {
+  --caption-width: 44px;
+  --grip-width: 40px;
+  padding-right: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+header input { user-select: text; -webkit-user-select: text; }
+header > .windowControls {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+  margin-left: auto;
+  color: inherit;
+}
+html[dir=rtl] header > .windowControls { order: -1; margin-left: 0; }
+.windowControls .windowGrip,
+.windowControls button[data-window] {
+  display: grid;
+  place-items: center;
+  width: var(--caption-width);
+  min-height: 32px;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+.windowControls .windowGrip {
+  width: var(--grip-width);
+  color: var(--muted);
+  cursor: grab;
+}
+.windowControls .windowGrip:active { cursor: grabbing; }
+.windowControls svg { pointer-events: none; }
+.windowControls button[data-window]:hover { background: color-mix(in srgb, currentColor 11%, transparent); }
+.windowControls button[data-window]:active { background: color-mix(in srgb, currentColor 19%, transparent); }
+.windowControls button[data-window="close"]:hover { background: #c42b1c; color: white; }
+.windowControls button[data-window="close"]:active { background: #a32018; }
+.windowControls button[data-window]:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+
+/* Terminal has an outer gutter. Extend hit targets to the top and right edges. */
+body > header:has(#location) {
+  --gutter: 1rem;
+  width: calc(100% + var(--gutter));
+  margin-top: calc(-1 * var(--gutter));
+  margin-right: calc(-1 * var(--gutter));
+  max-width: none;
+}
+header:has(#location) > :not(.windowControls) { margin-top: var(--gutter); }
+header:has(#location) .windowControls > * { padding-top: var(--gutter); }
+body.focus #body.editor { top: var(--titlebar); }
+body.zoom {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+body.zoom header { visibility: visible; }
+body.zoom footer, body.zoom main > section:not(#patch) { display: none; }
+body.zoom main { display: block; position: relative; margin: 0; }
+body.zoom #patch { position: absolute; inset: .25rem 0 0; }
+
+@media (max-width: 1860px) {
+  #termSync:not(:empty) + .activity { display: none; }
+}
+@media (max-width: 1620px) {
+  #historyBar h2 { display: none; }
+  header #context { max-width: 23vw; }
+}
+@media (max-width: 1420px) {
+  #sync button span { display: none; }
+}
+@media (min-width: 981px) and (max-width: 1350px) {
+  #termSync button span { display: none; }
+}
+@media (max-width: 1350px) {
+  body > header { --caption-width: 39px; --grip-width: 34px; }
+}
+@media (max-width: 1130px) {
+  body > header { --caption-width: 34px; --grip-width: 30px; gap: 4px; }
+  header #theme { width: 10ch; }
+  header #context { max-width: 21vw; }
+  header > a[data-icon="terminal"] { font-size: 0; gap: 0; }
+}
+@media (max-width: 980px) {
+  body > header:has(#location) { flex-wrap: wrap; }
+  body > header > .tools {
+    order: 2;
+    flex-basis: calc(100% - var(--gutter));
+    margin: 0;
+    margin-right: var(--gutter);
+  }
+  header #theme { width: calc(12ch + 2.75rem); }
+  #historyBar:not(:empty) + .search { display: none; }
+  header #context button:not(.symbol) > svg:first-child { display: none; }
+  header .switch button { font-size: 12px; padding-inline: 4px; }
+}
+@media (max-width: 880px) {
+  body > header { --caption-width: 31px; --grip-width: 28px; gap: 3px; }
+  header #sync button.syncAction { padding-inline: 2px; }
+  header #sync .syncCount { padding-inline: 2px; gap: 2px; }
+  header #context button { padding-inline: 2px; gap: 1px; }
+  #historyBar:not(:empty) { min-width: 158px; }
+  #historyBar select { max-width: 48%; }
+  #historyBar .findLog:focus-within svg { display: none; }
+  #historyBar .findLog input[type=search]:focus { padding-inline: 5px; }
+}
+@media (max-width: 785px) {
+  header #context button:not(.symbol) svg { display: none; }
+  header #context button:not(.symbol) { font-size: 12px; padding-inline: 5px; }
+  header #context strong { font-size: 12px; }
+  header #context .symbol { flex: none; }
+}
+@media (max-width: 800px) {
+  #termSync button span { display: none; }
+}
+@media (max-width: 780px), (max-height: 590px) {
+  body > header:has(#location) {
+    --gutter: .75rem;
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    background: var(--bg);
+  }
+}

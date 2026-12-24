@@ -28,7 +28,7 @@ Use the download links at the top of the newest release. The Tags page lists sou
 
 EGit is a Git client for Windows and Linux. Point it at a folder of projects, find nested repositories by path or branch, compare any two commits, and review a release from the same workspace.
 
-**Preview software.** The GUI, built-in console, standalone terminal and CLI share a Rust core. Commands can change files, the index, branches and remote projects. Use a trusted working copy. To explore with sample data, try the [prototypes](#prototypes).
+The GUI, built-in console, standalone terminal and CLI share a Rust core. Commands can change files, the index, branches and remote projects. Use a trusted working copy. To explore with sample data, try the [prototypes](#prototypes).
 
 EGit is free for personal and business use under its [own license](LICENSE). You can inspect the code, modify it internally and submit changes to the official repository. The license prohibits selling EGit, charging for access and redistributing unofficial builds, including free copies. Preserve the original author and publisher credits, contacts and donation details in all copies, including forks. See section 4.1.
 
@@ -48,11 +48,13 @@ Choose one package for Debian or Ubuntu. The full `egit_*.deb` includes the GUI.
 2. Pick the package for your OS on the Releases page. For a portable build, extract the entire archive and keep all three executables together. The archive includes `native.md` and `build.md`.
 3. Launch `egit-gui` or run `egit-tui` in a UTF-8 terminal. Select the parent directory and choose “Find nested”. Search by name, path or branch. Open a result to inspect it without changing branches.
 
-After a pull request merges into `main`, the [GitHub workflow](.github/workflows/release.yml) checks the merge commit and tests both platforms before publishing a preview. Windows x64 targets an EXE installer and portable ZIP. Linux x64 targets a DEB package and portable tar.gz. These automated builds are unsigned. Verify the repository owner and compare the file hash with `SHA256SUMS` before installing. See [build instructions](docs/build.md) to build locally.
+After a pull request merges into `main`, the [GitHub workflow](.github/workflows/release.yml) checks the merge commit and tests both platforms before publishing a GitHub release. Changes limited to README.md and `docs/media/` skip publication. Windows x64 targets an EXE installer and portable ZIP. Linux x64 targets two DEB packages and a portable tar.gz. These automated builds are unsigned. Verify the repository owner and compare the file hash with `SHA256SUMS` before installing. See [build instructions](docs/build.md) to build locally.
 
 ## Daily workflows
 
 Switch between a flat file list and a folder tree in history, changes or comparisons. The list shows the directory below the file name. The tree keeps each checkbox with its file. The standalone terminal uses F10. All three interfaces remember the same preference.
+
+EGit opens maximized on first launch. The GUI and built-in console share a window and remember its size, position and maximized state. Double-click empty space in the header to toggle maximization. On Wayland, the compositor controls window placement.
 
 Open **About EGit** from the logo or Settings, or press F12 in the standalone terminal. It shows the version, publisher, [Telegram](https://t.me/LNF777) and optional USDT donations on Ethereum (ERC-20).
 
@@ -162,7 +164,7 @@ EGit бесплатен для личного и корпоративного и
 
 EGit помогает работать с десятками проектов в Windows и Linux. Укажите родительскую папку, найдите вложенный репозиторий по пути или ветке, сравните два коммита и подготовьте выпуск.
 
-**Предварительная версия.** Графическое окно, встроенная консоль, отдельный терминал и CLI используют общее ядро на Rust. Команды меняют файлы, индекс, ветки и серверные проекты. Для знакомства без записи используйте макеты ниже.
+Графическое окно, встроенная консоль, отдельный терминал и CLI используют общее ядро на Rust. Команды меняют файлы, индекс, ветки и серверные проекты. Для знакомства без записи используйте макеты ниже.
 
 <a id="gallery-ru"></a>
 
@@ -180,7 +182,7 @@ EGit помогает работать с десятками проектов в
 2. В разделе «Выпуски» выберите пакет для своей ОС. Переносимый архив распакуйте целиком, оставив три программы в одной папке.
 3. Откройте `egit-gui` или запустите `egit-tui` в терминале с UTF-8. Укажите родительскую папку и выберите «Найти вложенные». Поиск учитывает имя проекта, путь и ветку. Открытие результата не переключает ветку.
 
-После слияния PR в `main` [GitHub Actions](.github/workflows/release.yml) проверяет коммит слияния и запускает тесты для обеих платформ перед автоматической публикацией предварительной версии. Для Windows x64 предусмотрены установщик EXE и переносимый ZIP, для Linux x64 пакет DEB и архив tar.gz. Эти сборки не подписаны. Перед установкой проверьте владельца репозитория и сверьте хеш файла с `SHA256SUMS`.
+После слияния PR в `main` [GitHub Actions](.github/workflows/release.yml) проверяет коммит слияния и запускает тесты для обеих платформ перед автоматической публикацией релиза на GitHub. Если изменились только README.md и файлы в `docs/media/`, выпуск пропускается. Для Windows x64 предусмотрены установщик EXE и переносимый ZIP, для Linux x64 два пакета DEB и архив tar.gz. Эти сборки не подписаны. Перед установкой проверьте владельца репозитория и сверьте хеш файла с `SHA256SUMS`.
 
 Для сборки из исходников нужны Rust и [зависимости Tauri](https://v2.tauri.app/start/prerequisites/). Из корня репозитория выполните команду для нужной оболочки.
 
@@ -196,6 +198,8 @@ cargo test --workspace --locked
 ## Повседневная работа
 
 В истории, изменениях и сравнении можно переключаться между списком и деревом. В списке каталог виден под именем файла. В дереве флажок сдвигается вместе с файлом. В отдельном терминале нажмите F10. Все три интерфейса сохраняют выбор в общем профиле.
+
+При первом запуске EGit разворачивается в пределах рабочего стола. Графический интерфейс и встроенная консоль используют одно окно и запоминают его размер, положение и развёрнутое состояние. Двойной щелчок по свободному месту в шапке переключает размер окна. В Wayland положение окна выбирает оконный менеджер.
 
 Нажмите на логотип или откройте «О программе» в настройках. В отдельном терминале нажмите F12. Здесь указаны версия, издатель, [Telegram](https://t.me/LNF777) и реквизиты для добровольной поддержки в USDT через Ethereum (ERC-20).
 

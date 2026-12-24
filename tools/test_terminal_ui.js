@@ -47,7 +47,7 @@ function create(view, conflict = false, terminalPath = '') {
       value: '', dataset: {}, style:{}, innerHTML: '', classList: { add(){}, toggle(){}, contains(){return false;} },
       querySelector: element, querySelectorAll: () => [], focus(){}, scrollIntoView(){},
       showModal(){ this.open = true; }, close(){ this.open = false; },
-      addEventListener(){}, removeEventListener(){},
+      addEventListener(){}, removeEventListener(){}, setAttribute(){},
     });
     return nodes.get(selector);
   }
@@ -61,9 +61,11 @@ function create(view, conflict = false, terminalPath = '') {
     },
   });
   context.window = context;
+  context.addEventListener = () => {};
   context.__TAURI__ = {core:{invoke:async (command,args) => {
     calls.push({command,args});
     switch (command) {
+      case 'window_control': return false;
       case 'file_view': return fileLayout;
       case 'file_view_save': fileLayout = args.mode; return;
       case 'root': return '/launch';

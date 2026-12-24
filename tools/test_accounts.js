@@ -14,6 +14,7 @@ function shell(terminal, respond) {
   }));
   function node(selector) {
     if (!nodes.has(selector)) nodes.set(selector, {
+      setAttribute(attr, value) { this[attr] = value; },
       isConnected: true, value: '', dataset: {}, style: {}, classList: {add(){}, toggle(){}},
       querySelector: node, querySelectorAll: s => s === '[data-service]' ? providers : [],
       showModal() { this.open = true; }, close() { this.open = false; },
@@ -28,10 +29,11 @@ function shell(terminal, respond) {
     return nodes.get(selector);
   }
   const ctx = vm.createContext({
-    TextEncoder, TextDecoder, innerWidth: 1366, localStorage: {language:'ru'}, sessionStorage: {removeItem(){}}, setInterval(){},
+    addEventListener(){}, TextEncoder, TextDecoder, innerWidth: 1366, localStorage: {language:'ru'}, sessionStorage: {removeItem(){}}, setInterval(){},
     document: {body:node('body'),documentElement:node('html'),querySelector:node,
       querySelectorAll:()=>[],addEventListener(){}},
     __TAURI__: {core: {invoke: async (cmd, args) => {
+      if (cmd === 'window_control' && args.action === 'state') return false;
       assert.equal(cmd, 'hosting');
       assert.equal(args.project, '');
       calls.push(args);

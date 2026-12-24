@@ -142,7 +142,7 @@ jobs:
           path: dist
           pattern: EGit-*-${{ github.sha }}
           merge-multiple: true
-      - name: Verify files and publish the preview
+      - name: Verify files and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}
