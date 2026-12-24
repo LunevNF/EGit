@@ -1,0 +1,35 @@
+:root[data-history-density="compact"] .log {
+  --commit-row: 22px;
+  --choose-width: 32px;
+  --subbar: 26px;
+}
+:root[data-history-density="compact"] .logRow .choose { height:var(--commit-row); }
+:root[data-history-density="compact"] .logRow .choose span { width:16px; height:16px; border-radius:4px; }
+:root[data-history-density="compact"] .logRow .entry { font-size:12px; line-height:16px; }
+:root[data-history-density="compact"] .logRow .entry code,
+:root[data-history-density="compact"] .logRow .who { font-size:12px; }
+:root[data-history-density="compact"] .logRow .who { gap:5px; }
+:root[data-history-density="compact"] .logRow .avatar { width:16px; height:16px; font-size:9px; }
+:root[data-history-density="compact"] .subject { flex-flow:row nowrap; align-items:center; gap:6px; }
+:root[data-history-density="compact"] .subject .tag {
+  order:-1;
+  max-width:42%;
+  height:17px;
+  font-size:11px;
+  line-height:15px;
+  padding:0 4px;
+}
+
+footer #history-density {
+  height:22px;
+  min-height:0;
+  padding:0 4px;
+  color:var(--text);
+  background:var(--panel);
+  font-size:12px;
+}
+:root[data-history-density="compact"] #commits .historyRow { height:22px; font-size:13px; line-height:18px; }
+:root[data-history-density="compact"] #commits .historyRow button { height:100%; min-height:0; padding-block:0; }
+:root[data-history-density="compact"] #commits svg { height:22px; }
+:root[data-history-density="compact"] #commits .commit { font-size:inherit; line-height:inherit; gap:.6rem; }
+:root[data-history-density="compact"] #commits small { font-size:12px; }

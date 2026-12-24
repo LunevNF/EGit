@@ -20,6 +20,13 @@
       }
     ],
     "security": {
+      "capabilities": [
+        {
+          "identifier": "scan-progress",
+          "windows": ["main"],
+          "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+        }
+      ],
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'"
     }
   },

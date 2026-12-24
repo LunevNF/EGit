@@ -3,11 +3,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" href="egit.svg" />
-  <title>EGit ─ Консоль</title>
-  <link rel="stylesheet" href="terminal.css" />
+  <title>EGit. Консоль</title>
+  <link rel="stylesheet" href="density.css" />
+    <link rel="stylesheet" href="terminal.css" />
   <script src="catalog.js"></script>
   <script defer src="revisions.js"></script>
   <script defer src="setup.js"></script>
+  <script defer src="density.js"></script>
   <script defer src="terminal.js"></script>
   <header>
     <h1 dir="ltr"><img src="egit.svg" width="32" height="32" alt="">EGit</h1>
@@ -22,6 +24,10 @@
         <option>Матрица</option>
         <option>Чёрно-белая</option>
         <option>Бело-чёрная</option>
+      </select>
+      <select id="history-density" aria-label="Плотность истории" title="Плотность истории">
+        <option value="compact">Компактно</option>
+        <option value="original">Исходный вид</option>
       </select>
       <a href="index.html">GUI</a>
     </div>
@@ -61,7 +67,7 @@
   </main>
   <footer>
     <div>
-      <b>● ДЕМО</b><span role="status" id="message">Локальная сессия - Git отключён</span><time></time>
+      <b>ДЕМО</b><span role="status" id="message">Локальная сессия - Git отключён</span><time></time>
     </div>
     <nav></nav>
   </footer>

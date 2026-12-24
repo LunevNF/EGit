@@ -1,6 +1,7 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const paths = {
+  tree: 'M3 3h7v5H3zM6 8v11h7M6 12h7M13 10h8v4h-8zM13 17h8v4h-8z',
   swap: 'M3 8h17l-4-4M21 16H4l4 4',
   server: 'M3 3h18v7H3zM3 14h18v7H3zM7 6.5h1M7 17.5h1',
   split: 'M3 4h18v16H3zM12 4v16',
@@ -72,7 +73,10 @@ const tabs = [
   ['flow', 'Git Flow', 'graph'],
 ];
 const states = new Map();
-let repo = initialProject,
+const catalogStart = new URLSearchParams(location.search).get('view') === 'catalog';
+let repo = catalogStart && !requestedPath
+    ? projects.findIndex(project => project.path === '~/Demo/Cinema/backend')
+    : initialProject,
   pro = true,
   view = projects[repo].changes ? 'changes' : 'history',
   state,
@@ -106,7 +110,9 @@ function activate(id) {
 }
 activate(repo);
 const initialPair = RevisionStore.restore(state.base);
-if (initialPair) {
+if (catalogStart) {
+  view = 'catalog';
+} else if (initialPair) {
   state.pair = [initialPair.a.hash, initialPair.b.hash];
   state.commit = state.base.indexOf(initialPair.b);
   view = 'pair';
@@ -155,7 +161,7 @@ function sidebar() {
     (p.kind ? '' : btn('server', 'Сервер', 'server')) +
     btn('init', 'Создать Git', 'plus');
   $('#context').innerHTML =
-    btn('search', '<strong class="ell">' + esc(p.name) + '</strong>' + icon('down', 13), 'box') +
+    btn('switchProject', '<strong class="ell">' + esc(p.name) + '</strong>' + icon('down', 13), 'box') +
     (p.kind
       ? ''
       : btn('branches', '<span class="ell">' + esc(state.branch) + '</span>' + icon('down', 13), 'branch') +
@@ -163,8 +169,8 @@ function sidebar() {
   $('#context').title = p.path;
   $('#sync').innerHTML = p.kind
     ? ''
-    : btn('pull', 'Pull', 'pull') + btn('push', 'Push ↑' + state.ahead, 'up');
-  $('footer span').textContent = 'Демо  /  ' + p.path;
+    : btn('pull', 'Pull', 'pull') + btn('push', 'Push: ' + state.ahead, 'up');
+  $('footer span').textContent = 'Демо: ' + p.path;
 }
 function render() {
   if (!['changes', 'revision', 'pair', 'reviewDiff'].includes(view)) editorOptions.focus = false;
@@ -243,7 +249,7 @@ function matches(p, q, i) {
     .split(/\s+/)
     .every((w) => data.includes(w));
 }
-function results(q, commands = false) {
+function results(q, group) {
   const actions = [
     ['catalog', 'Все проекты', 'grid'],
     ['import', 'Импорт каталога', 'plus'],
@@ -253,7 +259,7 @@ function results(q, commands = false) {
     ['new', 'Новая ветка', 'branch'],
     ['ai', 'Помощник ИИ', 'spark'],
   ];
-  const commandList = commands
+  const commandList = !group
     ? (projects[repo].kind ? actions.slice(0, 2) : actions)
         .filter(([key, name]) => (name + ' ' + key).toLowerCase().includes(q.toLowerCase()))
         .map((a) => btn(...a))
@@ -261,7 +267,7 @@ function results(q, commands = false) {
     : '';
   const list = projects
     .map((p, i) =>
-      matches(p, q, i)
+      (!group || group.items.includes(p)) && matches(p, q, i)
         ? btn(
             'repo:' + i,
             projectIcon(i) +
@@ -271,8 +277,7 @@ function results(q, commands = false) {
               tag(states.get(i)?.branch ?? p.branch, 1) +
               '<br><small>' +
               esc(p.path) +
-              ' - ' +
-              esc(p.kind || 'демо') +
+              (p.kind ? ' (' + esc(p.kind) + ')' : '') +
               '</small></span>',
           )
         : '',
@@ -283,13 +288,14 @@ function results(q, commands = false) {
     '<p class="empty">Ничего не найдено. Попробуйте часть пути или имени ветки.</p>'
   );
 }
-let lastQuery = '';
-function searchable(palette) {
-  $('#query').oninput = (e) => {
-    if (!palette) lastQuery = e.target.value;
-    $('#results').innerHTML = results(e.target.value, palette);
-  };
-  $('#query').onkeydown = (e) => {
+function quickSwitch(scoped) {
+  const group = scoped && window.currentProjectGroup(demoCatalog.root, projects, projects[repo].path, demoCatalog.selected);
+  modal(group ? esc(group.path) : 'Быстрый переход', searchBox +
+    (group ? btn('catalog', 'Все проекты', 'tree') : ''));
+  const paint = () => { $('#results').innerHTML = results($('#paletteQuery').value, group); };
+  paint();
+  $('#paletteQuery').oninput = paint;
+  $('#paletteQuery').onkeydown = (e) => {
     if (e.key === 'Enter' || e.key === 'ArrowDown') {
       e.preventDefault();
       const first = $('#results button');
@@ -298,23 +304,7 @@ function searchable(palette) {
   };
 }
 const searchBox =
-  '<input id="query" aria-label="Поиск" placeholder="Имя, ветка, путь..."><div class="list" id="results"></div>';
-function catalog() {
-  $('#top').innerHTML =
-    '<div class="bar" style="padding-bottom:16px"><h1>Все проекты - ' +
-    projects.length +
-    '</h1><div class="spacer"></div>' +
-    btn('history', 'К графу', 'clock') +
-    btn('import', 'Импорт каталога', 'folder', 'outline') +
-    btn('init', 'Создать Git', 'plus', 'primary') +
-    '</div>';
-  $('#body').innerHTML = '<div class="block">' + searchBox + '</div>';
-  $('#results').style.maxHeight = 'none';
-  $('#query').value = lastQuery;
-  $('#results').innerHTML = results(lastQuery);
-  searchable(false);
-  $('#query').focus();
-}
+  '<input id="paletteQuery" aria-label="Поиск" placeholder="Имя, ветка, путь"><div class="list" id="results"></div>';
 function refs() {
   return [
     ...new Set([
@@ -330,7 +320,7 @@ function refs() {
 }
 function branches() {
   $('#body').innerHTML =
-    '<section class="block"><h2>Локальные ветки</h2><div class="list">' +
+    '<section class="branchPanel"><h2>Локальные ветки</h2><div class="list">' +
     refs()
       .map((r, i) =>
         btn(
@@ -372,17 +362,19 @@ function reviews() {
 const kinds = ['feature', 'release', 'hotfix'];
 function flow() {
   $('#body').innerHTML =
-    '<div class="cards">' +
+    '<div class="flowActions"><h2>Текущая ветка</h2>' +
+    tag(state.branch) +
+    '<div class="flowCommands">' +
+    btn('reviewNew', 'Подготовить PR / MR', 'pr', 'outline') +
+    btn('build', 'Сборка и публикация', 'box', 'primary') +
+    '</div></div>' +
+    '<div class="cards flowCards">' +
     ['Новая задача', 'Подготовить релиз', 'Срочное исправление']
       .map(
         (title, i) =>
           `<section class="block card"><span class="cap">${kinds[i]}</span><h2>${title}</h2><div class="row">${tag(i === 2 ? 'main' : 'develop', 1)} -> ${tag(kinds[i] + '/*', i)}</div><p>${['Разработка в отдельной ветке. Проверка и PR в develop.', 'Стабилизация, PR в main, тег и возврат в develop.', 'Исправление от main, патч-релиз и синхронизация develop.'][i]}</p>${btn('flowStart:' + i, 'Начать', 'plus', 'outline')}</section>`,
       )
       .join('') +
-    '</div><div class="block"><h2>Текущая ветка</h2>' +
-    tag(state.branch) +
-    btn('reviewNew', 'Подготовить PR / MR', 'pr', 'outline') +
-    btn('build', 'Сборка и публикация', 'box', 'primary') +
     '</div>';
 }
 function targets() {
@@ -465,7 +457,7 @@ function importData() {
           added++;
         }
       dialog.close();
-      lastQuery = '';
+      resetCatalog('~', '@outside');
       view = 'catalog';
       render();
       toast('Добавлено проектов - ' + added);
@@ -557,9 +549,8 @@ function dispatch(id) {
       render();
       break;
     case 'search':
-      modal('Быстрый переход', searchBox);
-      $('#results').innerHTML = results('', true);
-      searchable(true);
+    case 'switchProject':
+      quickSwitch(key === 'switchProject');
       break;
     case 'import':
       importData();

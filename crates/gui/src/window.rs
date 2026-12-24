@@ -417,6 +417,17 @@ mod tests {
             assert_eq!(Placement::load(&path).as_ref(), Some(&placement));
         }
         fs::remove_file(path).unwrap();
+        // Windows can briefly report a pending file deletion as a nonempty directory.
+        #[cfg(windows)]
+        for _ in 0..10 {
+            match fs::remove_dir(&dir) {
+                Ok(()) => return,
+                Err(e) if e.kind() == io::ErrorKind::DirectoryNotEmpty => {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+                Err(e) => panic!("cleanup failed: {e}"),
+            }
+        }
         fs::remove_dir(dir).unwrap();
     }
 }

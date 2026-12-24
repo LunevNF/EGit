@@ -6,6 +6,7 @@ use egit_core::{
     Commit, Status,
 };
 use std::path::PathBuf;
+mod discovery;
 mod window;
 
 #[tauri::command]
@@ -128,6 +129,9 @@ command!(git_save(path:String)->core::GitInfo,core::git_save(&path));
 command!(shell_save(shell:String)->(),core::shell::set_default(&shell));
 command!(scan(root:String)->Vec<Project>,catalog::indexed_scan(&root));
 command!(cached(root:String)->Vec<Project>,catalog::cached(&root));
+command!(project_status(path:String)->core::ProjectStatus,core::project_status(&path));
+command!(project_sync(path:String,action:String,sync_id:String)->core::ProjectStatus,core::project_sync(&path,&action,&sync_id));
+command!(project_fetch(path:String,remote:String,fetch_id:String)->core::ProjectStatus,core::project_fetch(&path,&remote,&fetch_id));
 command!(status(path:String)->Status,core::status(&path).map_err(|error| {
     if error == text(client::GIT_ROOT) { "EGIT_NOT_ROOT".to_owned() } else { error }
 }));
@@ -208,7 +212,9 @@ fn main() {
         return;
     }
     tauri::Builder::default()
+        .manage(discovery::Scans::default())
         .setup(window::setup)
+        .on_window_event(discovery::on_close)
         .on_window_event(window::track)
         .invoke_handler(tauri::generate_handler![
             window::window_control,
@@ -232,7 +238,12 @@ fn main() {
             file_history,
             choose,
             scan,
+            discovery::scan_start,
+            discovery::scan_cancel,
             cached,
+            project_status,
+            project_fetch,
+            project_sync,
             status,
             history,
             diff,

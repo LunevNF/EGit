@@ -391,6 +391,26 @@ function verifyFileLayouts() {
   assert.ok(tree.html.includes('data-do="file:297"'));
   delete sandbox.localStorage.fileLayout;
 }
-verifyPendingRead().then(verifyLazyDiff).then(verifyHistoryNavigation).then(verifyMergePreview).then(verifyGitSettings).then(verifyFileLayouts).then(() => {
+
+async function verifyAssistantHint() {
+  const calls = [];
+  sandbox.notify = text => calls.push(text);
+  vm.runInContext("message = notify; state.view = 'catalog'; state.path = '';",sandbox);
+  sandbox.invoke = async (command, args) => {
+    assert.equal(command, 'action');
+    assert.equal(args.op, 'ai-server');
+    throw new Error('EGIT_AI_URL');
+  };
+  await sandbox.ai();
+  assert.match(calls.pop(), /EGIT_AI_URL/);
+  sandbox.invoke = async () => 'https://example.test';
+  await sandbox.ai();
+  assert.equal(calls.pop(),sandbox.t('catalog.openFirst'));
+  vm.runInContext("state.view = 'changes'; state.path = '/repo'; state.staged = new Set();",sandbox);
+  await sandbox.ai();
+  assert.equal(calls.pop(),sandbox.t('ui.stageChangesFirst'));
+}
+
+verifyPendingRead().then(verifyLazyDiff).then(verifyHistoryNavigation).then(verifyMergePreview).then(verifyGitSettings).then(verifyFileLayouts).then(verifyAssistantHint).then(() => {
   console.log('EGit GUI - styles, IPC, diff, staging, blame, graph, search, pending reads OK');
 }).catch(error => { console.error(error); process.exitCode = 1; });

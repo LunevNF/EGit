@@ -88,6 +88,11 @@ function remember(item) {
   projects = [item, ...projects.filter((p) => p.path !== item.path)];
 }
 function frame(view) {
+  if (state.view === 'catalog' && workspace.view) {
+    workspace.scroll = document.querySelector('.catalogRows')?.scrollTop || 0;
+    workspace.view.stop();
+    workspace.view = null;
+  }
   state.view = view;
   if (!['changes', 'revision', 'pair', 'head', 'reviewDiff'].includes(view)) editorOptions.focus = false;
   document.body.classList.toggle('focus', editorOptions.focus);
@@ -117,6 +122,8 @@ function frame(view) {
 }
 async function render(view = state.view) {
   if (!state.path) view = 'catalog';
+  if (state.view === 'catalog' && view !== 'catalog' && state.reloadAfterSync)
+    return openRepo(state.path,false,{view});
   const returnToGraph = ['pair', 'revision'].includes(state.view);
   if (view === 'history' && state.view === 'pair') state.file = state.beforePair || 0;
   const id = frame(view);
@@ -203,6 +210,7 @@ async function openRepo(path, initial = false, launch = {}) {
       working,
       staged,
       conflicts,
+      reloadAfterSync: false,
       inspected: null,
       commits: null,
       paths: null,
@@ -242,6 +250,7 @@ async function openRepo(path, initial = false, launch = {}) {
     return await render(view);
   } catch (e) {
     if (token !== revision) return;
+    if (launch.scanFolder && String(e) === 'EGIT_NOT_ROOT') return scan(path);
     await render('catalog');
     if (!initial || launch.view === 'compare' || String(e) !== 'EGIT_NOT_ROOT') failure(e);
   }
@@ -343,10 +352,17 @@ async function commit() {
   return mutate('commit', { path: state.path, message: state.draft }, t('ui.commitCreated'), 'history');
 }
 async function ai() {
-  if (!state.path || !state.staged.size) return dialog(t('ui.aiAssistant'), t('ui.stageChangesFirst'));
   const token = revision;
-  const server = await action('ai-server');
+  let server;
+  try {
+    server = await action('ai-server');
+  } catch (error) {
+    if (token === revision) message(t('catalog.aiUnavailable') + ' ' + error);
+    return;
+  }
   if (token !== revision) return;
+  if (!state.path || state.view === 'catalog') return message(t('catalog.openFirst'));
+  if (!state.staged.size) return message(t('ui.stageChangesFirst'));
   if (
     !(await dialog(
       t('ui.suggestACommitMessage'),
@@ -368,8 +384,8 @@ async function ai() {
   }
 }
 
-const projectIcon = (i) =>
-  `<span class="badge" ${tone(i)}>${esc(projects[i].name.slice(0, 1).toUpperCase())}</span>`;
+const projectIcon = (p, i) =>
+  `<span class="badge" ${tone(i)}>${esc(p.name.slice(0, 1).toUpperCase())}</span>`;
 function sidebar() {
   const { path, view, pro } = state;
   const p = { name: path ? fileName(path) : t('ui.projects'), path: path || state.root, kind: !path };
@@ -402,13 +418,13 @@ function sidebar() {
     (p.kind ? btn('oauth',t('ui.accounts'),'server') : btn('server', t('ui.server'), 'server')) +
     btn('init', t('ui.initGit'), 'plus');
   $('#context').innerHTML =
-    btn('search', '<strong class="ell">' + esc(p.name) + '</strong>' + icon('down', 13), 'box') +
+    btn('switchProject', '<strong class="ell">' + esc(p.name) + '</strong>' + icon('down', 13), 'box') +
     (p.kind
       ? ''
       : btn('branches', '<span class="ell">' + esc(state.branch) + '</span>' + icon('down', 13), 'branch') +
         symbol('new', t('ui.newBranch'), 'plus'));
   $('#context').title = p.path;
-  $('#context [data-do=search]').title = p.path + ' (Ctrl+K)';
+  $('#context [data-do=switchProject]').title = p.path;
   if (!p.kind) $('#context [data-do=branches]').title = state.branch;
   $('header .search').title = t('ui.quickSearch') + ' (Ctrl+K)';
   $('#sync').innerHTML = p.kind
@@ -425,7 +441,7 @@ function matches(p, q) {
     .split(/\s+/)
     .every((w) => data.includes(w));
 }
-function results(q, commands = false) {
+function results(q, commands = false, choices = projects) {
   const actions = [
     ['catalog', t('ui.allProjects'), 'grid'],
     ['catalog', t('ui.findNestedProjects'), 'folder'],
@@ -451,12 +467,12 @@ function results(q, commands = false) {
         .map((a) => btn(...a))
         .join('')
     : '';
-  const list = projects
+  const list = choices
     .map((p, i) =>
       matches(p, q)
         ? btn(
             'repo:' + i,
-            projectIcon(i) +
+            projectIcon(p, i) +
               '<span><b>' +
               esc(p.name) +
               '</b> ' +
@@ -476,65 +492,42 @@ function results(q, commands = false) {
   );
 }
 let lastQuery = '';
-function searchable(palette) {
-  $(palette ? '#paletteQuery' : '#query').oninput = (e) => {
-    if (!palette) lastQuery = e.target.value;
-    $(palette ? '#paletteResults' : '#results').innerHTML = results(e.target.value, palette);
-  };
-  $(palette ? '#paletteQuery' : '#query').onkeydown = (e) => {
+let paletteProjects = [];
+function quickSwitch(scoped) {
+  const group = scoped && currentProject();
+  paletteProjects = group ? group.items : projects.slice();
+  modal(group ? group.path : t('ui.quickSwitch'),
+    '<input id="paletteQuery" aria-label="' + t('ui.search') + '" placeholder="' + t('ui.nameBranchPath') +
+    '"><div class="list" id="paletteResults"></div>' + (group ? btn('catalog', t('ui.allProjects'), 'tree') : ''));
+  const input = $('#paletteQuery');
+  const paint = () => { $('#paletteResults').innerHTML = results(input.value, !group, paletteProjects); };
+  paint();
+  input.oninput = paint;
+  input.onkeydown = e => {
     if (e.key === 'Enter' || e.key === 'ArrowDown') {
       e.preventDefault();
-      const first = $(palette ? '#paletteResults button' : '#results button');
+      const first = $('#paletteResults button');
       if (first) e.key === 'Enter' ? first.click() : first.focus();
     }
   };
 }
-const searchBox =
-  '<input id="query" aria-label="' + t('ui.search') + '" placeholder="' + t('ui.nameBranchPath') + '"><div class="list" id="results"></div>';
-function catalog() {
-  $('#top').innerHTML =
-    '<div class="bar" style="padding-bottom:16px"><h1>' + t('ui.allProjectsLabel') + ' ' +
-    projects.length +
-    '</h1><div class="spacer"></div>' +
-    (state.path ? btn('history', t('ui.backToGraph'), 'clock') : '') +
-    btn('clone', t('ui.clone'), 'pull') +
-    btn('import', t('ui.importCatalog'), 'folder', 'outline') +
-    btn('init', t('ui.initGit'), 'plus', 'primary') +
-    '</div>';
-  $('#body').innerHTML =
-    '<div class="block"><div class="row"><input id="root" aria-label="' + t('ui.projectsFolder') + '" value="' +
-    esc(state.root) +
-    '">' +
-    btn('choose', t('ui.browse'), 'folder') +
-    btn('open', t('ui.open'), '', 'outline') +
-    btn('scan', t('ui.findNested'), 'search', 'primary') +
-    '</div>' +
-    searchBox +
-    '</div>';
-  $('#root').onkeydown = (e) => {
-    if (e.key === 'Enter') dispatch('scan');
-  };
-  $('#results').style.maxHeight = 'none';
-  $('#query').value = lastQuery;
-  $('#results').innerHTML = results(lastQuery);
-  searchable(false);
-  $('#query').focus();
-}
 
 function flow() {
   $('#body').innerHTML =
-    '<div class="cards">' +
+    '<div class="flowActions"><h2>' + t('ui.currentBranch') + '</h2>' +
+    tag(state.branch) +
+    '<div class="flowCommands">' +
+    btn('reviewNew', t('ui.preparePrMr'), 'pr', 'outline') +
+    btn('finish', t('ui.finish'), 'check', 'outline') +
+    btn('build', t('ui.buildAndPublish'), 'box', 'primary') +
+    '</div></div>' +
+    '<div class="cards flowCards">' +
     [t('ui.newTask'), t('ui.prepareRelease'), t('ui.hotfix')]
       .map(
         (title, i) =>
           `<section class="block card"><span class="cap">${kinds[i]}</span><h2>${title}</h2><div class="row">${tag(i === 2 ? 'main' : 'develop', 1)} -> ${tag(kinds[i] + '/*', i)}</div><p>${[t('ui.workOnASeparateBranch'), t('ui.stabilizeOpenAPrTo'), t('ui.fixFromMainPublishA')][i]}</p>${btn('flowStart:' + i, t('ui.start'), 'plus', 'outline')}</section>`,
       )
       .join('') +
-    '</div><div class="block"><h2>' + t('ui.currentBranch') + '</h2>' +
-    tag(state.branch) +
-    btn('reviewNew', t('ui.preparePrMr'), 'pr', 'outline') +
-    btn('finish', t('ui.finish'), 'check', 'outline') +
-    btn('build', t('ui.buildAndPublish'), 'box', 'primary') +
     '</div>';
 }
 
@@ -569,6 +562,7 @@ function importData() {
         }
       box.close();
       lastQuery = '';
+      workspace.selectOutside = true;
       render('catalog');
       message(t('ui.projectsAdded') + ' ' + added);
     } catch {

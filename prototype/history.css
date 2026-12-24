@@ -6,6 +6,9 @@
   display: grid;
   grid-template-rows: minmax(0, 1fr) 36px;
   min-width: 0;
+  --commit-row: 50px;
+  --choose-width: 40px;
+  --subbar: 34px;
   --cols: 104px minmax(0, 1fr) 160px 88px 66px;
 }
 .historyTools,
@@ -59,8 +62,8 @@
   top: 0;
   z-index: 2;
   background: var(--panel);
-  grid-template-columns: 40px var(--cols);
-  height: 34px;
+  grid-template-columns: var(--choose-width) var(--cols);
+  height: var(--subbar);
   font-size: 12px;
   color: var(--muted);
 }
@@ -84,18 +87,18 @@
 .logRow .entry,
 .logRow .entry:hover,
 .logRow .entry.on {
-  height: 50px;
+  height: var(--commit-row);
   min-width: 0;
   flex: 1;
   background: none;
   border: none;
   box-shadow: none;
   color: var(--text);
-  scroll-margin-top: 35px;
+  scroll-margin-top: var(--subbar);
 }
 .logRow .choose {
   padding: 0;
-  width: 40px;
+  width: var(--choose-width);
   height: 40px;
   flex: none;
   margin: 0;

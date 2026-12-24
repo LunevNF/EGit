@@ -5,9 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="egit.svg" />
     <title>EGit - Рабочая область</title>
+    <link rel="stylesheet" href="density.css" />
     <link rel="stylesheet" href="desktop.css" />
     <link rel="stylesheet" href="history.css" />
     <link rel="stylesheet" href="header.css" />
+    <link rel="stylesheet" href="workspace.css">
+    <link rel="stylesheet" href="catalog.css" />
+    <style>
+      .catalogPage, .batchDialog { --divider: 1px solid var(--line); --inset: 18px; }
+    </style>
   </head>
   <body>
     <header>
@@ -32,13 +38,23 @@
     <footer>
       <span data-icon="box">Демоданные</span><button data-do="log" data-icon="clock">Журнал операций</button>
       <div class="spacer"></div>
+      <select id="history-density" aria-label="Плотность истории" title="Плотность истории">
+        <option value="compact">Компактно</option>
+        <option value="original">Исходный вид</option>
+      </select>
       <a href="shell.html" data-icon="mouse">ПКМ в проводнике</a
       ><button data-do="ai" data-icon="spark">ИИ - отключён</button>
     </footer>
     <dialog aria-labelledby="modalTitle"></dialog>
     <div role="status" id="toast" hidden></div>
     <script src="catalog.js"></script>
+    <script src="project-tree.js"></script>
+    <script src="catalog-sync.js"></script>
+    <script src="project-sync-demo.js"></script>
+    <script src="catalog-view.js"></script>
+    <script src="catalog-demo.js"></script>
     <script src="revisions.js"></script>
+    <script src="density.js"></script>
     <script src="history.js"></script>
     <script defer src="setup.js"></script>
     <script src="patches.js"></script>

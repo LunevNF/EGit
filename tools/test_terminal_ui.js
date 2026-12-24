@@ -62,14 +62,40 @@ function create(view, conflict = false, terminalPath = '') {
   });
   context.window = context;
   context.addEventListener = () => {};
-  context.__TAURI__ = {core:{invoke:async (command,args) => {
+  const listeners = new Set();
+  context.__TAURI__ = {event:{listen:async (key,fn) => {
+    assert.equal(key,'scan-progress');
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }},core:{invoke:async (command,args) => {
     calls.push({command,args});
     switch (command) {
       case 'window_control': return false;
       case 'file_view': return fileLayout;
       case 'file_view_save': fileLayout = args.mode; return;
       case 'root': return '/launch';
-      case 'cached': case 'scan': return [{path:'/test',name:'test',branch:'main'}];
+      case 'cached': return [{path:'/test',name:'test',branch:'main'}];
+      case 'scan_start': {
+        const projects = [{path:'/test',name:'test',branch:'main'}];
+        const payload = {id:args.id, projects, visited:20, skipped:1, found:1};
+        for (const fn of listeners) {
+          fn({payload});
+          fn({payload:{...payload,id:'other',visited:999}});
+        }
+        return context.delayScan || {...payload,cancelled:false};
+      }
+      case 'scan_cancel': return true;
+      case 'project_status':
+      case 'project_sync':
+      case 'project_fetch': {
+        if (args.path.endsWith('broken')) throw Error('Cannot read <x>');
+        const tracked = !args.path.endsWith('local');
+        return {branch:'main',changed:2,conflicts:1,ahead:3,behind:command==='project_fetch'?7:4,
+          upstream:tracked?'team/main':null,upstream_gone:false,remote:tracked?'team':null,
+          pull_id:args.path.includes('/a/')?'pull-a':null,
+          push_id:args.path.includes('/b/')?'push-b':null,
+          fetch_id:tracked?'id'+args.path:null,filters_disabled:!tracked};
+      }
       case 'status': return {branch:'main',files:[{path:'a',index:conflict?'U':view === 'partial'?'M':' ',worktree:conflict?'U':'M'}],ahead:0,behind:0};
       case 'history': case 'file_history': return ['a','b'].map((token,index) => ({
         hash:token.repeat(40),title:'Title ' + token, refs:'', author:'test',lane:0,date:'2026-01-01',
@@ -96,10 +122,134 @@ function create(view, conflict = false, terminalPath = '') {
   for (const name of scripts) {
     new vm.Script(read(name).replace(/^start\(\).catch\(failure\);/m,''),{filename:name}).runInContext(context);
   }
-  return {calls,run,element};
+  return {calls,run,element,listeners};
+}
+
+async function verifyProjects() {
+  const {calls,run,element,listeners} = create('changes');
+  run(`
+    root = 'D:/Home';
+    synchronize(['D:/Home/A/test','d:/Home/A/Test','D:/Home/B/test','D:/Home/B/test/deep','D:/Other/test']
+      .map(path => ({path,name:path.split('/').pop(),branch:'main'})));
+    trigger = action => run(action)
+  `);
+  assert.equal(run('repos.length'),4);
+  const rows = () => run("visibleProjectRows.filter(r => r.repo).map(r => r.repo.path).join(',')");
+  assert.equal(rows(),'d:/Home/A/Test,D:/Home/B/test,D:/Home/B/test/deep,D:/Other/test');
+  await run("run('group-1')");
+  assert.doesNotMatch(rows(),/Home\/A/);
+  element('#search').value='Home/A';
+  run('renderTree()');
+  assert.equal(rows(),'d:/Home/A/Test');
+  await run("run('group-1')");
+  assert.equal(rows(),'');
+  element('#search').value='';
+  run('renderTree()');
+  assert.doesNotMatch(rows(),/Home\/A/);
+  await run("navigateProjects('ArrowRight','group-1')");
+  await run("run('scope-2')");
+  assert.equal(rows(),'D:/Home/B/test,D:/Home/B/test/deep');
+  assert.equal(run("prefs.projectFolder"),'D:/Home/B');
+  run("projectScope='';repo=empty('D:/Home/B/test');restoreProjectScope();renderTree()");
+  assert.equal(rows(),'D:/Home/B/test,D:/Home/B/test/deep');
+  assert.match(element('#tree').innerHTML,/Все группы/);
+  await run("navigateProjects('ArrowDown','group-1')");
+  assert.equal(run('repo.path'),'D:/Home/B/test');
+  await run("run('repo-0')");
+  assert.equal(run("prefs.projectFolder"),'D:/Home');
+  assert.match(rows(),/Home\/A/);
+  await run("run('scope-2')");
+  await run("run('allGroups')");
+  assert.match(rows(),/Home\/A/);
+  assert.equal(run("prefs.projectFolder"),'D:/Home');
+  run(`
+    window.delayScan = new Promise(resolve => window.finishScan = resolve);
+    window.scanning = scanProjects('/new');
+  `);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(listeners.size,1);
+  assert.equal(element('#scanStatus').hidden,false);
+  assert.match(element('#scanStatus span').textContent,/Папки: 20/);
+  await run("run('stopScan')");
+  assert.equal(calls.find(c => c.command === 'scan_start').args.id,
+               calls.find(c => c.command === 'scan_cancel').args.id);
+  await run("finishScan({projects:[],cancelled:false});scanning");
+  assert.equal(listeners.size,0);
+  assert.equal(run('root'),'D:/Home');
+  assert.equal(element('#scanStatus').hidden,true);
+  assert.match(rows(),/Home\/A/);
+  const startCount = calls.length;
+  await run("window.early = EGitDiscovery.start('/pending'); early.cancel(); early.result");
+  assert.equal(calls.length,startCount);
+  assert.equal(listeners.size,0);
+  await run("window.delayScan = null;scanProjects('/new')");
+  assert.equal(run('root'),'/new');
+  assert.equal(listeners.size,0);
+}
+
+async function verifyGroupReport() {
+  const {calls,run,element} = create('changes');
+  await run(`
+    root = '/r';
+    synchronize(['team/a/test','team/b/test','team/local','team/broken','other/test']
+      .map(path=>({path:'/r/'+path,name:path.split('/').pop(),branch:'dev'})));
+    run('report-2')
+  `);
+  assert.equal(calls.filter(c=>c.command.startsWith("project_")).length,0);
+  assert.equal(run("groupReport.rows.length"),4);
+  await run("routeTerminal('groupCheck')");
+  assert.equal(calls.filter(c=>c.command==='project_status').length,4);
+  assert.match(element('#groupRow0').innerHTML,/incoming/);
+  assert.match(element('#groupRow0').innerHTML,/outgoing/);
+  assert.match(element('#groupTotals').innerHTML,/Файлы: 6/);
+  assert.match(element('#groupRow2').innerHTML,/Фильтры Git/);
+  assert.match(element('#groupRow3').innerHTML,/Cannot read/);
+  assert.doesNotMatch(element('#groupRow3').innerHTML,/<x>/);
+  assert.equal(element('#groupAll').checked,false);
+  assert.equal(element('#groupReport [data-do=groupFetch]').disabled,true);
+  await run("selectGroupRows(null,true);dialog = async () => false; routeTerminal('groupFetch')");
+  assert.match(element('#groupAdvice').textContent,/Операция отменена/);
+  assert.equal(calls.filter(c=>c.command==='project_fetch').length,0);
+  await run(`
+    dialog = async (_,text) => {
+      window.preview = text;
+      groupReport.rows[0].status.fetch_id = 'replacement';
+      return true;
+    };
+    routeTerminal('groupFetch')
+  `);
+  assert.match(run('preview'),/team\/a\/test/);
+  assert.doesNotMatch(run('preview'),/broken|local|other\/test/);
+  const fetches = calls.filter(c=>c.command==='project_fetch');
+  assert.equal(fetches.length,2);
+  assert.equal(fetches[0].args.remote,'team');
+  assert.equal(fetches[0].args.fetchId,'id/r/team/a/test');
+  assert.equal(fetches[1].args.path,'/r/team/b/test');
+  assert.equal(run("groupReport.rows[0].status.behind"),7);
+  assert.equal(run('groupReport.skipped'),2);
+  await run("selectGroupRows(null,false);selectGroupRows(0,true);routeTerminal('groupPush')");
+  assert.equal(element('#groupAll').indeterminate,true);
+  assert.equal(calls.filter(c=>c.command==='project_sync').length,0);
+  await run("dialog = async () => false; routeTerminal('groupPull')");
+  assert.equal(calls.filter(c=>c.command==='project_sync').length,0);
+  await run("dialog = async (_,text) => {window.preview=text;groupReport.rows[0].status.pull_id='changed';return true;}; routeTerminal('groupPull')");
+  assert.match(run('preview'),/main  \(team\/main\)/);
+  assert.doesNotMatch(run('preview'),/team\/b/);
+  await run("selectGroupRows(null,true);routeTerminal('groupPush')");
+  const syncs = calls.filter(c=>c.command==='project_sync');
+  assert.equal(syncs.length,2);
+  assert.equal(syncs[0].args.action,'pull');
+  assert.equal(syncs[0].args.syncId,'pull-a');
+  assert.equal(syncs[1].args.action,'push');
+  assert.equal(syncs[1].args.syncId,'push-b');
+  assert.equal(run('groupReport.skipped'),3);
+  await run("window.job=runGroupReport(false);stopGroupReport();job");
+  assert.equal(calls.filter(c=>c.command==='project_status').length,5);
 }
 
 async function verify() {
+  await verifyProjects();
+  await verifyGroupReport();
   const files = create('changes');
   await files.run('launchTerminal()');
   files.run(`

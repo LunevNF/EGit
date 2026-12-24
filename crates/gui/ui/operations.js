@@ -128,9 +128,9 @@ async function operations(view, scroll = 0) {
     if (server) {
       const remotes = await read('remotes');
       if (id !== revision) return;
-      body.innerHTML = `<h2>${t('ops.connections')}</h2><pre>${esc(remotes || t('ops.noConnections'))}</pre>
+      body.innerHTML = `<div class="connectionSummary"><h2>${t('ops.connections')}</h2><pre>${esc(remotes || t('ops.noConnections'))}</pre></div>
  ${remotes.split(/\r?\n/).includes('origin') ? '' : btn('publish', t('ops.configureOrigin'), 'server', 'primary') + operation('remote')}
- <h2>${t('ops.sync')}</h2>${operation('fetch')}${operation('pull')}${operation('push')}${operation('push-tag')}
+ <h2>${t('ops.sync')}</h2><div class="serverSync">${operation('fetch')}${operation('pull')}${operation('push')}</div>${operation('push-tag')}
  <h2>${t('ops.localSettings')}</h2>${operation('identity')}`;
     } else {
       const [branches, tags, stashes] = await Promise.all(['branches', 'tags', 'stashes'].map(read));

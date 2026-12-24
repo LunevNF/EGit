@@ -54,6 +54,10 @@ After a pull request merges into `main`, the [GitHub workflow](.github/workflows
 
 Switch between a flat file list and a folder tree in history, changes or comparisons. The list shows the directory below the file name. The tree keeps each checkbox with its file. The standalone terminal uses F10. All three interfaces remember the same preference.
 
+In **Projects**, choose the parent folder with **Browse** or paste its path and press Enter. Select a folder on the left to limit the repository list and search to that project. Open History or Changes for a repository. Click its name in the header to switch within the project. Ctrl+K searches the full catalog. Scanning is local and can be stopped.
+
+Select a project folder to see each current branch, changed files and incoming and outgoing commits. **Refresh status** uses local tracking data. Check individual repositories or use the header checkbox to select all visible rows. Filtering removes hidden rows from the selection. **Fetch** updates tracking data. **Pull** only fast-forwards clean branches with known incoming commits. **Push** sends outgoing commits without force. Review branches and skipped repositories before confirming. Results are per repository. Stopping the queue does not undo completed operations. Press U on a group in the native terminal. Use Space to toggle one row, A for all rows, and F2, F3 or F4 to preview Fetch, Pull or Push.
+
 EGit opens maximized on first launch. The GUI and built-in console share a window and remember its size, position and maximized state. Double-click empty space in the header to toggle maximization. On Wayland, the compositor controls window placement.
 
 Open **About EGit** from the logo or Settings, or press F12 in the standalone terminal. It shows the version, publisher, [Telegram](https://t.me/LNF777) and optional USDT donations on Ethereum (ERC-20).
@@ -198,6 +202,10 @@ cargo test --workspace --locked
 ## Повседневная работа
 
 В истории, изменениях и сравнении можно переключаться между списком и деревом. В списке каталог виден под именем файла. В дереве флажок сдвигается вместе с файлом. В отдельном терминале нажмите F10. Все три интерфейса сохраняют выбор в общем профиле.
+
+В разделе «Проекты» выберите корневую папку через «Обзор» или вставьте путь и нажмите Enter. Выберите папку слева, чтобы ограничить список и поиск репозиториями этого проекта. Откройте историю или изменения нужного репозитория. Нажмите на его имя в шапке для переключения внутри проекта. Ctrl+K ищет по всему каталогу. Поиск по диску работает локально, его можно остановить.
+
+Выберите папку проекта, чтобы увидеть текущую ветку, число изменённых файлов, входящих и исходящих коммитов каждого репозитория. «Обновить статус» использует локальные данные. Отметьте отдельные репозитории или выберите все видимые строки верхним флажком. Скрытые фильтром строки исключаются из выбора. «Извлечь» обновляет сведения об удалённых ветках. «Вытянуть» обновляет чистые ветки с известными входящими коммитами только в режиме fast-forward. «Отправить» публикует исходящие коммиты без принудительной перезаписи. Перед подтверждением проверьте ветки и пропущенные репозитории. Результат виден по каждому репозиторию. Остановка очереди сохраняет уже выполненные операции. В нативном терминале нажмите U на группе. Пробел переключает выбор строки, A выбирает все строки. F2, F3 и F4 открывают подтверждение извлечения, вытягивания и отправки соответственно.
 
 При первом запуске EGit разворачивается в пределах рабочего стола. Графический интерфейс и встроенная консоль используют одно окно и запоминают его размер, положение и развёрнутое состояние. Двойной щелчок по свободному месту в шапке переключает размер окна. В Wayland положение окна выбирает оконный менеджер.
 
