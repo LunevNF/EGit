@@ -229,7 +229,7 @@ main > section > h2 {
   flex:none;
   flex-wrap:wrap;
 }
-@media (min-width:781px) and (min-height:591px), (min-width:701px) and (min-height:960px) {
+@media (min-width:781px) and (min-height:591px) {
   nav button { height:max(26px, 1.85rem); }
   #files { --term-row:max(35px, 2.5rem); }
 }
@@ -259,7 +259,7 @@ main > section > h2 {
 #commits .author { flex:0 1 15ch; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #commits .age { flex:0 0 8ch; width:8ch; }
 :root[data-history-density="compact"] #commits small { font-size:12px; }
-@media (min-width:781px) and (min-height:591px) {
+@media (min-width:781px) and (min-height:591px), (orientation:portrait) and (min-width:701px) and (min-height:960px) {
   :root[data-history-density="compact"] main {
     grid-template-columns:clamp(250px,23%,344px) minmax(0,1fr);
   }

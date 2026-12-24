@@ -32,6 +32,7 @@ assert.match(sharedRule(['#tree', '#commits']), /border-top:\s*1px solid var\(--
 assert.match(sharedRule(['header #theme']), /width:\s*calc\(12ch \+/);
 assert.match(controls, /@media \(max-width:\s*540px\)\s*\{\s*#compareBar\s*\{[^}]*flex-wrap:\s*wrap/);
 assert.match(controls, /--term-control:\s*44px/);
+assert.match(controls, /,\s*\(orientation:portrait\) and \(min-width:701px\) and \(min-height:960px\)\s*\{\s*:root\[data-history-density="compact"\] main/);
 assert.match(controls, /\[data-history-density="compact"\] #commits\s*\{[^}]*--term-row:\s*22px/);
 assert.match(controls, /\[data-history-density="compact"\] :is\(#repos,#changes,#files\)\s*\{[^}]*--term-row:\s*22px/);
 assert.equal(read('terminal.js').match(/\bgui\(/g).length, 2, 'Only the explicit GUI link can navigate');
