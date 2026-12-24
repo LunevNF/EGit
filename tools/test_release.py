@@ -1,10 +1,16 @@
 import tempfile
 import unittest
 from pathlib import Path
-from tools.release import REPO, manifest, merged, version
+from tools.release import REPO, assets, manifest, merged, release_notes, version
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_bilingual_downloads_match_assets(self):
+        value = version(37)
+        notes = release_notes(value, 9, "a" * 40)
+        for name in assets(value) + ["SHA256SUMS"]:
+            self.assertEqual(notes.count(f"/releases/download/v{value}/{name})"), 2)
+
     def test_only_exact_main_merge(self):
         pr = dict(number=9, merged_at="2026-01-01", merge_commit_sha="abc",
                   base={"ref": "main", "repo": {"full_name": REPO}})

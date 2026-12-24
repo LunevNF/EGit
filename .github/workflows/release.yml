@@ -56,6 +56,8 @@ jobs:
       - name: Windows tests and unsigned packages
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          EGIT_RUNNER: ${{ runner.environment }}
         run: |
           if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
             choco install nsis -y --no-progress
@@ -67,11 +69,25 @@ jobs:
           7z t (Get-Item dist/*setup.exe).FullName
           if ($LASTEXITCODE) { exit 1 }
           7z t (Get-Item dist/*.zip).FullName
+          if ($LASTEXITCODE) { exit 1 }
+          ./scripts/test-install.ps1
       - name: Linux tests and unsigned packages
         if: runner.os == 'Linux'
         run: |
           docker build --platform linux/amd64 -f scripts/linux.Dockerfile --output type=local,dest=dist .
           dpkg-deb --info dist/*.deb
+          docker run --rm -v "$PWD/dist:/packages:ro" debian:bookworm-slim sh -ec '
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /packages/*.deb
+            git init -b main /tmp/repo
+            echo test > /tmp/repo/example.txt
+            egit status /tmp/repo > /tmp/status
+            grep -F example.txt /tmp/status
+            egit-tui --help
+            dpkg --purge mysoft-egit
+            test ! -e /usr/bin/egit
+            test -f /tmp/repo/example.txt
+          '
           cargo fetch --locked
           python3 tools/third_party.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -40,10 +40,14 @@ def stamp(value):
         Path(path).write_bytes(updated.encode())
 
 
-def manifest(folder, value):
-    files = sorted([f"EGit-{value}-windows-x64-setup.exe", "EGit-x86_64-pc-windows-msvc.zip",
+def assets(value):
+    return [f"EGit-{value}-windows-x64-setup.exe", "EGit-x86_64-pc-windows-msvc.zip",
                     f"mysoft-egit_{value}_amd64.deb", "EGit-x86_64-unknown-linux-gnu.tar.gz",
-                    "THIRD_PARTY_NOTICES.txt"])
+                    "THIRD_PARTY_NOTICES.txt"]
+
+
+def manifest(folder, value):
+    files = sorted(assets(value))
     if sorted(p.name for p in folder.iterdir() if p.name != "SHA256SUMS") != files:
         raise ValueError("Incomplete or unexpected package set")
     lines = []
@@ -55,6 +59,25 @@ def manifest(folder, value):
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         lines.append(f"{digest}  {name}\n")
     return "".join(lines).encode("ascii")
+
+
+def downloads(value):
+    base = f"https://github.com/{REPO}/releases/download/v{value}"
+    exe, portable, deb, archive, notices = assets(value)
+    return (f"[Debian / Ubuntu x64 (.deb)]({base}/{deb}) | [Linux x64 (.tar.gz)]({base}/{archive})\n\n"
+            f"[Windows x64 (.exe)]({base}/{exe}) | [Windows x64 (.zip)]({base}/{portable})\n\n"
+            f"[SHA256SUMS]({base}/SHA256SUMS) | [THIRD_PARTY_NOTICES]({base}/{notices})")
+
+
+def release_notes(value, pr, sha):
+    links = downloads(value)
+    return (f"## Download EGit {value}\n\n{links}\n\n"
+            f"Unsigned preview from #{pr}. Verify SHA256SUMS before installing. "
+            "Tags lists source archives. Use the links above for ready-to-run packages.\n\n"
+            f"## Скачать EGit {value}\n\n{links}\n\n"
+            f"Предварительные сборки из PR #{pr} без подписи. Перед установкой сверьте SHA256SUMS. "
+            "В Tags находятся архивы исходников. Готовые пакеты доступны по ссылкам выше.\n\n"
+            f"Commit / Коммит: {sha}")
 
 
 def publish(value, pr):
@@ -77,13 +100,7 @@ def publish(value, pr):
     sums = manifest(folder, value)
     (folder / "SHA256SUMS").write_bytes(sums)
     tag = "v" + value
-    notes = (f"Windows and Linux preview from #{pr}. These builds are unsigned. "
-             "Check SHA256SUMS before installing. Use the setup EXE or ZIP on Windows, "
-             "and the DEB or tar.gz on Linux. See LICENSE for usage terms.\n\n"
-             f"Предварительная версия для Windows и Linux из PR #{pr}. Сборки без подписи. "
-             "Перед установкой сверьте SHA256SUMS. Для Windows выберите установщик EXE или ZIP, "
-             "для Linux скачайте DEB или tar.gz. Условия использования приведены в LICENSE.\n\n"
-             f"Commit / Коммит: {sha}")
+    notes = release_notes(value, pr, sha)
     releases = json.loads(gh("release", "list", "--limit", "100", "--json", "tagName,isDraft"))
     existing = next((r for r in releases if r["tagName"] == tag), None)
     if existing:
@@ -95,7 +112,7 @@ def publish(value, pr):
             return
     else:
         gh("release", "create", tag, "--draft", "--prerelease", "--target", sha,
-           "--title", f"EGit {tag} | Preview / Предварительная версия", "--notes", notes)
+           "--title", f"EGit {tag} | Preview / РџСЂРµРґРІР°СЂРёС‚РµР»СЊРЅР°СЏ РІРµСЂСЃРёСЏ", "--notes", notes)
     gh("release", "upload", tag, "--clobber", *map(str, folder.iterdir()))
     with tempfile.TemporaryDirectory() as temp:
         gh("release", "download", tag, "--dir", temp)

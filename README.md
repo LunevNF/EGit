@@ -4,6 +4,14 @@
 
 # EGit
 
+**Download EGit 0.1.4**
+
+[Debian / Ubuntu x64 (.deb)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/mysoft-egit_0.1.4_amd64.deb) | [Linux x64 (.tar.gz)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/EGit-x86_64-unknown-linux-gnu.tar.gz)
+
+[Windows x64 (.exe)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/EGit-0.1.4-windows-x64-setup.exe) | [Windows x64 (.zip)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/EGit-x86_64-pc-windows-msvc.zip)
+
+[SHA256SUMS](https://github.com/LunevNF/EGit/releases/download/v0.1.4/SHA256SUMS) | [THIRD_PARTY_NOTICES](https://github.com/LunevNF/EGit/releases/download/v0.1.4/THIRD_PARTY_NOTICES.txt)
+
 [Official repository](https://github.com/LunevNF/EGit) | [Releases](https://github.com/LunevNF/EGit/releases) | [License](LICENSE) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md)
 
 EGit is a Git client for Windows and Linux. Point it at a folder of projects, find nested repositories by path or branch, compare any two commits, and review a release from the same workspace.
@@ -74,6 +82,14 @@ Open the extracted [desktop](prototype/index.html), [console](prototype/terminal
 <a id="russian"></a>
 
 # EGit на русском языке
+
+**Скачать EGit 0.1.4**
+
+[Debian / Ubuntu x64 (.deb)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/mysoft-egit_0.1.4_amd64.deb) | [Linux x64 (.tar.gz)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/EGit-x86_64-unknown-linux-gnu.tar.gz)
+
+[Windows x64 (.exe)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/EGit-0.1.4-windows-x64-setup.exe) | [Windows x64 (.zip)](https://github.com/LunevNF/EGit/releases/download/v0.1.4/EGit-x86_64-pc-windows-msvc.zip)
+
+[SHA256SUMS](https://github.com/LunevNF/EGit/releases/download/v0.1.4/SHA256SUMS) | [THIRD_PARTY_NOTICES](https://github.com/LunevNF/EGit/releases/download/v0.1.4/THIRD_PARTY_NOTICES.txt)
 
 [Официальный репозиторий](https://github.com/LunevNF/EGit) | [Выпуски](https://github.com/LunevNF/EGit/releases) | [Лицензия](LICENSE) | [Предложить изменение](CONTRIBUTING.md) | [Безопасность](SECURITY.md)
 
