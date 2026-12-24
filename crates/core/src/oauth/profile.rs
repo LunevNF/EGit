@@ -1,3 +1,4 @@
+use crate::i18n::{hosting::*, text};
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use std::{env, fs, io::Write, path::PathBuf};
@@ -29,12 +30,12 @@ fn builtin(provider: &str) -> (&'static str, &'static str) {
 
 fn file(provider: &str) -> Result<PathBuf, String> {
     Ok(crate::shell::directory()
-        .ok_or("Недоступен профиль")?
+        .ok_or(text(NO_PROFILE))?
         .join(format!("{provider}.json")))
 }
 
 fn validate(raw: &str) -> Result<String, String> {
-    let url = Url::parse(raw.trim()).map_err(|_| "Укажите HTTPS-адрес сервера")?;
+    let url = Url::parse(raw.trim()).map_err(|_| text(HTTPS_REQUIRED))?;
     if url.scheme() != "https"
         || url.host_str().is_none()
         || !url.username().is_empty()
@@ -43,7 +44,7 @@ fn validate(raw: &str) -> Result<String, String> {
         || url.fragment().is_some()
         || raw.contains('\\')
     {
-        return Err("Нужен адрес HTTPS без данных входа и параметров".into());
+        return Err(text(CLEAN_URL).into());
     }
     Ok(url.as_str().trim_end_matches('/').to_owned())
 }
@@ -63,8 +64,8 @@ impl Profile {
             if let Ok(path) = file(provider) {
                 match fs::read(&path) {
                     Ok(bytes) => {
-                        let mut p: Self = serde_json::from_slice(&bytes)
-                            .map_err(|_| "Не удалось прочитать профиль сервера")?;
+                        let mut p: Self =
+                            serde_json::from_slice(&bytes).map_err(|_| text(PROFILE_INVALID))?;
                         p.host = validate(&p.host)?;
                         p.custom = true;
                         return Ok(p);
@@ -97,14 +98,14 @@ impl Profile {
 
     pub fn change(&self, provider: &str, op: &str, host: &str, id: &str) -> Result<String, String> {
         if self.managed {
-            return Err("Сервер задан через переменные окружения".into());
+            return Err(text(MANAGED).into());
         }
         let path = file(provider)?;
         if op == "reset-profile" {
             if path.exists() {
                 fs::remove_file(path).map_err(|e| e.to_string())?;
             }
-            return Ok("Восстановлены настройки поставки".into());
+            return Ok(text(RESTORED).into());
         }
         let host = validate(host)?;
         let id = id.trim();
@@ -114,14 +115,14 @@ impl Profile {
                 .bytes()
                 .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
         {
-            return Err("Укажите открытый Client ID приложения".into());
+            return Err(text(PUBLIC_ID).into());
         }
-        let dir = path.parent().ok_or("Нет папки настроек")?;
+        let dir = path.parent().ok_or(text(NO_CONFIG))?;
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
         write!(tmp, "{}", serde_json::json!({"host":host,"id":id})).map_err(|e| e.to_string())?;
         tmp.persist(path).map_err(|e| e.to_string())?;
-        Ok("Профиль сохранён".into())
+        Ok(text(SAVED).into())
     }
 }
 #[test]

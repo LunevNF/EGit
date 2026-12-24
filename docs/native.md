@@ -4,7 +4,7 @@
 
 # EGit client guide
 
-The GUI offers 25 themes. Use the top-right theme button or search for “Тема оформления” with Ctrl+K. The built-in console has a theme selector in its top bar. In the native terminal, press T to cycle through 24 themes or F7 to open the full menu. Each interface remembers its own selection.
+The GUI offers 25 themes. Use the top-right theme button or search for “Theme” with Ctrl+K. The built-in console has a theme selector in its top bar. In the native terminal, press T to cycle through 24 themes or F7 to open the full menu. Each interface remembers its own selection.
 
 Extract the three programs into a permanent directory. Windows needs a current Git for Windows and WebView2 for the GUI. Run the TUI in a UTF-8 terminal. On Linux and macOS, omit `.exe`.
 
@@ -18,15 +18,15 @@ EGit looks for Git in PATH, then in standard locations including SourceTree on W
 
 ## Default interface and context menu
 
-In the EGit window, press Ctrl+, or open “ПКМ в проводнике”. In the built-in console, use the settings button or Ctrl+K. In the native TUI press F6 or choose `default-ui` under G. Choose GUI or console and save. This per-user preference applies to future launches. The current window stays open.
+In the EGit window, press Ctrl+, or open “Settings”. In the built-in console, use the settings button or Ctrl+K. In the native TUI press F6 or choose `default-ui` under G. Choose GUI or console and save. This per-user preference applies to future launches. The current window stays open.
 
-Open in EGit, History, Changes and other file or folder actions use this preference. For a one-time override choose “Разово в GUI” or “Разово в консоли EGit”, or pass `--gui` or `--console` after the path. Both run inside the EGit window. Open in terminal starts the separate `egit-tui` program. Upgrade the installer or register the menu again to see new actions. Remove older Nautilus integration with its original script before upgrading.
+Open in EGit, History, Changes and other file or folder actions use this preference. For a one-time override choose “Open once in GUI” or “Open once in EGit console”, or pass `--gui` or `--console` after the path. Both run inside the EGit window. Open in terminal starts the separate `egit-tui` program. Upgrade the installer or register the menu again to see new actions. Remove older Nautilus integration with its original script before upgrading.
 
 In the built-in console, Ctrl+K opens commands and project search. Branches, Git Flow, creation and publication, PR/MR reviews and conflict resolution stay inside the console. Switching interfaces transfers the project, selected pair, file, filter and commit draft. W in the native terminal explicitly opens the GUI.
 
 ## Find and open projects
 
-Press Ctrl+K in the GUI, select a parent directory and choose “Найти вложенные”. Search by name, path or branch. Selecting a result opens the working copy without checking out another revision. For a known path, enter the project root and choose Open. Recent paths are available on restart.
+Press Ctrl+K in the GUI, select a parent directory and choose “Find nested”. Search by name, path or branch. Selecting a result opens the working copy without checking out another revision. For a known path, enter the project root and choose Open. Recent paths are available on restart.
 
 SQLite stores the discovery index in the user's MySoft/EGit cache. Set `EGIT_CACHE_DIR` to an absolute directory to override it. Status and file contents load separately. A new search refreshes the index. Traversal of linked directories and junctions is restricted.
 
@@ -41,7 +41,7 @@ SQLite stores the discovery index in the user's MySoft/EGit cache. Set `EGIT_CAC
 | L, V, W | File history, blame or GUI |
 | ?, Q | Help or quit |
 
-In the GUI the TUI button switches views in the same window. To start a separate process, open Ctrl+K and choose “Открыть в системном терминале - TUI”.
+In the GUI the TUI button switches views in the same window. To start a separate process, open Ctrl+K and choose “Open in system terminal - TUI”.
 
 ## From a directory to the first push
 
@@ -68,9 +68,11 @@ If a merge stops, open a conflicted text file, review each block, keep one side 
 
 ## History and releases
 
+English is the default. Choose English, Russian, Simplified Chinese, German, French, Arabic or Spanish under **Settings** (`Ctrl+,`) in either desktop layout, or press F9 on the standalone terminal home screen. The choice is shared. Re-register the Explorer or Nautilus menu to update existing shortcuts. Git output, server responses and repository data retain their original language. Arabic text shaping in the standalone terminal depends on the terminal emulator.
+
 In a tall desktop window, the graph and diff use the full width. The built-in console places projects and files side by side above them. In the GUI, commit details move below the graph and the file list moves above the editor.
 
-Use **Извлечь** (Fetch) to refresh the incoming and outgoing counts without changing working files. **Вытянуть** (Pull) only fast-forwards. **Отправить** (Push) shows the destination before sending. If both counts are positive, review the divergence first. In the standalone terminal use F2, F3 and F4 on the main screen.
+Use **Fetch** to refresh the incoming and outgoing counts without changing working files. **Pull** only fast-forwards. **Push** shows the destination before sending. If both counts are positive, review the divergence first. In the standalone terminal use F2, F3 and F4 on the main screen.
 
 History defaults to one 22 px row per commit in both desktop layouts. The built-in console also uses compact project and file lists. Use Ctrl+, and the list density selector to restore the original spacing. The standalone terminal uses one character row per commit.
 
@@ -84,16 +86,16 @@ Rebase supports preserving merges, autosquash, continue, skip and abort. During 
 
 To inspect another revision without switching the main checkout, create a detached worktree in a new directory. Create a branch there before committing. Blame identifies the last commit for each line at HEAD while ignoring whitespace changes.
 
-For interactive rebase in Pro mode, open Rebase and select “Интерактивный план”. Choose a local base branch and review the top-to-bottom order. Use `pick`, `edit`, `squash`, `fixup` or `drop`. Start with `pick` or `edit`. At an edit stop, stage the changes, amend the paused commit and continue. The plan requires a clean working copy and linear history with a common base. Reopen it if the original SHAs change. In `egit-tui` choose `rebase-plan` under G. Use Up and Down to select a commit, Left and Right to change its action, and `[` or `]` to move it.
+For interactive rebase in Pro mode, open Rebase and select “Interactive plan”. Choose a local base branch and review the top-to-bottom order. Use `pick`, `edit`, `squash`, `fixup` or `drop`. Start with `pick` or `edit`. At an edit stop, stage the changes, amend the paused commit and continue. The plan requires a clean working copy and linear history with a common base. Reopen it if the original SHAs change. In `egit-tui` choose `rebase-plan` under G. Use Up and Down to select a commit, Left and Right to change its action, and `[` or `]` to move it.
 
 ## Hosting services
 
 ### Browser sign-in
 
-1. In either window view press Ctrl+K, find “Аккаунты” and select the provider. In `egit-tui` press S and choose `login`, then select the service. Use `profile` to inspect settings.
-2. Verify the address and permissions. GitHub.com and GitLab.com have built-in public client IDs. For Forgejo use the packaged profile or “Другой сервер”. In the TUI choose `configure`. Enter the HTTPS web base URL including any installation prefix, without `/api`, parameters or credentials, then the public client ID. Save and return to sign-in.
-3. Choose “Войти через браузер”. Enter the GitHub one-time code only on GitHub's verification page. For GitLab and Forgejo, confirm access and wait for the local callback. GitHub requests `repo` and GitLab requests `api`. These include access to private projects within your permissions. Forgejo may grant account-wide access.
-4. Choose “Проверить вход” or `whoami` to read the server username. A saved local profile alone cannot confirm access to a project.
+1. In either window view press Ctrl+K, find “Accounts” and select the provider. In `egit-tui` press S and choose `login`, then select the service. Use `profile` to inspect settings.
+2. Verify the address and permissions. GitHub.com and GitLab.com have built-in public client IDs. For Forgejo use the packaged profile or “Other server”. In the TUI choose `configure`. Enter the HTTPS web base URL including any installation prefix, without `/api`, parameters or credentials, then the public client ID. Save and return to sign-in.
+3. Choose “Sign in via browser”. Enter the GitHub one-time code only on GitHub's verification page. For GitLab and Forgejo, confirm access and wait for the local callback. GitHub requests `repo` and GitLab requests `api`. These include access to private projects within your permissions. Forgejo may grant account-wide access.
+4. Choose “Check sign-in” or `whoami` to read the server username. A saved local profile alone cannot confirm access to a project.
 
 GitHub Enterprise Server requires a client with Device Flow enabled. For GitLab Self-Managed or Forgejo, register a public client without a secret and specify exactly `http://127.0.0.1:48127/callback`. Port 48127 must be free on the machine running EGit. Private servers need trusted TLS certificates.
 
@@ -121,7 +123,7 @@ GitHub `login` writes the code to stderr and waits in the same process. Without 
 
 Each provider has one active profile. The server address and public ID are saved in the user's MySoft/EGit directory. Sessions are bound to provider, address and client ID. EGit uses Windows Credential Manager or Linux Secret Service. If the vault is unavailable or unsupported, sessions last only until process exit. With a refresh token EGit attempts to renew the session before expiry.
 
-Choose “Выйти на устройстве” or run `logout` before switching servers. If deletion fails, check your OS vault. Close other EGit processes as well. To revoke access remotely, use the provider's application settings. Choose “Вернуть исходный сервер” or run `reset-profile` to reset local connection settings.
+Choose “Sign out on this device” or run `logout` before switching servers. If deletion fails, check your OS vault. Close other EGit processes as well. To revoke access remotely, use the provider's application settings. Choose “Restore default server” or run `reset-profile` to reset local connection settings.
 
 ### Environment variables
 
@@ -141,7 +143,7 @@ EGit OAuth and tokens authorize provider REST calls. System Git runs clone, fetc
 
 Enter `owner/project` for an existing project. GitLab supports subgroups and uses project-local IIDs. You can list open PRs and MRs, view details, create requests, inspect patches, discuss changes, approve and merge against the expected SHA, check CI and view or create releases. Lists show the first page. If a write fails over the network, check the server before retrying. Permissions and API availability vary by instance. Keep tokens out of repositories and command arguments.
 
-For inline review on all three providers, open a PR or MR and choose “Обсуждение”, then “По строкам”. Select a file and an old or new line. Check the project and SHA before posting. In `egit-tui` use `review-context` and `line-comments` under S. Reload the patch after a request changes.
+For inline review on all three providers, open a PR or MR and choose “Discussion”, then “By line”. Select a file and an old or new line. Check the project and SHA before posting. In `egit-tui` use `review-context` and `line-comments` under S. Reload the patch after a request changes.
 
 ## AI commit suggestions
 
@@ -186,7 +188,7 @@ Git ищется в PATH, затем в стандартных каталога�
 
 ## Выбор оболочки и контекстное меню
 
-В окне EGit нажмите Ctrl+, или откройте «ПКМ в проводнике». В консольном виде есть шестерёнка и команда в Ctrl+K. В системном терминале нажмите F6 или выберите G -> default-ui. Выберите GUI или консольный вид и сохраните. Настройка общая для пользователя. Текущее окно остаётся открытым, следующий запуск учитывает выбор.
+В окне EGit нажмите Ctrl+, или откройте «Настройки». В консольном виде есть шестерёнка и команда в Ctrl+K. В системном терминале нажмите F6 или выберите G -> default-ui. Выберите GUI или консольный вид и сохраните. Настройка общая для пользователя. Текущее окно остаётся открытым, следующий запуск учитывает выбор.
 
 «Открыть в EGit», «История», «Изменения» и остальные команды файла или папки используют этот выбор. Для однократного открытия есть «Разово в GUI» и «Разово в консоли EGit». Флаг после пути — --gui либо --console. Оба режима работают в окне EGit. «Открыть в терминале» запускает отдельный egit-tui. Чтобы появились новые пункты, обновите установщик или заново зарегистрируйте интеграцию. Предыдущую версию меню Nautilus снимайте её исходным скриптом до обновления.
 
@@ -222,6 +224,8 @@ egit action . merge-preview '{"base":"main","head":"HEAD"}'
 Если слияние остановилось, откройте конфликтующий текстовый файл. Пройдите по блокам, оставьте одну сторону или обе и просмотрите результат перед добавлением в индекс. Продолжайте операцию после разрешения всех конфликтов. При rebase текущая сторона соответствует новой базе. При внешнем изменении файла заново откройте его перед сохранением.
 
 ## История и выпуск
+
+По умолчанию используется английский язык. В настройках (`Ctrl+,`) обеих оболочек или по F9 на главном экране отдельного терминала можно выбрать английский, русский, китайский (упрощённый), немецкий, французский, арабский или испанский. Выбор общий. Чтобы обновить уже установленные пункты Проводника или Nautilus, зарегистрируйте их повторно. Вывод Git, ответы серверов и данные репозитория сохраняют исходный язык. Отображение арабской письменности в системной консоли зависит от терминала.
 
 В вертикальном окне граф и сравнение занимают всю ширину рабочей области. Встроенная консоль показывает проекты и файлы рядом над графом. В GUI сведения о коммите переходят под граф, а файлы располагаются над редактором.
 

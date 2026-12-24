@@ -11,7 +11,7 @@ const sandbox = vm.createContext({
   TextDecoder,
   window: {},
   innerWidth: 1366,
-  localStorage: {},
+  localStorage: {language:'ru'},
   document: {
     documentElement: {dataset:{}},
     querySelectorAll: () => [],

@@ -1,25 +1,25 @@
 'use strict';
 window.openAccounts = async function (initial) {
   const services = {
-    github: ['GitHub', 'Доступ к публичным и приватным репозиториям (repo).'],
-    gitlab: ['GitLab', 'Чтение и запись через API всех доступных проектов и групп.'],
-    forgejo: ['Forgejo', 'Сервер может предоставить доступ ко всей учётной записи.'],
+    github: ['GitHub', t('ops.githubScope')],
+    gitlab: ['GitLab', t('ops.gitlabScope')],
+    forgejo: ['Forgejo', t('ops.forgejoScope')],
   };
-  modal('Аккаунты', `<div class="accounts">
+  modal(t('ops.accounts'), `<div class="accounts">
     <div class="providers">${Object.entries(services).map(([id,[name]]) =>
       '<button data-service="'+id+'">'+name+'</button>').join('')}</div>
     <div class="identity"><strong></strong><span></span></div>
     <div class="scope"></div>
     <div role="status" aria-live="polite"></div>
-    <div class="row"><button class="primary" data-op="login">Войти через браузер</button>
-    <button data-op="cancel" hidden>Отменить вход</button>
-    <button data-op="whoami">Проверить вход</button>
-    <button data-op="logout">Выйти на устройстве</button></div>
-    <details><summary>Другой сервер</summary>
-      <form><label>Адрес HTTPS<input type="url" required placeholder="https://git.example.org"></label>
-      <label>Client ID<input required autocomplete="off" placeholder="Открытый ID приложения"></label>
-      <small></small><div class="row"><button class="primary">Сохранить</button>
-      <button type="button" data-op="reset-profile">Вернуть исходный сервер</button></div></form>
+    <div class="row"><button class="primary" data-op="login">${t('ops.login')}</button>
+    <button data-op="cancel" hidden>${t('ops.cancelLogin')}</button>
+    <button data-op="whoami">${t('ops.checkLogin')}</button>
+    <button data-op="logout">${t('ops.logout')}</button></div>
+    <details><summary>${t('ops.customServer')}</summary>
+      <form><label>${t('ops.https')}<input type="url" required placeholder="https://git.example.org"></label>
+      <label>${t('ops.client')}<input required autocomplete="off" placeholder="${t('ops.clientId')}"></label>
+      <small></small><div class="row"><button class="primary">${t('ops.save')}</button>
+      <button type="button" data-op="reset-profile">${t('ops.resetServer')}</button></div></form>
     </details></div>`);
   const root = box.querySelector('.accounts');
   const get = selector => root.querySelector(selector);
@@ -46,11 +46,11 @@ window.openAccounts = async function (initial) {
     get('strong').textContent = services[provider][0];
     get('.identity span').textContent = '';
     get('.scope').textContent = services[provider][1];
-    status.textContent = 'Проверяем настройки...';
+    status.textContent = t('ops.checkingProfile');
     try {
       const p = JSON.parse(await api('profile'));
-      get('strong').textContent = p.host || 'Укажите сервер';
-      get('.identity span').textContent = p.externalToken ? 'Токен окружения' : p.connected ? 'Есть сеанс' : 'Нет подключения';
+      get('strong').textContent = p.host || t('ops.setServer');
+      get('.identity span').textContent = p.externalToken ? t('ops.envToken') : p.connected ? t('ops.connected') : t('ops.disconnected');
       control('whoami').hidden = !p.connected;
       control('logout').hidden = !p.connected || p.externalToken;
       control('login').hidden = p.connected || !p.configured;
@@ -59,9 +59,9 @@ window.openAccounts = async function (initial) {
       form.reset();
       form.elements[0].value = p.host;
       control('reset-profile').hidden = !p.custom;
-      get('small').textContent = provider === 'github' ? 'Включите Device Flow у приложения GitHub.' :
-        'Адрес возврата для публичного клиента - http://127.0.0.1:48127/callback';
-      status.textContent = note || (!p.configured && p.managed ? 'Проверьте адрес и Client ID в переменных окружения.' : '');
+      get('small').textContent = provider === 'github' ? t('ops.deviceFlow') :
+        t('ops.callback', {url: 'http://127.0.0.1:48127/callback'});
+      status.textContent = note || (!p.configured && p.managed ? t('ops.envProfile') : '');
     } catch (e) { status.textContent = String(e); }
     finally {
       busy(false);
@@ -73,7 +73,7 @@ window.openAccounts = async function (initial) {
   function cancel() {
     if (!active || cancellation) return cancellation;
     control('cancel').hidden = true;
-    status.textContent = 'Отменяем вход...';
+    status.textContent = t('ops.cancelling');
     cancellation = api('oauth-cancel').catch(e => {
       cancellation = undefined;
       if (visible() && active) {
@@ -96,14 +96,14 @@ window.openAccounts = async function (initial) {
     cancellation = undefined;
     busy(true);
     if (active) control('cancel').focus();
-    status.textContent = active ? 'Подтвердите вход в браузере...' : 'Ожидание ответа...';
+    status.textContent = active ? t('ops.browser') : t('ops.waiting');
     let note;
     try {
       note = await api(op,...args);
       if (active && provider === 'github') {
         if (cancellation) await cancellation;
         if (!visible()) return cancel();
-        if (cancellation) note = 'Вход отменён';
+        if (cancellation) note = t('ops.cancelled');
         else {
           status.textContent = note;
           note = await api('oauth-wait');

@@ -1,6 +1,7 @@
 //! Desktop OAuth. The browser and the UI never receive bearer or refresh tokens.
 mod profile;
 mod vault;
+use crate::i18n::{format_message, hosting::*, text};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 pub(crate) use profile::Profile;
 use reqwest::{blocking::Client, Url};
@@ -40,7 +41,7 @@ impl<'a> Attempt<'a> {
         let provider = prefix.trim_start_matches("EGIT_").to_ascii_lowercase();
         let current = Profile::load(&provider, prefix)?;
         if key != format!("{provider}@{}#{}", current.host, current.id) {
-            return Err("Настройки изменились. Начните вход заново".into());
+            return Err(text(AUTH_CHANGED).into());
         }
         DEVICES.lock().unwrap().remove(key);
         active.insert(key.into(), value.clone());
@@ -63,7 +64,7 @@ pub(crate) fn change_profile(
 ) -> Result<String, String> {
     let mut active = ACTIVE.lock().unwrap();
     if connected(key) {
-        return Err("Перед сменой сервера завершите текущий сеанс".into());
+        return Err(text(LOGOUT_FIRST).into());
     }
     let result = change()?;
     active.remove(key);
@@ -79,7 +80,7 @@ fn active(key: &str, attempt: &str) -> Result<(), String> {
     {
         Ok(())
     } else {
-        Err("Вход отменён".into())
+        Err(text(AUTH_CANCEL).into())
     }
 }
 fn nonce() -> Result<String, String> {
@@ -108,8 +109,8 @@ fn callback(request: &str, state: &str) -> Option<Result<String, &'static str>> 
     }
     match (args.remove("code"), args.remove("error").as_deref()) {
         (Some(c), None) if !c.is_empty() => Some(Ok(c)),
-        (None, Some("access_denied")) => Some(Err("Пользователь отклонил вход")),
-        (None, Some(_)) => Some(Err("Сервер отклонил вход")),
+        (None, Some("access_denied")) => Some(Err(text(USER_DENIED))),
+        (None, Some(_)) => Some(Err(text(SERVER_DENIED))),
         _ => None,
     }
 }
@@ -132,12 +133,12 @@ fn receive(listener: TcpListener, state: &str, key: &str) -> Result<String, Stri
                     continue;
                 }
                 let code = callback(&line, state);
-                let response = if matches!(code, Some(Ok(_))) {
-                    "200 OK\r\n\r\nEGit: authorization response received. Return to EGit."
+                let (status, message) = if matches!(code, Some(Ok(_))) {
+                    ("200 OK", text(CALLBACK_RECEIVED))
                 } else {
-                    "400 Bad Request\r\n\r\nEGit: invalid callback."
+                    ("400 Bad Request", text(CALLBACK_INVALID))
                 };
-                let _=write!(stream,"HTTP/1.1 {}",response.replace("\r\n\r\n","\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\n"));
+                let _ = write!(stream, "HTTP/1.1 {status}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nEGit: {message}");
                 if let Some(code) = code {
                     active(key, state)?;
                     return code.map_err(String::from);
@@ -149,7 +150,7 @@ fn receive(listener: TcpListener, state: &str, key: &str) -> Result<String, Stri
             Err(e) => return Err(e.to_string()),
         }
     }
-    Err("Истекло время авторизации".into())
+    Err(text(AUTH_TIMEOUT).into())
 }
 fn exchange(client: &Client, url: &str, fields: &[(&str, &str)]) -> Result<Value, String> {
     let res = client
@@ -159,9 +160,9 @@ fn exchange(client: &Client, url: &str, fields: &[(&str, &str)]) -> Result<Value
         .send()
         .map_err(|e| e.without_url().to_string())?;
     if !res.status().is_success() {
-        return Err(format!("OAuth - HTTP {}", res.status()));
+        return Err(format!("OAuth HTTP {}", res.status()));
     }
-    serde_json::from_reader(res.take(65536)).map_err(|_| "Некорректный ответ OAuth".into())
+    serde_json::from_reader(res.take(65536)).map_err(|_| text(AUTH_RESPONSE).into())
 }
 fn wait_device(
     client: &Client,
@@ -175,7 +176,7 @@ fn wait_device(
     loop {
         active(key, &device.code)?;
         if Instant::now() >= device.until {
-            return Err("Код истёк. Начните вход заново".into());
+            return Err(text(CODE_EXPIRED).into());
         }
         if last.elapsed() < Duration::from_secs(seconds) {
             sleep(Duration::from_millis(150));
@@ -198,9 +199,9 @@ fn wait_device(
                     .saturating_add(5)
                     .max(data["interval"].as_u64().unwrap_or(0))
             }
-            Some("access_denied") => return Err("Доступ отклонён".into()),
-            Some("expired_token") => return Err("Код истёк. Повторите вход".into()),
-            Some(_) => return Err("GitHub не подтвердил вход".into()),
+            Some("access_denied") => return Err(text(DENIED).into()),
+            Some("expired_token") => return Err(text(TOKEN_EXPIRED).into()),
+            Some(_) => return Err(text(GITHUB_DENIED).into()),
             None => return Ok(data),
         }
     }
@@ -222,13 +223,11 @@ pub fn auth(
         return if op == "logout" {
             vault::clear(key)
         } else {
-            Ok("Вход отменён".into())
+            Ok(text(AUTH_CANCEL).into())
         };
     }
     if id.is_empty() {
-        return Err(format!(
-            "Укажите Client ID в настройках подключения - {REDIRECT}"
-        ));
+        return Err(format_message(SET_CLIENT_ID, &[&REDIRECT]));
     }
     let attempt;
     let data = if prefix == "EGIT_GITHUB" {
@@ -241,9 +240,9 @@ pub fn auth(
             )?;
             let code = res["device_code"]
                 .as_str()
-                .ok_or("Включите Device Flow в приложении GitHub")?
+                .ok_or(text(ENABLE_DEVICE))?
                 .to_owned();
-            let user = res["user_code"].as_str().ok_or("Нет кода подтверждения")?;
+            let user = res["user_code"].as_str().ok_or(text(NO_CODE))?;
             let device = Device {
                 code: code.clone(),
                 started: Instant::now(),
@@ -254,7 +253,7 @@ pub fn auth(
             {
                 let mut active = ACTIVE.lock().unwrap();
                 if active.get(key) != Some(&start.value) {
-                    return Err("Вход отменён".into());
+                    return Err(text(AUTH_CANCEL).into());
                 }
                 active.insert(key.into(), code);
                 DEVICES.lock().unwrap().insert(key.into(), device);
@@ -263,13 +262,13 @@ pub fn auth(
             if op == "login" && env::var_os("EGIT_MANUAL_LOGIN").is_none() {
                 let _ = webbrowser::open(&url);
             }
-            return Ok(format!("Код GitHub - {user}  -  {url}"));
+            return Ok(format_message(DEVICE_CODE, &[&user, &url]));
         }
         let device = DEVICES
             .lock()
             .unwrap()
             .remove(key)
-            .ok_or("Сначала начните вход GitHub")?;
+            .ok_or(text(START_GITHUB))?;
         attempt = Attempt {
             key,
             value: device.code.clone(),
@@ -282,8 +281,7 @@ pub fn auth(
         } else {
             ("/login/oauth/authorize", "/login/oauth/access_token")
         };
-        let listener =
-            TcpListener::bind("127.0.0.1:48127").map_err(|_| "Локальный порт OAuth 48127 занят")?;
+        let listener = TcpListener::bind("127.0.0.1:48127").map_err(|_| text(PORT_BUSY))?;
         attempt = Attempt::start(key, prefix)?;
         let state = attempt.value.clone();
         let verifier = nonce()?;
@@ -303,7 +301,7 @@ pub fn auth(
         if env::var_os("EGIT_MANUAL_LOGIN").is_some() {
             eprintln!("{url}");
         } else {
-            webbrowser::open(url.as_str()).map_err(|_| "Не удалось открыть браузер")?;
+            webbrowser::open(url.as_str()).map_err(|_| text(BROWSER_ERROR))?;
         }
         let code = receive(listener, &state, key)?;
         exchange(
@@ -320,7 +318,7 @@ pub fn auth(
     };
     let mut active = ACTIVE.lock().unwrap();
     if active.get(key) != Some(&attempt.value) {
-        return Err("Вход отменён".into());
+        return Err(text(AUTH_CANCEL).into());
     }
     active.remove(key);
     vault::store(key, &data, matches!(op, "login" | "oauth-wait"))
@@ -361,9 +359,10 @@ mod tests {
         cancel(keys[0]);
         assert!(active(keys[0], "first").is_err());
         assert!(!DEVICES.lock().unwrap().contains_key(keys[0]));
-        assert!(wait_device(&client, "", "one", keys[0], &first)
-            .unwrap_err()
-            .contains("отмен"));
+        assert_eq!(
+            wait_device(&client, "", "one", keys[0], &first).unwrap_err(),
+            text(AUTH_CANCEL)
+        );
         for key in &keys[1..] {
             assert!(active(key, "other").is_ok());
             assert!(DEVICES.lock().unwrap().contains_key(*key));
@@ -377,14 +376,16 @@ mod tests {
         let client = Client::new();
         let old = pending(key, "old");
         let mut current = pending(key, "new");
-        assert!(wait_device(&client, "", "expiry", key, &old)
-            .unwrap_err()
-            .contains("отмен"));
+        assert_eq!(
+            wait_device(&client, "", "expiry", key, &old).unwrap_err(),
+            text(AUTH_CANCEL)
+        );
         assert!(active(key, "new").is_ok());
         current.until = Instant::now();
-        assert!(wait_device(&client, "", "expiry", key, &current)
-            .unwrap_err()
-            .contains("истёк"));
+        assert_eq!(
+            wait_device(&client, "", "expiry", key, &current).unwrap_err(),
+            text(CODE_EXPIRED)
+        );
         auth(&client, "", "EGIT_GITHUB", "oauth-cancel", key, "expiry").unwrap();
     }
 

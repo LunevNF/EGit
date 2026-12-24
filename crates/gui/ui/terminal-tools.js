@@ -23,14 +23,14 @@ function lock(value) {
 }
 function modal(title, content) {
   box.innerHTML = '<div class="block"><div class="row"><h3 id="modalTitle">' + esc(title) +
-    '</h3><div class="spacer"></div>' + btn('close','Закрыть - Esc') + '</div>' + content + '</div>';
+    '</h3><div class="spacer"></div>' + btn('close',t('term.close')) + '</div>' + content + '</div>';
   if (!box.open) box.showModal();
   box.querySelector('input,textarea,select')?.focus();
 }
 function dialog(title, text, label) {
   box.returnValue = '';
   modal(title, '<pre>' + esc(text) + '</pre>' +
-    (label ? '<form method="dialog" class="bottom"><button value="no">Отмена</button><button class="primary" value="yes">' +
+    (label ? '<form method="dialog" class="bottom"><button value="no">' + t('term.cancel') + '</button><button class="primary" value="yes">' +
       esc(label) + '</button></form>' : ''));
   return new Promise(resolve => {
     function close() {
@@ -42,14 +42,15 @@ function dialog(title, text, label) {
   });
 }
 function failure(e) {
+  if (String(e) === 'EGIT_NOT_ROOT') e = t('ui.gitRoot');
   message(String(e));
-  return dialog('Не удалось выполнить операцию', String(e));
+  return dialog(t('term.failure'), String(e));
 }
 function frame(view) {
   state.view = view;
   main.innerHTML = '';
   main.className = pro ? 'pro' : '';
-  $('#context').textContent = repo.name + (repo.branch ? ' - ' + repo.branch : '');
+  $('#context').textContent = repo.name + (repo.branch ? ' (' + repo.branch + ')' : '');
   if (!workspace.open) workspace.showModal();
   workspace.scrollTop = 0;
   return ++revision;
@@ -76,16 +77,16 @@ async function render(view) {
   if (view === 'reviewDiff') {
     const { files, type, number, title } = state.snapshot;
     frame(view);
-    main.innerHTML = '<h3>' + esc(type + ' #' + number + ' - ' + title) + '</h3>' +
-      '<div class="bar">' + btn('reviews','К запросам') + btn('discussionNumber','Обсуждение') +
-      btn('lines','По строкам') + '</div>' +
-      '<select aria-label="Файл запроса" id="reviewFile">' +
+    main.innerHTML = '<h3>' + esc(type + ' #' + number + ': ' + title) + '</h3>' +
+      '<div class="bar">' + btn('reviews',t('term.requests')) + btn('discussionNumber',t('term.discussion')) +
+      btn('lines',t('term.lines')) + '</div>' +
+      '<select aria-label="' + esc(t('term.reviewFile')) + '" id="reviewFile">' +
       files.map((file,i) => '<option value="' + i + '">' + esc(file.path) + '</option>').join('') +
       '</select><pre tabindex="0" id="reviewBody"></pre>';
     const file = $('#reviewFile');
     file.onchange = () => {
       const patch = files[file.selectedIndex];
-      $('#reviewBody').innerHTML = patch ? patchText(patch, '') : 'Нет изменений';
+      $('#reviewBody').innerHTML = patch ? patchText(patch, '') : t('term.noChanges');
       $('#reviewBody').scrollTop = 0;
     };
     return file.onchange();
@@ -128,7 +129,7 @@ function rememberProject() {
     recent.push({name,path,branch,kind:'Git'});
     prefs.recent = JSON.stringify(recent.slice(-25));
   } catch {
-    message('Не удалось сохранить недавний проект');
+    message(t('term.recentSave'));
   }
 }
 function createRepository(path = '') {
@@ -138,58 +139,58 @@ function publish() {
   return window.startSetup(true, { path: repo.path, branch: repo.branch, name: repo.name });
 }
 function flow() {
-  promptTask('Git Flow - новая ветка',
-    '<label>Сценарий<select name="kind"><option value="feature">Feature - от develop</option>' +
-    '<option value="release">Release - от develop</option><option value="hotfix">Hotfix - от main</option></select></label>' +
-    '<label>Имя или версия<input required name="value" autocomplete="off"></label>' +
-    '<p class="muted" id="route"></p><p>' + esc(repo.path) + ' - ' + esc(repo.branch) + '</p>' +
-    '<button type="button" data-do="finish">Завершить текущую ветку</button>', 'Начать', async data => {
+  promptTask(t('term.flowNew'),
+    '<label>' + t('term.scenario') + '<select name="kind"><option value="feature">' + t('term.feature') + '</option>' +
+    '<option value="release">' + t('term.release') + '</option><option value="hotfix">' + t('term.hotfix') + '</option></select></label>' +
+    '<label>' + t('term.nameVersion') + '<input required name="value" autocomplete="off"></label>' +
+    '<p class="muted" id="route"></p><p>' + esc(repo.path) + '<br>' + esc(repo.branch) + '</p>' +
+    '<button type="button" data-do="finish">' + t('term.finish') + '</button>', t('term.begin'), async data => {
       const op = data.get('kind'), value = data.get('value').trim();
-      if (!value) throw Error('Укажите имя или версию');
+      if (!value) throw Error(t('term.enterName'));
       await action(op, value);
       await load(repo.path, {view:'history'});
-      message('Создана ветка - ' + repo.branch);
+      message(t('term.branchCreated', { branch: repo.branch }));
     });
   const kind = taskBox.querySelector('select');
   kind.onchange = () => {
     taskBox.querySelector('input').placeholder = {feature:'session-timeout', release:'2.5.0', hotfix:'2.4.1'}[kind.value];
     $('#route').textContent = {
-      feature:'develop -> feature -> develop',
-      release:'develop -> release -> main + тег -> develop',
-      hotfix:'main -> hotfix -> main + тег -> develop',
+      feature:t('term.featureRoute'),
+      release:t('term.releaseRoute'),
+      hotfix:t('term.hotfixRoute'),
     }[kind.value];
   };
   kind.onchange();
 }
 async function pick() {
   const source = currentCommit(), path = repo.path;
-  if (!source) return message('Нет коммита для переноса');
+  if (!source) return message(t('term.noPick'));
   const branches = (await action('branches')).trim().split(/\r?\n/).filter(Boolean);
   if (path !== repo.path) return;
-  promptTask('Cherry-pick', '<p>' + esc(source.hash + ' - ' + source.title) +
-    '</p><label>Перенести в ветку<select required name="branch">' +
+  promptTask('Cherry-pick', '<p>' + esc(source.hash + ': ' + source.title) +
+    '</p><label>' + t('term.pickTarget') + '<select required name="branch">' +
     branches.map(name => '<option ' + (name === repo.branch ? 'selected' : '') + '>' + esc(name) + '</option>').join('') +
-    '</select></label><small>Для другой ветки используется отдельное рабочее дерево.</small>',
-    'Перенести', async data => {
+    '</select></label><small>' + t('term.worktreeNote') + '</small>',
+    t('term.apply'), async data => {
       const branch = data.get('branch');
       try {
         if (branch === repo.branch) await action('cherry-pick', source.hash);
         else await action('pick-into', JSON.stringify({branch, hash:source.hash}));
       } finally { await load(path); }
-      message('Cherry-pick - ' + source.hash.slice(0,7) + ' -> ' + branch);
+      message(t('term.picked', { hash: source.hash.slice(0, 7), branch }));
     });
 }
 async function suggest() {
-  if (!repo.staged.size) return message('Сначала подготовьте файлы');
+  if (!repo.staged.size) return message(t('term.stageFirst'));
   const path = repo.path;
   const server = await action('ai-server');
   if (repo.path !== path || !taskBox.open) return;
-  if (!(await dialog('Предложить текст коммита?', server +
-      '\nБудет отправлен весь патч индекса, в том числе возможные секреты. Проверьте содержимое до отправки.', 'Отправить патч'))) return;
+  if (!(await dialog(t('term.suggestTitle'), server +
+      '\n' + t('term.sensitive'), t('term.sendPatch')))) return;
   lock(true);
   try {
     const text = await action('suggest');
-    if (await dialog('Сообщение коммита', text, 'Добавить в черновик')) {
+    if (await dialog(t('term.commitMessage'), text, t('term.appendDraft'))) {
       repo.draft += (repo.draft ? '\n' : '') + text;
       taskBox.querySelector('textarea').value = repo.draft;
     }
@@ -206,18 +207,18 @@ function selectHunk() {
   const patch = repo.cache?.patches[0], row = repo.files[repo.file];
   if (!pro || comparing() || repo.source !== 'files' || !row || row.conflict || !patch || !canStageHunk(patch) ||
       patch.path !== row.path || JSON.parse(repo.cache.key).mode !== row.mode)
-    return message('Выберите изменённый текстовый файл в режиме «Профи»');
+    return message(t('term.chooseText'));
   const path = repo.path;
   const staged = row.mode !== 'staged';
   const hunks = hunkChoices(patch);
-  promptTask(staged ? 'Добавить блок в индекс' : 'Снять блок с индекса',
-    '<p>' + esc(row.path) + '</p><select aria-label="Блок" name="index">' +
-    hunks.map((h,i) => '<option value="' + i + '">' + (i+1) + ' - ' + esc(h.split('\n')[0]) + '</option>').join('') +
-    '</select><pre id="piece" tabindex="0"></pre>', 'Подтвердить', async data => {
-      if (repo.path !== path) throw Error('Проект изменился. Выберите блок заново.');
+  promptTask(staged ? t('term.stageHunk') : t('term.unstageHunk'),
+    '<p>' + esc(row.path) + '</p><select aria-label="' + esc(t('term.hunk')) + '" name="index">' +
+    hunks.map((h,i) => '<option value="' + i + '">' + (i+1) + ': ' + esc(h.split('\n')[0]) + '</option>').join('') +
+    '</select><pre id="piece" tabindex="0"></pre>', t('term.confirm'), async data => {
+      if (repo.path !== path) throw Error(t('term.chooseAgain'));
       await invoke('hunk', {path,file:row.path,staged,patch:patch.raw,index:Number(data.get('index'))});
       await load(path, {working:true});
-      message('Индекс обновлён');
+      message(t('term.indexUpdated'));
     });
   const select = taskBox.querySelector('select');
   select.onchange = () => $('#piece').textContent = hunks[select.selectedIndex];
@@ -226,35 +227,35 @@ function selectHunk() {
 
 function palette() {
   const available = [
-    ['scan','Открыть папку и найти вложенные проекты'],
-    ['dirty','Найти проекты с правками'],
-    ['init','Создать Git в папке'],
-    ['clone','Клонировать репозиторий'],
-    ['settings','Оболочка по умолчанию и путь Git'],
-    ['oauth','Аккаунты - GitHub, GitLab, Forgejo'],
-    ['help','Клавиши - ?'],
+    ['scan',t('term.scan')],
+    ['dirty',t('term.dirty')],
+    ['init',t('term.initFolder')],
+    ['clone',t('term.cloneRepo')],
+    ['settings',t('term.preferences')],
+    ['oauth',t('term.accounts')],
+    ['help',t('term.keys') + ' (?)'],
   ];
   if (memory.has(repo.path)) available.unshift(
-    ['operations','Ветки, слияния, теги и stash - G'],
-    ['mergePreview','Проверить слияние'],
-    ['flow','Git Flow - F'],
-    ['server','Сервер, синхронизация, автор - S'],
-    ['reviews','PR / MR и ревью - R'],
-    ['hosting','Релизы и действия на сервере'],
-    ['manual','Сравнить два SHA - D'],
-    ['fileHistory','История файла - L'],
-    ['blame','Авторы строк - V'],
-    ['head','Сравнить файл с HEAD'],
-    ['conflict','Разрешить конфликты'],
+    ['operations',t('term.operations') + ' (G)'],
+    ['mergePreview',t('term.preview')],
+    ['flow','Git Flow (F)'],
+    ['server',t('term.remote') + ' (S)'],
+    ['reviews',t('term.reviews') + ' (R)'],
+    ['hosting',t('term.hosting')],
+    ['manual',t('term.manual') + ' (D)'],
+    ['fileHistory',t('term.fileHistory') + ' (L)'],
+    ['blame',t('term.blame') + ' (V)'],
+    ['head',t('term.compareHead')],
+    ['conflict',t('term.conflicts')],
     ['rebase','Rebase'],
-    ['pick','Cherry-pick - Y'],
-    ['revert','Отменить коммит - Revert'],
-    ['hunk','Выбор блока - U'],
-    ['build','Открыть сборки на сервере'],
-    ['log','Журнал действий'],
+    ['pick','Cherry-pick (Y)'],
+    ['revert',t('term.revert')],
+    ['hunk',t('term.chooseHunk') + ' (U)'],
+    ['build',t('term.builds')],
+    ['log',t('term.log')],
   );
-  promptTask('Команды - Ctrl+K',
-    '<input type="search" aria-label="Поиск команды или проекта" placeholder="Проект, путь, ветка или команда"><div id="actions"></div>');
+  promptTask(t('term.commandsTitle'),
+    '<input type="search" aria-label="' + esc(t('term.commandSearch')) + '" placeholder="' + esc(t('term.commandHint')) + '"><div id="actions"></div>');
   const input = taskBox.querySelector('input');
   input.oninput = () => {
     const words = input.value.toLowerCase().trim().split(/\s+/);
@@ -262,7 +263,7 @@ function palette() {
     const projects = input.value.trim() ? repos.filter(r => matches(r.path + ' ' + r.branch)).slice(0,12) : [];
     const commands = available.filter(pair => matches(pair.join(' '))).map(([id,label]) => btn(id, label)).join('');
     $('#actions').innerHTML = projects.map(r => btn('repo-' + repos.indexOf(r),
-      '<span>' + esc(r.path) + ' - <b>' + esc(r.branch) + '</b></span>')).join('') + commands || '<p>Нет совпадений</p>';
+      '<span>' + esc(r.path) + ' <b>' + esc(r.branch) + '</b></span>')).join('') + commands || '<p>' + t('term.noMatches') + '</p>';
   };
   input.oninput();
   input.onkeydown = e => {
@@ -280,12 +281,12 @@ function palette() {
   };
 }
 async function scanProjects(directory, dirty = false) {
-  if (dirty && !(await dialog('Найти проекты с правками?',
-    'Git status будет запущен во всех найденных рабочих копиях. Проверяйте только доверенные каталоги.\n' +
-    directory, 'Проверить'))) return;
+  if (dirty && !(await dialog(t('term.scanConfirm'),
+    t('term.scanWarning') + '\n' +
+    directory, t('term.check')))) return;
   const token = ++request;
   root = prefs.root = directory;
-  message('Поиск проектов...');
+  message(t('term.searching'));
   const results = await invoke('scan',{root:directory});
   if (token !== request) return;
   let failures = 0;
@@ -293,7 +294,7 @@ async function scanProjects(directory, dirty = false) {
     const changed = [];
     for (const [i,r] of results.entries()) {
       if (token !== request) return;
-      message('Проверка ' + (i+1) + '/' + results.length + ' - ' + r.name);
+      message(t('term.checking', { index: i + 1, total: results.length, name: r.name }));
       try {
         const status = await invoke('status', {path:r.path});
         if (token !== request) return;
@@ -311,14 +312,14 @@ async function scanProjects(directory, dirty = false) {
   $('#search').value = '';
   renderTree();
   focusPanel(1);
-  message('Проектов - ' + repos.length + (failures ? ' - недоступно ' + failures : ''));
+  message(failures ? t('term.unavailable', { count: repos.length, failed: failures }) : t('term.found', { count: repos.length }));
 }
 function selectedPath() {
   return comparing() ? repo.comparison[repo.patch]?.path :
     repo.source === 'files' ? repo.files[repo.file]?.path : repo.historyFile || repo.cache?.patches[repo.patch]?.path;
 }
 async function inspectFile(op, file = selectedPath()) {
-  if (!file) return message('Выберите файл');
+  if (!file) return message(t('term.selectFile'));
   if (op === 'fileHistory') {
     const path = repo.path;
     await load(path,{historyFile:file,view:'history'});
@@ -336,13 +337,13 @@ async function inspectFile(op, file = selectedPath()) {
   const text = blame ? await action('blame',file) : await invoke('diff',{path,file,mode,a:'',b:''});
   if (path !== repo.path) return;
   frame(op);
-  main.innerHTML = '<h3>' + (blame ? 'Авторы строк' : 'Сравнение с HEAD') + ' - ' + esc(file) +
-    '</h3><div class="bar">' + btn('fileHistory','История файла') +
-    (blame ? '<label>Строка <input id="line" type="number" min="1" value="1"></label>' : '') +
+  main.innerHTML = '<h3>' + (blame ? t('term.blame') : t('term.head')) + ': ' + esc(file) +
+    '</h3><div class="bar">' + btn('fileHistory',t('term.fileHistory')) +
+    (blame ? '<label>' + t('term.line') + ' <input id="line" type="number" min="1" value="1"></label>' : '') +
     '</div><pre tabindex="0" id="fileData"></pre>';
   state.inspectedFile = file;
   const view = $('#fileData');
-  if (!text) view.textContent = blame ? 'Файл пуст' : 'Нет различий';
+  if (!text) view.textContent = blame ? t('term.emptyFile') : t('term.noDiff');
   else if (!blame) view.innerHTML = parse(text).map(p => patchText(p,'HEAD')).join('');
   else {
     view.innerHTML = text.trimEnd().split('\n').map(line => '<div>' + esc(line) + '</div>').join('');
@@ -359,11 +360,11 @@ async function inspectFile(op, file = selectedPath()) {
 }
 function compareParent() {
   const commit = currentCommit();
-  if (!commit?.parents.length) return message('Нет родительского коммита');
-  promptTask('Сравнить с родителем', '<p>' + esc(commit.title) +
-    '</p><label>Родитель<select name="parent">' +
-    commit.parents.map((hash, i) => '<option value="' + esc(hash) + '">' + (i + 1) + ' - ' + esc(hash) +
-      '</option>').join('') + '</select></label>', 'Сравнить', async data => {
+  if (!commit?.parents.length) return message(t('term.noParent'));
+  promptTask(t('term.compareParent'), '<p>' + esc(commit.title) +
+    '</p><label>' + t('term.parent') + '<select name="parent">' +
+    commit.parents.map((hash, i) => '<option value="' + esc(hash) + '">' + (i + 1) + ': ' + esc(hash) +
+      '</option>').join('') + '</select></label>', t('term.compare'), async data => {
     const hash = data.get('parent');
     repo.a = repo.log.find(c => c.hash === hash) || {hash};
     repo.b = commit;
@@ -375,12 +376,12 @@ function compareParent() {
 }
 function manualPair() {
   const field = (name, value) => '<label>' + name +
-    '<input required name="' + name + '" pattern="[a-fA-F0-9]{40}|[a-fA-F0-9]{64}" placeholder="Полный SHA" value="' +
+    '<input required name="' + name + '" pattern="[a-fA-F0-9]{40}|[a-fA-F0-9]{64}" placeholder="' + esc(t('term.fullSha')) + '" value="' +
     esc(value || '') + '"></label>';
-  promptTask('Сравнить коммиты', field('A',repo.a?.hash || currentCommit()?.hash) + field('B',repo.b?.hash),
-    'Сравнить A -> B', async data => {
+  promptTask(t('term.compareCommits'), field('A',repo.a?.hash || currentCommit()?.hash) + field('B',repo.b?.hash),
+    t('term.compareAB'), async data => {
       const a = data.get('A').toLowerCase(), b = data.get('B').toLowerCase();
-      if (a === b) throw Error('Выберите разные коммиты');
+      if (a === b) throw Error(t('term.selectDifferent'));
       const args = {path:repo.path,mode:'pair',a,b,file:repo.historyFile || ''};
       const patches = parse(await invoke('diff',args));
       repo.cache = {key:JSON.stringify(args),patches};
@@ -408,11 +409,11 @@ async function routeTerminal(id) {
       return;
     }
     case 'clone':
-      return promptTask('Клонировать репозиторий',
-        '<label>HTTPS или SSH URL<input name="url" required></label><label>Новая папка<input name="path" required></label>',
-        'Клонировать', async data => {
+      return promptTask(t('term.cloneRepo'),
+        '<label>' + t('term.url') + '<input name="url" required></label><label>' + t('term.folder') + '<input name="path" required></label>',
+        t('term.clone'), async data => {
           const path = data.get('path').trim(), value = data.get('url').trim();
-          if (!path || !value || /^https?:\/\/[^/]*@/i.test(value)) throw Error('Укажите папку и адрес без учётных данных');
+          if (!path || !value || /^https?:\/\/[^/]*@/i.test(value)) throw Error(t('term.noCredentials'));
           await action('clone',value,path);
           await load(path,{view:'history'});
         });
@@ -435,10 +436,10 @@ async function routeTerminal(id) {
     case 'conflict': return advanced(key, {file:selectedPath()});
     case 'finish': return perform('finish');
     case 'revert':
-      if (!currentCommit()) return message('Нет выбранного коммита');
+      if (!currentCommit()) return message(t('term.noSelection'));
       return perform('revert',currentCommit().hash);
-    case 'log': return dialog('Журнал - ' + repo.name, state.log.join('\n') || 'Список пуст');
-    case 'build': return change('builds','','Открыть сборки','Перейти на страницу CI для origin');
+    case 'log': return dialog(t('term.logTitle', { name: repo.name }), state.log.join('\n') || t('term.emptyList'));
+    case 'build': return change('builds','',t('term.openBuilds'),t('term.openCI'));
     default: return run(key);
   }
 }
@@ -453,6 +454,7 @@ document.addEventListener('click', e => {
 async function launchTerminal() {
   if (!repo.path) repo = empty(await invoke('root'));
   const {view, file} = session;
+  if (typeof session.search === 'string') $('#search').value = session.search;
   if (['dirty','projects'].includes(view)) root = session.root || repo.path;
   root ||= repo.path;
   synchronize(await invoke('cached',{root}).catch(() => []));
@@ -461,16 +463,17 @@ async function launchTerminal() {
   if (view === 'new') return createRepository(repo.path);
   try { await load(repo.path, session); }
   catch (error) {
-    message(String(error));
+    message(String(error) === 'EGIT_NOT_ROOT' ? t('ui.gitRoot') : String(error));
     if (!repos.length) await scanProjects(root);
     focusPanel(1);
     return;
   }
-  if (view === 'history' || view === 'compare') focusPanel(2);
+  if ([1, 2, 3, 4].includes(session.restorePanel)) focusPanel(session.restorePanel);
+  else if (view === 'history' || view === 'compare') focusPanel(2);
   if (view === 'head' || view === 'blame') return inspectFile(view, file);
   if ((view === 'stage' || view === 'unstage') && file) {
     const staged = view === 'stage';
-    const title = staged ? 'Добавить в индекс' : 'Убрать из индекса';
+    const title = staged ? t('term.add') : t('term.remove');
     const row = repo.files.find(r => r.path === file);
     if (row?.conflict) return advanced('conflict', {file});
     if (await dialog(title + '?', repo.path + '\n' + file, title))

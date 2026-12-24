@@ -6,7 +6,7 @@ let detailToken = 0;
 async function loadHistory(id, returnToGraph = false) {
   const { path, historyFile: file } = state;
   if (!state.commits) {
-    main.innerHTML = '<div class="empty">Чтение истории...</div>';
+    main.innerHTML = '<div class="empty">' + t('ui.loadingHistory') + '</div>';
     const commits = file ? await invoke('file_history', { path, file }) : await invoke('history', { path });
     if (id !== revision) return;
     const authors = [...new Set(commits.map((c) => c.author))];
@@ -73,7 +73,7 @@ async function getPatch(mode, a, b = '') {
 function parentChoice(c) {
   if (c.parents.length < 2) return '';
   return (
-    '<select aria-label="Родитель слияния" id="parent">' +
+    '<select aria-label="' + t('ui.mergeParent') + '" id="parent">' +
     c.parents
       .map(
         (p, n) =>
@@ -81,7 +81,7 @@ function parentChoice(c) {
           n +
           '" ' +
           (p === c.parent ? 'selected' : '') +
-          '>Родитель ' +
+          '>' + t('ui.parent') + ' ' +
           (n + 1) +
           ' - ' +
           short(p) +
@@ -114,17 +114,17 @@ function manualPair() {
   const slot = (key, n) =>
     '<label>' +
     key +
-    ' - полный SHA<input name="' +
+    ' ' + t('ui.fullSha') + '<input name="' +
     key +
     '" value="' +
     esc(state.pair[n] || '') +
     '" required pattern="([a-fA-F0-9]{40}|[a-fA-F0-9]{64})"></label>';
   modal(
-    'Сравнить два коммита',
+    t('ui.compareTwoCommits'),
     '<form id="manual">' +
       slot('A', 0) +
       slot('B', 1) +
-      '<button class="primary">Сравнить A -> B</button></form>',
+      '<button class="primary">' + t('ui.compareA') + ' -> B</button></form>',
   );
   $('#manual').onsubmit = (e) => {
     e.preventDefault();
@@ -187,7 +187,7 @@ function pairInfo(a, b) {
     '<div class="pairInfo">' +
     label(a, 'A') +
     label(b, 'B') +
-    btn('reverse', 'Поменять A и B', 'swap', 'outline') +
+    btn('reverse', t('ui.swapAAndB'), 'swap', 'outline') +
     '</div>'
   );
 }
@@ -210,10 +210,10 @@ function pairBar() {
   const slot = (hash, k) =>
     hash
       ? btn('locate:' + hash, '<b>' + k + '</b><code>' + short(hash) + '</code>', '', 'anchor ' + k)
-      : btn('manual', k + ' - выбрать', '', 'anchor emptySlot');
-  return `<div class="pair"><div class="row"><h3>Сравнение</h3><div class="spacer"></div>${a ? btn('clearPair', 'Сбросить', '', 'dim') : ''}</div>
-  <div class="pairSlots">${slot(a, 'A')}${b ? symbol('reverse', 'Поменять A и B', 'swap') : '→'}${slot(b, 'B')}</div>
-  ${b ? btn('compare', 'Сравнить A -> B', 'split', 'primary') : '<small>' + (a ? 'Выберите B в графе или через поиск.' : 'Отметьте A и B слева от графа.') + '</small>'}
+      : btn('manual', k === 'A' ? t('ui.selectA') : t('ui.selectB'), '', 'anchor emptySlot');
+  return `<div class="pair"><div class="row"><h3>${t('ui.comparison')}</h3><div class="spacer"></div>${a ? btn('clearPair', t('ui.reset'), '', 'dim') : ''}</div>
+  <div class="pairSlots">${slot(a, 'A')}${b ? symbol('reverse', t('ui.swapAAndB'), 'swap') : '→'}${slot(b, 'B')}</div>
+  ${b ? btn('compare', t('ui.compareA') + ' -> B', 'split', 'primary') : '<small>' + (a ? t('ui.selectBInTheGraph') : t('ui.markAAndBTo')) + '</small>'}
   </div>`;
 }
 async function loadDetail(c, token, id) {
@@ -224,9 +224,9 @@ async function loadDetail(c, token, id) {
   const ids = files.map((_, n) => n);
   if (!ids.includes(state.file)) state.file = 0;
   $('#changed').innerHTML =
-    `<div class="row"><h3>Файлы - ${ids.length}</h3><span class="spacer"></span>${totals(ids)}</div>
-  <div>${fileList(ids)}</div>${ids.length ? btn('file:' + state.file, 'Открыть изменения', 'file', 'outline') : ''}
-  ${btn('reviewNew', 'Создать PR', 'pr')}${state.pro ? btn('revert', 'Обратный коммит', 'back') : ''}`;
+    `<div class="row"><h3>${t('ui.fileCount',{count:ids.length})}</h3><span class="spacer"></span>${totals(ids)}</div>
+  <div>${fileList(ids)}</div>${ids.length ? btn('file:' + state.file, t('ui.openChanges'), 'file', 'outline') : ''}
+  ${btn('reviewNew', t('ui.createPr'), 'pr')}${state.pro ? btn('revert', t('ui.revertCommit'), 'back') : ''}`;
 }
 
 function ancestors(rows, hash) {
@@ -273,26 +273,26 @@ function historyView() {
     $('#top').insertAdjacentHTML(
       'beforeend',
       '<div class="tools">' +
-        btn('allCommits', 'Все коммиты', 'back') +
+        btn('allCommits', t('ui.allCommits'), 'back') +
         '<strong class="ell">' +
         esc(state.historyFile) +
         '</strong>' +
-        btn('blame', 'Авторы строк', 'file') +
+        btn('blame', t('ui.blame'), 'file') +
         '</div>',
     );
   const all = entries();
   $('#body').className = 'timeline';
   $('#body').innerHTML = `<section class="log">
  <div class="historyTools">
- <h2>История</h2><span class="count" id="matches"></span>
- <select aria-label="Ветка истории" id="scope"><option value="">Все ветки</option>${all
+ <h2>${t('ui.history')}</h2><span class="count" id="matches"></span>
+ <select aria-label="${t('ui.historyBranch')}" id="scope"><option value="">${t('ui.allBranches')}</option>${all
    .filter((c) => c.ref)
    .map((c) => '<option value="' + esc(c.hash) + '">' + esc(c.ref) + '</option>')
    .join('')}</select>
- <label class="findLog">${icon('search')}<input type="search" aria-label="Поиск по истории" id="needle" placeholder="Сообщение, автор, SHA, путь..." value="${esc(filter)}"></label>
+ <label class="findLog">${icon('search')}<input type="search" aria-label="${t('ui.searchHistory')}" id="needle" placeholder="${t('ui.messageAuthorShaPath')}" value="${esc(filter)}"></label>
  </div>
- <div class="scroll"><div class="logHead"><span>A/B</span><span>Граф</span><span>Коммит</span><span>Автор</span><span>SHA</span><span>Когда</span></div><div id="rows"></div></div>
- <div class="historyHint"><button data-do="manual" title="Ввести любые два SHA">A и B - выбрать коммиты - Enter -> сравнить</button> <span class="spacer"></span><kbd>Ctrl</kbd> + клик - выбрать пару</div>
+ <div class="scroll"><div class="logHead"><span>A/B</span><span>${t('ui.graph')}</span><span>${t('ui.commit')}</span><span>${t('ui.author')}</span><span>SHA</span><span>${t('ui.date')}</span></div><div id="rows"></div></div>
+ <div class="historyHint"><button data-do="manual" title="${t('ui.enterAnyTwoShas')}">${t('ui.aAndBSelectCommits')}: ${t('ui.compare')}</button> <span class="spacer"></span><kbd>Ctrl</kbd> ${t('ui.clickSelectsAPair')}</div>
  </section><aside id="details"></aside>`;
   const scope = $('#scope');
   scope.value = state.scope || '';
@@ -334,14 +334,14 @@ function drawRows() {
           slot = state.pair.indexOf(c.hash);
         const name = c.by;
         return `<div class="logRow ${state.commit === n ? 'current' : ''} ${slot === 0 ? 'from' : slot === 1 ? 'to' : ''}">
- <button class="choose" data-do="pin:${n}" aria-pressed="${slot >= 0}" aria-label="Выбрать ${esc(c.hash)} для сравнения" title="Выбрать для сравнения"><span>${slot < 0 ? '' : slot ? 'B' : 'A'}</span></button>
+ <button class="choose" data-do="pin:${n}" aria-pressed="${slot >= 0}" aria-label="${t('ui.choose')} ${esc(c.hash)} ${t('ui.forComparison')}" title="${t('ui.selectForComparison')}"><span>${slot < 0 ? '' : slot ? 'B' : 'A'}</span></button>
  <button class="entry ${state.commit === n ? 'on' : ''}" data-do="commit:${n}">
  ${graph[index]}<span class="subject"><span class="ell" title="${esc(c.title)}">${esc(c.title)}</span>${c.ref ? tag(c.ref, c.lane) : ''}</span>
  <span class="who">${avatar(c.author, c.by)}<span class="ell">${esc(name)}</span></span><code>${short(c.hash)}</code><small>${esc(c.age)}</small></button></div>`;
       })
       .join('') ||
-    '<div class="clean"><p>Нет совпадений</p>' +
-      btn('reset', 'Сбросить фильтры', 'sync', 'outline') +
+    '<div class="clean"><p>' + t('ui.noMatches') + '</p>' +
+      btn('reset', t('ui.clearFilters'), 'sync', 'outline') +
       '</div>';
   if (focused) ($('#rows [data-do="' + focused + '"]') || $('#rows .on'))?.focus({ preventScroll: true });
   detail();
@@ -359,9 +359,9 @@ function detail() {
     `<div class="block">
  <div class="row commitMeta"><code class="sha" title="${esc(c.hash)}">${short(c.hash)}</code>${c.ref ? tag(c.ref, c.lane) : ''}<small class="spacer" title="${esc(c.date)}">${esc(c.age)}</small></div>
  <h2>${esc(c.title)}</h2><div class="row">${avatar(c.author, c.by)}${esc(c.by)}</div>
- <div class="row parents"><small>${c.parents.length ? 'Родители' : 'Первый коммит'}</small>${c.parents.map((hash) => btn('locate:' + hash, '<code>' + short(hash) + '</code>')).join('')}</div>
- <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? 'Снять метку' : !state.pair.length ? 'Выбрать A' : state.pair.length === 1 ? 'Выбрать B' : 'Заменить B', 'split', 'outline')}${btn('pick', state.pro ? 'Cherry-pick' : 'Перенести', 'branch', 'outline')}</div></div>
- <div class="block" id="changed">Чтение...</div>`;
+ <div class="row parents"><small>${c.parents.length ? t('ui.parents') : t('ui.initialCommit')}</small>${c.parents.map((hash) => btn('locate:' + hash, '<code>' + short(hash) + '</code>')).join('')}</div>
+ <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? t('ui.unmark') : !state.pair.length ? t('ui.selectA') : state.pair.length === 1 ? t('ui.selectB') : t('ui.replaceB'), 'split', 'outline')}${btn('pick', state.pro ? 'Cherry-pick' : t('ui.cherryPick'), 'branch', 'outline')}</div></div>
+ <div class="block" id="changed">${t('ui.loading')}</div>`;
   const token = ++detailToken;
   if (state.pair.length === 2) {
     const [a, b] = state.pair;
@@ -408,26 +408,26 @@ async function blameView() {
   const id = frame('blame');
   const previous = state.blamePosition;
   const same = previous?.path === path && previous.file === file;
-  main.innerHTML = `<div class="bar">${btn('history', 'К истории', 'back')}
- <h1>Авторство строк</h1><code class="good">HEAD</code><strong class="ell" title="${esc(file)}">${esc(file)}</strong></div>
- <section id="editor"><div class="empty">Чтение авторов строк...</div></section>`;
+  main.innerHTML = `<div class="bar">${btn('history', t('ui.backToHistory'), 'back')}
+ <h1>${t('ui.lineAuthors')}</h1><code class="good">HEAD</code><strong class="ell" title="${esc(file)}">${esc(file)}</strong></div>
+ <section id="editor"><div class="empty">${t('ui.loadingAuthors')}</div></section>`;
   const editor = $('#editor');
   try {
     const raw = await invoke('action', { path, op: 'blame', value: file });
     if (id !== revision) return;
     if (!raw) {
-      editor.innerHTML = '<div class="empty">Файл в HEAD пуст</div>';
+      editor.innerHTML = '<div class="empty">' + t('ui.fileIsEmptyAtHead') + '</div>';
       return;
     }
     const text = raw.replace(/\n$/, '');
     const count = (text.match(/\n/g) || []).length + 1;
     editor.innerHTML = `<div class="bar">
- <span class="cap">Коммит - Автор - Дата - Строка</span>
- <form id="jump" class="row spacer"><label for="number">Строка</label>
+ <span class="cap">${t('ui.commitAuthorDateLine')}</span>
+ <form id="jump" class="row spacer"><label for="number">${t('ui.line')}</label>
  <input id="number" type="number" min="1" max="${count}" value="1" required>
- <small>из ${count}</small><button class="outline">Перейти</button></form>
- <button id="enlarge" title="На всю область / свернуть (Esc)" aria-label="Развернуть или свернуть">${icon('expand')}</button></div>
- <pre tabindex="0" id="blame" aria-label="Авторство строк">${formatBlame(text, count)}</pre>`;
+ <small>${t('ui.of')} ${count}</small><button class="outline">${t('ui.go')}</button></form>
+ <button id="enlarge" title="${t('ui.expandOrCollapseEsc')}" aria-label="${t('ui.toggleFullView')}">${icon('expand')}</button></div>
+ <pre tabindex="0" id="blame" aria-label="${t('ui.lineAuthors')}">${formatBlame(text, count)}</pre>`;
     const code = $('#blame');
     const position = { path, file, top: 0, left: 0 };
     state.blamePosition = position;

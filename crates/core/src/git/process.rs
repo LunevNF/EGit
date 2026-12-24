@@ -1,5 +1,6 @@
 //! Shared process boundary for all Git operations.
 use super::installation::selected;
+use crate::i18n::{client, text};
 use std::{
     io::Read,
     path::Path,
@@ -149,7 +150,7 @@ fn capture(
     let error = errors.join().unwrap_or_default();
     result.map_err(|e| e.to_string())?;
     if data.len() > LIMIT {
-        return Err("Вывод Git больше 16 МиБ. Сузьте выборку.".into());
+        return Err(text(client::OUTPUT_LIMIT).into());
     }
     if !(status.success() || accept_one && status.code() == Some(1)) {
         return Err(if error.is_empty() {
@@ -163,7 +164,7 @@ fn capture(
         });
     }
     let text = if matches!(args[0], "status" | "ls-files" | "cat-file") || args.contains(&"-z") {
-        String::from_utf8(data).map_err(|_| "Имя файла не в UTF-8")?
+        String::from_utf8(data).map_err(|_| text(client::FILENAME_ENCODING))?
     } else {
         String::from_utf8_lossy(&data).into_owned()
     };

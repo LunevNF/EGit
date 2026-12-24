@@ -21,7 +21,7 @@ function gitPreferences(panel, save) {
   let edited = false;
   let locked = false;
   const describe = info => 'Git ' + info.version + ' (' + ({
-    auto:'автопоиск', custom:'вручную', env:'EGIT_GIT',
+    auto:t('ui.automatic'), custom:t('ui.manual'), env:'EGIT_GIT',
   })[info.source] + ')\n' + info.path;
   const message = text => {
     error.hidden = !text;
@@ -43,8 +43,8 @@ function gitPreferences(panel, save) {
   input.oninput = () => {
     edited = true;
     message('');
-    status.textContent = input.value ? 'При проверке и сохранении будет запущен выбранный файл с параметром --version.' :
-      'При сохранении EGit будет искать Git автоматически.';
+    status.textContent = input.value ? t('ui.checkingOrSavingRunsThis') :
+      t('ui.savingEnablesAutomaticGitDetection');
   };
   find('#git-browse').onclick = () => run(async () => {
     const path = await invoke('choose_git');
@@ -54,12 +54,12 @@ function gitPreferences(panel, save) {
     }
   });
   const verify = async () => {
-    status.textContent = 'Проверяем Git...';
+    status.textContent = t('ui.checkingGit');
     try {
       const info = await invoke('git_check', {path:input.value});
-      status.textContent = 'Проверено. ' + describe(info);
+      status.textContent = t('ui.verified') + ' ' + describe(info);
     } catch (e) {
-      status.textContent = 'Настройки не изменены.';
+      status.textContent = t('ui.settingsUnchanged');
       throw e;
     }
   };
@@ -81,14 +81,14 @@ function gitPreferences(panel, save) {
         locked = String(e).includes('EGIT_GIT');
         find('#git-current').textContent = String(e);
       }
-      if (locked) status.textContent = 'Для изменения пути обновите или удалите переменную EGIT_GIT и перезапустите EGit.';
+      if (locked) status.textContent = t('ui.updateOrRemoveEgitGit');
     }),
     save: async () => {
       if (locked || !edited) return;
       const info = await invoke('git_save', {path:input.value});
       edited = false;
       find('#git-current').textContent = describe(info);
-      status.textContent = 'Путь Git сохранён.';
+      status.textContent = t('ui.gitPathSaved');
       return true;
     },
   };
@@ -124,33 +124,37 @@ window.shellPreferences = async function () {
       .shell-options [role=alert] {color:var(--red,var(--bad,currentColor))}
       .shell-options #git-status:empty {display:none}
     </style>
-    <h2 id="shell-title">Настройки Git</h2>
-    <p id="git-current" aria-live="polite">Определяем версию Git...</p>
+    <h2 id="shell-title">${t('ui.gitSettings')}</h2>
+    <label class="density">${t('ui.language')}
+      <select id="language" dir="ltr">${Array.from(languages, ([code, name]) =>
+        `<option value="${code}" lang="${code}">${name}</option>`).join('')}</select>
+    </label>
+    <p id="git-current" aria-live="polite">${t('ui.detectingGitVersion')}</p>
     <fieldset>
       <div class="git-row">
-        <input id="git-path" type="text" spellcheck="false" autocomplete="off" aria-label="Абсолютный путь к Git" placeholder="Автопоиск или полный путь к git.exe / git">
-        <button id="git-browse" type="button">Выбрать файл</button>
+        <input id="git-path" type="text" spellcheck="false" autocomplete="off" aria-label="${t('ui.absoluteGitPath')}" placeholder="${t('ui.autoDetectOrFullPath')}">
+        <button id="git-browse" type="button">${t('ui.chooseFile')}</button>
       </div>
       <div class="git-row">
-        <button id="git-check" type="button">Проверить</button>
-        <button id="git-auto" type="button">Автопоиск</button>
+        <button id="git-check" type="button">${t('ui.check')}</button>
+        <button id="git-auto" type="button">${t('ui.autoDetect')}</button>
       </div>
       <p id="git-status" role="status"></p>
     </fieldset>
-    <label class="density">Плотность списков
+    <label class="density">${t('ui.listDensity')}
       <select id="history-density">
-        <option value="compact">Компактно, 22 пикселя</option>
-        <option value="original">Исходная</option>
+        <option value="compact">${t('ui.compact22Px')}</option>
+        <option value="original">${t('ui.original')}</option>
       </select>
     </label>
-    <h2>Оболочка по умолчанию</h2>
-    <p>Для следующего запуска EGit и команд меню файла или папки.</p>
-    <label><input type="radio" name="shell" value="gui"><span><b>Графическая - GUI</b><small>Рабочая область с боковой навигацией</small></span></label>
-    <label><input type="radio" name="shell" value="console"><span><b>Консольная - TUI</b><small>Четыре панели, темы и команды с клавиатуры</small></span></label>
-    <small>«Открыть в терминале» всегда запускает отдельный egit-tui.</small>
-    <details><summary>Как подключить меню ПКМ</summary><p>Windows - компонент установщика или context-menu.ps1. Linux - nautilus.sh install. macOS - быстрые действия Finder через finder.sh.</p></details>
+    <h2>${t('ui.defaultInterface')}</h2>
+    <p>${t('ui.appliesToTheNextLaunch')}</p>
+    <label><input type="radio" name="shell" value="gui"><span><b>${t('ui.desktopGui')}</b><small>${t('ui.workspaceWithSideNavigation')}</small></span></label>
+    <label><input type="radio" name="shell" value="console"><span><b>${t('ui.builtInConsole')}</b><small>${t('ui.fourPanelsThemesAndKeyboard')}</small></span></label>
+    <small>${t('ui.openInTerminalAlwaysLaunches')}</small>
+    <details><summary>${t('ui.enableTheContextMenu')}</summary><p>${t('ui.windowsInstallerOrContextMenu')}</p></details>
     <p role="alert" hidden></p>
-    <div class="shell-actions"><button type="button">Отмена</button><button type="button">Сохранить</button></div>`;
+    <div class="shell-actions"><button type="button">${t('ui.cancel')}</button><button type="button">${t('ui.save')}</button></div>`;
   const [cancel, save] = panel.querySelectorAll('.shell-actions button');
   const git = gitPreferences(panel, save);
   const error = panel.querySelector('[role=alert]');
@@ -169,6 +173,8 @@ window.shellPreferences = async function () {
   document.body.append(panel);
   panel.showModal();
   const selected = panel.querySelector(current === 'console' ? '[value=console]' : '[value=gui]');
+  const language = panel.querySelector('#language');
+  language.value = uiLanguage();
   const density = panel.querySelector('#history-density');
   density.value = compactHistory() ? 'compact' : 'original';
   selected.checked = true;
@@ -183,16 +189,23 @@ window.shellPreferences = async function () {
       const changed = await git.save();
       if (native && current !== shell) await invoke('shell_save', {shell});
       else if (!native) localStorage.defaultShell = shell;
+      const switchLanguage = language.value !== uiLanguage();
+      if (switchLanguage && native) await invoke('language_save', {lang:language.value});
       const redraw = compactHistory() !== (density.value === 'compact');
       localStorage.historyDensity = density.value;
       applyHistoryDensity();
       panel.close();
+      if (switchLanguage) {
+        localStorage.language = language.value;
+        if (typeof gui === 'function') return gui(true);
+        return route('reloadLanguage');
+      }
       if (redraw) {
         if (document.querySelector('.log #rows')) drawRows();
         if (document.querySelector('#commits')) renderHistory();
         document.querySelector('.logRow.current, #commits .historyRow.selected')?.scrollIntoView({block:'nearest'});
       }
-      if (changed) message('Путь Git сохранён. Откройте проект или обновите его клавишей F5.');
+      if (changed) message(t('ui.gitPathSavedOpenA'));
     } catch (e) {
       error.hidden = false;
       error.textContent = String(e);

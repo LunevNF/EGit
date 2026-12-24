@@ -8,9 +8,9 @@ let revision = 0,
   projects = [],
   state = { view: 'catalog', path: '', root: prefs.root || '', pro: prefs.mode !== 'easy', log: [] };
 const tabs = [
-  ['history', 'История', 'clock'],
-  ['changes', 'Изменения', 'file'],
-  ['branches', 'Ветки', 'branch'],
+  ['history', t('ui.history'), 'clock'],
+  ['changes', t('ui.changes'), 'file'],
+  ['branches', t('ui.branches'), 'branch'],
   ['reviews', 'PR / MR', 'pr'],
   ['flow', 'Git Flow', 'graph'],
 ];
@@ -28,7 +28,7 @@ function modal(title, content) {
     '<div class="block"><div class="row"><h2 id="modalTitle">' +
     esc(title) +
     '</h2><div class="spacer"></div>' +
-    btn('close', 'Закрыть', 'close') +
+    btn('close', t('ui.close'), 'close') +
     '</div>' +
     content +
     '</div>';
@@ -43,7 +43,7 @@ function dialog(title, text, label) {
       esc(text) +
       '</pre>' +
       (label
-        ? '<form method="dialog" class="row"><button value="no">Отмена</button><button class="primary spacer" value="yes">' +
+        ? '<form method="dialog" class="row"><button value="no">' + t('ui.cancel') + '</button><button class="primary spacer" value="yes">' +
           esc(label) +
           '</button></form>'
         : ''),
@@ -58,8 +58,9 @@ function dialog(title, text, label) {
   });
 }
 function failure(e) {
-  state.log.unshift('Ошибка - ' + String(e));
-  dialog('Не удалось выполнить операцию', String(e));
+  if (String(e) === 'EGIT_NOT_ROOT') e = t('ui.gitRoot');
+  state.log.unshift(t('ui.error') + ' ' + String(e));
+  dialog(t('ui.operationFailed'), String(e));
 }
 function lock(value) {
   pending = value;
@@ -81,7 +82,7 @@ function remember(item) {
   try {
     prefs.recent = JSON.stringify(recent.slice(-25));
   } catch {
-    message('Не удалось сохранить недавние проекты');
+    message(t('ui.couldNotSaveRecentProjects'));
   }
   projects = [item, ...projects.filter((p) => p.path !== item.path)];
 }
@@ -98,16 +99,16 @@ function frame(view) {
     $('[data-do=' + key + ']').classList.toggle('on', state.pro === (key === 'pro'));
   if (!state.pro && state.path && view !== 'catalog') {
     const step = state.working.length
-      ? ['changes', 'Подготовить изменения']
+      ? ['changes', t('ui.stageChanges')]
       : state.status.behind
-        ? (state.status.ahead ? ['branches', 'Ветки разошлись'] : ['pull', 'Вытянуть изменения'])
+        ? (state.status.ahead ? ['branches', t('ui.branchesDiverged')] : ['pull', t('ui.pullChanges')])
       : state.status.ahead
-        ? ['push', 'Отправить коммиты']
-        : ['reviewNew', 'Открыть PR / MR'];
+        ? ['push', t('ui.pushCommits')]
+        : ['reviewNew', t('ui.openPrMr')];
     $('#top').innerHTML =
-      '<div class="tools" style="padding-left:0"><b>Следующий шаг</b>' +
+      '<div class="tools" style="padding-left:0"><b>' + t('ui.nextStep') + '</b>' +
       btn(step[0], step[1], 'check', 'outline') +
-      btn('flow', 'Задача или релиз', 'graph') +
+      btn('flow', t('ui.taskOrRelease'), 'graph') +
       '</div>';
   }
   return ++revision;
@@ -148,7 +149,7 @@ async function render(view = state.view) {
     }
   } catch (e) {
     if (id === revision) {
-      main.innerHTML = '<div class="clean">' + btn('refresh', 'Повторить', 'sync') + '</div>';
+      main.innerHTML = '<div class="clean">' + btn('refresh', t('ui.retry'), 'sync') + '</div>';
       failure(e);
     }
   }
@@ -209,7 +210,7 @@ async function openRepo(path, initial = false, launch = {}) {
     if (file) {
       const n = working.findIndex((row) => row.path === file);
       if (n !== -1) state.currentFiles.set('changes', n);
-      else if (launch.view === 'changes') message('У файла нет изменений - ' + file);
+      else if (launch.view === 'changes') message(t('ui.unchangedFile') + ' ' + file);
     }
     const view =
       !launch.view || launch.view === 'auto' ? (working.length ? 'changes' : 'history') : launch.view;
@@ -225,7 +226,7 @@ async function openRepo(path, initial = false, launch = {}) {
       await render('changes');
       if (state.conflicts.has(file)) return advanced('conflict', {file});
       const staged = view==='stage';
-      const title=staged?'Добавить в индекс':'Убрать из индекса';
+      const title=staged?t('ui.stageFile'):t('ui.unstageFile');
       if (await dialog(title+'?', path+'\n'+file,title)) await mutate('stage',{path,file,staged},title);
       return;
     }
@@ -240,7 +241,7 @@ async function openRepo(path, initial = false, launch = {}) {
   } catch (e) {
     if (token !== revision) return;
     await render('catalog');
-    if (!initial || launch.view === 'compare' || !String(e).includes('корневую папку Git')) failure(e);
+    if (!initial || launch.view === 'compare' || String(e) !== 'EGIT_NOT_ROOT') failure(e);
   }
 }
 async function mutate(command, args, note, next = 'changes') {
@@ -277,7 +278,7 @@ async function stageRow(n) {
   await mutate(
     'stage',
     { path: state.path, file: row.path, staged },
-    (staged ? 'В индекс - ' : 'Из индекса - ') + row.path,
+    (staged ? t('ui.staged') + ' ' : t('ui.unstaged') + ' ') + row.path,
   );
 }
 async function stageBlock(n, index) {
@@ -286,35 +287,35 @@ async function stageBlock(n, index) {
   const staged = row.mode !== 'staged';
   if (
     !(await dialog(
-      staged ? 'Включить блок в индекс?' : 'Снять блок с индекса?',
+      staged ? t('ui.stageThisHunk') : t('ui.unstageThisHunk'),
       row.path + ' - ' + (index + 1) + ' / ' + row.blocks,
-      'Подтвердить',
+      t('ui.confirm'),
     ))
   )
     return;
   await mutate(
     'hunk',
     { path: state.path, file: row.path, staged, patch: row.raw, index },
-    'Изменён блок ' + (index + 1),
+    t('ui.updatedHunk') + ' ' + (index + 1),
   );
 }
 async function stageAll() {
   const { path, working } = state;
   const add = working.some((row) => row.mode !== 'staged');
   const list = working.filter((row) => (add ? row.mode !== 'staged' : row.mode === 'staged'));
-  if (state.conflicts.size) return message('Сначала разрешите конфликты по одному файлу.');
+  if (state.conflicts.size) return message(t('ui.resolveConflictsOneFileAt'));
   if (
     !(await dialog(
-      add ? 'Включить все изменения?' : 'Снять все изменения с индекса?',
+      add ? t('ui.stageAllChanges') : t('ui.unstageAllChanges'),
       list.map((row) => row.path).join('\n'),
-      'Подтвердить',
+      t('ui.confirm'),
     ))
   )
     return;
   lock(true);
   try {
     await stageFiles(path, list, add);
-    state.log.unshift((add ? 'В индекс - ' : 'Из индекса - ') + list.length);
+    state.log.unshift((add ? t('ui.staged') + ' ' : t('ui.unstaged') + ' ') + list.length);
   } catch (e) {
     failure(e);
   } finally {
@@ -323,40 +324,40 @@ async function stageAll() {
   }
 }
 async function commit() {
-  if (state.conflicts.size) return message('Перед коммитом разрешите конфликты');
-  if (!state.staged.size || !state.draft.trim()) return message('Выберите файлы и введите сообщение');
+  if (state.conflicts.size) return message(t('ui.resolveConflictsBeforeCommitting'));
+  if (!state.staged.size || !state.draft.trim()) return message(t('ui.selectFilesAndEnterA'));
   if (
     !(await dialog(
-      'Создать коммит в ' + state.branch + '?',
+      t('ui.commitTo') + ' ' + state.branch + '?',
       state.path +
         '\n\n' +
         state.draft +
         '\n\n' +
         [...state.staged].map((i) => state.working[i].path).join('\n'),
-      'Создать коммит',
+      t('ui.createCommit'),
     ))
   )
     return;
-  return mutate('commit', { path: state.path, message: state.draft }, 'Коммит создан', 'history');
+  return mutate('commit', { path: state.path, message: state.draft }, t('ui.commitCreated'), 'history');
 }
 async function ai() {
-  if (!state.path || !state.staged.size) return dialog('Помощник ИИ', 'Подготовьте изменения в индексе.');
+  if (!state.path || !state.staged.size) return dialog(t('ui.aiAssistant'), t('ui.stageChangesFirst'));
   const token = revision;
   const server = await action('ai-server');
   if (token !== revision) return;
   if (
     !(await dialog(
-      'Предложить текст коммита?',
+      t('ui.suggestACommitMessage'),
       server +
-        '\nБудет отправлен весь патч индекса, в том числе возможные секреты. Проверьте содержимое до отправки.',
-      'Отправить патч',
+        '\n' + t('ui.theEntireStagedPatchWill'),
+      t('ui.sendPatch'),
     ))
   )
     return;
   lock(true);
   try {
     const suggestion = await action('suggest');
-    if (await dialog('Сообщение коммита', suggestion, 'Добавить в черновик')) {
+    if (await dialog(t('ui.commitMessage'), suggestion, t('ui.addToDraft'))) {
       state.draft += (state.draft ? '\n' : '') + suggestion;
       await render('changes');
     }
@@ -369,7 +370,7 @@ const projectIcon = (i) =>
   `<span class="badge" ${tone(i)}>${esc(projects[i].name.slice(0, 1).toUpperCase())}</span>`;
 function sidebar() {
   const { path, view, pro } = state;
-  const p = { name: path ? fileName(path) : 'Проекты', path: path || state.root, kind: !path };
+  const p = { name: path ? fileName(path) : t('ui.projects'), path: path || state.root, kind: !path };
   const selected = view === 'head' ? 'changes' : ['revision', 'pair'].includes(view)
     ? 'history'
     : ['reviewDiff', 'hosting'].includes(view)
@@ -380,14 +381,14 @@ function sidebar() {
           ? 'history'
           : view;
   const nav = [
-    ['changes', 'Правки', 'edit'],
-    ['history', 'История', 'clock'],
-    ['branches', 'Ветки', 'branch'],
+    ['changes', t('ui.edits'), 'edit'],
+    ['history', t('ui.history'), 'clock'],
+    ['branches', t('ui.branches'), 'branch'],
     ['reviews', 'PR / MR', 'pr'],
     ['flow', 'Git Flow', 'graph'],
   ];
   $('#side').innerHTML =
-    btn('catalog', 'Проекты', 'grid', view === 'catalog' ? 'on' : '') +
+    btn('catalog', t('ui.projects'), 'grid', view === 'catalog' ? 'on' : '') +
     '<hr>' +
     (p.kind
       ? ''
@@ -396,14 +397,14 @@ function sidebar() {
           .map(([id, title, ic]) => btn(id, title, ic, id === selected ? 'on' : ''))
           .join('')) +
     '<div style="margin-top:auto"></div>' +
-    (p.kind ? btn('oauth','Аккаунты','server') : btn('server', 'Сервер', 'server')) +
-    btn('init', 'Создать Git', 'plus');
+    (p.kind ? btn('oauth',t('ui.accounts'),'server') : btn('server', t('ui.server'), 'server')) +
+    btn('init', t('ui.initGit'), 'plus');
   $('#context').innerHTML =
     btn('search', '<strong class="ell">' + esc(p.name) + '</strong>' + icon('down', 13), 'box') +
     (p.kind
       ? ''
       : btn('branches', '<span class="ell">' + esc(state.branch) + '</span>' + icon('down', 13), 'branch') +
-        symbol('new', 'Новая ветка', 'plus'));
+        symbol('new', t('ui.newBranch'), 'plus'));
   $('#context').title = p.path;
   $('#sync').innerHTML = p.kind
     ? ''
@@ -421,23 +422,23 @@ function matches(p, q) {
 }
 function results(q, commands = false) {
   const actions = [
-    ['catalog', 'Все проекты', 'grid'],
-    ['catalog', 'Найти вложенные проекты', 'folder'],
-    ['init', 'Создать Git', 'plus'],
-    ['shell', 'Настройки - путь Git и оболочка по умолчанию - GUI / консоль - ПКМ', 'terminal'],
-    ['oauth', 'Аккаунты - GitHub, GitLab, Forgejo', 'server'],
-    ['theme', 'Тема оформления', 'sun'],
-    ['server', 'Настроить сервер', 'server'],
-    ['refresh', 'Обновить', 'sync'],
-    ['operations', 'Операции', 'branch'],
-    ['mergePreview', 'Проверить слияние', 'branch'],
-    ['conflict', 'Разрешить конфликты', 'edit'],
+    ['catalog', t('ui.allProjects'), 'grid'],
+    ['catalog', t('ui.findNestedProjects'), 'folder'],
+    ['init', t('ui.initGit'), 'plus'],
+    ['shell', t('ui.settingsGitPathLanguageDefault'), 'terminal'],
+    ['oauth', t('ui.accountsGithubGitlabForgejo'), 'server'],
+    ['theme', t('ui.theme'), 'sun'],
+    ['server', t('ui.setUpServer'), 'server'],
+    ['refresh', t('ui.refresh'), 'sync'],
+    ['operations', t('ui.operations'), 'branch'],
+    ['mergePreview', t('ui.previewMerge'), 'branch'],
+    ['conflict', t('ui.resolveConflicts'), 'edit'],
     ['rebase', 'Rebase', 'branch'],
-    ['externalTUI', 'Открыть в системном терминале - TUI', 'branch'],
-    ['manual', 'Сравнить по SHA', 'split'],
+    ['externalTUI', t('ui.openInSystemTerminal'), 'branch'],
+    ['manual', t('ui.compareBySha'), 'split'],
     ...tabs,
-    ['new', 'Новая ветка', 'branch'],
-    ['ai', 'Помощник ИИ', 'spark'],
+    ['new', t('ui.newBranch'), 'branch'],
+    ['ai', t('ui.aiAssistant'), 'spark'],
   ];
   const commandList = commands
     ? (!state.path ? actions.slice(0, 6) : actions)
@@ -466,7 +467,7 @@ function results(q, commands = false) {
     .join('');
   return (
     (q ? list + commandList : commandList + list) ||
-    '<p class="empty">Ничего не найдено. Попробуйте часть пути или имени ветки.</p>'
+    '<p class="empty">' + t('ui.noResultsTryPartOf') + '</p>'
   );
 }
 let lastQuery = '';
@@ -484,24 +485,24 @@ function searchable(palette) {
   };
 }
 const searchBox =
-  '<input id="query" aria-label="Поиск" placeholder="Имя, ветка, путь..."><div class="list" id="results"></div>';
+  '<input id="query" aria-label="' + t('ui.search') + '" placeholder="' + t('ui.nameBranchPath') + '"><div class="list" id="results"></div>';
 function catalog() {
   $('#top').innerHTML =
-    '<div class="bar" style="padding-bottom:16px"><h1>Все проекты - ' +
+    '<div class="bar" style="padding-bottom:16px"><h1>' + t('ui.allProjectsLabel') + ' ' +
     projects.length +
     '</h1><div class="spacer"></div>' +
-    (state.path ? btn('history', 'К графу', 'clock') : '') +
-    btn('clone', 'Клонировать', 'pull') +
-    btn('import', 'Импорт каталога', 'folder', 'outline') +
-    btn('init', 'Создать Git', 'plus', 'primary') +
+    (state.path ? btn('history', t('ui.backToGraph'), 'clock') : '') +
+    btn('clone', t('ui.clone'), 'pull') +
+    btn('import', t('ui.importCatalog'), 'folder', 'outline') +
+    btn('init', t('ui.initGit'), 'plus', 'primary') +
     '</div>';
   $('#body').innerHTML =
-    '<div class="block"><div class="row"><input id="root" aria-label="Каталог с проектами" value="' +
+    '<div class="block"><div class="row"><input id="root" aria-label="' + t('ui.projectsFolder') + '" value="' +
     esc(state.root) +
     '">' +
-    btn('choose', 'Обзор', 'folder') +
-    btn('open', 'Открыть', '', 'outline') +
-    btn('scan', 'Найти вложенные', 'search', 'primary') +
+    btn('choose', t('ui.browse'), 'folder') +
+    btn('open', t('ui.open'), '', 'outline') +
+    btn('scan', t('ui.findNested'), 'search', 'primary') +
     '</div>' +
     searchBox +
     '</div>';
@@ -518,24 +519,24 @@ function catalog() {
 function flow() {
   $('#body').innerHTML =
     '<div class="cards">' +
-    ['Новая задача', 'Подготовить релиз', 'Срочное исправление']
+    [t('ui.newTask'), t('ui.prepareRelease'), t('ui.hotfix')]
       .map(
         (title, i) =>
-          `<section class="block card"><span class="cap">${kinds[i]}</span><h2>${title}</h2><div class="row">${tag(i === 2 ? 'main' : 'develop', 1)} -> ${tag(kinds[i] + '/*', i)}</div><p>${['Разработка в отдельной ветке. Проверка и PR в develop.', 'Стабилизация, PR в main, тег и возврат в develop.', 'Исправление от main, патч-релиз и синхронизация develop.'][i]}</p>${btn('flowStart:' + i, 'Начать', 'plus', 'outline')}</section>`,
+          `<section class="block card"><span class="cap">${kinds[i]}</span><h2>${title}</h2><div class="row">${tag(i === 2 ? 'main' : 'develop', 1)} -> ${tag(kinds[i] + '/*', i)}</div><p>${[t('ui.workOnASeparateBranch'), t('ui.stabilizeOpenAPrTo'), t('ui.fixFromMainPublishA')][i]}</p>${btn('flowStart:' + i, t('ui.start'), 'plus', 'outline')}</section>`,
       )
       .join('') +
-    '</div><div class="block"><h2>Текущая ветка</h2>' +
+    '</div><div class="block"><h2>' + t('ui.currentBranch') + '</h2>' +
     tag(state.branch) +
-    btn('reviewNew', 'Подготовить PR / MR', 'pr', 'outline') +
-    btn('finish', 'Завершить', 'check', 'outline') +
-    btn('build', 'Сборка и публикация', 'box', 'primary') +
+    btn('reviewNew', t('ui.preparePrMr'), 'pr', 'outline') +
+    btn('finish', t('ui.finish'), 'check', 'outline') +
+    btn('build', t('ui.buildAndPublish'), 'box', 'primary') +
     '</div>';
 }
 
 function importData() {
   modal(
-    'Импорт каталога',
-    '<p>Выберите JSON из tools/discover.py. Импортируются только имена, пути, типы и ветки. Открывайте только доверенные проекты.</p><input id="json" aria-label="Файл JSON" type="file" accept=".json"><span id="error" role="alert"></span>',
+    t('ui.importCatalog'),
+    '<p>' + t('ui.selectJsonFromToolsDiscover') + '</p><input id="json" aria-label="' + t('ui.jsonFile') + '" type="file" accept=".json"><span id="error" role="alert"></span>',
   );
   $('#json').onchange = async (e) => {
     const file = e.target.files[0];
@@ -564,9 +565,9 @@ function importData() {
       box.close();
       lastQuery = '';
       render('catalog');
-      message('Добавлено проектов - ' + added);
+      message(t('ui.projectsAdded') + ' ' + added);
     } catch {
-      error.textContent = 'Нужен JSON-массив discover.py до 5 МБ. Проверьте формат и повторите выбор.';
+      error.textContent = t('ui.selectAValidDiscoverPy');
     }
   };
 }

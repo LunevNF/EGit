@@ -1,9 +1,7 @@
 use super::Request;
+use crate::i18n::{hosting::*, text};
 use serde::Deserialize;
 use serde_json::{json, Value};
-
-const STALE: &str = "Изменения обновились. Откройте ревью заново и проверьте строку.";
-const WAIT: &str = "Нет актуальной версии патча. Повторите после обновления запроса.";
 
 #[derive(PartialEq)]
 pub(super) struct Refs {
@@ -36,12 +34,12 @@ impl Refs {
                 .and_then(Value::as_str)
                 .filter(|s| matches!(s.len(), 40 | 64) && s.bytes().all(|c| c.is_ascii_hexdigit()))
                 .map(str::to_owned)
-                .ok_or(WAIT)
+                .ok_or(text(PATCH_STALE))
         };
         if provider == "gitlab" {
             let head = sha("/diff_refs/head_sha")?;
             if data["sha"].as_str().is_some_and(|s| s != head) {
-                return Err(WAIT.into());
+                return Err(text(PATCH_STALE).into());
             }
             Ok(Self {
                 head,
@@ -59,7 +57,7 @@ impl Refs {
 
     pub(super) fn context(&self, latest: &Self, patch: &str) -> Result<String, String> {
         if self != latest {
-            return Err(STALE.into());
+            return Err(text(REVIEW_STALE).into());
         }
         Ok(json!({"sha":self.head,"base":self.base,"start":self.start,"patch":patch}).to_string())
     }
@@ -71,13 +69,12 @@ impl Refs {
         value: &str,
         expected: &str,
     ) -> Result<Request, String> {
-        let c: Comment =
-            serde_json::from_str(value).map_err(|_| "Проверьте параметры комментария")?;
+        let c: Comment = serde_json::from_str(value).map_err(|_| text(COMMENT_PARAMS))?;
         if expected != self.head
             || c.expected_base.is_some_and(|b| b != self.base)
             || c.expected_start.is_some_and(|s| s != self.start)
         {
-            return Err(STALE.into());
+            return Err(text(REVIEW_STALE).into());
         }
         let old_path = c.old_path.as_deref().unwrap_or(&c.path);
         let left = c.side == "LEFT";
@@ -89,7 +86,7 @@ impl Refs {
             || c.body.trim().is_empty()
             || c.body.len() > 65536
         {
-            return Err("Проверьте путь, строку, сторону и текст комментария до 64 КиБ".into());
+            return Err(text(COMMENT_FIELDS).into());
         }
         let (endpoint, body) = match provider {
             "gitlab" => {
@@ -117,7 +114,7 @@ impl Refs {
                 "comments",
                 json!({"path":c.path,"line":c.line,"side":c.side,"body":c.body,"commit_id":self.head}),
             ),
-            _ => return Err("Неизвестный сервер".into()),
+            _ => return Err(text(UNKNOWN_HOST).into()),
         };
         Ok(Request {
             route: format!("{route}/{endpoint}"),
@@ -138,7 +135,7 @@ pub(super) fn comments(
         _ => "reviews?limit=50",
     };
     let data = read(&format!("{route}/{list}"))?;
-    let rows = data.as_array().ok_or("Недоступны обсуждения")?;
+    let rows = data.as_array().ok_or(text(NO_DISCUSSIONS))?;
     let mut result = Vec::new();
     let mut truncated = rows.len() >= if provider == "forgejo" { 50 } else { 100 };
     let mut push = |v: &Value| {
@@ -187,7 +184,7 @@ pub(super) fn comments(
                 }
                 reads += 1;
                 let items = read(&format!("{route}/reviews/{id}/comments?limit=100"))?;
-                let list = items.as_array().ok_or("Недоступны комментарии ревью")?;
+                let list = items.as_array().ok_or(text(NO_REVIEW_COMMENTS))?;
                 truncated |= list.len() >= 100;
                 for item in list {
                     push(item);

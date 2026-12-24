@@ -31,7 +31,7 @@ function conflictBlocks(text, markerSize = 7) {
 function resolutionText(original, text) {
   const crlf = original.includes('\r\n');
   if (/\r(?!\n)/.test(original) || (crlf && /(^|[^\r])\n/.test(original)))
-    throw Error('В файле смешаны окончания строк. Сохраните изменения во внешнем редакторе.');
+    throw Error(t('ops.mixed'));
   return crlf ? text.replace(/\n/g, '\r\n') : text;
 }
 
@@ -42,9 +42,9 @@ function chooseBlock(text, block, choice) {
 
 function resolutionTools(button) {
   return '<div class="row resolveTools"><strong id="remaining" role="status"></strong>' +
-    button('previous','Назад') + button('next','Далее') +
-    button('takeOurs','Наш фрагмент') + button('takeTheirs','Входящий фрагмент') +
-    button('both','Оба по порядку') + button('undo','Отменить выбор') + '</div>';
+    button('previous',t('ops.back')) + button('next',t('ops.next')) +
+    button('takeOurs',t('ops.ourBlock')) + button('takeTheirs',t('ops.theirBlock')) +
+    button('both',t('ops.both')) + button('undo',t('ops.undo')) + '</div>';
 }
 
 function resolutionEditor(editor, data, remember) {
@@ -54,8 +54,8 @@ function resolutionEditor(editor, data, remember) {
   function update(select = false) {
     const blocks = conflictBlocks(editor.value, data.markerSize ?? 7);
     if (index >= blocks.length) index = 0;
-    $('#remaining').textContent = blocks.length ? 'Фрагмент ' + (index + 1) + ' из ' + blocks.length :
-      'Проверьте результат перед сохранением';
+    $('#remaining').textContent = blocks.length ? t('ops.blockPosition', {current: index + 1, total: blocks.length}) :
+      t('ops.inspect');
     for (const key of ['takeOurs', 'takeTheirs', 'both']) control(key).disabled = !blocks.length;
     for (const key of ['previous', 'next']) control(key).disabled = blocks.length < 2;
     control('save').disabled = !!blocks.length;

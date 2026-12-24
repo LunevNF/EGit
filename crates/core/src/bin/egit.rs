@@ -1,3 +1,4 @@
+use egit_core::i18n::{client, text};
 use egit_core::{
     action, catalog, commit, diff, file_history, history, hosting, hunk, init, locate, stage,
     status,
@@ -38,7 +39,7 @@ fn execute() -> Result<Value, String> {
         }
         "hunk" if matches!(a(3), "stage" | "unstage") => {
             use std::io::{self, Read};
-            let index = a(4).parse().map_err(|_| "Укажите номер блока с нуля")?;
+            let index = a(4).parse().map_err(|_| text(client::HUNK_NUMBER))?;
             let patch = io::read_to_string(io::stdin().take(16 * 1024 * 1024 + 1))
                 .map_err(|e| e.to_string())?;
             hunk(path, a(2), a(3) == "stage", &patch, index)?;
@@ -55,7 +56,7 @@ fn execute() -> Result<Value, String> {
         }
         "hosting" => json!(hosting(a(1), a(2), a(3), a(4), a(5), a(6))?),
         "--help" | "-h" | "" => json!(HELP),
-        _ => return Err("Неизвестная команда. См. egit --help".into()),
+        _ => return Err(text(client::COMMAND).into()),
     };
     Ok(result)
 }

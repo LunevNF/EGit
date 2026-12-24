@@ -1,6 +1,7 @@
 mod installation;
 pub use installation::{git_check, git_info, git_save, GitInfo};
 mod process;
+use crate::i18n::{client, text};
 use process::{execute, output};
 pub(crate) use process::{merge_tree, rebase_sequence, run};
 use serde::Serialize;
@@ -42,11 +43,11 @@ fn bare(p: &Path) -> bool {
 pub(crate) fn repo(path: &str) -> Result<(), String> {
     let p = Path::new(path);
     if !p.join(".git").exists() && !bare(p) {
-        return Err("Выберите корневую папку Git".into());
+        return Err(text(client::GIT_ROOT).into());
     }
     let prefix = run(path, &["rev-parse", "--show-prefix"])?;
     if prefix != "\n" && prefix != "\r\n" {
-        return Err("Операция вне корня репозитория".into());
+        return Err(text(client::OUTSIDE_ROOT).into());
     }
     Ok(())
 }
@@ -57,13 +58,13 @@ pub(crate) fn check_file(file: &str) -> Result<(), String> {
             .components()
             .any(|c| !matches!(c,Component::Normal(s) if !s.eq_ignore_ascii_case(".git")))
     {
-        return Err("Недопустимый путь файла".into());
+        return Err(text(client::INVALID_FILE).into());
     }
     Ok(())
 }
 pub(crate) fn oid(hash: &str) -> Result<(), String> {
     if !matches!(hash.len(), 40 | 64) || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err("Нужен полный идентификатор коммита".into());
+        return Err(text(client::COMMIT_ID).into());
     }
     Ok(())
 }
@@ -113,7 +114,7 @@ pub fn status(path: &str) -> Result<Status, String> {
     let mut files = vec![];
     for s in lines {
         if s.as_bytes().get(2) != Some(&b' ') {
-            return Err("Неожиданный формат статуса Git".into());
+            return Err(text(client::STATUS_FORMAT).into());
         }
         files.push(Change {
             path: s[3..].into(),
@@ -228,18 +229,18 @@ pub fn working_stats(path: &str, staged: bool) -> Result<Vec<(String, usize, usi
 }
 
 fn parse_stats(raw: &str) -> Result<Vec<(String, usize, usize)>, String> {
-    const INVALID: &str = "Неожиданный формат статистики Git";
+    let invalid = text(client::STATS_FORMAT);
     let count = |field: Option<&str>| match field {
         Some("-") => Ok(0), // Binary files have no line counts.
-        Some(n) => n.parse::<usize>().map_err(|_| INVALID),
-        None => Err(INVALID),
+        Some(n) => n.parse::<usize>().map_err(|_| invalid),
+        None => Err(invalid),
     };
     let mut rows = vec![];
     for row in raw.split_terminator('\0') {
         let mut fields = row.splitn(3, '\t');
         let added = count(fields.next())?;
         let removed = count(fields.next())?;
-        let file = fields.next().filter(|s| !s.is_empty()).ok_or(INVALID)?;
+        let file = fields.next().filter(|s| !s.is_empty()).ok_or(invalid)?;
         rows.push((file.to_owned(), added, removed));
     }
     Ok(rows)
@@ -298,12 +299,12 @@ pub fn diff(path: &str, mode: &str, a: &str, b: &str, file: &str) -> Result<Stri
                     ],
                 )? != format!("{file}\0")
             {
-                return Err("Выберите новый обычный файл".into());
+                return Err(text(client::REGULAR_FILE).into());
             }
             args.extend(["--no-index", "--", "/dev/null", file]);
             return output(path, &args, true);
         }
-        _ => return Err("Неизвестный режим сравнения".into()),
+        _ => return Err(text(client::DIFF_MODE).into()),
     }
     args.push("--");
     if !file.is_empty() {
@@ -314,12 +315,12 @@ pub fn diff(path: &str, mode: &str, a: &str, b: &str, file: &str) -> Result<Stri
 pub fn init(path: &str, branch: &str) -> Result<(), String> {
     let p = Path::new(path);
     if !p.is_dir() || p.join(".git").symlink_metadata().is_ok() || bare(p) {
-        return Err("Нужна существующая папка без Git".into());
+        return Err(text(client::INIT_FOLDER).into());
     }
     if branch.starts_with('-')
         || run(path, &["check-ref-format", "--branch", branch])?.trim_end() != branch
     {
-        return Err("Недопустимая ветка".into());
+        return Err(text(client::BRANCH).into());
     }
     run(path, &["init", "--initial-branch", branch, "--", "."]).map(drop)
 }
@@ -346,26 +347,24 @@ pub fn stage(path: &str, file: &str, staged: bool) -> Result<(), String> {
     let mut conflicted = false;
     for entry in tracked.split_terminator('\0') {
         let name = if staged {
-            let (meta, name) = entry
-                .split_once('\t')
-                .ok_or("Не удалось прочитать индекс")?;
+            let (meta, name) = entry.split_once('\t').ok_or(text(client::INDEX))?;
             conflicted |= !meta.ends_with(" 0");
             name
         } else {
             entry
         };
         if name != file {
-            return Err("Путь содержит несколько файлов. Выберите отдельный файл".into());
+            return Err(text(client::MULTIPLE_FILES).into());
         }
     }
     if staged && directory && !tracked.starts_with("160000 ") {
-        return Err("Путь указывает на каталог. Обновите список и выберите отдельные файлы".into());
+        return Err(text(client::DIRECTORY).into());
     }
     if conflicted {
         crate::workflow::check_resolution(path, file)?;
     }
     if !staged && !run(path, &["ls-files", "-u", "-z", "--", file])?.is_empty() {
-        return Err("Сначала разрешите конфликт. Снятие с индекса удалит данные сторон.".into());
+        return Err(text(client::CONFLICT_STAGE).into());
     }
     if staged {
         run(path, &["add", "--", file])
@@ -379,7 +378,7 @@ pub fn stage(path: &str, file: &str, staged: bool) -> Result<(), String> {
 pub fn commit(path: &str, message: &str) -> Result<(), String> {
     repo(path)?;
     if message.trim().is_empty() {
-        return Err("Введите описание коммита".into());
+        return Err(text(client::COMMIT_MESSAGE).into());
     }
     run(path, &["commit", "-m", message]).map(drop)
 }
@@ -387,11 +386,11 @@ pub fn commit(path: &str, message: &str) -> Result<(), String> {
 pub fn locate(path: &str) -> Result<(String, String), String> {
     let p = std::path::absolute(path).map_err(|e| e.to_string())?;
     if !p.exists() {
-        return Err("Путь не найден".into());
+        return Err(text(client::PATH_NOT_FOUND).into());
     }
     let file = p.is_file();
     let start = if file {
-        p.parent().ok_or("Нет папки")?
+        p.parent().ok_or(text(client::FOLDER_MISSING))?
     } else {
         p.as_path()
     };
@@ -401,16 +400,16 @@ pub fn locate(path: &str) -> Result<(String, String), String> {
                 p.strip_prefix(dir)
                     .map_err(|e| e.to_string())?
                     .components()
-                    .map(|c| c.as_os_str().to_str().ok_or("Путь не в UTF-8"))
+                    .map(|c| c.as_os_str().to_str().ok_or(text(client::PATH_UTF8)))
                     .collect::<Result<Vec<_>, _>>()?
                     .join("/")
             } else {
                 String::new()
             };
-            return Ok((dir.to_str().ok_or("Путь не в UTF-8")?.into(), rel));
+            return Ok((dir.to_str().ok_or(text(client::PATH_UTF8))?.into(), rel));
         }
     }
-    Err("Репозиторий не найден".into())
+    Err(text(client::REPO_MISSING).into())
 }
 
 /// Only apply bytes regenerated by Git for the selected file. A stale UI must refresh.
@@ -419,13 +418,13 @@ pub fn hunk(path: &str, file: &str, staged: bool, patch: &str, index: usize) -> 
     let mode = if staged { "worktree" } else { "staged" };
     let raw = diff(path, mode, "", "", file)?;
     if raw != patch {
-        return Err("Изменения обновились. Прочитайте патч заново.".into());
+        return Err(text(client::PATCH_CHANGED).into());
     }
     let mut offsets = raw
         .match_indices("\n@@ -")
         .map(|(i, _)| i + 1)
         .collect::<Vec<_>>();
-    let start = *offsets.get(index).ok_or("Нет такого блока")?;
+    let start = *offsets.get(index).ok_or(text(client::HUNK_MISSING))?;
     let header = &raw[..offsets[0]];
     if raw.contains('\u{fffd}')
         || raw.contains("\ndiff --")
@@ -435,7 +434,7 @@ pub fn hunk(path: &str, file: &str, staged: bool, patch: &str, index: usize) -> 
         || header.contains("\nold mode ")
         || header.contains(" 160000\n")
     {
-        return Err("Для этого формата доступен только выбор файла целиком".into());
+        return Err(text(client::WHOLE_FILE).into());
     }
     offsets.push(raw.len());
     let part = format!("{header}{}", &raw[start..offsets[index + 1]]);

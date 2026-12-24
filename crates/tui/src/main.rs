@@ -1,7 +1,9 @@
+use crate::i18n::Label as L;
 mod app;
 mod commands;
 mod conflict;
 mod diff;
+mod i18n;
 mod patch;
 mod view;
 
@@ -55,6 +57,7 @@ fn snapshot(app: &mut App, width: u16, height: u16) -> io::Result<String> {
 }
 
 fn main() -> io::Result<()> {
+    i18n::select(&shell::language());
     let mut root = None;
     let mut dump = false;
     let mut history = false;
@@ -68,14 +71,14 @@ fn main() -> io::Result<()> {
                     .filter(|s| {
                         matches!(s.len(), 40 | 64) && s.bytes().all(|b| b.is_ascii_hexdigit())
                     })
-                    .ok_or_else(|| io::Error::other("Укажите два полных SHA"))
+                    .ok_or_else(|| io::Error::other(L::PairRequired.get()))
             };
             let (a, b) = (oid()?, oid()?);
             let file = if root.is_some() {
                 args.next_if(|v| v != "--snapshot" && v != "--history")
                     .unwrap_or_default()
                     .into_string()
-                    .map_err(|_| io::Error::other("Нужен путь в UTF-8"))?
+                    .map_err(|_| io::Error::other(L::Utf8.get()))?
             } else {
                 String::new()
             };
@@ -85,21 +88,21 @@ fn main() -> io::Result<()> {
         } else if arg == "--history" {
             history = true;
         } else if arg == "--help" || arg == "-h" {
-            println!("egit-tui [--snapshot] [--history] [папка или файл] [--compare SHA_A SHA_B [файл]]\n1–4 панели - / поиск - H история - ? справка - Q выход");
+            println!("egit-tui [--snapshot] [--history] [PATH] [--compare SHA_A SHA_B [FILE]]\n/ {}  H {}  ? {}  F9 {}  Q {}",L::Find,L::History,L::Keys,L::Language,L::Leave);
             return Ok(());
         } else if root.replace(PathBuf::from(arg)).is_some() {
-            return Err(io::Error::other("Укажите одну папку"));
+            return Err(io::Error::other(L::OneFolder.get()));
         }
     }
     let root = root.unwrap_or(env::current_dir()?);
     let is_file = root.is_file();
     if !root.exists() {
-        return Err(io::Error::other("Папка не найдена"));
+        return Err(io::Error::other(L::FolderMissing.get()));
     }
     let root = std::path::absolute(root)?
         .into_os_string()
         .into_string()
-        .map_err(|_| io::Error::other("Нужен путь в UTF-8"))?;
+        .map_err(|_| io::Error::other(L::Utf8.get()))?;
     let (root, relative) = if is_file || history {
         egit_core::locate(&root).map_err(io::Error::other)?
     } else {
@@ -116,7 +119,7 @@ fn main() -> io::Result<()> {
             app.focus = app::Panel::Files;
             app.select(i);
         } else {
-            app.notice = format!("Нет локальных изменений - {relative}");
+            app.notice = format!("{}: {relative}", L::NoLocalChanges);
         }
     }
     if history {
@@ -169,6 +172,7 @@ fn main() -> io::Result<()> {
             continue;
         }
         let previous_theme = app.theme;
+        let previous_language = i18n::code();
         match event::read()? {
             Event::Key(key) if key.kind == KeyEventKind::Press && app.key(key) => break,
             Event::Mouse(mouse) => app.mouse(mouse),
@@ -193,7 +197,13 @@ fn main() -> io::Result<()> {
         }
         if app.theme != previous_theme {
             if let Err(e) = shell::set_terminal_theme(app.theme) {
-                app.notice = format!("Не удалось сохранить тему. {e}");
+                app.notice = format!("{}: {e}", L::ThemeError);
+            }
+        }
+        if i18n::code() != previous_language {
+            if let Err(e) = shell::set_language(i18n::code()) {
+                i18n::select(previous_language);
+                app.notice = e;
             }
         }
     }

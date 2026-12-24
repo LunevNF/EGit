@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+use egit_core::i18n::{client, text};
 use egit_core::{
     self as core,
     catalog::{self, Project},
@@ -99,7 +100,7 @@ async fn choose(root: String) -> Option<String> {
 
 #[tauri::command]
 async fn choose_git() -> Option<String> {
-    let dialog = rfd::AsyncFileDialog::new().set_title("Выберите исполняемый файл Git");
+    let dialog = rfd::AsyncFileDialog::new().set_title(text(client::GIT_PICKER));
     #[cfg(windows)]
     let dialog = dialog.add_filter("Git", &["exe"]);
     dialog.pick_file().await?.path().to_str().map(str::to_owned)
@@ -113,6 +114,8 @@ macro_rules! command {
         }
     };
 }
+command!(language()->String,Ok(core::shell::language()));
+command!(language_save(lang:String)->(),core::shell::set_language(&lang));
 command!(shell_default()->String,Ok(core::shell::default_shell()));
 command!(git_info()->core::GitInfo,core::git_info());
 command!(git_check(path:String)->core::GitInfo,core::git_check(&path));
@@ -120,7 +123,9 @@ command!(git_save(path:String)->core::GitInfo,core::git_save(&path));
 command!(shell_save(shell:String)->(),core::shell::set_default(&shell));
 command!(scan(root:String)->Vec<Project>,catalog::indexed_scan(&root));
 command!(cached(root:String)->Vec<Project>,catalog::cached(&root));
-command!(status(path:String)->Status,core::status(&path));
+command!(status(path:String)->Status,core::status(&path).map_err(|error| {
+    if error == text(client::GIT_ROOT) { "EGIT_NOT_ROOT".to_owned() } else { error }
+}));
 command!(working_stats(path:String,staged:bool)->Vec<(String, usize, usize)>,core::working_stats(&path,staged));
 command!(history(path:String)->Vec<Commit>,core::history(&path));
 command!(diff(path:String,mode:String,a:String,b:String,file:String)->String,core::diff(&path,&mode,&a,&b,&file));
@@ -144,7 +149,7 @@ fn terminal(path: String, a: String, b: String, file: String) -> Result<(), Stri
             "egit-tui"
         });
     if !exe.is_file() {
-        return Err("Установите egit-tui рядом с графическим клиентом".into());
+        return Err(text(client::TUI_MISSING).into());
     }
     let args = if !a.is_empty() && !b.is_empty() {
         vec![path, "--compare".into(), a, b, file]
@@ -211,6 +216,8 @@ fn main() {
             seed,
             terminal,
             launch,
+            language,
+            language_save,
             shell_default,
             choose_git,
             git_info,
@@ -233,5 +240,5 @@ fn main() {
             hosting
         ])
         .run(tauri::generate_context!())
-        .expect("Не удалось запустить EGit");
+        .unwrap_or_else(|e| panic!("{}: {e}", text(client::START_FAILED)));
 }

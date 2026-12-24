@@ -1,3 +1,4 @@
+use crate::i18n::Label as L;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{json, Value};
 use std::ops::Range;
@@ -76,7 +77,7 @@ impl Editor {
             doc[key]
                 .as_str()
                 .map(str::to_owned)
-                .ok_or_else(|| format!("Нет поля {key}"))
+                .ok_or_else(|| format!("{}: {key}", L::NoField))
         };
         let original = field("result")?;
         let content: Vec<_> = original.chars().collect();

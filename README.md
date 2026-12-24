@@ -47,28 +47,30 @@ Select a screenshot for full resolution. These views use sample data in the EGit
 
 1. Install Git. The Windows GUI uses WebView2. See [Linux dependencies](docs/linux.md) and [installer details](docs/installer.md).
 2. Pick the package for your OS on the Releases page. For a portable build, extract the entire archive and keep all three executables together. The archive includes `native.md` and `build.md`.
-3. Launch `egit-gui` or run `egit-tui` in a UTF-8 terminal. Select the parent directory and choose “Найти вложенные”. Search by name, path or branch. Open a result to inspect it without changing branches.
+3. Launch `egit-gui` or run `egit-tui` in a UTF-8 terminal. Select the parent directory and choose “Find nested”. Search by name, path or branch. Open a result to inspect it without changing branches.
 
 After a pull request merges into `main`, the [GitHub workflow](.github/workflows/release.yml) checks the merge commit and tests both platforms before publishing a preview. Windows x64 targets an EXE installer and portable ZIP. Linux x64 targets a DEB package and portable tar.gz. These automated builds are unsigned. Verify the repository owner and compare the file hash with `SHA256SUMS` before installing. See [build instructions](docs/build.md) to build locally.
 
 ## Daily workflows
 
+English is the default. Choose English, Russian, Simplified Chinese, German, French, Arabic or Spanish under **Settings** (`Ctrl+,`) in either desktop layout, or press F9 on the standalone terminal home screen. The choice is shared. Re-register the Explorer or Nautilus menu to update existing shortcuts. Git output, server responses and repository data retain their original language. Arabic text shaping in the standalone terminal depends on the terminal emulator.
+
 In a tall desktop window, the graph and diff use the full width. The built-in console places projects and files side by side above them. In the GUI, commit details move below the graph and the file list moves above the editor.
 
-Use **Извлечь** (Fetch) to refresh the incoming and outgoing counts without changing working files. **Вытянуть** (Pull) only fast-forwards. **Отправить** (Push) shows the destination before sending. If both counts are positive, review the divergence first. In the standalone terminal use F2, F3 and F4 on the main screen. The desktop history uses 22 px rows by default. Change the density with `Ctrl+,`.
+Use **Fetch** to refresh the incoming and outgoing counts without changing working files. **Pull** only fast-forwards. **Push** shows the destination before sending. If both counts are positive, review the divergence first. In the standalone terminal use F2, F3 and F4 on the main screen. The desktop history uses 22 px rows by default. Change the density with `Ctrl+,`.
 
 Choose Easy for routine changes and Git Flow. Pro adds advanced operations such as staging selected hunks. The TUI button switches the current window to a console layout. The separate `egit-tui` runs in a system terminal.
 
 | Task | EGit window | Standalone terminal |
 |---|---|---|
 | Find a project | Ctrl+K and search by path or branch | `/` and search terms |
-| Pick a theme | Top-right button or Ctrl+K and “Тема оформления”. The GUI has 25 themes and the console has 24. | F7 opens all 24 themes. Use arrows or a number, Enter to apply and Esc to cancel. T cycles themes. |
-| Set the default for files and folders | `Ctrl+,` or “ПКМ в проводнике” | F6 |
+| Pick a theme | Top-right button or Ctrl+K and “Theme”. The GUI has 25 themes and the console has 24. | F7 opens all 24 themes. Use arrows or a number, Enter to apply and Esc to cancel. T cycles themes. |
+| Set the default for files and folders | `Ctrl+,` or “Settings” | F6 |
 | Compare any two commits | History, mark A and B, then compare. Enter two full SHAs for older revisions. | A and B, X to swap, D for two SHAs, M for a merge parent |
 | Stage and commit | Select a file or a text hunk in Pro | Space for a file, `[` and `]` to select a hunk, U to stage or unstage, C to commit |
-| Create a local repository | “Создать Git” in a directory without Git | Open the directory, press I and enter the initial branch |
+| Create a local repository | “Init Git” in a directory without Git | Open the directory, press I and enter the initial branch |
 | Cherry-pick or prepare a release | History, branches and Git Flow | G opens Git commands |
-| Open PRs, MRs, checks and releases | “Сервер” | S opens hosting commands |
+| Open PRs, MRs, checks and releases | “Server” | S opens hosting commands |
 
 In history, filter by path, author, message or SHA. Compare side by side or inline without checking out either revision. In the GUI editor, F toggles focus mode, Esc returns, F7 and Shift+F7 move between changes, and Alt+Down and Alt+Up switch files. The context menu supports file history, blame, comparison with HEAD and staging. See the [context menu guide](docs/shell.md).
 
@@ -98,7 +100,7 @@ Optional donations are welcome in **USDT on Ethereum (ERC-20)**. Copy the addres
 
 ## Connect a hosting account
 
-In either window view press Ctrl+K and open “Аккаунты”. In `egit-tui` press S and choose `login`. Choose GitHub, GitLab or Forgejo, check the permissions and confirm in your browser. Enter the GitHub device code only on GitHub. Run these commands in the CLI.
+In either window view press Ctrl+K and open “Accounts”. In `egit-tui` press S and choose `login`. Choose GitHub, GitLab or Forgejo, check the permissions and confirm in your browser. Enter the GitHub device code only on GitHub. Run these commands in the CLI.
 
 ~~~sh
 egit hosting github _ login
@@ -160,11 +162,11 @@ EGit помогает работать с десятками проектов в
 
 | История и граф | Встроенная консоль |
 |---|---|
-| [![История и граф](docs/media/history.jpg)](docs/media/history.jpg) | [![Встроенная консоль](docs/media/console.jpg)](docs/media/console.jpg) |
+| [![История и граф](docs/media/ru/history.jpg)](docs/media/ru/history.jpg) | [![Встроенная консоль](docs/media/ru/console.jpg)](docs/media/ru/console.jpg) |
 | **Сравнение коммитов** | **Разрешение конфликтов** |
-| [![Сравнение коммитов](docs/media/compare.jpg)](docs/media/compare.jpg) | [![Разрешение конфликтов](docs/media/conflicts.jpg)](docs/media/conflicts.jpg) |
+| [![Сравнение коммитов](docs/media/ru/compare.jpg)](docs/media/ru/compare.jpg) | [![Разрешение конфликтов](docs/media/ru/conflicts.jpg)](docs/media/ru/conflicts.jpg) |
 | **Сравнение в консоли** | **Конфликты в консоли** |
-| [![Сравнение в консоли](docs/media/console-compare.jpg)](docs/media/console-compare.jpg) | [![Конфликты в консоли](docs/media/console-conflicts.jpg)](docs/media/console-conflicts.jpg) |
+| [![Сравнение в консоли](docs/media/ru/console-compare.jpg)](docs/media/ru/console-compare.jpg) | [![Конфликты в консоли](docs/media/ru/console-conflicts.jpg)](docs/media/ru/console-conflicts.jpg) |
 
 ## Установка и запуск
 
@@ -187,6 +189,8 @@ cargo test --workspace --locked
 
 ## Повседневная работа
 
+По умолчанию используется английский язык. В настройках (`Ctrl+,`) обеих оболочек или по F9 на главном экране отдельного терминала можно выбрать английский, русский, китайский (упрощённый), немецкий, французский, арабский или испанский. Выбор общий. Чтобы обновить уже установленные пункты Проводника или Nautilus, зарегистрируйте их повторно. Вывод Git, ответы серверов и данные репозитория сохраняют исходный язык. Отображение арабской письменности в системной консоли зависит от терминала.
+
 В вертикальном окне граф и сравнение занимают всю ширину рабочей области. Встроенная консоль показывает проекты и файлы рядом над графом. В GUI сведения о коммите переходят под граф, а файлы располагаются над редактором.
 
 **Извлечь** обновляет сведения о ветках и счётчики без изменения рабочих файлов. **Вытянуть** выполняет только прямое обновление ветки. **Отправить** показывает назначение перед отправкой. Если есть и входящие, и исходящие коммиты, сначала изучите расхождение веток. На главном экране отдельного терминала используйте F2, F3 и F4 соответственно. По умолчанию высота строки истории в окне EGit составляет 22 пикселя. Плотность можно изменить через `Ctrl+,`.
@@ -196,7 +200,7 @@ cargo test --workspace --locked
 | Задача | Окно EGit | Отдельный терминал |
 |---|---|---|
 | Сменить тему | В GUI 25 тем. Нажмите кнопку справа вверху или Ctrl+K и «Тема оформления». Во встроенной консоли доступны 24 темы в верхнем списке. | F7 открывает список из 24 тем. Выберите стрелками или введите номер. Enter применяет выбор, Esc отменяет. T переключает темы по очереди. |
-| Задать оболочку для запуска и ПКМ | `Ctrl+,` или «ПКМ в проводнике» | F6 |
+| Задать оболочку для запуска и ПКМ | `Ctrl+,` или «Настройки» | F6 |
 | Создать репозиторий | «Создать Git» в папке без Git | Открыть папку, нажать I и указать начальную ветку |
 | Найти вложенный проект | Ctrl+K, папка и «Найти вложенные» | / и слова из имени, пути или ветки |
 | Сравнить произвольные коммиты | «История», поля A/B, выбор родителя | A, B, X для обмена, D для двух SHA, M для родителя |

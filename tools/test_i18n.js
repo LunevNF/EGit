@@ -1,0 +1,41 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ui = path.resolve(__dirname, '../crates/gui/ui');
+const read = file => fs.readFileSync(path.join(ui,file), 'utf8');
+const sandbox = vm.createContext({
+  localStorage:{}, document:{documentElement:{}, addEventListener(){}, querySelectorAll:()=>[]}
+});
+const run = code => vm.runInContext(code,sandbox);
+for (const file of ['i18n.js','lang-ui.js','lang-ops.js','lang-term.js']) run(read(file));
+const keys = new Map(run('messages'));
+const placeholders = text => (text.match(/\{[a-zA-Z0-9_]+\}/g) || []).sort();
+for (const [key, values] of keys) {
+  assert.equal(values.length,7,key);
+  for (const value of values) {
+    assert.ok(value.trim(), key);
+    assert.deepEqual(placeholders(value),placeholders(values[0]), key + ' ' + value);
+    assert.doesNotMatch(value,/\s-\s\{(?:count|total|length)\}/,key);
+  }
+}
+assert.equal(run('uiLanguage()'),'en');
+const expected = ['Files: 1','Файлы: 1','文件：1','Dateien: 1','Fichiers : 1','الملفات: 1','Archivos: 1'];
+for (const [i,lang] of ['en','ru','zh','de','fr','ar','es'].entries()) {
+  sandbox.localStorage.language=lang;
+  run('translatePage()');
+  assert.equal(sandbox.document.documentElement.dir,lang === 'ar'?'rtl':'ltr');
+  assert.equal(run("t('ui.fileCount',{count:1})"),expected[i]);
+  assert.ok(run("t('ui.fileCount',{count:'{count}'})").includes('{count}'));
+}
+sandbox.localStorage.language='unknown';
+assert.equal(run('uiLanguage()'),'en');
+for (const file of fs.readdirSync(ui).filter(f => /\.(js|html)$/.test(f) && !f.startsWith('lang-'))) {
+  const source=read(file);
+  for (const [,key] of source.matchAll(/(?:\bt\(\s*|data-i18n(?:-[a-z-]+)?=)["']([\w.]+)["']/g)) {
+    assert.ok(keys.has(key),file+' missing '+key);
+  }
+}
+console.log(keys.size+' desktop messages checked in seven languages');

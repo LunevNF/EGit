@@ -48,7 +48,7 @@ const btn = (id, label, i = '', cl = '') =>
 function syncCount(status, incoming) {
   const count = incoming ? status.behind : status.ahead;
   if (!status.upstream || status.upstream_gone || !count) return '';
-  const label = incoming ? 'Входящих' : 'Исходящих';
+  const label = incoming ? t('ui.incoming') : t('ui.outgoing');
   const direction = incoming ? 'incoming' : 'outgoing';
   return `<small class="syncCount ${direction}" aria-label="${label} ${count}">${icon(direction, 15)}${count}</small>`;
 }
@@ -60,15 +60,15 @@ function syncBar(status, terminal = false) {
     `<button type="button" class="syncAction" ${attr}="${op}" title="${esc(hint)}" aria-label="${esc(text + '. ' + hint)}"${disabled ? ' disabled' : ''}>` +
     (count || icon(glyph)) + '<span>' + text + '</span></button>';
   if (!status.upstream && status.hasOrigin === false)
-    return (terminal ? '' : item('server', 'Подключить сервер', 'server', 'Настроить подключение к удалённому репозиторию')) +
-      item('publish', 'Опубликовать', 'up', 'Создать репозиторий на сервере или указать его адрес');
-  const fetch = item('fetch', 'Извлечь', 'sync', 'Fetch. Обновить сведения с сервера без изменения рабочих файлов');
+    return (terminal ? '' : item('server', t('ui.connectServer'), 'server', t('ui.setUpRemoteRepository'))) +
+      item('publish', t('ui.publish'), 'up', t('ui.createARemoteRepositoryOr'));
+  const fetch = item('fetch', t('ui.fetch'), 'sync', t('ui.refreshRemoteReferencesWithoutChanging'));
   const gone = status.upstream_gone;
-  const pull = item('pull', 'Вытянуть', 'pull', gone ? 'Ветка удалена на сервере' : !status.upstream
-    ? 'Нет отслеживаемой ветки' : 'Pull. Входящих ' + status.behind + '. Только прямое обновление из ' + target,
+  const pull = item('pull', t('ui.pull'), 'pull', gone ? t('ui.remoteBranchRemoved') : !status.upstream
+    ? t('ui.noTrackingBranch') : t('ui.pullHint',{count:status.behind,target}),
     syncCount(status, true), gone || !status.upstream);
-  const push = item('push', status.upstream ? 'Отправить' : 'Опубликовать', 'up',
-    gone ? 'Проверьте отслеживаемую ветку ' + target : 'Push. ' + (status.upstream ? 'Исходящих ' + status.ahead + '. ' : '') + 'Назначение ' + target,
+  const push = item('push', status.upstream ? t('ui.push') : t('ui.publish'), 'up',
+    gone ? t('ui.checkTrackingBranch') + ' ' + target : status.upstream ? t('ui.pushHint',{count:status.ahead,target}) : t('ui.publishHint',{target}),
     syncCount(status, false), gone);
   return fetch + pull + push;
 }
@@ -87,8 +87,17 @@ const avatar = (i, name = '') =>
 const tag = (s, i = 0) =>
   `<span class="tag" ${tone(i)} title="${esc(s)}">${icon('branch', 12)}<span class="ell">${esc(s)}</span></span>`;
 
+const dateFormats = new Map();
 function shortCommitDate(date) {
-  return date.slice(2).split('-').reverse().join('.');
+  const day = new Date(date + 'T00:00:00Z');
+  if (!Number.isFinite(day.getTime())) return date;
+  const lang = uiLanguage();
+  if (!dateFormats.has(lang)) {
+    dateFormats.set(lang, new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang, {
+      timeZone:'UTC', calendar:'gregory', year:'2-digit', month:'2-digit', day:'2-digit',
+    }));
+  }
+  return dateFormats.get(lang).format(day);
 }
 
 function workingRows(files) {
@@ -118,12 +127,12 @@ function workingRows(files) {
 // Each Git command commits its own index update. Report partial success so the
 // user can review it without rolling back earlier or concurrent edits.
 async function stageFiles(path, rows, staged) {
-  if (rows.some((row) => row.conflict)) throw Error('Сначала разрешите конфликты по одному файлу');
+  if (rows.some((row) => row.conflict)) throw Error(t('ui.resolveConflictsOneFileAtLabel'));
   for (const [done, row] of rows.entries()) {
     try {
       await invoke('stage', { path, file: row.path, staged });
     } catch (error) {
-      throw Error(`Обработано ${done} из ${rows.length}. Остановка на файле ${row.path}.\n${error}`);
+      throw Error(`${t('ui.processed')} ${done} ${t('ui.of')} ${rows.length}${t('ui.stoppedAtFile')} ${row.path}.\n${error}`);
     }
   }
 }

@@ -70,7 +70,7 @@ function renderTree() {
           )
         );
       })
-      .join('') || '<p class="empty">Нет совпадений. Esc — очистить.</p>';
+      .join('') || '<p class="empty">' + t('term.noProjects') + '</p>';
 }
 
 const laneColors = ['hot', 'alt', 'ok', 'warn'];
@@ -147,23 +147,23 @@ function renderHistory() {
   const filtered = selectedCommits();
   $('#commitQuery').value = repo.query;
   $('#remote').textContent =
-    (repo.upstream_gone ? 'Ветка удалена' : repo.upstream || (repo.remote ? 'Нет отслеживания' : 'локально')) +
-    ' - ' +
+    (repo.upstream_gone ? t('term.gone') : repo.upstream || (repo.remote ? t('term.untracked') : t('term.local'))) +
+    ': ' +
     filtered.length +
     '/' +
     repo.log.length;
   $('#remote').title = repo.historyFile || repo.upstream || repo.remote || '';
   if (repo.historyFile) $('#remote').innerHTML = button('fullHistory', '× ' + escapeText(repo.historyFile));
   $('#pair').innerHTML =
-    button('pinA', 'A ' + escapeText(repo.a?.hash.slice(0, 7) ?? 'начало'), repo.a ? 'from' : '') +
+    button('pinA', 'A ' + escapeText(repo.a?.hash.slice(0, 7) ?? t('term.start')), repo.a ? 'from' : '') +
     button('swap', '⇄', 'swap') +
-    button('pinB', 'B ' + escapeText(repo.b?.hash.slice(0, 7) ?? 'конец'), repo.b ? 'to' : '') +
-    button('clear', '× Сброс', 'clear');
+    button('pinB', 'B ' + escapeText(repo.b?.hash.slice(0, 7) ?? t('term.end')), repo.b ? 'to' : '') +
+    button('clear', t('term.reset'), 'clear');
   $('#pair .swap').disabled = !comparing();
-  $('#pair .swap').title = 'Поменять местами - X';
+  $('#pair .swap').title = t('term.swapTitle');
   $('#pair .clear').disabled = !repo.a && !repo.b;
-  $('#pair [data-action=pinA]').title = 'Назначить выбранный коммит началом - A';
-  $('#pair [data-action=pinB]').title = 'Назначить выбранный коммит концом - B';
+  $('#pair [data-action=pinA]').title = t('term.startTitle');
+  $('#pair [data-action=pinB]').title = t('term.endTitle');
   $('#commits').innerHTML =
     filtered
       .map((c) => {
@@ -176,21 +176,21 @@ function renderHistory() {
         const hash = escapeText(c.hash.slice(0, 7));
         const name = escapeText(c.title);
         return `<div class="historyRow${i === repo.commit ? ' selected' : ''}">
- <button type="button" class="marker ${marker === 'A' ? 'from' : marker === 'B' ? 'to' : ''}" aria-label="Сравнить ${hash}" aria-pressed="${marker !== ' '}" title="Выбрать для сравнения - A / B" data-action="pin-${i}">[${marker}]</button>
- <button class="commit" data-action="commit-${i}" title="${name} - ${escapeText(c.author)} - ${escapeText(shortCommitDate(c.date))}">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip">${name}</span><small class="author">${escapeText(c.author)}</small><small class="age">${escapeText(shortCommitDate(c.date))}</small></button></div>`;
+ <button type="button" class="marker ${marker === 'A' ? 'from' : marker === 'B' ? 'to' : ''}" aria-label="${escapeText(t('term.compareHash', { hash }))}" aria-pressed="${marker !== ' '}" title="${escapeText(t('term.choosePair'))}" data-action="pin-${i}">[${marker}]</button>
+ <button class="commit" data-action="commit-${i}" title="${name}&#10;${escapeText(c.author)} (${escapeText(shortCommitDate(c.date))})">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip">${name}</span><small class="author">${escapeText(c.author)}</small><small class="age">${escapeText(shortCommitDate(c.date))}</small></button></div>`;
       })
       .join('') ||
-    '<p class="empty">Нет коммитов ' + (repo.query ? button('resetQuery', 'Очистить фильтр') : '') + '</p>';
+    '<p class="empty">' + t('term.emptyLog') + ' ' + (repo.query ? button('resetQuery', t('term.resetFilter')) : '') + '</p>';
 }
 function selectPair(slot, index = repo.commit) {
   const candidate = repo.log[index];
-  if (!candidate || !selectedCommits().includes(candidate)) return message('Выберите коммит из списка');
+  if (!candidate || !selectedCommits().includes(candidate)) return message(t('term.chooseCommit'));
   if (slot === 'pin') {
     slot = repo.a === candidate ? 'pinA' : repo.b === candidate ? 'pinB' : !repo.a ? 'pinA' : 'pinB';
   }
   const key = slot === 'pinA' ? 'a' : 'b';
   if (repo[key === 'a' ? 'b' : 'a'] === candidate)
-    return message('Выберите другой коммит. A и B должны отличаться.');
+    return message(t('term.different'));
   repo[key] = repo[key] === candidate ? null : candidate;
   repo.commit = index;
   repo.patch = 0;
@@ -198,10 +198,10 @@ function selectPair(slot, index = repo.commit) {
   panel = 2;
   message(
     comparing()
-      ? 'A -> B - 3 файлы - X поменять местами - Z развернуть - Esc выйти'
+      ? t('term.pairHelp')
       : repo.a || repo.b
-        ? 'Выберите второй коммит в графе кнопкой [ ] или клавишей ' + (repo.a ? 'B' : 'A')
-        : 'Пара сброшена',
+        ? t('term.chooseOther', { key: repo.a ? 'B' : 'A' })
+        : t('term.pairReset'),
   );
 }
 function clearPair() {
@@ -210,12 +210,12 @@ function clearPair() {
   repo.patch = 0;
   repo.source = repo.log.length ? 'log' : 'files';
   panel = 2;
-  message('Сравнение закрыто - 3 рабочая копия');
+  message(t('term.pairClosed'));
 }
 function renderPairFiles() {
-  $('#fileMode').textContent = 'Сравнение';
+  $('#fileMode').textContent = t('term.comparison');
   const patches = repo.comparison;
-  $('#summary').textContent = 'A -> B - ' + patches.length;
+  $('#summary').textContent = t('term.files', { count: patches.length });
   $('#files').innerHTML =
     patches
       .map((p, i) =>
@@ -225,41 +225,56 @@ function renderPairFiles() {
           'row' + (repo.patch === i ? ' selected' : ''),
         ),
       )
-      .join('') || '<p class="empty">Содержимое совпадает</p>';
-  $('#stage').innerHTML = button('swap', 'X ⇄ Сменить') + button('clear', 'Esc Выйти', 'primary');
+      .join('') || '<p class="empty">' + t('term.same') + '</p>';
+  $('#stage').innerHTML = button('swap', 'X ' + t('term.swap')) + button('clear', t('term.exitKey'), 'primary');
 }
 function renderFiles() {
   if (comparing()) return renderPairFiles();
-  $('#fileMode').textContent = 'Изменения';
-  $('#summary').textContent = repo.files.length + (pro ? ' - в индексе ' : ' - выбрано ') + repo.staged.size;
+  $('#fileMode').textContent = t('term.changes');
+  $('#summary').textContent = t(pro ? 'term.stagedCount' : 'term.selectedCount', { count: repo.files.length, selected: repo.staged.size });
   $('#files').innerHTML =
     repo.files
       .map((id, i) => {
         const staged = repo.staged.has(id);
-        return `<div class="row${i === repo.file ? ' selected' : ''}">${button('stage-' + i, staged ? '[x]' : '[ ]', staged ? 'ok' : 'muted')}<b class="${id.created ? 'ok' : 'warn'}">${id.created ? 'A' : id.deleted ? 'D' : 'M'}</b>${button('file-' + i, `<span title="${escapeText(id.path)}">${escapeText(id.path)}</span>` + (id.partial ? (staged ? ' - индекс' : ' - копия') : ''), 'clip')}</div>`;
+        return `<div class="row${i === repo.file ? ' selected' : ''}">${button('stage-' + i, staged ? '[x]' : '[ ]', staged ? 'ok' : 'muted')}<b class="${id.created ? 'ok' : 'warn'}">${id.created ? 'A' : id.deleted ? 'D' : 'M'}</b>${button('file-' + i, `<span title="${escapeText(id.path)}">${escapeText(id.path)}</span>` + (id.partial ? (staged ? ' ' + t('term.indexPart') : ' ' + t('term.workPart')) : ''), 'clip')}</div>`;
       })
-      .join('') || '<p class="empty">✓ Рабочая копия чистая</p>';
+      .join('') || '<p class="empty">' + t('term.clean') + '</p>';
   $('#stage').innerHTML =
-    button('all', repo.files.length && repo.files.length === repo.staged.size ? 'Снять все' : 'Выбрать все') +
-    button('save', 'Коммит - ' + repo.staged.size, 'primary');
+    button('all', repo.files.length && repo.files.length === repo.staged.size ? t('term.clearAll') : t('term.selectAll')) +
+    button('save', t('term.commitCount', { count: repo.staged.size }), 'primary');
 }
 const shortcuts = [
-  ['/', 'find', 'Найти'],
-  ['Space', 'stage', 'Индекс'],
-  ['C', 'save', 'Коммит'],
-  ['P', 'push', 'Отправить'],
+  ['/', 'find', t('term.find')],
+  ['Space', 'stage', t('term.stage')],
+  ['C', 'save', t('term.commit')],
+  ['P', 'push', t('term.push')],
   ['F', 'flow', 'Git Flow'],
   ['R', 'review', 'PR / MR'],
   ['Y', 'pick', 'Cherry-pick'],
-  ['?', 'help', 'Клавиши'],
+  ['?', 'help', t('term.keys')],
 ];
+function shortcutHelp() {
+  const keys = [
+    ['1 2 3 4', t('term.panelHelp')], ['↑ ↓', t('term.moveHelp')],
+    ['/', t('term.searchHelp')], ['Enter', t('term.enterHelp')],
+    ['H', t('term.searchHistory')], ['A B', t('term.pairKeys')],
+    ['X', t('term.swap')], ['Z', t('term.expand')], ['→', t('term.nextHelp')],
+    ['Space', t('term.stageHelp')], ['C', t('term.commit')], ['P', t('term.push')],
+    ['F', 'Git Flow'], ['R', 'PR / MR'], ['Y', t('term.pickHelp')],
+    ['Esc', t('term.escapeHelp')], ['Ctrl+K', t('term.commands')],
+    ['G', t('term.branchesHelp')], ['S', t('term.server')],
+    ['L', t('term.fileHistory')], ['V', t('term.blame')],
+    ['D', t('term.manual')], ['U', t('term.stageHunk')], ['F5', t('term.refresh')],
+  ];
+  return '<p>' + keys.map(([key, label]) => `<kbd dir="ltr">${key}</kbd> ${escapeText(label)}`).join('<br>') + '</p>';
+}
 function paint() {
-  $('.tools button[data-action=server]').title = repo.remote || 'Настроить публикацию';
+  $('.tools button[data-action=server]').title = repo.remote || t('term.publish');
 
   $('#location').title = displayPath(repo);
   $('#location').innerHTML =
     `<b><bdi dir="ltr">${escapeText(displayPath(repo))}</bdi></b><br>└─ <span class="ok">${escapeText(repo.branch)}</span>`;
-  $('#mode').textContent = pro ? 'Профи ⇄' : 'Лёгкий ⇄';
+  $('#mode').textContent = pro ? t('term.pro') : t('term.easy');
 
   $('#termSync').innerHTML = memory.has(repo.path) ? syncBar(repo, true) : '';
   const counts = Array(21).fill(0);
@@ -269,19 +284,19 @@ function paint() {
     if (n >= 0 && n <= 20) counts[n]++;
   }
   $('.activity').innerHTML =
-    'Коммиты - 21 день<b>' +
+    t('term.activity') + '<b>' +
     counts.map((n) => '▁▂▃▄▅▆▇█'[Math.round((n * 7) / Math.max(1, ...counts))]).join('') +
     '</b>';
-  $('.activity').title = 'По загруженной истории - ' + counts.reduce((n, x) => n + x, 0);
+  $('.activity').title = t('term.activityTitle', { count: counts.reduce((n, x) => n + x, 0) });
   $('nav').innerHTML = (
     comparing()
       ? [
-          ['H', 'query', 'История'],
-          ['A', 'pinA', 'Начало'],
-          ['B', 'pinB', 'Конец'],
-          ['X', 'swap', 'Поменять'],
-          ['Z', 'zoom', 'Развернуть'],
-          ['Esc', 'clear', 'Выйти'],
+          ['H', 'query', t('term.history')],
+          ['A', 'pinA', t('term.startKey')],
+          ['B', 'pinB', t('term.endKey')],
+          ['X', 'swap', t('term.swap')],
+          ['Z', 'zoom', t('term.expand')],
+          ['Esc', 'clear', t('term.exit')],
         ]
       : shortcuts
   )
@@ -295,7 +310,7 @@ function paint() {
   mark(panel);
   document
     .querySelectorAll('#files button[data-action^="stage"]')
-    .forEach((el, i) => el.setAttribute('aria-label', 'Переключить индекс ' + repo.files[i].path));
+    .forEach((el, i) => el.setAttribute('aria-label', t('term.toggleIndex', { path: repo.files[i].path })));
 }
 function mark(n) {
   panel = n;
@@ -317,7 +332,7 @@ function focusPanel(n) {
 
 function promptTask(title, content, accept, callback) {
   const form = taskBox.querySelector('form');
-  form.innerHTML = `<h3>${title}</h3>${content}<div id="error" role="alert" class="del"></div><div class="bottom">${button('cancel', 'Закрыть - Esc')}${accept ? `<button class="primary">${accept}</button>` : ''}</div>`;
+  form.innerHTML = `<h3>${title}</h3>${content}<div id="error" role="alert" class="del"></div><div class="bottom">${button('cancel', t('term.close'))}${accept ? `<button class="primary">${accept}</button>` : ''}</div>`;
 
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -344,7 +359,7 @@ function synchronize(list = []) {
     const stored = JSON.parse(localStorage.recent || '[]');
     if (Array.isArray(stored)) recent = stored.reverse().filter(item => item && typeof item.path === 'string');
   } catch {
-    message('Не удалось прочитать недавние проекты');
+    message(t('term.recentRead'));
   }
   repos = [
     ...new Map(
@@ -374,7 +389,7 @@ async function load(path, options = {}) {
   const previous = repo.files[repo.file];
   const previousFile = options.file || previous?.path;
   const rows = workingRows(status.files);
-  const sameMode = rows.findIndex((r) => r.path === previousFile && r.mode === previous?.mode);
+  const sameMode = rows.findIndex((r) => r.path === previousFile && r.mode === (options.fileMode ?? previous?.mode));
   Object.assign(repo, {
     ...status,
     cache: null,
@@ -398,6 +413,9 @@ async function load(path, options = {}) {
     repo.b = resolve(options.b);
     repo.requested = options.file;
     repo.commit = repo.indices.get(options.selectedSha) ?? repo.indices.get(options.b) ?? 0;
+  } else if (options.restorePanel) {
+    repo.a = log.find(c => c.hash === options.a);
+    repo.b = log.find(c => c.hash === options.b);
   }
   alignHistorySelection();
   if (options.view === 'history' || !rows.length) repo.source = 'log';
@@ -447,8 +465,8 @@ async function renderDiff() {
   hint.innerHTML = '';
   $('#path').textContent = '';
   if (!pair && (single ? !c : !row)) {
-      diff.textContent = single && repo.query ? '  Нет подходящих коммитов' : '  Нет изменений';
-    hint.innerHTML = button(single ? 'focus-3' : 'focus-2', single ? 'К рабочей копии' : 'Перейти к истории');
+      diff.textContent = single && repo.query ? t('term.noMatchCommits') : t('term.noChanges');
+    hint.innerHTML = button(single ? 'focus-3' : 'focus-2', single ? t('term.workTree') : t('term.toHistory'));
     return;
   }
   const args = {
@@ -459,7 +477,7 @@ async function renderDiff() {
     file: pair || single ? repo.historyFile || '' : row.path,
   };
   const key = JSON.stringify(args);
-  diff.textContent = '  Чтение...';
+  diff.textContent = t('term.reading');
   try {
     const patches = repo.cache?.key === key ? repo.cache.patches : parse(await invoke('diff', args));
     if (token !== diffRequest) return;
@@ -479,8 +497,8 @@ async function renderDiff() {
     if (single && repo.patch >= patches.length) repo.patch = 0;
     const patch = patches[pair || single ? repo.patch : 0];
     if (!patch) {
-      diff.textContent = 'Нет различий';
-      hint.innerHTML = button(pair ? 'clear' : 'focus-3', pair ? 'Esc Выйти' : 'К рабочей копии');
+      diff.textContent = t('term.noDiff');
+      hint.innerHTML = button(pair ? 'clear' : 'focus-3', pair ? t('term.exitKey') : t('term.workTree'));
       return;
     }
     $('#path').textContent = pair || single ? patch.path : row.path;
@@ -489,27 +507,28 @@ async function renderDiff() {
       : single
         ? c.hash.slice(0, 7)
         : '';
+    const staged = row?.mode === 'staged';
+    const status = pair ? caption : single ? c.title : staged ? t('term.staged') :
+      row.mode === 'untracked' ? t('term.newFile') : t('term.unstaged');
     diff.innerHTML =
       (caption ? '<div class="alt">' + escapeText(caption) + '</div>' : '') +
-      patchText(patch, caption ? '' : row.mode.toUpperCase());
-    const staged = row?.mode === 'staged';
-    const status = pair ? caption : single ? c.title : staged ? 'В индексе' : 'В рабочей копии';
+      patchText(patch, caption ? '' : escapeText(status));
     hint.innerHTML =
       `<span><b class="ok">+${patch.added}</b> <b class="del">−${patch.removed}</b></span><span class="clip muted">${escapeText(status)}</span>` +
       (patches.length > 1
-        ? button('nextPatch', 'Файл ' + (repo.patch + 1) + '/' + patches.length + ' →')
+        ? button('nextPatch', t('term.fileIndex', { number: repo.patch + 1, total: patches.length }))
         : '') +
-      (single && c.parents.length > 1 ? button('parent','M - Родитель') : '') +
+      (single && c.parents.length > 1 ? button('parent',t('term.parentKey')) : '') +
       (single && pro ? button('pick', 'Cherry-pick') : '') +
-      (!caption && pro && !row.conflict && canStageHunk(patch) ? button('hunk','U - Блок') : '') +
+      (!caption && pro && !row.conflict && canStageHunk(patch) ? button('hunk',t('term.hunkKey')) : '') +
       (!caption
         ? button(
             'stage-' + repo.file,
-            row.conflict ? 'Разрешить' : staged ? 'Снять из индекса' : 'В индекс',
+            row.conflict ? t('term.resolve') : staged ? t('term.unstage') : t('term.stageFile'),
             'ok',
           )
         : '') +
-      button('zoom', document.body.classList.contains('zoom') ? 'Esc Назад' : 'Z Развернуть');
+      button('zoom', document.body.classList.contains('zoom') ? t('term.back') : t('term.zoom'));
   } catch (e) {
     if (token === diffRequest) {
       diff.textContent = String(e);
@@ -518,10 +537,11 @@ async function renderDiff() {
     }
   }
 }
-function gui() {
+function gui(reload = false) {
   const pair = comparing();
   sessionStorage.egitTransfer = JSON.stringify({
     root,
+    ...(reload ? { restorePanel:panel, search:$('#search').value, fileMode:repo.files[repo.file]?.mode } : {}),
     path: repo.path,
     view: !memory.has(repo.path)
       ? 'projects'
@@ -542,7 +562,8 @@ function gui() {
         ? repo.files[repo.file]?.path
         : repo.historyFile || '',
   });
-  window.location.href = 'index.html';
+  if (reload) window.location.reload();
+  else window.location.href = 'index.html';
 }
 $('header a').onclick = (e) => {
   e.preventDefault();
@@ -553,17 +574,17 @@ function change(op, value, title, description) {
     title,
     '<p>' +
       escapeText(repo.path) +
-      ' - ' +
+      '<br>' +
       escapeText(repo.branch) +
       '</p><p>' +
       escapeText(description) +
       '</p>',
-    'Подтвердить',
+    t('term.confirm'),
     async () => {
       const result = await invoke('action', { path: repo.path, op, value });
       repo.cache = null;
       await load(repo.path);
-      message(result || title + ' - готово');
+      message(result || t('term.done', { action: title }));
     },
   );
 }
@@ -579,20 +600,20 @@ async function stage(rows, staged) {
   }
 }
 function save() {
-  if (repo.files.some((row) => row.conflict)) return message('Перед коммитом разрешите конфликты');
-  if (!repo.staged.size) return message('Выберите файлы для коммита');
+  if (repo.files.some((row) => row.conflict)) return message(t('term.fixFirst'));
+  if (!repo.staged.size) return message(t('term.chooseFiles'));
   promptTask(
-    'Коммит',
+    t('term.commit'),
     '<p>' +
       escapeText(repo.path) +
-      ' - ' +
+      '<br>' +
       escapeText(repo.branch) +
       '</p><pre>' +
       escapeText([...repo.staged].map((f) => f.path).join('\n')) +
-      '</pre><label>Сообщение коммита<textarea name="title" rows="4" required>' +
+      '</pre><label>' + t('term.commitMessage') + '<textarea name="title" rows="4" required>' +
       escapeText(repo.draft) +
-      '</textarea></label>' + button('ai','Предложить текст - ИИ'),
-    'Создать коммит',
+      '</textarea></label>' + button('ai',t('term.suggest')),
+    t('term.createCommit'),
     async (data) => {
       await invoke('commit', { path: repo.path, message: data.get('title') });
       repo.cache = null;
@@ -600,7 +621,7 @@ function save() {
       repo.query = '';
       repo.commit = 0;
       await load(repo.path, { view: 'history' });
-      message('Коммит создан');
+      message(t('term.committed'));
     },
   );
   taskBox.querySelector('textarea').oninput = (e) => (repo.draft = e.target.value);
@@ -616,9 +637,9 @@ async function run(key) {
   const i = Number(index);
   if (op === 'cancel') return taskBox.close();
   if (!memory.has(repo.path) && !['repo', 'find', 'help', 'init', 'server', 'focus', 'settings', 'palette'].includes(op))
-    return message('Выберите проект');
+    return message(t('term.selectProject'));
   if (comparing() && ['save', 'stage', 'all', 'file', 'pick', 'pull', 'fetch', 'push', 'publish', 'flow', 'review'].includes(op))
-    return message('Esc - Закройте сравнение перед изменением рабочей копии');
+    return message(t('term.closePair'));
   switch (op) {
     case 'init':
       return createRepository();
@@ -654,16 +675,16 @@ async function run(key) {
       const rows = repo.files.filter((r) => repo.staged.has(r) !== add);
       if (!rows.length) return;
       return promptTask(
-        add ? 'Выбрать все' : 'Снять все',
+        add ? t('term.selectAll') : t('term.clearAll'),
         '<pre>' + escapeText(rows.map((r) => r.path).join('\n')) + '</pre>',
-        'Подтвердить',
+        t('term.confirm'),
         () => stage(rows, add),
       );
     }
     case 'stage': {
       if (index !== undefined) repo.file = i;
       const row = repo.files[repo.file];
-      if (!row) return message('Нет изменений');
+      if (!row) return message(t('term.noChanges'));
       if (row.conflict) {
         repo.source = 'files';
         return advanced('conflict', { file: row.path });
@@ -710,7 +731,7 @@ async function run(key) {
     case 'zoom': {
       const zoomed = document.body.classList.toggle('zoom');
       const toggle = $('#hint [data-action="zoom"]');
-      if (toggle) toggle.textContent = zoomed ? 'Esc Назад' : 'Z Развернуть';
+      if (toggle) toggle.textContent = zoomed ? t('term.back') : t('term.zoom');
       return focusPanel(4);
     }
     case 'nextPatch': {
@@ -743,8 +764,8 @@ async function run(key) {
       break;
     case 'help':
       return promptTask(
-        'Клавиши',
-        button('palette','Ctrl+K - Все команды') + '<p>1–4 - выбрать панель<br>↑ ↓ - перейти по списку<br>/ - поиск по всем папкам<br>Enter - первый результат поиска<br>H - поиск по истории<br>A и B - установить границы сравнения<br>X - сменить направление - Z - развернуть diff<br>→ - следующий файл сравнения<br>Space - добавить файл в индекс или снять<br>C - коммит - P - push<br>F - Git Flow - R - PR / MR<br>Y - cherry-pick выбранного коммита<br>Esc - закрыть диалог или сбросить поиск</p><small>Ctrl+K - команды и настройки<br>G - ветки и теги - S - сервер<br>L - история файла - V - авторы - D - два SHA<br>U - блок в индекс - F5 - обновить</small>',
+        t('term.keys'),
+        button('palette', t('term.commandsTitle')) + shortcutHelp(),
       );
   }
   paint();
@@ -768,7 +789,7 @@ $('#mode').onclick = () => {
   localStorage.mode = pro ? 'pro' : 'easy';
   paint();
   message(
-    pro ? 'Профи - Расширенные команды' : 'Лёгкий - Выберите файлы, сделайте коммит и откройте PR / MR',
+    pro ? t('term.proHelp') : t('term.easyHelp'),
   );
 };
 $('#commitQuery').onfocus = () => mark(2);
@@ -888,10 +909,13 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-const clock = () => ($('time').textContent = new Date().toLocaleTimeString('ru-RU'));
+const clock = () => ($('time').textContent = new Date().toLocaleTimeString(uiLanguage()));
 clock();
 setInterval(clock, 1000);
 async function start() {
+  if (await syncLanguage(session)) return;
+  $('#fileMode').textContent = t('term.changes');
+  message(t('term.opening'));
   const picker = $('#theme');
   picker.innerHTML += window.egitPalettes.map(([id, name]) =>
     '<option value="' + id + '">' + name + '</option>').join('');

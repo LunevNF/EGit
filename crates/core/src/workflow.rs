@@ -1,4 +1,5 @@
 use crate::git::{check_file, repo, run};
+use crate::i18n::{format_message, ops::*, text as translate};
 use serde::Deserialize;
 use serde_json::json;
 use std::{
@@ -11,7 +12,7 @@ pub fn seed(path: &str, ignore: &str) -> Result<String, String> {
     repo(path)?;
     let dir = Path::new(path);
     if !dir.join(".git").exists() {
-        return Err("Нет рабочей копии".into());
+        return Err(translate(NO_WORKTREE).into());
     }
     let extra = match ignore {
         "Базовый" => "",
@@ -19,7 +20,7 @@ pub fn seed(path: &str, ignore: &str) -> Result<String, String> {
         "Python" => "__pycache__/\n.venv/\n*.pyc\n",
         ".NET" => "bin/\nobj/\n.vs/\n",
         "Rust" => "/target/\n",
-        _ => return Err("Неизвестный шаблон".into()),
+        _ => return Err(translate(UNKNOWN_TEMPLATE).into()),
     };
     let name = dir.file_name().unwrap_or_default().to_string_lossy();
     let mut created = Vec::new();
@@ -55,23 +56,23 @@ fn unresolved(path: &str) -> Result<Vec<String>, String> {
 fn snapshot(path: &str, file: &str) -> Result<String, String> {
     check_file(file)?;
     if !unresolved(path)?.iter().any(|f| f == file) {
-        return Err("Конфликт уже разрешён или файл не найден".into());
+        return Err(translate(NO_CONFLICT).into());
     }
     let mut p = Path::new(path).to_owned();
     for part in Path::new(file).components() {
         p.push(part);
         let meta = p.symlink_metadata().map_err(|e| e.to_string())?;
         if crate::catalog::linked(&meta) {
-            return Err("Ссылки требуют ручной обработки".into());
+            return Err(translate(MANUAL_LINK).into());
         }
     }
     let meta = p.metadata().map_err(|e| e.to_string())?;
     if !meta.is_file() || meta.len() > 2 * 1024 * 1024 {
-        return Err("Редактор поддерживает обычные файлы до 2 МиБ".into());
+        return Err(translate(REGULAR_ONLY).into());
     }
     let text = fs::read_to_string(p).map_err(|e| e.to_string())?;
     if text.contains('\0') {
-        return Err("Двоичный файл".into());
+        return Err(translate(BINARY).into());
     }
     Ok(text)
 }
@@ -119,7 +120,7 @@ pub(crate) fn check_resolution(path: &str, file: &str) -> Result<(), String> {
     }
     let text = snapshot(path, file)?;
     if contains_markers(path, file, &text)? {
-        return Err("В файле остались маркеры конфликта".into());
+        return Err(translate(MARKERS).into());
     }
     Ok(())
 }
@@ -141,14 +142,14 @@ pub fn conflict(path: &str, op: &str, value: &str) -> Result<String, String> {
                             || text.len() > 2 * 1024 * 1024
                             || !parts[0].starts_with("100")
                         {
-                            return Err("Нужен небольшой текстовый файл UTF-8".into());
+                            return Err(translate(UTF8_TEXT).into());
                         }
                         return Ok(text);
                     }
                 }
             }
             if stage != "1" {
-                return Err("Одна сторона удалила файл. Сохраните нужную версию или удалите файл вручную, затем добавьте решение в индекс.".into());
+                return Err(translate(DELETE_CONFLICT).into());
             }
             Ok(String::new())
         };
@@ -162,18 +163,18 @@ pub fn conflict(path: &str, op: &str, value: &str) -> Result<String, String> {
         file,
         original,
         result,
-    } = serde_json::from_str(value).map_err(|_| "Неверный формат разрешения конфликта")?;
+    } = serde_json::from_str(value).map_err(|_| translate(INVALID_RESOLUTION))?;
     if snapshot(path, &file)? != original {
-        return Err("Файл изменился. Откройте конфликт заново.".into());
+        return Err(translate(STALE_CONFLICT).into());
     }
     if result.len() > 2 * 1024 * 1024 {
-        return Err("Размер результата превышает 2 МиБ".into());
+        return Err(translate(RESULT_SIZE).into());
     }
     if result.contains('\0') || contains_markers(path, &file, &result)? {
-        return Err("В файле остались маркеры конфликта".into());
+        return Err(translate(MARKERS).into());
     }
     let target = Path::new(path).join(&file);
-    let mut tmp = tempfile::NamedTempFile::new_in(target.parent().ok_or("Недоступная папка")?)
+    let mut tmp = tempfile::NamedTempFile::new_in(target.parent().ok_or(translate(NO_DIRECTORY))?)
         .map_err(|e| e.to_string())?;
     tmp.write_all(result.as_bytes())
         .map_err(|e| e.to_string())?;
@@ -182,10 +183,9 @@ pub fn conflict(path: &str, op: &str, value: &str) -> Result<String, String> {
         .set_permissions(perm)
         .map_err(|e| e.to_string())?;
     if snapshot(path, &file)? != original {
-        return Err("Файл изменился".into());
+        return Err(translate(FILE_CHANGED).into());
     }
     tmp.persist(target).map_err(|e| e.to_string())?;
-    crate::stage(path, &file, true)
-        .map_err(|e| format!("Результат сохранён, индекс не обновлён. {e}"))?;
-    Ok("Результат сохранён в индексе".into())
+    crate::stage(path, &file, true).map_err(|e| format_message(NOT_STAGED, &[&e]))?;
+    Ok(translate(STAGED).into())
 }

@@ -1,11 +1,16 @@
 <!doctype html>
-<html lang="ru" data-theme="Кибер">
+<html lang="en" data-theme="Кибер">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>EGit - Консоль</title>
+  <title data-i18n="term.title">EGit console</title>
   <link rel="icon" type="image/svg+xml" href="egit.svg" />
   <link rel="stylesheet" href="terminal.css" />
-  <script src="bridge.js"></script>
+  <link rel="stylesheet" href="i18n.css">
+    <script src="i18n.js"></script>
+    <script src="lang-ui.js"></script>
+    <script src="lang-ops.js"></script>
+    <script src="lang-term.js"></script>
+    <script src="bridge.js"></script>
   <link rel="stylesheet" href="terminal-tools.css" />
   <script defer src="common.js"></script>
   <script defer src="preferences.js"></script>
@@ -20,6 +25,7 @@
   <script defer src="terminal-tools.js"></script>
   <link rel="stylesheet" href="palettes.css">
     <link rel="stylesheet" href="sync.css">
+    <link rel="stylesheet" href="rtl-fixes.css">
   <script defer src="palettes.js"></script>
   <script defer src="terminal.js"></script>
   <header>
@@ -36,64 +42,64 @@
     <div id="termSync"></div>
     <div class="activity"></div>
     <div class="tools">
-      <button data-action="init">+ Создать Git</button>
-      <button data-action="server">Сервер</button>
+      <button data-action="init" data-i18n="term.init">Create Git repo</button>
+      <button data-action="server" data-i18n="term.server">Server</button>
       <button id="mode"></button>
-      <select aria-label="Тема" id="theme">
-        <option>Кибер</option>
-        <option>Матрица</option>
-        <option>Чёрно-белая</option>
-        <option>Бело-чёрная</option>
+      <select data-i18n-aria-label="term.theme" aria-label="Theme" id="theme">
+        <option value="Кибер" data-i18n="term.cyber">Cyber</option>
+        <option value="Матрица" data-i18n="term.matrix">Matrix</option>
+        <option value="Чёрно-белая" data-i18n="term.black">White on black</option>
+        <option value="Бело-чёрная" data-i18n="term.white">Black on white</option>
       </select>
-      <button data-action="palette" title="Все команды - Ctrl+K" aria-label="Все команды">⌘</button>
-      <button data-action="settings" title="Путь Git и оболочка по умолчанию (Ctrl+,)" aria-label="Настройки Git и оболочки">⚙</button>
+      <button data-action="palette" data-i18n-title="term.commandsTitle" title="All commands (Ctrl+K)" data-i18n-aria-label="term.commands" aria-label="All commands">⌘</button>
+      <button data-action="settings" data-i18n-title="term.settingsTitle" data-i18n-aria-label="term.settings" title="Git path and default interface (Ctrl+,)" aria-label="Git and interface settings">⚙</button>
       <a href="index.html">GUI</a>
     </div>
   </header>
   <main>
     <section id="repos">
-      <h2><kbd>1</kbd> Проекты <span id="count"></span></h2>
+      <h2><kbd>1</kbd> <strong data-i18n="term.projects">Projects</strong> <span id="count"></span></h2>
       <label id="searchBox"
         >/
-        <input type="search" id="search" placeholder="Проект, путь, ветка" aria-label="Проект, путь, ветка"
+        <input type="search" id="search" data-i18n-placeholder="term.search" data-i18n-aria-label="term.search" placeholder="Project, path, branch" aria-label="Project, path, branch"
       /></label>
       <div class="rows" id="tree"></div>
     </section>
     <section id="history">
-      <h2><kbd>2</kbd> Граф <span id="remote"></span></h2>
+      <h2><kbd>2</kbd> <strong data-i18n="term.graph">Graph</strong> <span id="remote"></span></h2>
       <div id="compareBar">
         <input
           type="search"
           id="commitQuery"
-          placeholder="H - Коммит, ветка, автор"
-          aria-label="Поиск по истории"
+          data-i18n-placeholder="term.searchHint" placeholder="Commit, branch, author (H)"
+          data-i18n-aria-label="term.searchHistory" aria-label="Search history"
         />
         <div id="pair"></div>
       </div>
       <div class="rows" id="commits"></div>
     </section>
     <section id="changes">
-      <h2><kbd>3</kbd> <strong id="fileMode">Изменения</strong> <span id="summary"></span></h2>
+      <h2><kbd>3</kbd> <strong id="fileMode"></strong> <span id="summary"></span></h2>
       <div class="rows" id="files"></div>
       <div id="stage"></div>
     </section>
     <section id="patch">
-      <h2><kbd>4</kbd> Diff <span id="path"></span></h2>
+      <h2><kbd>4</kbd> <strong data-i18n="term.diff">Diff</strong> <span id="path"></span></h2>
       <div id="diff" class="rows" tabindex="0"></div>
       <div id="hint"></div>
     </section>
   </main>
   <footer>
     <div>
-      <b>● GIT</b><span role="status" id="message">Открытие репозитория...</span><time></time>
+      <b>GIT</b><span role="status" id="message"></span><time></time>
     </div>
     <nav></nav>
   </footer>
   <dialog id="confirm" aria-labelledby="modalTitle"></dialog>
-  <dialog id="workspace" aria-label="Команды EGit">
+  <dialog id="workspace" data-i18n-aria-label="term.workspace" aria-label="EGit commands">
     <div class="topline">
       <b id="context"></b>
-      <button type="button" data-do="back">Назад - Esc</button>
+      <button type="button" data-do="back" data-i18n="term.back">Back (Esc)</button>
     </div>
     <div id="body"></div>
   </dialog>

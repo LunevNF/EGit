@@ -1,3 +1,4 @@
+use crate::i18n::{client, format_message, text};
 use crate::shell;
 use serde::Serialize;
 use std::{
@@ -72,7 +73,7 @@ fn automatic() -> Result<Selection, String> {
         .into_iter()
         .find(|p| usable(p))
         .map(|p| (p, "auto"))
-        .ok_or_else(|| "Git не найден. Установите Git или выберите файл в настройках.".into())
+        .ok_or_else(|| text(client::GIT_NOT_FOUND).into())
 }
 
 fn candidate(path: &str) -> Result<Selection, String> {
@@ -86,9 +87,7 @@ fn candidate(path: &str) -> Result<Selection, String> {
             .is_some_and(|s| s.eq_ignore_ascii_case(NAME))
         || !usable(file)
     {
-        return Err(format!(
-            "Укажите абсолютный путь к исполняемому файлу {NAME}."
-        ));
+        return Err(format_message(client::GIT_ABSOLUTE, &[&NAME]));
     }
     Ok((file.to_owned(), "custom"))
 }
@@ -99,21 +98,21 @@ pub(super) fn selected() -> Result<Selection, String> {
         return if usable(&file) {
             Ok((file, "env"))
         } else {
-            Err("Проверьте путь в EGIT_GIT".into())
+            Err(text(client::GIT_ENV).into())
         };
     }
     if let Some(dir) = shell::directory() {
         match fs::read_to_string(dir.join(KEY)) {
             Ok(saved) => return candidate(saved.trim_end_matches(['\r', '\n'])),
             Err(e) if e.kind() == ErrorKind::NotFound => {}
-            Err(e) => return Err(format!("Не удалось прочитать путь Git. {e}")),
+            Err(e) => return Err(format_message(client::GIT_PATH_READ, &[&e])),
         }
     }
     automatic()
 }
 
 fn probe((file, source): Selection) -> Result<GitInfo, String> {
-    let path = file.to_str().ok_or("Путь к Git не в UTF-8")?;
+    let path = file.to_str().ok_or(text(client::GIT_ENCODING))?;
     let mut child = super::process::command(&file)
         .current_dir(env::temp_dir())
         .arg("--version")
@@ -121,7 +120,7 @@ fn probe((file, source): Selection) -> Result<GitInfo, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| format!("Не удалось запустить Git. {e}"))?;
+        .map_err(|e| format_message(client::GIT_START, &[&e]))?;
     let start = Instant::now();
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
@@ -130,7 +129,7 @@ fn probe((file, source): Selection) -> Result<GitInfo, String> {
         if start.elapsed() >= Duration::from_secs(5) {
             let _ = child.kill();
             let _ = child.wait();
-            return Err("Git не ответил за 5 секунд".into());
+            return Err(text(client::GIT_TIMEOUT).into());
         }
         std::thread::sleep(Duration::from_millis(20));
     };
@@ -147,7 +146,7 @@ fn probe((file, source): Selection) -> Result<GitInfo, String> {
         || !version.starts_with(|c: char| c.is_ascii_digit())
         || version.chars().any(char::is_control)
     {
-        return Err("Не удалось определить версию Git".into());
+        return Err(text(client::GIT_VERSION).into());
     }
     Ok(GitInfo {
         path: path.into(),
@@ -174,12 +173,10 @@ pub fn git_check(path: &str) -> Result<GitInfo, String> {
 
 pub fn git_save(path: &str) -> Result<GitInfo, String> {
     if env::var_os("EGIT_GIT").is_some_and(|v| !v.is_empty()) {
-        return Err(
-            "Путь задан через EGIT_GIT. Уберите переменную для изменения настройки.".into(),
-        );
+        return Err(text(client::GIT_OVERRIDE).into());
     }
     let info = git_check(path)?;
-    let dir = shell::directory().ok_or("Недоступен профиль пользователя")?;
+    let dir = shell::directory().ok_or(text(client::PROFILE))?;
     shell::write_setting(&dir, KEY, path)?;
     Ok(info)
 }

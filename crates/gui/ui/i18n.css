@@ -1,0 +1,15 @@
+html[dir=rtl] :is(code,pre,kbd,.source,.canvas,.hash,.sha,.logRow svg,#diff,#commits svg,.syncCount,#location,.commitMeta,#git-path) {
+  direction:ltr;
+  unicode-bidi:isolate;
+}
+html[dir=rtl] :is(.ell,.subject,.clip,#path,.commit .ref,.editorTop h2,.item button,textarea,input) {
+  unicode-bidi:plaintext;
+  text-align:start;
+}
+html[dir=rtl] :is(.logRow .choose,.logHead span,.logRow .entry,nav button,#context button) { text-align:start; }
+html[dir=rtl] .logRow .entry { padding-inline:0 12px; }
+html[dir=rtl] .tools { margin-inline:auto 0; }
+html[dir=rtl] #location { text-align:right; }
+html[dir=rtl] #tree .row { text-align:right; }
+html[dir=rtl] :is(.log,.historyRow,.row,button,input,select) { letter-spacing:normal; }
+html[lang=de] #sync button,html[lang=fr] #sync button,html[lang=es] #sync button {padding-inline:5px}

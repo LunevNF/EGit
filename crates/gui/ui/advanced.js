@@ -27,29 +27,29 @@ async function advanced(kind, opts = {}) {
   const option = (s) => '<option>' + esc(s) + '</option>';
   if (kind === 'conflict') {
     const files = (await call('conflicts')).split('\n').filter(Boolean);
-    if (!files.length) return message('Нет неразрешённых конфликтов');
+    if (!files.length) return message(t('ops.noConflicts'));
     const file = files.includes(opts.file) ? opts.file : files[0];
     const data = JSON.parse(await call('conflict', file));
     if (path !== state.path) return;
     const draftKey = JSON.stringify([path,file]);
     let choose;
-    const versions = [['base','База'],['ours','Наша версия'],['theirs','Входящая версия']];
+    const versions = [['base',t('ops.base')],['ours',t('ops.ours')],['theirs',t('ops.theirs')]];
     const panes = versions.map(([key,label]) =>
-      '<div style="min-width:0">' + button(key, 'Весь файл - ' + label) +
+      '<div style="min-width:0">' + button(key, t('ops.wholeFile', {side: label})) +
       '<textarea readonly aria-label="' + label + '" spellcheck="false" style="margin-top:8px;height:25vh;font:14px/1.5 monospace;white-space:pre;overflow:auto">' +
       esc(data[key]) + '</textarea></div>').join('');
-    show('Разрешение конфликтов - ' + files.length,
-      '<select id="conflicted" aria-label="Файл">' + files.map(option).join('') + '</select>' +
+    show(t('ops.conflicts') + '. ' + t('ops.fileCount', {count: files.length}),
+      '<select id="conflicted" aria-label="' + t('ops.file') + '">' + files.map(option).join('') + '</select>' +
       '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">' + panes + '</div>' +
       resolutionTools(button) +
-      '<div class="row"><strong>Результат</strong>' + button('reset','Исходный текст') + '<div class="spacer"></div>' +
-      button('save','Сохранить и добавить в индекс', true) + '</div>' +
-      '<textarea id="resolution" spellcheck="false" aria-label="Результат" style="height:25vh;font:14px/1.5 monospace;white-space:pre;overflow:auto"></textarea>' + alert,
+      '<div class="row"><strong>' + t('ops.result') + '</strong>' + button('reset',t('ops.original')) + '<div class="spacer"></div>' +
+      button('save',t('ops.saveStage'), true) + '</div>' +
+      '<textarea id="resolution" spellcheck="false" aria-label="' + t('ops.result') + '" style="height:25vh;font:14px/1.5 monospace;white-space:pre;overflow:auto"></textarea>' + alert,
       async (key) => {
         const editor = $('#resolution');
         if (key !== 'save') return choose(key);
         if (conflictBlocks(editor.value, data.markerSize ?? 7).length)
-          throw Error('Разрешите оставшиеся фрагменты');
+          throw Error(t('ops.remaining'));
         const result = resolutionText(data.result, editor.value);
         await call('resolve', JSON.stringify({file, original: data.result, result}));
         editor.disabled=true;
@@ -57,13 +57,13 @@ async function advanced(kind, opts = {}) {
         box.close();
         await openRepo(path, false, {view:'changes'});
         if (files.length > 1) return advanced('conflict');
-        message('Все конфликты разрешены. Продолжите операцию в разделе веток.');
+        message(t('ops.resolved'));
       });
     const draft = resolutionDrafts.get(draftKey);
     const original = data.result.replace(/\r\n/g,'\n');
     const editor = $('#resolution');
     editor.value = draft?.original === data.result ? draft.result : data.result;
-    if(draft?.original === data.result) message('Восстановлен черновик');
+    if(draft?.original === data.result) message(t('ops.restored'));
     function rememberDraft() {
       if (editor.value === original) resolutionDrafts.delete(draftKey);
       else resolutionDrafts.set(draftKey, {original:data.result,result:editor.value});
@@ -71,7 +71,7 @@ async function advanced(kind, opts = {}) {
     choose = resolutionEditor(editor, data, rememberDraft);
     box.addEventListener('close', () => {
       if (editor.isConnected && !box.open && !editor.disabled && editor.value !== original) {
-        message('Черновик сохранён в этом окне');
+        message(t('ops.savedDraft'));
       }
     }, {once:true});
     $('#conflicted').value = file;
@@ -87,16 +87,16 @@ async function advanced(kind, opts = {}) {
     const branches = (await call('branches')).trim().split('\n').filter(b=>b && b!==state.branch);
     if (path !== state.path) return;
     const choices = [
-      ['rebase','Перенести коммиты'],['rebase-merges','Сохранить слияния'],
-      ['rebase-autosquash','Объединить fixup! и squash!'],['interactive','Интерактивный план'],['continue','Продолжить'],
-      ['rebase-amend','Изменить текущий коммит на паузе edit'],
-      ['rebase-skip','Пропустить текущий коммит'],['abort','Отменить операцию'],
+      ['rebase',t('ops.rebase')],['rebase-merges',t('ops.preserve')],
+      ['rebase-autosquash',t('ops.autosquash')],['interactive',t('ops.plan')],['continue',t('ops.continue')],
+      ['rebase-amend',t('ops.amend')],
+      ['rebase-skip',t('ops.skip')],['abort',t('ops.cancel')],
     ];
-    show('Rebase - ' + state.branch, '<label>Базовая ветка <select id="onto">' + branches.map(option).join('') +
-      '</select></label><select aria-label="Действие" id="strategy">' +
+    show(t('ops.rebaseTitle') + ': ' + state.branch, '<label>' + t('ops.baseBranch') + '<select id="onto">' + branches.map(option).join('') +
+      '</select></label><select aria-label="' + t('ops.action') + '" id="strategy">' +
       choices.map(([op,text])=>'<option value="'+op+'">'+text+'</option>').join('') +
-      '</select><textarea id="amendTitle" hidden aria-label="Новое сообщение" placeholder="Пустое поле сохранит текущее сообщение"></textarea><p>Rebase меняет SHA коммитов. Для общей ветки согласуйте перенос с командой. Пропуск исключит текущий коммит.</p>' +
-      button('apply','Проверить операцию',true)+alert, async () => {
+      '</select><textarea id="amendTitle" hidden aria-label="' + t('ops.newMessage') + '" placeholder="' + t('ops.keepMessage') + '"></textarea><p>' + t('ops.rebaseHint') + '</p>' +
+      button('apply',t('ops.checkOperation'),true)+alert, async () => {
         const op = $('#strategy').value;
         if (op === 'interactive') {
           const plan = JSON.parse(await call('rebase-plan', $('#onto').value));
@@ -106,7 +106,7 @@ async function advanced(kind, opts = {}) {
         const to = op === 'rebase-amend' ? $('#amendTitle').value : choices.slice(0,3).some(c=>c[0]===op) ? $('#onto').value : '';
         const title = $('#strategy').selectedOptions[0].textContent;
         box.close();
-        if (await dialog(title + '?', [path,state.branch,to,op==='rebase-amend'?'В коммит войдёт весь индекс':''].filter(Boolean).join('\n'), 'Подтвердить'))
+        if (await dialog(title + '?', [path,state.branch,to,op==='rebase-amend'?t('ops.includeIndex'):''].filter(Boolean).join('\n'), t('ops.confirm')))
           await mutate('action',{path,op,value:to},title,'branches');
       });
     $('#strategy').onchange = e => {
@@ -123,28 +123,28 @@ async function advanced(kind, opts = {}) {
   const [detail,comments] = await Promise.all([api('detail'),api('comments')]);
   if (state.path !== path) return;
   const sha = detail.split('\n')[1]?.match(/\b([0-9a-f]{40}|[0-9a-f]{64})\b/i)?.[0];
-  show(opts.project + ' - #' + opts.head,
-    '<pre style="max-height:32vh;white-space:pre-wrap;overflow:auto">' + esc(detail+'\n\n'+(comments||'Пока без комментариев')) +
-    '</pre><textarea aria-label="Комментарий" placeholder="Комментарий к ревью" id="reply"></textarea><div class="row">' +
-    button('comment','Отправить',true)+button('lines','По строкам')+(sha?button('checks','Проверки CI')+button('approve','Одобрить')+button('merge','Слить'):'')+'</div>'+alert,
+  show(opts.project + ' #' + opts.head,
+    '<pre style="max-height:32vh;white-space:pre-wrap;overflow:auto">' + esc(detail+'\n\n'+(comments||t('ops.noReplies'))) +
+    '</pre><textarea aria-label="' + t('ops.comment') + '" placeholder="' + t('ops.reply') + '" id="reply"></textarea><div class="row">' +
+    button('comment',t('ops.send'),true)+button('lines',t('ops.lines'))+(sha?button('checks',t('ops.ci'))+button('approve',t('ops.approve'))+button('merge',t('ops.merge')):'')+'</div>'+alert,
     async (op)=>{
       if (op === 'lines') return window.openLineReview({provider,project:opts.project,head:String(opts.head),invoke});
       if (op === 'checks') {
         const out = box.querySelector('[role=alert]');
-        out.textContent = 'Загрузка проверок...';
-        out.textContent = await invoke('hosting', {op, provider, project:opts.project, head:sha, base:'', value:''}) || 'Нет проверок';
+        out.textContent = t('ops.loadingChecks');
+        out.textContent = await invoke('hosting', {op, provider, project:opts.project, head:sha, base:'', value:''}) || t('ops.noChecks');
         return;
       }
       const value = op==='comment' ? $('#reply').value.trim() : sha;
       if(!value) return;
-      const title = {comment:'Опубликовать комментарий',approve:'Одобрить изменения',merge:'Выполнить слияние'}[op];
+      const title = {comment:t('ops.post'),approve:t('ops.approveChanges'),merge:t('ops.runMerge')}[op];
       const server=await api('server');
       const reports = op === 'merge' ? [await previewRequest(path, {
         provider, project: opts.project, op, head: opts.head, value,
       })] : [];
       if (state.path !== path || !box.open || !$('#reply')) return;
       box.close();
-      if(!(await confirmMerge(title+'?',server+'\n'+opts.project+' #'+opts.head+'\n'+value,'Подтвердить',reports)))return;
+      if(!(await confirmMerge(title+'?',server+'\n'+opts.project+' #'+opts.head+'\n'+value,t('ops.confirm'),reports)))return;
       lock(true);
       try { message(await api(op,value)); await render('reviews'); }
       finally { lock(false); }
@@ -153,28 +153,28 @@ async function advanced(kind, opts = {}) {
 
 function editRebasePlan(plan, path) {
   const steps = plan.steps;
-  const types = {pick:'Оставить', edit:'Остановиться', squash:'Объединить', fixup:'Присоединить без сообщения', drop:'Убрать'};
-  modal('Интерактивный rebase', '<p>' + esc(plan.branch + ' -> ' + plan.base + ' - ' + plan.onto.slice(0,10)) +
-    '</p><p>Первым применяется верхний коммит. Объединение присоединяет изменения к предыдущему коммиту.</p>' +
+  const types = {pick:t('ops.pick'), edit:t('ops.edit'), squash:t('ops.squash'), fixup:t('ops.fixup'), drop:t('ops.drop')};
+  modal(t('ops.interactive'), '<p>' + esc(t('ops.route', {from: plan.branch, to: plan.base}) + ' (' + plan.onto.slice(0,10) + ')') +
+    '</p><p>' + t('ops.planHint') + '</p>' +
     '<div id="sequence" style="overflow:auto;max-height:46vh"></div>' +
-    '<p role="status" id="planInfo"></p><button class="primary" type="button" id="applySequence">Проверить план</button>');
+    '<p role="status" id="planInfo"></p><button class="primary" type="button" id="applySequence">' + t('ops.checkPlan') + '</button>');
   const list = $('#sequence'), submit = $('#applySequence'), info = $('#planInfo');
   let confirmed = false;
   function draw() {
     confirmed = false;
-    submit.textContent = 'Проверить план';
+    submit.textContent = t('ops.checkPlan');
     list.innerHTML = steps.map(({sha,title,action},i) =>
       '<div style="display:grid;align-items:center;gap:6px;grid-template-columns:minmax(170px,30%) 1fr auto auto;padding:5px 0;border-bottom:1px solid var(--line)">' +
-      '<select aria-label="Действие для ' + esc(sha.slice(0,8)) + '" data-index="'+i+'">' +
-      Object.entries(types).map(([id,label]) => '<option value="'+id+'" '+(id===action?'selected':'')+'>'+id+' - '+label+'</option>').join('') +
+      '<select aria-label="' + esc(t('ops.actionFor', {sha: sha.slice(0,8)})) + '" data-index="'+i+'">' +
+      Object.entries(types).map(([id,label]) => '<option value="'+id+'" '+(id===action?'selected':'')+'>'+id+': '+label+'</option>').join('') +
       '</select><span style="overflow-wrap:anywhere;'+(action==='drop'?'text-decoration:line-through;color:var(--muted)':'')+'"><code>' +
       esc(sha.slice(0,8)) + '</code> ' + esc(title) + '</span>' +
-      '<button data-move="-1" data-index="'+i+'" aria-label="Выше" '+(!i?'disabled':'')+'>↑</button>' +
-      '<button data-move="1" data-index="'+i+'" aria-label="Ниже" '+(i===steps.length-1?'disabled':'')+'>↓</button></div>').join('');
+      '<button data-move="-1" data-index="'+i+'" aria-label="' + t('ops.up') + '" '+(!i?'disabled':'')+'>↑</button>' +
+      '<button data-move="1" data-index="'+i+'" aria-label="' + t('ops.down') + '" '+(i===steps.length-1?'disabled':'')+'>↓</button></div>').join('');
     const first = steps.find(s=>s.action!=='drop');
     submit.disabled = !['pick','edit'].includes(first?.action);
-    info.textContent = submit.disabled ? 'Первым оставьте pick или edit' :
-      'Коммитов в плане - '+steps.length+'     Будут удалены - '+steps.filter(s=>s.action==='drop').length;
+    info.textContent = submit.disabled ? t('ops.firstAction') :
+      t('ops.planCounts', {count: steps.length, dropped: steps.filter(s=>s.action==='drop').length});
   }
   list.onchange = e => {
     const i = Number(e.target.dataset.index);
@@ -194,15 +194,15 @@ function editRebasePlan(plan, path) {
   submit.onclick = async () => {
     if (!confirmed) {
       confirmed = true;
-      info.textContent += ' - Изменятся SHA ветки '+plan.branch+'. Проверьте порядок и действия.';
-      submit.textContent = 'Переписать историю';
+      info.textContent += '. ' + t('ops.planWarning', {branch: plan.branch});
+      submit.textContent = t('ops.rewrite');
       return;
     }
     if (path !== state.path || pending) return;
     submit.disabled = true;
     box.close();
     try {
-      await mutate('action',{path,op:'rebase-apply',value:JSON.stringify(plan)},'Интерактивный rebase - проверьте состояние ветки','branches');
+      await mutate('action',{path,op:'rebase-apply',value:JSON.stringify(plan)},t('ops.afterRebase'),'branches');
     } catch (e) { failure(e); }
   };
   draw();

@@ -1,4 +1,5 @@
 use crate::app::App;
+use crate::i18n::Label as L;
 use crossterm::event::KeyCode;
 use egit_core as git;
 mod account;
@@ -6,255 +7,124 @@ mod preview;
 pub use account::PROVIDERS;
 pub mod session;
 use session::Session;
-use std::{
-    sync::mpsc::{self, Receiver, TryRecvError},
-    thread,
-};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-pub type Item = (&'static str, &'static str, &'static [&'static str]);
+pub type Item = (&'static str, L, &'static [L]);
 const GIT: &[Item] = &[
-    ("branches", "Локальные ветки", &[]),
-    ("branch", "Создать ветку и перейти", &["Имя ветки"]),
-    ("switch", "Переключить ветку", &["Имя ветки"]),
-    (
-        "fetch",
-        "Извлечь сведения о ветках без изменения файлов",
-        &[],
-    ),
-    ("pull", "Вытянуть изменения только через fast-forward", &[]),
-    ("push", "Отправить текущую ветку", &[]),
-    (
-        "feature",
-        "Начать feature от develop",
-        &["Имя без префикса"],
-    ),
-    ("release", "Начать release от develop", &["Версия"]),
-    ("hotfix", "Начать hotfix от main", &["Версия"]),
-    (
-        "finish",
-        "Завершить GitFlow - merge, для релиза/исправления тег",
-        &[],
-    ),
-    (
-        "identity",
-        "Указать автора только для текущего проекта",
-        &["Имя <email>"],
-    ),
-    ("push-tag", "Отправить один тег в origin", &["Имя тега"]),
-    ("remote", "Подключить origin", &["URL без пароля и токена"]),
-    (
-        "clone",
-        "Клонировать репозиторий",
-        &["URL без пароля и токена", "Полный путь назначения"],
-    ),
-    ("remotes", "Удалённые репозитории", &[]),
-    ("tags", "Список тегов", &[]),
-    (
-        "default-ui",
-        "Оболочка по умолчанию - F6",
-        &["Открывать EGit - gui или console"],
-    ),
-    (
-        "git-path",
-        "Путь к Git - F8",
-        &["Полный путь к программе Git или пусто для автовыбора"],
-    ),
-    (
-        "suggest",
-        "ИИ - отправить diff индекса для подсказки коммита",
-        &[],
-    ),
-    (
-        "seed",
-        "Создать README и .gitignore",
-        &["Шаблон - Базовый / Node.js / Python / .NET / Rust"],
-    ),
+    ("branches", L::Branches, &[]),
+    ("branch", L::Branch, &[L::BranchName]),
+    ("switch", L::Switch, &[L::BranchName]),
+    ("fetch", L::FetchRefs, &[]),
+    ("pull", L::PullBranch, &[]),
+    ("push", L::PushBranch, &[]),
+    ("feature", L::Feature, &[L::NoPrefix]),
+    ("release", L::Release, &[L::Version]),
+    ("hotfix", L::Hotfix, &[L::Version]),
+    ("finish", L::Finish, &[]),
+    ("identity", L::Identity, &[L::IdentityValue]),
+    ("push-tag", L::PushTag, &[L::TagName]),
+    ("remote", L::Connect, &[L::RemoteUrl]),
+    ("clone", L::Clone, &[L::RemoteUrl, L::Destination]),
+    ("remotes", L::Remotes, &[]),
+    ("tags", L::Tags, &[]),
+    ("default-ui", L::DefaultShell, &[L::ShellChoice]),
+    ("git-path", L::GitSetting, &[L::FullGitPath]),
+    ("suggest", L::Suggest, &[]),
+    ("seed", L::Seed, &[L::Template]),
     (
         "merge-preview",
-        "Проверить слияние локально",
-        &["Цель - ветка или SHA", "Источник - ветка или SHA"],
+        L::MergePreview,
+        &[L::TargetRef, L::SourceRef],
     ),
-    (
-        "conflict",
-        "Редактор конфликта",
-        &["Путь относительно корня проекта"],
-    ),
-    ("tag", "Создать тег на HEAD", &["Имя тега"]),
-    ("merge", "Влить ветку в текущую", &["Ветка-источник"]),
-    (
-        "cherry-pick",
-        "Перенести коммит в текущую ветку",
-        &["SHA коммита"],
-    ),
-    ("revert", "Создать обратный коммит", &["SHA коммита"]),
-    (
-        "pick-into",
-        "Перенести коммит в другую ветку",
-        &["SHA коммита", "Целевая локальная ветка"],
-    ),
-    (
-        "stash",
-        "Отложить изменения, включая новые файлы",
-        &["Описание (необязательно)"],
-    ),
-    ("stashes", "Список отложенных изменений", &[]),
-    ("pop", "Применить и удалить верхний stash", &[]),
-    (
-        "abort",
-        "Отменить merge, cherry-pick, revert или rebase",
-        &[],
-    ),
-    (
-        "continue",
-        "Продолжить merge, cherry-pick, revert или rebase после разрешения конфликтов",
-        &[],
-    ),
-    (
-        "blame",
-        "Авторы строк файла - HEAD",
-        &["Путь относительно корня проекта"],
-    ),
-    ("conflicts", "Неразрешённые файлы", &[]),
-    (
-        "rebase-plan",
-        "Интерактивный rebase - порядок, edit, squash, fixup, drop",
-        &["Базовая локальная ветка"],
-    ),
-    (
-        "rebase",
-        "Перенести текущую ветку на другую базу",
-        &["Локальная ветка"],
-    ),
-    (
-        "rebase-merges",
-        "Перенос с сохранением слияний",
-        &["Локальная ветка"],
-    ),
-    (
-        "rebase-autosquash",
-        "Перенос с autosquash",
-        &["Локальная ветка"],
-    ),
-    ("rebase-skip", "Пропустить текущий коммит rebase", &[]),
-    (
-        "rebase-amend",
-        "Изменить текущий коммит edit с учётом индекса",
-        &["Новое сообщение - пустое сохранит исходное"],
-    ),
-    ("worktrees", "Список рабочих деревьев", &[]),
-    (
-        "worktree",
-        "Создать рабочее дерево с detached HEAD",
-        &["Абсолютный путь новой папки"],
-    ),
+    ("conflict", L::Editor, &[L::RelativePath]),
+    ("tag", L::NewTag, &[L::TagName]),
+    ("merge", L::Merge, &[L::MergeSource]),
+    ("cherry-pick", L::Pick, &[L::Sha]),
+    ("revert", L::Revert, &[L::Sha]),
+    ("pick-into", L::PickInto, &[L::Sha, L::TargetLocal]),
+    ("stash", L::Stash, &[L::Description]),
+    ("stashes", L::Stashes, &[]),
+    ("pop", L::Pop, &[]),
+    ("abort", L::Abort, &[]),
+    ("continue", L::Continue, &[]),
+    ("blame", L::Blame, &[L::RelativePath]),
+    ("conflicts", L::Conflicts, &[]),
+    ("rebase-plan", L::Interactive, &[L::BaseLocal]),
+    ("rebase", L::Rebase, &[L::LocalBranch]),
+    ("rebase-merges", L::RebaseMerges, &[L::LocalBranch]),
+    ("rebase-autosquash", L::Autosquash, &[L::LocalBranch]),
+    ("rebase-skip", L::Skip, &[]),
+    ("rebase-amend", L::Amend, &[L::NewMessage]),
+    ("worktrees", L::Worktrees, &[]),
+    ("worktree", L::NewTree, &[L::AbsolutePath]),
 ];
 const FLOW: &[Item] = &[
-    ("feature", "Новая задача - от develop", &["Имя задачи"]),
-    ("release", "Подготовить релиз - от develop", &["Версия"]),
-    ("hotfix", "Срочное исправление - от main", &["Версия"]),
-    ("finish", "Завершить текущую ветку Git Flow", &[]),
+    ("feature", L::FlowFeature, &[L::FeatureName]),
+    ("release", L::FlowRelease, &[L::Version]),
+    ("hotfix", L::FlowFix, &[L::Version]),
+    ("finish", L::FlowFinish, &[]),
 ];
 const HOST: &[Item] = &[
-    ("login", "Войти через браузер", &["Сервис"]),
-    (
-        "whoami",
-        "Проверить подключение - имя пользователя",
-        &["Сервис"],
-    ),
-    ("profile", "Проверить сервер и настройки входа", &["Сервис"]),
+    ("login", L::Login, &[L::Service]),
+    ("whoami", L::Whoami, &[L::Service]),
+    ("profile", L::Profile, &[L::Service]),
     (
         "configure",
-        "Настроить вход на свой сервер",
-        &[
-            "Сервис",
-            "URL сервера - https://…",
-            "Публичный Client ID - не вводите секрет",
-        ],
+        L::Configure,
+        &[L::Service, L::ServerUrl, L::PublicId],
     ),
-    ("reset-profile", "Сбросить настройки сервера", &["Сервис"]),
-    ("logout", "Выйти на этом устройстве", &["Сервис"]),
-    ("list", "Открытые PR / MR", &["Сервис", "Владелец/проект"]),
+    ("reset-profile", L::ResetProfile, &[L::Service]),
+    ("logout", L::Logout, &[L::Service]),
+    ("list", L::Requests, &[L::Service, L::Owner]),
     (
         "review-context",
-        "Построчное ревью PR / MR",
-        &["Сервис", "Владелец/проект", "Номер PR / MR"],
+        L::Review,
+        &[L::Service, L::Owner, L::Number],
     ),
     (
         "line-comments",
-        "Построчные обсуждения",
-        &["Сервис", "Владелец/проект", "Номер PR / MR"],
+        L::LineComments,
+        &[L::Service, L::Owner, L::Number],
     ),
     (
         "create",
-        "Создать PR / MR",
-        &[
-            "Сервис",
-            "Владелец/проект",
-            "Заголовок",
-            "Целевая ветка",
-            "Исходная ветка",
-        ],
+        L::Create,
+        &[L::Service, L::Owner, L::Title, L::Target, L::Source],
     ),
-    ("releases", "Список релизов", &["Сервис", "Владелец/проект"]),
-    (
-        "detail",
-        "Детали PR / MR",
-        &["Сервис", "Владелец/проект", "Номер PR / MR"],
-    ),
+    ("releases", L::Releases, &[L::Service, L::Owner]),
+    ("detail", L::Details, &[L::Service, L::Owner, L::Number]),
     (
         "comment",
-        "Опубликовать комментарий",
-        &["Сервис", "Владелец/проект", "Комментарий", "Номер PR / MR"],
+        L::PostComment,
+        &[L::Service, L::Owner, L::Comment, L::Number],
     ),
     (
         "merge",
-        "Влить PR / MR",
-        &[
-            "Сервис",
-            "Владелец/проект",
-            "Ожидаемый полный SHA источника",
-            "Номер PR / MR",
-        ],
+        L::MergeRequest,
+        &[L::Service, L::Owner, L::ExpectedHead, L::Number],
     ),
-    (
-        "checks",
-        "Проверки коммита",
-        &["Сервис", "Владелец/проект", "Полный SHA"],
-    ),
+    ("checks", L::Checks, &[L::Service, L::Owner, L::FullSha]),
     (
         "release",
-        "Опубликовать релиз",
-        &["Сервис", "Владелец/проект", "Заголовок", "Тег"],
+        L::PublishRelease,
+        &[L::Service, L::Owner, L::Title, L::Tag],
     ),
-    (
-        "repo",
-        "Создать закрытый репозиторий",
-        &["Сервис", "Имя или организация/имя (GitLab ID/имя)"],
-    ),
-    (
-        "public-repo",
-        "Создать публичный репозиторий",
-        &["Сервис", "Владелец/проект"],
-    ),
+    ("repo", L::Private, &[L::Service, L::ProjectName]),
+    ("public-repo", L::Public, &[L::Service, L::Owner]),
     (
         "review-diff",
-        "Изменения PR / MR",
-        &["Сервис", "Владелец/проект", "Номер PR / MR"],
+        L::ReviewDiff,
+        &[L::Service, L::Owner, L::Number],
     ),
     (
         "comments",
-        "Обсуждение PR / MR",
-        &["Сервис", "Владелец/проект", "Номер PR / MR"],
+        L::Discussion,
+        &[L::Service, L::Owner, L::Number],
     ),
     (
         "approve",
-        "Одобрить PR / MR",
-        &[
-            "Сервис",
-            "Владелец/проект",
-            "Ожидаемый SHA",
-            "Номер PR / MR",
-        ],
+        L::Approve,
+        &[L::Service, L::Owner, L::Expected, L::Number],
     ),
 ];
 
@@ -336,7 +206,7 @@ impl Commands {
         };
         let (tx, rx) = mpsc::channel();
         self.rx = Some(rx);
-        thread::spawn(move || {
+        crate::i18n::spawn(move || {
             let result = if current {
                 git::git_info()
             } else {
@@ -356,9 +226,9 @@ impl Commands {
 
 fn git_summary(info: git::GitInfo) -> String {
     let source = match info.source.as_str() {
-        "env" => "EGIT_GIT имеет приоритет над настройками",
-        "custom" => "Ручной выбор",
-        _ => "Автовыбор",
+        "env" => L::EnvGit.get(),
+        "custom" => L::Manual.get(),
+        _ => L::AutoSelect.get(),
     };
     format!("{}\nGit {}\n{source}", info.path, info.version)
 }
@@ -394,7 +264,7 @@ impl App {
         self.commands.open(host);
         let Some(index) = self.commands.items(self.pro).iter().position(|v| v.0 == op) else {
             self.commands.step = Step::Closed;
-            self.notice = "Выберите Профи".into();
+            self.notice = L::ChoosePro.get().into();
             return;
         };
         self.commands.cursor = index;
@@ -439,7 +309,7 @@ impl App {
             if key == Esc && op == "login" && !cmd.cancelling {
                 cmd.cancelling = true;
                 let provider = cmd.fields[0].clone();
-                thread::spawn(move || {
+                crate::i18n::spawn(move || {
                     let _ = git::hosting(&provider, "", "oauth-cancel", "", "", "");
                 });
             }
@@ -472,7 +342,7 @@ impl App {
                         && !matches!(op, "clone" | "default-ui" | "git-path")
                         && self.repo.is_none()
                     {
-                        self.notice = "Сначала откройте проект".into();
+                        self.notice = L::OpenFirst.get().into();
                         return;
                     }
                     cmd.fields = Default::default();
@@ -493,22 +363,21 @@ impl App {
                         }
                     } else {
                         if let Some(r) = &self.repo {
-                            cmd.context = format!("{} - {}", r.path, r.branch);
+                            cmd.context = format!("{}  {}", r.path, r.branch);
                             if matches!(op, "push" | "pull") {
                                 if r.branch.starts_with("HEAD (") {
-                                    self.notice =
-                                        "Сначала переключитесь на локальную ветку.".into();
+                                    self.notice = L::SwitchFirst.get().into();
                                     return;
                                 }
                                 if r.upstream_gone {
-                                    self.notice = "Отслеживаемая ветка недоступна. Выполните извлечение и проверьте настройки ветки.".into();
+                                    self.notice = L::Gone.get().into();
                                     return;
                                 }
                                 if r.upstream.is_none() && (op == "pull" || !self.origin) {
                                     self.notice = if self.origin {
-                                        "У ветки нет связи с сервером. Для публикации нажмите F4."
+                                        L::PublishHint.get()
                                     } else {
-                                        "Сначала подключите origin командой remote."
+                                        L::OriginHint.get()
                                     }
                                     .into();
                                     return;
@@ -518,9 +387,9 @@ impl App {
                                     .clone()
                                     .unwrap_or_else(|| format!("origin/{}", r.branch));
                                 cmd.context = if op == "pull" {
-                                    format!("{target} -> {} - {}", r.branch, r.path)
+                                    format!("{target} -> {}  {}", r.branch, r.path)
                                 } else {
-                                    format!("{} -> {target} - {}", r.branch, r.path)
+                                    format!("{} -> {target}  {}", r.branch, r.path)
                                 };
                                 cmd.fields[0] = target;
                             }
@@ -529,10 +398,10 @@ impl App {
                             cmd.fields[0] = hash;
                         }
                         if op == "seed" {
-                            cmd.fields[0] = "Базовый".into();
+                            cmd.fields[0] = L::Basic.get().into();
                         }
                         if op == "default-ui" {
-                            cmd.context = "Открытие EGit и меню файлового менеджера".into();
+                            cmd.context = L::Launch.get().into();
                             cmd.fields[0] = git::shell::default_shell();
                         }
                         if op == "git-path" {
@@ -556,10 +425,8 @@ impl App {
                             let Some(repo) = &self.repo else { return };
                             match git::action(&repo.path, "ai-server", "") {
                                 Ok(address) => {
-                                    cmd.context = format!(
-                                        "Отправить diff индекса в {address} - {}",
-                                        repo.path
-                                    )
+                                    cmd.context =
+                                        format!("{} {address}  {}", L::SendDiff, repo.path)
                                 }
                                 Err(e) => {
                                     self.notice = e;
@@ -602,7 +469,7 @@ impl App {
                     cmd.select_provider((cmd.provider + if key == Right { 1 } else { n - 1 }) % n);
                 }
                 Left | Right if cmd.field == 0 && op == "seed" => {
-                    let presets = ["Базовый", "Node.js", "Python", ".NET", "Rust"];
+                    let presets = [L::Basic.get(), "Node.js", "Python", ".NET", "Rust"];
                     let index = presets
                         .iter()
                         .position(|s| *s == cmd.fields[0])
@@ -618,7 +485,7 @@ impl App {
                             .iter()
                             .any(|s| s.trim().is_empty())
                     {
-                        self.notice = "Заполните все поля".into();
+                        self.notice = L::Required.get().into();
                         return;
                     }
                     if cmd.host && account::handles(op) {
@@ -666,7 +533,7 @@ impl App {
                     }
                     Char(c) => session.draft.push(c),
                     Enter if session.draft.trim().is_empty() => {
-                        self.notice = "Введите комментарий".into()
+                        self.notice = L::EnterComment.get().into()
                     }
                     Enter => cmd.step = Confirm,
                     _ => {}
@@ -678,7 +545,7 @@ impl App {
                 cmd.scroll = 0;
             }
             Preview if key == Enter => {
-                self.notice = "Для продолжения с риском нажмите F10. Esc вернёт к форме.".into();
+                self.notice = L::RiskConfirm.get().into();
             }
             Result | Preview => match key {
                 Up => cmd.scroll = cmd.scroll.saturating_sub(1),
@@ -706,7 +573,7 @@ impl App {
         let (tx, rx) = mpsc::channel();
         cmd.rx = Some(rx);
         cmd.step = Step::Previewing;
-        thread::spawn(move || {
+        crate::i18n::spawn(move || {
             let _ = tx.send(preview::run(&path, &branch, host, op, &fields));
         });
     }
@@ -741,13 +608,13 @@ impl App {
             cmd.output.clear();
             let (send, progress) = mpsc::channel();
             cmd.progress = Some(progress);
-            thread::spawn(move || {
+            crate::i18n::spawn(move || {
                 let result = account::run(&first, op, &second, &title, send, git::hosting);
                 let _ = tx.send(result);
             });
             return;
         }
-        thread::spawn(move || {
+        crate::i18n::spawn(move || {
             let result = if let Some((body, sha)) = request {
                 if host {
                     git::hosting(&first, &second, "line-comment", &body, &sha, &title)
@@ -763,12 +630,18 @@ impl App {
                 };
                 git::hosting(&first, &second, op, &title, &base, &head)
             } else if op == "default-ui" {
-                git::shell::set_default(&first).map(|_| format!("Оболочка по умолчанию - {first}"))
+                git::shell::set_default(&first).map(|_| format!("{}: {first}", L::DefaultShell))
             } else if op == "git-path" {
-                git::git_save(&first)
-                    .map(|info| format!("Настройки Git сохранены\n{}", git_summary(info)))
+                git::git_save(&first).map(|info| format!("{}\n{}", L::GitSaved, git_summary(info)))
             } else if op == "seed" {
-                git::seed(&path, &first)
+                git::seed(
+                    &path,
+                    if first == L::Basic.get() {
+                        "Базовый"
+                    } else {
+                        &first
+                    },
+                )
             } else if op == "pick-into" {
                 git::action(
                     &path,
@@ -790,7 +663,7 @@ impl App {
         }
         let result = match rx.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(_) => Err("Операция прервана".into()),
+            Err(_) => Err(L::Interrupted.get().into()),
             Ok(v) => v,
         };
         let (op, _, _) = cmd.items(self.pro)[cmd.cursor];
@@ -800,12 +673,9 @@ impl App {
         cmd.scroll = 0;
         cmd.left = 0;
         if cmd.step == Step::GitInfo {
-            cmd.context = result.unwrap_or_else(|error| format!("Git недоступен. {error}"));
+            cmd.context = result.unwrap_or_else(|error| format!("{}: {error}", L::GitMissing));
             if std::env::var_os("EGIT_GIT").is_some_and(|s| !s.is_empty()) {
-                cmd.output = format!(
-                    "{}\nУберите EGIT_GIT и перезапустите EGit для изменения пути.",
-                    cmd.context
-                );
+                cmd.output = format!("{}\n{}", cmd.context, L::UnsetGit);
                 cmd.step = Step::Result;
             } else {
                 cmd.step = Step::Form;
@@ -839,10 +709,10 @@ impl App {
         let success = result.is_ok();
         let submitted = cmd.session.is_some();
         cmd.output = match result {
-            Ok(v) if v.trim().is_empty() && readonly(op) && !submitted => "Список пуст".into(),
-            Ok(v) if v.trim().is_empty() => "Готово".into(),
+            Ok(v) if v.trim().is_empty() && readonly(op) && !submitted => L::Empty.get().into(),
+            Ok(v) if v.trim().is_empty() => L::Done.get().into(),
             Ok(v) => v,
-            Err(e) => format!("Ошибка - {e}"),
+            Err(e) => format!("{}: {e}", L::Error),
         };
         if submitted && cmd.host && !success {
             cmd.step = Step::Comment;

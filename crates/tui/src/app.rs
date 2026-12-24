@@ -1,3 +1,4 @@
+use crate::i18n::Label as L;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use egit_core::{
     self as git,
@@ -82,6 +83,8 @@ pub enum Target {
     Sync(u8),
     Pin(usize),
     Themes,
+    Languages,
+    Language(usize),
     GitPath,
     GitAuto,
     Theme(usize),
@@ -121,6 +124,7 @@ pub struct App {
     pub zoom: bool,
     pub theme: usize,
     pub picker: Option<crate::view::ThemePicker>,
+    pub language_picker: Option<usize>,
     pub pro: bool,
     pub prompt: Option<Prompt>,
     pub input: String,
@@ -155,6 +159,7 @@ impl App {
             zoom: false,
             theme: 0,
             picker: None,
+            language_picker: None,
             pro: true,
             prompt: None,
             input: String::new(),
@@ -211,7 +216,7 @@ impl App {
         let result = match rx.try_recv() {
             Ok(result) => result,
             Err(TryRecvError::Empty) => return,
-            Err(_) => Err("Сканирование прервано".into()),
+            Err(_) => Err(L::ScanStopped.get().into()),
         };
         self.scan = None;
         self.scanned(result)
@@ -421,11 +426,11 @@ impl App {
         )
     }
     fn stage_hunk(&mut self) -> Result<(), String> {
-        let index = self.hunk_index().ok_or("Нет выбранного фрагмента")?;
-        let file = self.file().ok_or("Файл не выбран")?;
+        let index = self.hunk_index().ok_or(L::NoHunk.get())?;
+        let file = self.file().ok_or(L::NoFile.get())?;
         let name = file.name.clone();
         let mode = file.mode;
-        let path = self.repo.as_ref().ok_or("Проект не открыт")?.path.clone();
+        let path = self.repo.as_ref().ok_or(L::NoProject.get())?.path.clone();
         git::hunk(&path, &name, mode == "worktree", &self.patch.raw, index)?;
         self.load(path);
         if let Some(repo) = &self.repo {
@@ -477,11 +482,11 @@ impl App {
             c.single.clear();
             match key {
                 'a' if hash == c.b => {
-                    self.notice = "Выберите другой коммит для A".into();
+                    self.notice = L::OtherA.get().into();
                     return;
                 }
                 'b' if hash == c.a => {
-                    self.notice = "Выберите другой коммит для B".into();
+                    self.notice = L::OtherB.get().into();
                     return;
                 }
                 'a' => c.a = if c.a == hash { String::new() } else { hash },
@@ -577,7 +582,7 @@ impl App {
             cmd.spawn().map(drop)
         });
         if let Err(e) = result {
-            self.notice = format!("GUI - {e}");
+            self.notice = format!("GUI: {e}");
         }
     }
     pub fn all(&self) -> (bool, Vec<String>) {
@@ -614,7 +619,7 @@ impl App {
                         }
                         self.paths = Some(index);
                     }
-                    Err(e) => self.notice = format!("Поиск без имён файлов - {e}"),
+                    Err(e) => self.notice = format!("{}: {e}", L::NoNames),
                 }
             }
         }
@@ -687,7 +692,7 @@ impl App {
                             .as_ref()
                             .is_some_and(|r| r.files.iter().any(|f| f.code == "U"))
                         {
-                            self.notice = "Сначала разрешите конфликты".into();
+                            self.notice = L::ResolveFirst.get().into();
                             return;
                         }
                         let (staging, files) = self.all();
@@ -695,7 +700,7 @@ impl App {
                             for (i, file) in files.iter().enumerate() {
                                 if let Err(e) = git::stage(&path, file, staging) {
                                     self.notice =
-                                        format!("Обработано {i} из {} - {e}", files.len());
+                                        format!("{}: {i}/{}  {e}", L::Processed, files.len());
                                     break;
                                 }
                             }
@@ -707,7 +712,7 @@ impl App {
                             || !Path::new(&value).is_dir()
                             || Path::new(&value).join(".git").exists()
                         {
-                            self.notice = "Нужна существующая папка без Git".into();
+                            self.notice = L::Existing.get().into();
                             return;
                         }
                         self.init_path = value;
@@ -735,7 +740,7 @@ impl App {
                                     || !id.bytes().all(|b| b.is_ascii_hexdigit())
                             })
                         {
-                            self.notice = "Введите два полных SHA через пробел".into();
+                            self.notice = L::TwoHashes.get().into();
                             return;
                         }
                         self.manual_pair(Comparison {
@@ -747,7 +752,7 @@ impl App {
                     }
                     Init => {
                         if value.trim().is_empty() {
-                            self.notice = "Введите название первой ветки".into();
+                            self.notice = L::BranchRequired.get().into();
                             return;
                         }
                         if let Err(e) = git::init(&self.init_path, &value) {
@@ -761,7 +766,7 @@ impl App {
                     }
                     CommitMessage => {
                         if value.trim().is_empty() {
-                            self.notice = "Нужно сообщение коммита".into();
+                            self.notice = L::MessageRequired.get().into();
                             return;
                         }
                         if let Some(repo) = &self.repo {
@@ -856,7 +861,7 @@ impl App {
                                     .and_then(|r| r.files.iter().position(|f| f.code == "U"))
                                 {
                                     self.select(index);
-                                    self.notice = format!("{msg}. Space - следующий конфликт");
+                                    self.notice = format!("{msg}  {}", L::NextConflict);
                                 } else {
                                     self.notice = msg;
                                 }
@@ -877,6 +882,23 @@ impl App {
         }
         if key.modifiers.contains(KeyModifiers::CONTROL) {
             return key.code == Char('c');
+        }
+        if let Some(index) = self.language_picker {
+            let languages = git::shell::LANGUAGES;
+            let last = languages.len() - 1;
+            self.language_picker = match key.code {
+                Esc | F(9) => None,
+                Enter => {
+                    crate::i18n::select(languages[index]);
+                    None
+                }
+                Home => Some(0),
+                End => Some(last),
+                Up | BackTab | Char('k') => Some(index.saturating_sub(1)),
+                Down | Tab | Char('j') => Some((index + 1).min(last)),
+                _ => Some(index),
+            };
+            return false;
         }
         if let Some(picker) = &mut self.picker {
             match key.code {
@@ -936,7 +958,7 @@ impl App {
             Char('m') if self.focus == History => {
                 if let Some(commit) = self.selected_commit() {
                     if commit.parents.is_empty() {
-                        self.notice = "У корневого коммита нет родителей".into();
+                        self.notice = L::RootCommit.get().into();
                         return false;
                     }
                     let index = commit
@@ -955,7 +977,12 @@ impl App {
                     self.cursor[2] = 0;
                     self.update_patch();
                     if self.notice.is_empty() {
-                        self.notice = format!("Родитель {} из {total} - M следующий", index + 1);
+                        self.notice = format!(
+                            "{}: {}/{total}  M {}",
+                            L::Parent,
+                            index + 1,
+                            L::Next.get().trim()
+                        );
                     }
                 }
             }
@@ -978,6 +1005,7 @@ impl App {
             }
             Char('t') => self.theme = (self.theme + 1) % git::shell::THEME_COUNT,
             F(7) => self.picker = Some(crate::view::ThemePicker::new(self.theme)),
+            F(9) => self.language_picker = Some(crate::i18n::index()),
             Char('o') => self.pro = !self.pro,
             Char('z') => {
                 self.focus = Patch;
@@ -1045,6 +1073,28 @@ impl App {
             return;
         }
         let pos = Position::new(event.column, event.row);
+        if self.language_picker.is_some() {
+            match event.kind {
+                MouseEventKind::Down(MouseButton::Left) => {
+                    if let Some((_, Target::Language(index))) =
+                        self.targets.iter().find(|(rect, _)| rect.contains(pos))
+                    {
+                        self.language_picker = Some(*index);
+                        self.key(KeyCode::Enter.into());
+                    } else {
+                        self.language_picker = None;
+                    }
+                }
+                MouseEventKind::ScrollUp => {
+                    self.key(KeyCode::Up.into());
+                }
+                MouseEventKind::ScrollDown => {
+                    self.key(KeyCode::Down.into());
+                }
+                _ => {}
+            }
+            return;
+        }
         if let Some(picker) = &mut self.picker {
             match event.kind {
                 MouseEventKind::Down(MouseButton::Left) => {
@@ -1141,6 +1191,10 @@ impl App {
         };
         match event.kind {
             MouseEventKind::Down(MouseButton::Left) => match target {
+                Target::Languages => {
+                    self.key(KeyCode::F(9).into());
+                }
+                Target::Language(_) => {}
                 Target::Themes => {
                     self.key(KeyCode::F(7).into());
                 }

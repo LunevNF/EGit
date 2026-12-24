@@ -7,7 +7,7 @@
     'GitLab Self-Managed': '',
   };
   const ignores = {
-    Базовый: ['.env', '.env.*', '!.env.example', '.DS_Store', 'Thumbs.db'],
+    basic: ['.env', '.env.*', '!.env.example', '.DS_Store', 'Thumbs.db'],
     'Node.js': ['node_modules/', 'dist/'],
     Python: ['__pycache__/', '.venv/', '*.pyc'],
     '.NET': ['bin/', 'obj/', '.vs/'],
@@ -37,20 +37,20 @@
     return /^(?:git@[\w.-]+:|ssh:\/\/git@[\w.-]+(?::\d+)?\/)[\p{L}\p{N}_./-]+$/u.test(value);
   }
   function generatedRemote(data) {
-    if (data.mode === 'Готовый URL') return data.url.trim();
+    if (data.mode === 'existing') return data.url.trim();
     if (!data.namespace.trim() || data.provider.startsWith('GitLab'))
       return (
         data.host +
-        ' - ' +
+        ' ' +
         [data.namespace.trim(), data.project.trim()].filter(Boolean).join('/') +
-        ' - URL после создания'
+        ' (' + t('ops.generated') + ')'
       );
     return (
       data.host.trim().replace(/\/+$/, '') + '/' + data.namespace.trim() + '/' + data.project.trim() + '.git'
     );
   }
   function previewFiles(data) {
-    const rules = ignores['Базовый'].concat(data.ignore === 'Базовый' ? [] : ignores[data.ignore]);
+    const rules = ignores['basic'].concat(data.ignore === 'basic' ? [] : ignores[data.ignore]);
     return { 'README.md': ['# ' + folderName(data.path)], '.gitignore': rules };
   }
   function validate(step, data, paths) {
@@ -64,10 +64,10 @@
       )
         return [
           'path',
-          'Укажите полный путь к папке проекта, например D:\\Work\\demo или /home/user/Code/demo.',
+          t('ops.invalidPath', {windows: 'D:\\Work\\demo', linux: '/home/user/Code/demo'}),
         ];
       if (paths.some((p) => pathKey(p) === pathKey(path)))
-        return ['path', 'Эта рабочая копия уже есть в каталоге. Укажите другую папку.'];
+        return ['path', t('ops.duplicate')];
       if (
         !data.branch
           .split('/')
@@ -76,32 +76,32 @@
         data.branch.includes('..') ||
         data.branch === 'HEAD'
       )
-        return ['branch', 'Проверьте имя ветки. Пример — main или feature/start.'];
+        return ['branch', t('ops.invalidBranch')];
       if (!data.author.trim() || /[<>]/.test(data.author))
-        return ['author', 'Укажите имя автора без угловых скобок.'];
-      if (!/^[^@\s<>]+@[^@\s<>]+$/.test(data.email.trim())) return ['email', 'Проверьте адрес автора.'];
-      if (!data.title.trim()) return ['title', 'Введите сообщение первого коммита.'];
+        return ['author', t('ops.invalidAuthor')];
+      if (!/^[^@\s<>]+@[^@\s<>]+$/.test(data.email.trim())) return ['email', t('ops.invalidEmail')];
+      if (!data.title.trim()) return ['title', t('ops.missingTitle')];
     }
     if (step === 1) {
-      if (data.mode === 'Готовый URL') {
-        if (!validRemote(data.url.trim())) return ['url', 'Введите адрес HTTPS или SSH без пароля и токена.'];
+      if (data.mode === 'existing') {
+        if (!validRemote(data.url.trim())) return ['url', t('ops.invalidUrl')];
       } else {
         if (!httpsEndpoint(data.host.trim()))
-          return ['host', 'Нужен адрес HTTPS без логина, пароля и параметров.'];
+          return ['host', t('ops.invalidHost')];
         const namespaces = data.namespace.trim().split('/');
         if (
           (data.namespace.trim() && !namespaces.every((name) => slug.test(name))) ||
           (!data.provider.startsWith('GitLab') && namespaces.length !== 1)
         )
-          return ['namespace', 'Проверьте владельца. Подгруппы через / доступны для GitLab.'];
+          return ['namespace', t('ops.invalidOwner')];
         if (
           data.provider.startsWith('GitLab') &&
           data.namespace.trim() &&
           !/^\d+$/.test(data.namespace.trim())
         )
-          return ['namespace', 'Укажите числовой namespace_id группы или оставьте поле пустым.'];
+          return ['namespace', t('ops.invalidGroup')];
         if (!slug.test(data.project.trim()) || data.project.trim().endsWith('.git'))
-          return ['project', 'Введите имя без пробелов и суффикса .git.'];
+          return ['project', t('ops.invalidProject')];
       }
     }
   }
@@ -128,21 +128,30 @@
       branch: context.branch || 'main',
       author: '',
       email: '',
-      title: 'Первый коммит',
-      ignore: 'Базовый',
-      destination: 'Только локально',
-      mode: context.remote ? 'Готовый URL' : 'Новый репозиторий',
+      title: t('ops.initialCommit'),
+      ignore: 'basic',
+      destination: 'local',
+      mode: context.remote ? 'existing' : 'newRepo',
       provider: 'GitHub.com',
       host: providers['GitHub.com'],
       namespace: '',
       project: context.name || '',
-      visibility: 'Приватный',
+      visibility: 'private',
       url: context.remote || '',
     };
     const paths = context.paths || [];
     let step = existing ? 1 : 0;
-    const upload = () => existing || data.destination === 'На сервер';
-    const publicRepo = () => upload() && data.mode === 'Новый репозиторий' && data.visibility === 'Публичный';
+    const upload = () => existing || data.destination === 'upload';
+    const publicRepo = () => upload() && data.mode === 'newRepo' && data.visibility === 'public';
+    const labels = {
+      basic: t('ops.basic'),
+      existing: t('ops.existingUrl'),
+      local: t('ops.localOnly'),
+      newRepo: t('ops.newRepo'),
+      private: t('ops.private'),
+      upload: t('ops.upload'),
+      public: t('ops.public'),
+    };
     const field = (key, label, attrs = '') =>
       '<label>' +
       label +
@@ -160,7 +169,7 @@
       key +
       '">' +
       items
-        .map((item) => '<option ' + (item === data[key] ? 'selected' : '') + '>' + html(item) + '</option>')
+        .map((item) => '<option value="' + html(item) + '" ' + (item === data[key] ? 'selected' : '') + '>' + html(labels[item] || item) + '</option>')
         .join('') +
       '</select></label>';
     const choices = (key, values) =>
@@ -170,10 +179,10 @@
           (value) =>
             '<button type="button" data-choice="' +
             key +
-            '" aria-pressed="' +
+            '" data-value="' + value + '" aria-pressed="' +
             (value === data[key]) +
             '">' +
-            value +
+            html(labels[value]) +
             '</button>',
         )
         .join('') +
@@ -182,19 +191,19 @@
 
     function local() {
       return (
-        choices('destination', ['Только локально', 'На сервер']) +
-        field('path', 'Папка без Git', 'spellcheck="false"') +
-        '<button type="button" data-cmd="choose">Выбрать папку...</button>' +
+        choices('destination', ['local', 'upload']) +
+        field('path', t('ops.folderNoGit'), 'spellcheck="false"') +
+        '<button type="button" data-cmd="choose">' + t('ops.chooseFolder') + '</button>' +
         '<div class="pair">' +
-        field('branch', 'Первая ветка') +
-        select('ignore', 'Шаблон .gitignore', Object.keys(ignores)) +
+        field('branch', t('ops.initialBranch')) +
+        select('ignore', t('ops.ignore'), Object.keys(ignores)) +
         '</div>' +
         '<div class="pair">' +
-        field('author', 'Автор в этом проекте') +
-        field('email', 'Почта автора', 'type="email"') +
+        field('author', t('ops.projectAuthor')) +
+        field('email', t('ops.email'), 'type="email"') +
         '</div>' +
-        field('title', 'Первый коммит') +
-        '<small>В первый коммит попадут только созданные EGit README.md и .gitignore. Существующие файлы останутся нетронутыми.</small>'
+        field('title', t('ops.initialCommit')) +
+        '<small>' + t('ops.seedHint') + '</small>'
       );
     }
     function server() {
@@ -202,32 +211,32 @@
       return (
         '<div class="source">' +
         html(data.path) +
-        ' - ' +
+        ' ' +
         html(data.branch) +
         '</div>' +
-        choices('mode', ['Новый репозиторий', 'Готовый URL']) +
-        (data.mode === 'Готовый URL'
+        choices('mode', ['newRepo', 'existing']) +
+        (data.mode === 'existing'
           ? field(
               'url',
-              'Адрес для клонирования',
+              t('ops.cloneUrl'),
               'placeholder="git@host:team/repo.git" spellcheck="false"',
             ) +
-            '<small>Используйте HTTPS или SSH. Сохраняются текущие права и видимость на сервере. Не вводите токен или пароль.</small>'
+            '<small>' + t('ops.existingHint') + '</small>'
           : '<div class="pair">' +
-            select('provider', 'Платформа', Object.keys(providers)) +
-            field('host', 'Адрес сервера', data.provider.endsWith('.com') ? 'readonly' : '') +
+            select('provider', t('ops.platform'), Object.keys(providers)) +
+            field('host', t('ops.host'), data.provider.endsWith('.com') ? 'readonly' : '') +
             '</div>' +
             '<div class="pair">' +
             field(
               'namespace',
-              gitlab ? 'ID группы или пусто для личного' : 'Организация или пусто для личного',
+              gitlab ? t('ops.group') : t('ops.org'),
             ) +
-            field('project', 'Репозиторий') +
+            field('project', t('ops.repo')) +
             '</div>' +
-            choices('visibility', ['Приватный', 'Публичный']) +
+            choices('visibility', ['private', 'public']) +
             (publicRepo()
-              ? '<small class="warn">После публикации код и история будут доступны всем с доступом к серверу.</small>'
-              : '<small>Только для участников с доступом к проекту.</small>'))
+              ? '<small class="warn">' + t('ops.publicHint') + '</small>'
+              : '<small>' + t('ops.privateHint') + '</small>'))
       );
     }
     function review() {
@@ -235,49 +244,49 @@
       const changesRemote = existing && context.remote && context.remote !== generatedRemote(data);
       return (
         '<dl>' +
-        line('Папка', data.path) +
+        line(t('ops.folder'), data.path) +
         (!existing && paths.some((p) => pathKey(p).startsWith(pathKey(data.path) + '/'))
-          ? line('Вложенные Git', 'В каталоге есть отдельные проекты. В первый коммит они не входят.')
+          ? line(t('ops.nested'), t('ops.nestedHint'))
           : '') +
         (!existing && paths.some((p) => pathKey(data.path).startsWith(pathKey(p) + '/'))
-          ? line('Внешний Git', 'Папка внутри рабочей копии. Будет создан отдельный вложенный проект.')
+          ? line(t('ops.parent'), t('ops.parentHint'))
           : '') +
-        line('Ветка', data.branch) +
+        line(t('ops.branch'), data.branch) +
         (existing
           ? ''
-          : line('Автор', data.author + ' <' + data.email + '>') +
-            line('Коммит', data.title) +
-            line('Файлы', Object.keys(files).join(', ')) +
-            line('Исключения', files['.gitignore'].join(' '))) +
+          : line(t('ops.author'), data.author + ' <' + data.email + '>') +
+            line(t('ops.commit'), data.title) +
+            line(t('ops.files'), Object.keys(files).join(', ')) +
+            line(t('ops.exclusions'), files['.gitignore'].join(' '))) +
         (upload()
-          ? (changesRemote ? line('Прежний origin', context.remote) : '') +
-            line(changesRemote ? 'Новый origin' : 'origin', generatedRemote(data)) +
-            line('Доступ', data.mode === 'Готовый URL' ? 'Определяется сервером' : data.visibility) +
-            line('Отправка', data.branch + ' -> origin/' + data.branch)
-          : line('Назначение', 'Только на этом компьютере')) +
+          ? (changesRemote ? line(t('ops.oldOrigin'), context.remote) : '') +
+            line(changesRemote ? t('ops.newOrigin') : 'origin', generatedRemote(data)) +
+            line(t('ops.access'), data.mode === 'existing' ? t('ops.serverAccess') : labels[data.visibility]) +
+            line(t('ops.sending'), t('ops.route', {from: data.branch, to: 'origin/' + data.branch}))
+          : line(t('ops.destination'), t('ops.computer'))) +
         '</dl>' +
-        (upload() ? '<small>Проверьте адрес и видимость. Отправка выполняется без force push.</small>' : '') +
+        (upload() ? '<small>' + t('ops.verifyRemote') + '</small>' : '') +
         (publicRepo()
-          ? '<label class="confirm"><input type="checkbox" name="confirm">Подтверждаю публичную видимость репозитория</label>'
+          ? '<label class="confirm"><input type="checkbox" name="confirm">' + t('ops.confirmPublic') + '</label>'
           : '')
       );
     }
 
     function render(focus) {
       const steps = existing ? [1, 2] : upload() ? [0, 1, 2] : [0, 2];
-      const titles = ['Папка и коммит', 'Сервер', 'Проверка'];
+      const titles = [t('ops.folderCommit'), t('ops.server'), t('ops.verify')];
       const caption =
         step === 2
           ? upload()
-            ? 'Создать и отправить'
-            : 'Создать Git'
+            ? t('ops.createPush')
+            : t('ops.createGit')
           : step === 0 && upload()
-            ? 'Настроить сервер'
-            : 'Проверить';
+            ? t('ops.setupServer')
+            : t('ops.check');
       form.innerHTML =
         '<header><h2 id="setup-title">' +
-        (existing ? 'Настройка origin' : 'Создать Git') +
-        '</h2><button type="button" data-cmd="cancel">Закрыть - Esc</button></header>' +
+        (existing ? t('ops.setupOrigin') : t('ops.createGit')) +
+        '</h2><button type="button" data-cmd="cancel">' + t('ops.close') + '</button></header>' +
         '<ol>' +
         steps
           .map(
@@ -296,8 +305,8 @@
         [local, server, review][step]() +
         '<div role="alert"></div></section>' +
         '<footer>' +
-        (step !== steps[0] ? '<button type="button" data-cmd="back">Назад</button>' : '') +
-        '<small>Изменения после подтверждения</small><button type="submit">' +
+        (step !== steps[0] ? '<button type="button" data-cmd="back">' + t('ops.back') + '</button>' : '') +
+        '<small>' + t('ops.applyHint') + '</small><button type="submit">' +
         caption +
         '</button></footer>';
       if (!dialog.open) dialog.showModal();
@@ -333,7 +342,7 @@
         step = step === 2 && upload() ? 1 : 0;
         return render();
       }
-      data[choice] = e.target.textContent;
+      data[choice] = e.target.dataset.value;
       render('[data-choice="' + choice + '"][aria-pressed=true]');
     };
     form.onchange = async (e) => {
@@ -366,7 +375,7 @@
       capture();
       let issue = validate(step, data, paths);
       if (step === 2 && publicRepo() && !form.elements.confirm.checked)
-        issue = ['confirm', 'Проверьте и подтвердите видимость.'];
+        issue = ['confirm', t('ops.verifyPublic')];
       if (issue) {
         const [key, message] = issue;
         const input = form.elements.namedItem(key);
@@ -392,53 +401,53 @@
       busy = true;
       form.inert = true;
       const alert = form.querySelector('[role=alert]');
-      alert.textContent = 'Выполнение...';
+      alert.textContent = t('ops.running');
       const provider = providerId(data),
         path = data.path;
       const project = [data.namespace.trim(), data.project.trim()].filter(Boolean).join('/');
       const api = (op) => invoke('hosting', { provider, project, op, value: '', base: '', head: '' });
       const completed = [];
       try {
-        if (upload() && data.mode !== 'Готовый URL') {
+        if (upload() && data.mode !== 'existing') {
           const info = await api('profile');
           if (JSON.parse(info).host.replace(/\/+$/, '') !== data.host.trim().replace(/\/+$/, ''))
             throw Error(
-              'Адрес отличается от профиля. Проверьте раздел «Аккаунты» и выберите нужный сервер.',
+              t('ops.wrongHost'),
             );
         }
         if (!existing) {
           await invoke('init', { path, branch: data.branch });
-          completed.push('Инициализация Git');
+          completed.push(t('ops.initialized'));
           await action('identity', data.author.trim() + ' <' + data.email.trim() + '>', path);
-          const created = (await invoke('seed', { path, ignore: data.ignore }))
+          const created = (await invoke('seed', { path, ignore: data.ignore === 'basic' ? 'Базовый' : data.ignore }))
             .trim()
             .split(/\r?\n/)
             .filter(Boolean);
           if (!created.length)
-            throw Error('Файлы уже существуют. Выберите содержимое первого коммита вручную.');
+            throw Error(t('ops.filesExist'));
           for (const file of created) await invoke('stage', { path, file, staged: true });
           await invoke('commit', { path, message: data.title });
-          completed.push('Первый коммит');
+          completed.push(t('ops.initialCommit'));
         }
         if (upload()) {
           const remote =
-            data.mode === 'Готовый URL' ? data.url.trim() : await api(publicRepo() ? 'public-repo' : 'repo');
-          if (data.mode !== 'Готовый URL') completed.push('Проект ' + remote);
+            data.mode === 'existing' ? data.url.trim() : await api(publicRepo() ? 'public-repo' : 'repo');
+          if (data.mode !== 'existing') completed.push(t('ops.project') + ': ' + remote);
           await action('remote', remote, path);
-          completed.push('Добавлен origin');
+          completed.push(t('ops.addedOrigin'));
           await action('push', '', path);
-          completed.push('Отправка ветки');
+          completed.push(t('ops.pushed'));
         }
         dialog.close();
         await openRepo(path, false, { view: 'history' });
         state.log.unshift(...completed);
-        message(completed.join(' - '));
+        message(completed.join(', '));
       } catch (e) {
         if (completed.length) {
           dialog.close();
           await openRepo(path, false, { view: 'changes' });
           state.log.unshift(...completed);
-          failure('Выполнено: ' + completed.join(', ') + '. ' + String(e));
+          failure(t('ops.completed', {action: completed.join(', ')}) + '. ' + String(e));
         } else alert.textContent = String(e);
       } finally {
         busy = false;

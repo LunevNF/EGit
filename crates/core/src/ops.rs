@@ -1,11 +1,12 @@
 use crate::git::{repo, run};
+use crate::i18n::{format_message, ops::*, text};
 use std::{collections::HashSet, path::Path};
 
 mod preview;
 mod rebase;
 
 pub fn validate_remote(url: &str) -> Result<(), String> {
-    let bad = "Укажите HTTPS без пароля и токена, SSH, git@host:path или абсолютный путь к локальному репозиторию";
+    let bad = text(REMOTE_URL);
     if url.chars().any(char::is_control) {
         return Err(bad.into());
     }
@@ -60,21 +61,26 @@ fn clone_into(path: &str, url: &str) -> Result<String, String> {
     validate_remote(url)?;
     let target = std::path::absolute(path).map_err(|e| e.to_string())?;
     if path.is_empty() || target.file_name().is_none() {
-        return Err("Укажите целевую папку".into());
+        return Err(text(DESTINATION).into());
     }
     let parent = target
         .parent()
         .and_then(Path::to_str)
-        .ok_or("Недоступен путь к папке")?;
+        .ok_or(text(PATH_UNAVAILABLE))?;
     run(
         parent,
-        &["clone", "--", url, target.to_str().ok_or("Неверный путь")?],
+        &[
+            "clone",
+            "--",
+            url,
+            target.to_str().ok_or(text(INVALID_PATH))?,
+        ],
     )
 }
 
 fn validate_name(path: &str, name: &str, namespace: &str) -> Result<(), String> {
     if name.is_empty() || name.starts_with('-') || name == "HEAD" || name.contains('\0') {
-        return Err("Некорректное имя ветки или тега".into());
+        return Err(text(INVALID_REF).into());
     }
     run(
         path,
@@ -86,7 +92,7 @@ fn validate_name(path: &str, name: &str, namespace: &str) -> Result<(), String> 
 fn local_branch(path: &str, name: &str) -> Result<String, String> {
     let reference = format!("refs/heads/{name}");
     run(path, &["show-ref", "--verify", "--quiet", &reference])
-        .map_err(|_| format!("Нужна локальная ветка {name}"))?;
+        .map_err(|_| format_message(LOCAL_REF, &[&name]))?;
     Ok(reference)
 }
 
@@ -97,7 +103,7 @@ fn clean(path: &str) -> Result<(), String> {
     )?
     .is_empty()
     {
-        return Err("Сначала зафиксируйте изменения или уберите их в stash".into());
+        return Err(text(CLEAN_FIRST).into());
     }
     Ok(())
 }
@@ -137,10 +143,10 @@ fn check_added_paths(
         while let Some(part) = parts.next() {
             dest.push(part);
             match dest.symlink_metadata() {
-                Err(e) if e.kind()==std::io::ErrorKind::NotFound=>break,
-                Err(e)=>return Err(format!("Не удалось проверить {file} - {e}")),
-                Ok(m) if parts.peek().is_some() && m.is_dir() && !crate::catalog::linked(&m)=>(),
-                Ok(_)=> return Err(format!("Новый путь {file} пересекается с локальными данными. Сначала сохраните их в другом месте.")),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => break,
+                Err(e) => return Err(format_message(CHECK_FILE, &[&file, &e])),
+                Ok(m) if parts.peek().is_some() && m.is_dir() && !crate::catalog::linked(&m) => (),
+                Ok(_) => return Err(format_message(LOCAL_COLLISION, &[&file])),
             }
         }
     }
@@ -183,7 +189,7 @@ fn pull(path: &str, expected: &str) -> Result<String, String> {
     let head = run(path, &["symbolic-ref", "HEAD"])?;
     let target = run(path, &["rev-parse", "--abbrev-ref", "@{upstream}"])?;
     if !expected.is_empty() && target.trim_end() != expected {
-        return Err("Отслеживаемая ветка изменилась. Обновите проект.".into());
+        return Err(text(TRACKING_CHANGED).into());
     }
     run(path, &["fetch"])?;
     let upstream = run(path, &["rev-parse", "--verify", "@{upstream}"])?;
@@ -192,9 +198,7 @@ fn pull(path: &str, expected: &str) -> Result<String, String> {
         || run(path, &["rev-parse", "--abbrev-ref", "@{upstream}"])? != target
         || run(path, &["symbolic-ref", "HEAD"])? != head
     {
-        return Err(
-            "Полученная ветка не совпадает с отслеживаемой. Проверьте настройки ветки.".into(),
-        );
+        return Err(text(FETCH_MISMATCH).into());
     }
     run(
         path,
@@ -213,7 +217,7 @@ fn push(path: &str, expected: &str) -> Result<String, String> {
     let source = head.trim_end();
     let branch = source
         .strip_prefix("refs/heads/")
-        .ok_or("Выберите локальную ветку")?;
+        .ok_or(text(SELECT_BRANCH))?;
     // Resolve both fields through Git. A remote name can contain a slash and
     // custom fetch mappings need not preserve the server-side branch name.
     let data = run(
@@ -230,11 +234,9 @@ fn push(path: &str, expected: &str) -> Result<String, String> {
         (Some(remote), Some(dest), Some(tracking)) if !remote.is_empty() && remote != "." => {
             (remote, dest, Some(tracking))
         }
-        _ => return Err("Проверьте отслеживаемую ветку и наличие коммитов.".into()),
+        _ => return Err(text(CHECK_UPSTREAM).into()),
     };
-    let dest_branch = dest
-        .strip_prefix("refs/heads/")
-        .ok_or("Проверьте ветку назначения")?;
+    let dest_branch = dest.strip_prefix("refs/heads/").ok_or(text(CHECK_DEST))?;
     let target = format!("{remote}/{dest_branch}");
     let default = format!("origin/{branch}");
     let confirmed = if expected.is_empty() {
@@ -244,20 +246,17 @@ fn push(path: &str, expected: &str) -> Result<String, String> {
     };
     if target != confirmed || tracking.is_some_and(|name| name != format!("refs/remotes/{target}"))
     {
-        return Err(format!(
-            "Проверьте назначение отправки {target} и обновите проект."
-        ));
+        return Err(format_message(CHECK_PUSH, &[&target]));
     }
     if let Some(name) = tracking {
-        run(path, &["rev-parse", "--verify", name])
-            .map_err(|_| "Отслеживаемая ветка отсутствует. Проверьте настройки ветки.")?;
+        run(path, &["rev-parse", "--verify", name]).map_err(|_| text(NO_UPSTREAM))?;
     }
     let urls = run(
         path,
         &["remote", "get-url", "--push", "--all", "--", remote],
     )?;
     if urls.lines().count() != 1 {
-        return Err("Для отправки нужен один адрес сервера.".into());
+        return Err(text(ONE_URL).into());
     }
     let refspec = format!("{source}:{dest}");
     let mut args = vec!["push", "--no-follow-tags"];
@@ -279,7 +278,7 @@ fn version_tag(name: &str) -> String {
 fn available_tag(path: &str, tag: &str) -> Result<(), String> {
     validate_name(path, tag, "tags")?;
     if !run(path, &["tag", "--list", tag])?.is_empty() {
-        return Err(format!("Тег {tag} уже существует"));
+        return Err(format_message(TAG_EXISTS, &[&tag]));
     }
     Ok(())
 }
@@ -329,11 +328,9 @@ fn finish(path: &str) -> Result<String, String> {
     clean(path)?;
     let current = run(path, &["symbolic-ref", "--short", "HEAD"])?;
     let branch = current.trim_end();
-    let (kind, name) = branch
-        .split_once('/')
-        .ok_or("Выберите feature, release или hotfix")?;
+    let (kind, name) = branch.split_once('/').ok_or(text(FLOW_BRANCH))?;
     if !matches!(kind, "feature" | "release" | "hotfix") {
-        return Err("Выберите feature, release или hotfix".into());
+        return Err(text(FLOW_BRANCH).into());
     }
     let source = local_branch(path, branch)?;
     local_branch(path, "develop")?;
@@ -342,16 +339,22 @@ fn finish(path: &str) -> Result<String, String> {
         local_branch(path, "main")?;
         let tag = version_tag(name);
         available_tag(path, &tag)?;
-        merge_to(path, "main", &source).map_err(|e| format!("{branch} -> main: {e}"))?;
+        merge_to(path, "main", &source)
+            .map_err(|e| format_message(MERGE_FAILED, &[&branch, &"main", &e]))?;
         let sha = run(path, &["rev-parse", "HEAD"])?;
         run(path, &["tag", &tag, sha.trim_end()])
-            .map_err(|e| format!("Слияние с main выполнено, тег {tag} не создан: {e}"))?;
-        progress = format!("{branch} -> main, тег {tag}. ");
+            .map_err(|e| format_message(TAG_FAILED, &[&tag, &e]))?;
+        progress = format_message(MERGED_MAIN, &[&branch, &tag]);
     }
-    merge_to(path, "develop", &source)
-        .map_err(|e| format!("{progress}{branch} -> develop: {e}"))?;
-    Ok(format!(
-        "{progress}{branch} -> develop. Ветка {branch} сохранена."
+    merge_to(path, "develop", &source).map_err(|e| {
+        format!(
+            "{progress}{}",
+            format_message(MERGE_FAILED, &[&branch, &"develop", &e])
+        )
+    })?;
+    Ok(format_message(
+        MERGED_DEVELOP,
+        &[&progress, &branch, &branch],
     ))
 }
 
@@ -368,7 +371,7 @@ fn sequence(path: &str, flag: &str) -> Result<String, String> {
             return run(path, &[op, flag]);
         }
     }
-    Err("Нет незавершённых merge, cherry-pick или revert".into())
+    Err(text(NO_SEQUENCE).into())
 }
 
 fn rebasing(path: &str) -> Result<bool, String> {
@@ -396,7 +399,7 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
             };
             let url = reqwest::Url::parse(&web).map_err(|e| e.to_string())?;
             if url.scheme() != "https" {
-                return Err("Нужен адрес HTTPS".into());
+                return Err(text(HTTPS_REQUIRED).into());
             }
             let configured = std::env::var("EGIT_GITLAB_URL")
                 .ok()
@@ -420,7 +423,7 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
             let url = url.trim();
             if let Ok(mut parsed) = reqwest::Url::parse(url) {
                 if !matches!(parsed.scheme(), "http" | "https" | "ssh") {
-                    return Err("Нет сетевого origin".into());
+                    return Err(text(NO_ORIGIN).into());
                 }
                 let _ = parsed.set_password(None);
                 let _ = parsed.set_username("");
@@ -431,7 +434,7 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
                 validate_remote(url)?;
                 Ok(url.into())
             } else {
-                Err("Нет сетевого origin".into())
+                Err(text(NO_ORIGIN).into())
             }
         }
         "paths" => run(
@@ -454,7 +457,7 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
             let target = local_branch(path, value)?;
             let branch = run(path, &["symbolic-ref", "HEAD"])?;
             if target == branch.trim_end() {
-                return Err("Выберите другую базовую ветку".into());
+                return Err(text(DIFFERENT_BASE).into());
             }
             let mut args = vec!["rebase", "--no-autostash", "--no-update-refs"];
             check_incoming(path, &target)?;
@@ -479,9 +482,7 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
                 || target.symlink_metadata().is_ok()
                 || !target.parent().is_some_and(Path::is_dir)
             {
-                return Err(
-                    "Укажите абсолютный путь к новой папке внутри существующего каталога".into(),
-                );
+                return Err(text(ABSOLUTE_NEW_FOLDER).into());
             }
             run(path, &["worktree", "add", "--detach", "--", value, "HEAD"])
         }
@@ -489,7 +490,7 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
             let (name, email) = value
                 .strip_suffix('>')
                 .and_then(|v| v.rsplit_once('<'))
-                .ok_or("Введите Имя <email>")?;
+                .ok_or(text(NAME_EMAIL))?;
             let name = name.trim();
             if name.is_empty()
                 || name.contains(['<', '>'])
@@ -499,11 +500,11 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
                     .split_once('@')
                     .is_some_and(|(a, b)| !a.is_empty() && !b.is_empty())
             {
-                return Err("Проверьте имя и почту".into());
+                return Err(text(INVALID_IDENTITY).into());
             }
             run(path, &["config", "--local", "user.name", name])?;
             run(path, &["config", "--local", "user.email", email])
-                .map_err(|e| format!("Имя сохранено, адрес не записан. {e}"))
+                .map_err(|e| format_message(EMAIL_FAILED, &[&e]))
         }
         "push-tag" => {
             validate_name(path, value, "tags")?;
@@ -539,7 +540,7 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
         }
         "cherry-pick" | "revert" => {
             if !(4..=64).contains(&value.len()) || !value.bytes().all(|b| b.is_ascii_hexdigit()) {
-                return Err("Укажите SHA одного коммита".into());
+                return Err(text(ONE_SHA).into());
             }
             clean(path)?;
             let sha = run(
@@ -573,7 +574,7 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
         "finish" => finish(path),
         "abort" => sequence(path, "--abort"),
         "continue" => sequence(path, "--continue"),
-        _ => Err("Неизвестная операция Git".into()),
+        _ => Err(text(UNKNOWN_OP).into()),
     }
 }
 
@@ -583,22 +584,17 @@ fn pick_into(path: &str, value: &str) -> Result<String, String> {
         branch: String,
         hash: String,
     }
-    let Pick { branch, hash } =
-        serde_json::from_str(value).map_err(|_| "Нужны целевая ветка и SHA")?;
+    let Pick { branch, hash } = serde_json::from_str(value).map_err(|_| text(BRANCH_SHA))?;
     validate_name(path, &branch, "heads")?;
     local_branch(path, &branch)?;
     if !matches!(hash.len(), 40 | 64) || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err("Нужен полный SHA".into());
+        return Err(text(FULL_SHA).into());
     }
     let tmp = tempfile::Builder::new()
         .prefix("egit-pick-")
         .tempdir()
         .map_err(|e| e.to_string())?;
-    let target = tmp
-        .path()
-        .to_str()
-        .ok_or("Недоступен путь UTF-8")?
-        .to_owned();
+    let target = tmp.path().to_str().ok_or(text(UTF8_PATH))?.to_owned();
     run(
         path,
         &[
@@ -618,10 +614,10 @@ fn pick_into(path: &str, value: &str) -> Result<String, String> {
     }
     let cleanup = run(path, &["worktree", "remove", "--", &target]);
     if let Err(e) = cleanup {
-        return Err(format!(
-            "{}\nРабочая копия сохранена в {target}. {e}",
-            result.unwrap_or_else(|e| e)
+        return Err(format_message(
+            PRESERVED,
+            &[&result.unwrap_or_else(|e| e), &target, &e],
         ));
     }
-    result.map(|_| format!("Коммит перенесён в {branch}"))
+    result.map(|_| format_message(PICKED, &[&branch]))
 }

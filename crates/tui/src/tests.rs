@@ -4,6 +4,11 @@ use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEven
 use egit_core::catalog::Project;
 use std::fs;
 
+fn russian_app(root: String) -> App {
+    i18n::select("ru");
+    App::new(root)
+}
+
 fn press(app: &mut App, key: KeyCode) {
     assert!(!app.key(key.into()));
 }
@@ -15,7 +20,7 @@ fn type_keys(app: &mut App, keys: &str) {
 
 #[test]
 fn keyboard_search_and_layout() {
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     for name in ["Бета", "Альфа"] {
         app.projects.push(Project {
             name: name.into(),
@@ -57,7 +62,7 @@ fn keyboard_search_and_layout() {
 
 #[test]
 fn header_keeps_space_after_a_long_repository_name() {
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     app.repo = Some(app::Repo {
         path: format!("{}/文書/тест", "project/".repeat(12)),
         branch: "main".into(),
@@ -76,7 +81,7 @@ fn header_keeps_space_after_a_long_repository_name() {
 
 #[test]
 fn mouse_switches_theme_and_focus() {
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     let text = snapshot(&mut app, 128, 36).unwrap();
     let x = text
         .lines()
@@ -101,7 +106,7 @@ fn mouse_switches_theme_and_focus() {
 
 fn history_app() -> App {
     use egit_core::Commit;
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     let commits = ["aaaaaaa1", "bbbbbbb2", "ccccccc3"]
         .into_iter()
         .map(|hash| Commit {
@@ -216,7 +221,7 @@ fn explicit_init_stage_and_unstage_in_scratch_directory() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
-    let mut app = App::new(dir.to_str().unwrap().into());
+    let mut app = russian_app(dir.to_str().unwrap().into());
     fs::write(dir.join("файл.txt"), "пример").unwrap();
     type_keys(&mut app, "imain");
     assert!(!dir.join(".git").exists());
@@ -240,7 +245,7 @@ fn explicit_init_stage_and_unstage_in_scratch_directory() {
 #[test]
 fn command_palette_guards_writes_and_returns_to_context() {
     use crate::commands::Step;
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     app.repo = Some(app::Repo {
         path: "workspace/project".into(),
         branch: "main".into(),
@@ -276,7 +281,7 @@ fn command_palette_guards_writes_and_returns_to_context() {
 
 #[test]
 fn hunk_navigation_and_confirmation() {
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     app.repo = Some(app::Repo {
         path: "workspace/project".into(),
         branch: "main".into(),
@@ -304,7 +309,7 @@ fn hunk_navigation_and_confirmation() {
     type_keys(&mut app, "4]]u");
     assert_eq!(app.prompt, Some(Prompt::Hunk));
     let text = snapshot(&mut app, 128, 36).unwrap();
-    assert!(text.contains("Блок 2 - demo - @@ -33"));
+    assert!(text.contains("Блок 2  demo  @@ -33"));
     press(&mut app, KeyCode::Esc);
     assert_eq!(app.hunk_index(), Some(1));
     type_keys(&mut app, "[");
@@ -335,7 +340,7 @@ fn hunk_navigation_and_confirmation() {
 #[test]
 fn blame_scroll_and_worktree_commands() {
     use crate::commands::Step;
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     type_keys(&mut app, "3g");
     let cmd = &mut app.commands;
     let items = cmd.items(true);
@@ -389,7 +394,7 @@ fn patch_alignment_and_file_navigation() {
     assert_eq!(data.files[0].removed, 1);
     assert_eq!(data.files[1].code, 'A');
     assert_eq!(data.files[1].added, 1);
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     app.comparison.a = "aaaaaaa1".into();
     app.comparison.b = "bbbbbbb2".into();
     app.patch = data;
@@ -411,7 +416,7 @@ fn patch_alignment_and_file_navigation() {
 fn server_login_without_repository_keeps_provider_and_shows_consent() {
     use app::Target;
     use commands::Step;
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     assert!(app.repo.is_none());
     app.pro = false;
     type_keys(&mut app, "s");
@@ -460,7 +465,7 @@ fn server_login_without_repository_keeps_provider_and_shows_consent() {
 
 #[test]
 fn github_code_and_cancellation_remain_visible_on_small_screen() {
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     app.shortcut(true, "login");
     app.commands.step = commands::Step::Busy;
     app.commands.output = "AAAA-BBBB".into();
@@ -473,7 +478,7 @@ fn github_code_and_cancellation_remain_visible_on_small_screen() {
 
 #[test]
 fn review_and_direct_commands() {
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     type_keys(&mut app, "s");
     for op in [
         "login",
@@ -509,7 +514,7 @@ fn review_and_direct_commands() {
 }
 #[test]
 fn block_resolution_preserves_manual_edits_line_endings_and_undo() {
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     let first = "<<<<<<<<< HEAD\r\nнаша\r\n||||||||| base\r\nбаза\r\n=========\r\nих\r\n>>>>>>>>> topic\r\n";
     let second = "<<<<<<<<< HEAD\r\na\r\n=========\r\nb\r\n>>>>>>>>> topic\r\n";
     let input = serde_json::json!({"base":"","ours":"","theirs":"","markerSize":9,"result":format!("вручную\r\n{first}между\r\n{second}хвост")});
@@ -609,7 +614,7 @@ fn release_preview_checks_both_targets_without_changing_the_checkout() {
     commit("Основа");
     git(&["switch", "-c", "release/1", "develop"]);
     commit("Релиз");
-    let mut app = App::new(path.into());
+    let mut app = russian_app(path.into());
     app.load(path.into());
     let before = git(&["show-ref"]);
     app.shortcut(false, "finish");
@@ -667,7 +672,7 @@ fn release_preview_checks_both_targets_without_changing_the_checkout() {
 
 #[test]
 fn conflict_editor_keeps_exact_source_and_guards_writes() {
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     let input = serde_json::json!({"base":"основа","ours":"наш\r\n","theirs":"их\r\n","result":"<<<<<<< HEAD\r\nнаш\r\n=======\r\nих\r\n>>>>>>> feature\r\n"});
     app.editor = Some(conflict::Editor::new("пример", &input.to_string()).unwrap());
     let text = snapshot(&mut app, 128, 36).unwrap();
@@ -692,7 +697,7 @@ fn conflict_editor_keeps_exact_source_and_guards_writes() {
 
 #[test]
 fn live_filter_and_mouse_menu() {
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     for name in ["editor", "tools"] {
         app.projects.push(Project {
             name: name.into(),
@@ -727,7 +732,7 @@ fn live_filter_and_mouse_menu() {
 #[test]
 fn plan_changes_order_and_requires_explicit_confirmation() {
     use commands::{session::Session, Step};
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     let cmd = &mut app.commands;
     cmd.open(false);
     cmd.cursor = cmd
@@ -748,7 +753,7 @@ fn plan_changes_order_and_requires_explicit_confirmation() {
     assert_eq!(session.data["steps"][1]["sha"], "aaa");
     press(&mut app, KeyCode::Enter);
     assert!(app.commands.step == Step::Confirm);
-    assert!(snapshot(&mut app, 115, 23).unwrap().contains("drop 1"));
+    assert!(snapshot(&mut app, 115, 23).unwrap().contains("drop: 1"));
     press(&mut app, KeyCode::Esc);
     assert!(app.commands.step == Step::Choose);
     assert!(snapshot(&mut app, 115, 23).unwrap().contains("Второй"));
@@ -759,7 +764,7 @@ fn plan_changes_order_and_requires_explicit_confirmation() {
 #[test]
 fn review_tracks_file_side_and_draft_without_a_write() {
     use commands::{session::Session, Step};
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     let cmd = &mut app.commands;
     cmd.open(true);
     cmd.cursor = cmd
@@ -805,7 +810,7 @@ fn review_tracks_file_side_and_draft_without_a_write() {
 
 #[test]
 fn default_choice_does_not_need_repo_and_escape_skips_saving() {
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     press(&mut app, KeyCode::F(6));
     let old = app.commands.fields[0].clone();
     assert!(app.commands.step == commands::Step::Form);
@@ -825,7 +830,7 @@ fn git_path_roundtrip_without_repo() {
         for key in ["APPDATA", "HOME", "XDG_CONFIG_HOME"] {
             assert_eq!(env::var_os(key).as_deref(), Some(dir.as_os_str()));
         }
-        let mut app = App::new(dir.to_str().unwrap().into());
+        let mut app = russian_app(dir.to_str().unwrap().into());
         app.pro = false;
         press(&mut app, KeyCode::F(8));
         wait_command(&mut app);
@@ -926,7 +931,7 @@ fn git_path_roundtrip_without_repo() {
 
 #[test]
 fn command_modes_keep_distinct_bindings() {
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     type_keys(&mut app, "og");
     let list = app.commands.items(app.pro);
     assert!(list.iter().any(|entry| entry.0 == "seed"));
@@ -940,7 +945,7 @@ fn command_modes_keep_distinct_bindings() {
 #[test]
 fn theme_picker_previews_cancel_and_keyboard_commit() {
     use egit_core::{shell::THEME_COUNT, themes::EXTRA_THEMES};
-    let mut app = App::new("root".into());
+    let mut app = russian_app("root".into());
     app.focus = Panel::History;
     app.cursor[1] = 7;
     press(&mut app, KeyCode::F(7));
@@ -975,7 +980,7 @@ fn theme_picker_previews_cancel_and_keyboard_commit() {
 #[test]
 fn open_theme_list_and_choose_with_mouse() {
     use app::Target;
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     let click = |rect: ratatui::layout::Rect| MouseEvent {
         kind: MouseEventKind::Down(MouseButton::Left),
         column: rect.x,
@@ -1005,7 +1010,7 @@ fn open_theme_list_and_choose_with_mouse() {
 
 #[test]
 fn compact_header_keeps_theme_name_and_action_for_each_palette() {
-    let mut app = App::new("workspace".into());
+    let mut app = russian_app("workspace".into());
     for name in ["Кибер", "Матрица", "Чёрно-белая", "Бело-чёрная"]
         .into_iter()
         .chain(egit_core::themes::EXTRA_THEMES.iter().map(|t| t.1))
@@ -1141,4 +1146,66 @@ fn portrait_resize_reflows_panels_and_preserves_focus_pin_and_mouse_targets() {
     assert_eq!(app.comparison.a, pin);
     let tiny = snapshot(&mut app, 45, 70).unwrap();
     assert!(tiny.contains("ГРАФ") && !tiny.contains("ПРОЕКТЫ"));
+}
+
+#[test]
+fn language_picker_changes_labels_without_changing_user_data() {
+    let mut app = history_app();
+    app.repo.as_mut().unwrap().branch = "Изменения".into();
+    app.repo.as_mut().unwrap().files.push(app::File {
+        name: "files".into(),
+        mode: "worktree",
+        code: "M".into(),
+    });
+    let cursor = app.cursor;
+    i18n::select("invalid");
+    assert_eq!(i18n::code(), "en");
+    for (index, label) in [
+        "Files: 1",
+        "Файлы: 1",
+        "文件: 1",
+        "Dateien: 1",
+        "Fichiers: 1",
+        "الملفات: 1",
+        "Archivos: 1",
+    ]
+    .iter()
+    .enumerate()
+    {
+        press(&mut app, KeyCode::F(9));
+        press(&mut app, KeyCode::Home);
+        for _ in 0..index {
+            press(&mut app, KeyCode::Down);
+        }
+        let menu = snapshot(&mut app, 26, 8).unwrap();
+        assert!(menu.contains(i18n::NAMES[index]));
+        press(&mut app, KeyCode::Enter);
+        let screen = snapshot(&mut app, 128, 36).unwrap();
+        assert!(
+            screen.contains(label) && screen.contains("Изменения"),
+            "{screen}"
+        );
+        assert_eq!(app.cursor, cursor);
+        assert!(screen.contains(i18n::Label::Push.get().trim()));
+        assert!(screen.contains("F8") && screen.contains("F7"));
+    }
+    press(&mut app, KeyCode::F(9));
+    press(&mut app, KeyCode::Home);
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(i18n::code(), "es");
+    press(&mut app, KeyCode::F(9));
+    snapshot(&mut app, 80, 24).unwrap();
+    let row = app
+        .targets
+        .iter()
+        .find(|(_, target)| matches!(target, app::Target::Language(0)))
+        .unwrap()
+        .0;
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: row.x,
+        row: row.y,
+        modifiers: KeyModifiers::empty(),
+    });
+    assert_eq!(i18n::code(), "en");
 }

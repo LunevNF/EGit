@@ -52,7 +52,7 @@ function create(view, conflict = false, terminalPath = '') {
   }
   const context = vm.createContext({
     TextEncoder, TextDecoder,
-    localStorage: {root:'/catalog'}, setInterval(){},
+    localStorage: {language:'ru',root:'/catalog'}, setInterval(){},
     sessionStorage:{terminalPath,egitTransfer:view && JSON.stringify({view,path:'/test',file:'a'}),removeItem(key){delete this[key];}},
     document:{
       body:element('body'),documentElement:element('html'),querySelector:element,
