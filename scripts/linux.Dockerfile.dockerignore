@@ -18,6 +18,7 @@
 !crates/gui/icons/icon.png
 !crates/gui/icons/icon.icns
 !crates/gui/ui/egit.svg
+!crates/gui/ui/lucide-LICENSE.txt
 !crates/gui/ui/*.css
 !crates/gui/ui/*.html
 !crates/gui/ui/*.js

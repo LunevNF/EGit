@@ -115,3 +115,48 @@ assert.match(history, /#details #changed\s*\{[^}]*grid-template-rows: auto minma
 assert.equal(ui('header.css'), template('header.css'));
 assert.match(ui('header.css'), /header \.brand\s*\{[^}]*flex: 0 0 var\(--side\)/);
 assert.ok(history.includes('grid-template-rows: minmax(0, 1fr) var(--control-height);'));
+
+// The desktop prototype uses shared vector assets and paint-only state changes.
+const icons = {window:{}};
+require('node:vm').runInNewContext(template('explorer-icons.js'), icons);
+const glyphs = ['sync', 'fetch', 'pull', 'up'].map(key => icons.window.explorerIcon(key, 16));
+assert.equal(new Set(glyphs).size, 4);
+for (const svg of glyphs) {
+  assert.match(svg, /class="lucide lucide-/);
+  assert.match(svg, /width="16" height="16"|width="16"\s+height="16"/);
+}
+for (const page of ['explorer', 'index', 'shell']) {
+  assert.ok(template(page+'.html').includes('src="explorer-icons.js"'));
+}
+for (const file of ['desktop.js', 'shell.js', 'explorer.js']) {
+  assert.doesNotMatch(template(file), /<path\b|<svg\b/);
+}
+const controls = template('controls.css');
+for (const [,styles] of controls.matchAll(/[^{}]*:(?:hover|focus-visible|active)[^{}]*\{([^{}]*)\}/g)) {
+  assert.doesNotMatch(styles, /(?:^|;)\s*(?:padding[\w-]*|margin[\w-]*|font[\w-]*|height|width|transform|border-width)\s*:/);
+}
+assert.match(icons.window.explorerIcon('prev'), /lucide-chevron-up/);
+assert.match(icons.window.explorerIcon('next'), /lucide-chevron-down/);
+assert.match(icons.window.explorerIcon('right'), /lucide-chevron-right/);
+for (const page of ['explorer', 'index', 'terminal']) {
+  const html = template(page + '.html');
+  assert.match(html, /href="dropdown\.css"/);
+  assert.match(html, /src="dropdown\.js"/);
+}
+assert.match(template('setup.js'), /window\.mountDropdowns\(form\)/);
+const syncDemo = template('project-sync-demo.js');
+assert.match(syncDemo, /toolbar\.hidden\s*=\s*view\s*===\s*'catalog'/);
+assert.match(syncDemo, /setAttribute\('aria-label',\s*label\)/);
+
+// Tooltips use the same component in every interactive prototype, including setup.
+for (const page of ['explorer', 'index', 'terminal', 'shell']) {
+  const html = template(page + '.html');
+  assert.match(html, /href="tooltip\.css"/);
+  assert.match(html, /src="tooltip\.js"/);
+  assert.doesNotMatch(html, /\stitle\s*=/);
+}
+for (const file of ['desktop','history','editor','explorer','shell','terminal','catalog-demo','setup']) {
+  assert.doesNotMatch(template(file+'.js'), /\stitle=|\.title\s*=(?!=)/, file);
+}
+assert.match(template('setup.js'), /watchTooltips\(root\)/);
+assert.doesNotMatch(syncDemo, /setAttribute\(['"]role['"],\s*['"]tooltip['"]\)/);

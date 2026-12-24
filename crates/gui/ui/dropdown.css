@@ -1,0 +1,75 @@
+select[hidden][inert] { display:none!important; }
+.egSelect,.egOptions {
+  --surface:var(--nav,var(--bg));
+  --highlight:var(--blue,var(--hot));
+  --color:var(--text,var(--fg));
+  --tint:color-mix(in srgb,var(--highlight) 14%,var(--surface));
+  --round:6px;
+  color:var(--color);
+  font:inherit;
+  box-sizing:border-box;
+}
+[data-theme] .egSelect,[data-theme] .egOptions,dialog.terminal :is(.egSelect,.egOptions) { --round:0px; }
+button.egSelect {
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+  padding:0 8px; height:32px; min-width:0; max-width:100%;
+  border:1px solid var(--line); border-radius:var(--round);
+  background:var(--panel,var(--bg)); color:var(--color); cursor:pointer;
+}
+button.egSelect:hover,button.egSelect[aria-expanded=true] { border-color:var(--highlight); background:var(--tint); }
+.egSelect svg,.egOptions svg { flex:none; }
+.egSelect[aria-expanded=true] svg { transform:rotate(180deg); }
+.egSelect span,.egOptions span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+
+#historyBar .egSelect { width:clamp(98px,10vw,190px); max-width:40%; font-size:13px; }
+.catalogActions .arrange { padding:0; gap:0; border:none; position:relative; }
+.arrange>svg { position:absolute; inset-inline-start:8px; pointer-events:none; }
+.catalogActions .arrange .egSelect { width:162px; padding-inline-start:30px; }
+dialog button.egSelect { width:100%; min-height:var(--term-control,36px); }
+.tools button.egSelect { height:var(--term-control,32px); padding:0 .55rem; min-width:0; }
+.tools button.egSelect[data-field=theme] { width:calc(12ch + 1.1rem + 22px); }
+
+.egOptions {
+  position:fixed; inset:auto; margin:0; width:max-content; z-index:1000;
+  max-width:min(440px,calc(100vw - 16px)); max-height:320px; overflow:auto;
+  padding:4px; background:var(--surface); border-radius:var(--round);
+  border:1px solid color-mix(in srgb,var(--highlight) 30%,var(--line));
+  box-shadow:0 8px 26px #0005; outline:none; font-size:13px;
+}
+.egOptions [role=option] {
+  display:flex; align-items:center; gap:8px; min-height:30px; padding-block:0; padding-inline:6px 10px;
+  border-radius:var(--round); cursor:pointer;
+}
+.egOptions [aria-selected=false] svg { visibility:hidden; }
+.egOptions [aria-selected=true] { color:var(--highlight); }
+.egOptions .pointed { background:var(--tint); }
+@media(max-width:880px) {
+  .catalogActions .arrange .egSelect { width:148px; }
+  #historyBar .egSelect { padding-inline:4px; max-width:48%; font-size:12px; }
+}
+
+
+/* Match controls across the setup shadow root and dynamically inserted forms. */
+button.egSelect:disabled { opacity:.5; cursor:default; }
+button.egSelect span { flex:0 1 auto; max-width:100%; text-align:start; }
+.egOptions [role=option] { white-space:normal; }
+.egOptions [role=option] span { white-space:normal; overflow-wrap:anywhere; }
+.egOptions:focus { outline:none; }
+.egOptions [aria-selected=true] svg { visibility:visible; }
+.egOptions [role=option]:hover { background:var(--tint); }
+dialog[aria-labelledby=setup-title] .egSelect { background:var(--control); min-height:38px; }
+dialog[aria-labelledby=setup-title] .egSelect:hover { background:var(--tint); }
+dialog[aria-labelledby=setup-title]:not(.terminal) [data-cmd=cancel] {
+  display:grid; place-items:center; min-height:32px; width:32px; height:32px; padding:0;
+}
+dialog.shell-options .density button.egSelect { width:auto; padding-inline:10px; }
+.filePickerField button.egSelect, .line-review .lrbar button.egSelect { flex:1; min-width:0; }
+#workspace .operation .egSelect { width:auto; flex:1 1 12rem; }
+#historyBar .egSelect { margin:0; }
+@media (min-width:981px) and (max-width:1130px) {
+  header .tools button.egSelect[data-field=theme] { width:10ch; }
+}
+@media (max-width:700px) {
+  #workspace .operation .egSelect { flex-basis:100%; }
+}

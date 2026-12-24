@@ -5,7 +5,7 @@ function totals(ids, source = patches) {
   return '<span class="stats"><b>+' + sum('added') + '</b><b>−' + sum('removed') + '</b></span>';
 }
 function symbol(id, label, name, active = false) {
-  return `<button title="${label}" aria-label="${label}" class="symbol ${active ? 'on' : ''}" data-do="${id}">${icon(name)}</button>`;
+  return `<button data-tip="${label}" aria-label="${label}" class="symbol ${active ? 'on' : ''}" data-do="${id}">${icon(name)}</button>`;
 }
 function fileMark(f) {
   const ext = patches[f].path.split('.').pop().toUpperCase();
@@ -20,7 +20,7 @@ function fileList(ids, stage = false) {
         name = patch.path.split('/').pop();
       return `<div class="item ${state.file === f ? 'selected' : ''}">
  ${stage ? '<input type="checkbox" aria-label="Включить ' + patch.path + '" data-stage="' + f + '" ' + (state.staged.has(f) ? 'checked' : '') + '>' : ''}
- <button data-do="file:${f}" title="${esc(patch.path)}">${fileMark(f)}<span class="ell">${esc(name)}</span>
+ <button data-do="file:${f}" data-tip="${esc(patch.path)}">${fileMark(f)}<span class="ell">${esc(name)}</span>
  <span class="spacer"></span>${totals([f])}<b class="${patch.created ? 'good' : 'modified'}">${patch.created ? 'A' : patch.deleted ? 'D' : 'M'}</b></button></div>`;
     })
     .join('');
@@ -182,7 +182,7 @@ function openEditor() {
  <section class="reader">
  <div class="editorTop">
  ${symbol('previousFile', 'Предыдущий файл - Alt ↑', 'prev')}${symbol('nextFile', 'Следующий файл - Alt ↓', 'next')}
- ${fileMark(f)}<h2 class="ell" title="${esc(patch.path)}">${esc(patch.path)
+ ${fileMark(f)}<h2 class="ell" data-tip="${esc(patch.path)}">${esc(patch.path)
    .split('/')
    .map((part, i, arr) => (i < arr.length - 1 ? '<span>' + part + ' / </span>' : part))
    .join('')}</h2>${totals([f])}

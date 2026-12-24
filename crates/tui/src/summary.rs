@@ -376,6 +376,10 @@ impl App {
                         repo.upstream = status.upstream.clone();
                         repo.upstream_gone = status.upstream_gone;
                     }
+                    if let Some(project) = self.projects.iter_mut().find(|p| p.path == row.path) {
+                        project.activity = project.activity.max(status.activity);
+                        project.branch.clone_from(&status.branch);
+                    }
                     row.error = None;
                     row.outcome = (report.action != Operation::Status).then_some(L::Done);
                     row.status = Some(status);

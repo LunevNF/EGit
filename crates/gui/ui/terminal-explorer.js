@@ -1,0 +1,133 @@
+'use strict';
+
+const explorerModes = {folders:'term.allFolders',roots:'term.projectRoots',stars:'term.favorites'};
+const explorerSorts = {name:'term.byName',recent:'term.byRecent',feed:'term.recentFeed'};
+const termExplorer = {roots:[], stars:[], folded:[], closed:[], mode:'folders', order:'name'};
+const projectMarks = new Map();
+let explorerWrite = Promise.resolve();
+
+async function loadTerminalExplorer() {
+  let saved = await invoke('explorer_load').catch(() => null);
+  if (!saved) {
+    try { saved = JSON.parse(prefs.projectExplorer || '{}'); } catch { saved = {}; }
+  }
+  for (const key of ['roots','stars','folded','closed']) {
+    if (Array.isArray(saved?.[key])) termExplorer[key] = saved[key].filter(path => typeof path === 'string');
+  }
+  if (Object.hasOwn(explorerModes,saved?.mode)) termExplorer.mode = saved.mode;
+  if (Object.hasOwn(explorerSorts,saved?.order)) termExplorer.order = saved.order;
+  for (const path of termExplorer.closed) closedProjects.add('/' + projectKey(path));
+}
+
+function saveTerminalExplorer() {
+  prefs.projectExplorer = JSON.stringify(termExplorer);
+  const settings = JSON.parse(prefs.projectExplorer);
+  explorerWrite = explorerWrite.then(() => invoke('explorer_save',{settings})).catch(e => message(String(e)));
+  return explorerWrite;
+}
+
+function termMark(kind,path,active) {
+  const key = projectKey(path);
+  const values = termExplorer[kind].filter(item => projectKey(item) !== key);
+  if (active ?? values.length === termExplorer[kind].length) values.push(path);
+  termExplorer[kind] = values;
+}
+
+function inExplorer(path) {
+  if (termExplorer.mode === 'folders') return true;
+  const selected = projectMarks.get(termExplorer.mode);
+  let current = projectKey(path);
+  while (true) {
+    if (selected.has(current)) return true;
+    const slash = current.lastIndexOf('/');
+    if (slash < 0) return false;
+    current = current.slice(0,slash);
+  }
+}
+
+function explorerButton(actionId,iconName,label,checked) {
+  const title = esc(t(label));
+  return '<button type="button" class="explorerButton" data-action="' + actionId +
+    '" title="' + title + '" aria-label="' + title + '"' +
+    (checked == null ? '' : ' aria-pressed="' + checked + '"') + '>' + icon(iconName,14) + '</button>';
+}
+function termProjectMarks(path,index,folder) {
+  if (path == null) return '';
+  const key = projectKey(path);
+  const rootMark = projectMarks.get('roots').has(key);
+  const star = projectMarks.get('stars').has(key);
+  return (folder ? explorerButton('rootMark-' + index,'project',rootMark ? 'term.dropRoot' : 'term.addRoot',rootMark) : '') +
+    explorerButton((folder ? 'starMark-' : 'starRepo-') + index,'star',star ? 'term.dropStar' : 'term.addStar',star);
+}
+function explorerTools() {
+  const tools = $('#projectTools');
+  const select = (kind,items) => '<select aria-label="' + esc(t(kind === 'mode' ? 'term.explorer' : 'explorer.sort')) +
+    '" data-explorer="' + kind + '">' + Object.entries(items).map(([key,label]) =>
+      '<option value="' + key + '"' + (key === termExplorer[kind] ? ' selected' : '') + '>' +
+      esc(t(label)) + '</option>').join('') + '</select>';
+  const content = select('mode',explorerModes) + select('order',explorerSorts) +
+    explorerButton('collapse','fold','term.foldAll') + explorerButton('expand','unfold','term.unfoldAll');
+  if (tools.dataset.content === content) return;
+  tools.dataset.content = content;
+  tools.innerHTML = content;
+  tools.onchange = event => {
+    const {dataset,value} = event.target;
+    if (dataset.explorer === 'mode' || dataset.explorer === 'order') trigger(dataset.explorer + '-' + value);
+  };
+}
+
+async function explorerAction(op,id) {
+  const group = projectGroups[Number(id)];
+  const item = repos[Number(id)];
+  if (op === 'branches') {
+    if (!item) return;
+    panel = 1;
+    await load(item.path);
+    if (repo.path === item.path) return operations('operations');
+    return;
+  }
+  if (op === 'mode' && Object.hasOwn(explorerModes,id)) {
+    termExplorer.mode = id;
+    projectScope = '';
+    prefs.projectFolder = root;
+  } else if (op === 'order' && Object.hasOwn(explorerSorts,id)) {
+    termExplorer.order = id;
+  } else if (op === 'collapse' || op === 'expand') {
+    const closed = projectQuery ? closedMatches : closedProjects;
+    const close = op === 'collapse';
+    for (const path of explorerFolders) {
+      const key = projectGroupKey({path});
+      if (close) closed.add(key);
+      else closed.delete(key);
+    }
+    if (!projectQuery) {
+      const affected = new Set(explorerFolders.filter(path => path !== null).map(projectKey));
+      termExplorer.closed = termExplorer.closed.filter(path => !affected.has(projectKey(path)));
+      if (close) termExplorer.closed.push(...explorerFolders.filter(path => path !== null));
+    }
+  } else {
+    const path = op === 'starRepo' ? item?.path : group?.path;
+    if (path == null) return;
+    termMark(op === 'rootMark' ? 'roots' : 'stars',path);
+  }
+  mark(1);
+  renderTree();
+  if (op === 'mode' || op === 'order') $('#projectTools [data-explorer="' + op + '"]')?.focus();
+  else if (op === 'starRepo') focusProjectRow('repo-' + id);
+  else if (group) focusProjectRow('group-' + id);
+  return saveTerminalExplorer();
+}
+
+let explorerFolders = [];
+function projectLines(lines) {
+  return lines.length ? '<i class="treeLines" aria-hidden="true">' +
+    lines.slice(-8).map((last,i) => '<i class="' + (last ? 'last' : 'through') +
+      (i === Math.min(7,lines.length - 1) ? ' bend' : '') + '"></i>').join('') + '</i>' : '';
+}
+function projectDate(item) {
+  if (!item.activity || termExplorer.order === 'name') return '';
+  const date = new Date(item.activity * 1000);
+  const lang = document.documentElement.lang || 'en';
+  return '<small title="' + esc(date.toLocaleString(lang)) + '">' +
+    esc(date.toLocaleDateString(lang,{day:'2-digit',month:'2-digit'})) + '</small>';
+}

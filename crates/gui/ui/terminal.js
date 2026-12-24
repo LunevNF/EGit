@@ -144,14 +144,14 @@ function renderHistory() {
         const i = repo.log.indexOf(c);
         const label = c.ref;
         const tag = label
-          ? `<span class="ref" style="color:var(--${laneColors[c.lane % 4]})">${escapeText(label)}</span>`
+          ? `<span class="ref" data-tip="${escapeText(label)}" style="color:var(--${laneColors[c.lane % 4]})">${escapeText(label)}</span>`
           : '';
         const marker = repo.a === c ? 'A' : repo.b === c ? 'B' : ' ';
         const hash = escapeText(c.hash.slice(0, 7));
         const name = escapeText(c.title);
         return `<div class="historyRow${i === repo.commit ? ' selected' : ''}">
  <button type="button" class="marker ${marker === 'A' ? 'from' : marker === 'B' ? 'to' : ''}" aria-label="${escapeText(t('term.compareHash', { hash }))}" aria-pressed="${marker !== ' '}" title="${escapeText(t('term.choosePair'))}" data-action="pin-${i}">[${marker}]</button>
- <button class="commit" data-action="commit-${i}" title="${name}&#10;${escapeText(c.author)} (${escapeText(shortCommitDate(c.date))})">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip">${name}</span><small class="author">${escapeText(c.author)}</small><small class="age">${escapeText(shortCommitDate(c.date))}</small></button></div>`;
+ <button class="commit" data-action="commit-${i}">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip" data-tip="${name}">${name}</span><small class="author" data-tip="${escapeText(c.author)}">${escapeText(c.author)}</small><small class="age">${escapeText(shortCommitDate(c.date))}</small></button></div>`;
       })
       .join('') ||
     '<p class="empty">' + t('term.emptyLog') + ' ' + (repo.query ? button('resetQuery', t('term.resetFilter')) : '') + '</p>';
@@ -236,7 +236,7 @@ function renderFileRows(files, pair) {
   container.innerHTML = visibleFiles.map(({file, index, name, directory, path, action, expanded, depth}) => {
     const indent = `style="--depth:${depth}"`;
     if (!file) {
-      return `<button type="button" class="row folder" ${indent} data-action="${action}" aria-expanded="${expanded}" title="${escapeText(path)}"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M5 2l6 6-6 6"/></svg><span dir="auto">${escapeText(name)}</span></button>`;
+      return `<button type="button" class="row folder" ${indent} data-action="${action}" aria-expanded="${expanded}" title="${escapeText(path)}">${icon('right',14)}<span dir="auto">${escapeText(name)}</span></button>`;
     }
     const selected = index === (pair ? repo.patch : repo.file) ? ' selected' : '';
     const staged = repo.staged.has(file);
@@ -413,6 +413,7 @@ function synchronize(list = []) {
   } catch {
     message(t('term.recentRead'));
   }
+  const times = new Map(list.map(r => [projectKey(r.path),r.activity || 0]));
   repos = [
     ...new Map(
       [
@@ -425,6 +426,7 @@ function synchronize(list = []) {
         .filter(([,r]) => !dirtyOnly || r.files?.length),
     ).values(),
   ];
+  for (const r of repos) r.activity = times.get(projectKey(r.path)) || r.activity || 0;
   renderTree();
 }
 async function load(path, options = {}) {
@@ -444,6 +446,7 @@ async function load(path, options = {}) {
   const sameMode = rows.findIndex((r) => r.path === previousFile && r.mode === (options.fileMode ?? previous?.mode));
   Object.assign(repo, {
     ...status,
+    activity: repos.find(r => projectKey(r.path) === projectKey(path))?.activity || 0,
     cache: null,
     historyFile,
     files: rows,
@@ -689,6 +692,8 @@ async function run(key) {
   if (op === 'palette' && taskBox.open) taskBox.close();
   const i = Number(index);
   if (op === 'group' || op === 'scope' || op === 'allGroups') return selectProjectGroup(op,i);
+  if (op === 'refresh') return memory.has(repo.path) ? load(repo.path) : scanProjects(root);
+  if (['order','mode','collapse','expand','rootMark','starMark','starRepo','branches'].includes(op)) return explorerAction(op,index);
   if (op === 'report') return openGroupReport(projectGroups[i]);
   if (op === 'scan') return routeTerminal('scan');
   if (op === 'stopScan') return cancelProjectScan();
@@ -934,9 +939,15 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
+  if (!zoom && e.target.matches('#tree [data-action]') && (e.key === 'Home' || e.key === 'End')) {
+    e.preventDefault();
+    const row = visibleProjectRows.at(e.key === 'Home' ? 0 : -1);
+    if (row) focusProjectRow(row.action);
+    return;
+  }
   if (e.code === 'KeyU' && panel === 1 && projectGroups.length) {
     e.preventDefault();
-    const key = e.target.dataset.action;
+    const key = e.target.dataset.action?.replace(/^(branches|starRepo)-/,'repo-');
     const parent = visibleProjectRows.find(row => row.action === key)?.parent;
     const group = key?.startsWith('repo-') ? parent : key;
     return trigger('report-' + (group?.split('-')[1] || 0));

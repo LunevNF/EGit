@@ -1,13 +1,26 @@
 'use strict';
 
 const workspace = {
-  generation: 0, selected: prefs.projectFolder || '', collapsed: [], task: null,
-  report: null, view: null, selectOutside: false,
+  generation: 0, selected: prefs.projectFolder || '', task: null,
+  report: null, view: null,
 };
 
 // Keep the project switcher local to the selected workspace. Ctrl+K stays global.
 function currentProject() {
-  return window.currentProjectGroup(state.root, projects, state.path, workspace.selected);
+  const key = window.projectKey;
+  const id = key(state.path);
+  let roots;
+  try { roots = JSON.parse(prefs.projectExplorer)?.roots; } catch { /* No markers yet. */ }
+  const marked = Array.isArray(roots) && roots.filter(path => {
+    if (typeof path !== 'string' || !path) return false;
+    const root = key(path);
+    return id === root || id.startsWith(root + '/');
+  }).sort((a,b) => key(b).length - key(a).length)[0];
+  if (marked && key(marked) === key(state.root)) {
+    const tree = window.projectTree(state.root,projects);
+    if (tree.items.some(p => key(p.path) === id)) return tree;
+  }
+  return window.currentProjectGroup(state.root, projects, state.path, marked || workspace.selected);
 }
 
 function showScanProgress() {
@@ -45,7 +58,6 @@ function catalog() {
   const actions =
     (state.path ? btn('history', t('ui.backToGraph'), 'clock') : '') +
     btn('clone', t('ui.clone'), 'pull') +
-    btn('import', t('ui.importCatalog'), 'folder', 'outline') +
     btn('init', t('ui.initGit'), 'plus', 'primary');
   main.innerHTML = window.catalogToolbar(root,actions) +
     `<div class="catalogProgress" id="scanProgress" hidden><span role="status"></span>
@@ -53,20 +65,16 @@ function catalog() {
   $('#root').onkeydown = e => { if (e.key === 'Enter') dispatch('scan'); };
   $('#root').oninput = showScanProgress;
   $('#scanProgress button').onclick = () => workspace.task?.cancel().catch(failure);
-  if (workspace.selectOutside) {
-    workspace.selected = projects.some(p => window.projectKey(p.path).startsWith(window.projectKey(state.root) + '/'))
-      ? state.root : '@outside';
-    workspace.selectOutside = false;
-  }
   workspace.view = window.mountCatalog($('#catalogMount'), {
     root:state.root, items:projects, selected:workspace.selected, query:lastQuery,
     busy:Boolean(workspace.task), scanned:Boolean(workspace.report),
     readStatus: p => invoke('project_status', {path:p.path}),
     syncProject: (p,action,syncId) => invoke('project_sync', {path:p.path,action,syncId}),
     fetchProject: (p,s) => invoke('project_fetch', {path:p.path,remote:s.remote,fetchId:s.fetch_id}),
-    collapsed:workspace.collapsed, active:state.path,
+    leftScroll:workspace.leftScroll, active:state.path,
     onSynced(project,updated) {
       project.branch = updated.branch;
+      if (updated.activity) project.activity = Math.max(project.activity || 0,updated.activity);
       if (!state.path || window.projectKey(project.path) !== window.projectKey(state.path)) return;
       const {ahead,behind,upstream,upstream_gone} = updated;
       Object.assign(state.status,{ahead,behind,upstream,upstream_gone});
@@ -75,12 +83,14 @@ function catalog() {
     },
     onSelect(path) { workspace.selected = prefs.projectFolder = path; workspace.scroll = 0; },
     onQuery(text) { lastQuery = text; },
-    onFold(list) { workspace.collapsed = list; },
+    onScroll(top) {
+      if (this.root === state.root) workspace.leftScroll = top;
+      else workspace.scroll = 0;
+    },
     onOpen(project,view) { if (!pending) openRepo(project.path,false,{view}).catch(failure); },
   });
-  drawCatalog();
+  showScanProgress();
   $('.catalogRows').scrollTop = workspace.scroll || 0;
-  $('#query').focus({preventScroll:true});
 }
 
 // Keep the previous index visible until the live scan finishes. Results remain
@@ -96,7 +106,7 @@ async function scan(input, dirty = false) {
   if (changedRoot || dirty) {
     projects = [];
     workspace.selected = prefs.projectFolder = root;
-    workspace.collapsed = [];
+    workspace.leftScroll = null;
     workspace.scroll = 0;
     lastQuery = '';
   }

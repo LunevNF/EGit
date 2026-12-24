@@ -21,6 +21,7 @@ pub use sync::project_sync;
 pub struct ProjectStatus {
     pub branch: String,
     pub changed: usize,
+    pub activity: u64,
     pub conflicts: usize,
     pub ahead: usize,
     pub behind: usize,
@@ -308,6 +309,8 @@ fn inspect(path: &str, deadline: Instant) -> Result<(ProjectStatus, Option<Desti
             .ok_or(text(client::STATUS_FORMAT))?
     };
     let status = parse_status(header, vec![]);
+    let mut activity = crate::catalog::repository_activity(root, is_bare);
+    let metadata_deadline = deadline.min(Instant::now() + std::time::Duration::from_millis(100));
     let mut changed = 0;
     let mut conflicts = 0;
     for line in lines.filter(|s| !s.is_empty()) {
@@ -315,6 +318,14 @@ fn inspect(path: &str, deadline: Instant) -> Result<(ProjectStatus, Option<Desti
             return Err(text(client::STATUS_FORMAT).into());
         }
         changed += 1;
+        // Bound optional metadata lookups for large or slow worktrees.
+        if changed <= 1024 && Instant::now() < metadata_deadline {
+            activity = activity.max(crate::catalog::file_activity(
+                root,
+                &line[3..],
+                line[..2].contains(&b'D'),
+            ));
+        }
         if matches!(
             &line[..2],
             b"DD" | b"AU" | b"UD" | b"UA" | b"DU" | b"AA" | b"UU"
@@ -326,6 +337,7 @@ fn inspect(path: &str, deadline: Instant) -> Result<(ProjectStatus, Option<Desti
     let mut result = ProjectStatus {
         branch: status.branch,
         changed,
+        activity,
         conflicts,
         ahead: status.ahead,
         behind: status.behind,

@@ -357,7 +357,7 @@ main > section > h2 {
   :root body:not(.zoom) main {
     display:grid;
     grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);
-    grid-template-rows:minmax(0,24fr) minmax(0,38fr) minmax(0,38fr);
+    grid-template-rows:minmax(0,31fr) minmax(0,35fr) minmax(0,34fr);
     grid-template-areas:"projects changes" "history history" "patch patch";
     margin:0;
   }
@@ -499,3 +499,71 @@ html[dir=rtl] #repos #tree .group { direction:rtl; }
   .groupTable thead th:nth-child(n+4) { text-align:center; min-width:5ch; }
   .groupTable td[colspan] { white-space:nowrap; }
 }
+#projectTools {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.19fr) auto auto;
+  align-items:center;
+  gap:2px;
+  padding:2px 6px;
+  border-top:1px solid var(--line);
+  font-size:12px;
+}
+#projectTools :is(select,button) {
+  min-width:0;
+  max-width:100%;
+  height:var(--term-row);
+  min-height:0;
+  padding:0 3px;
+  font:inherit;
+}
+#repos #tree :is(.projectRow,.group) {
+  display:flex;
+  align-items:center;
+  height:var(--term-row);
+  gap:0;
+  padding-inline:6px;
+}
+#repos #tree .projectRow .row {
+  flex:1;
+  min-width:0;
+  padding-inline:5px 3px;
+}
+#repos .projectRow:has(.selected) { background:color-mix(in srgb,var(--hot) 11%,transparent); }
+#repos :is(.explorerButton,.repoBranch) {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  width:var(--term-row);
+  height:var(--term-row);
+  padding:0;
+  color:var(--muted);
+}
+#repos .repoBranch { gap:3px; width:auto; max-width:31%; padding-inline:3px; font-size:12px; }
+#repos .repoBranch span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#repos :is(.explorerButton,.repoBranch):is([aria-pressed=true],:hover,:focus-visible) { color:var(--hot); }
+#repos .explorerButton[aria-pressed=true] svg { fill:color-mix(in srgb,currentColor 30%,transparent); }
+#tree .treeLines {
+  display:flex;
+  flex:none;
+  max-width:30%;
+  height:var(--term-row);
+}
+#tree .treeLines i { width:13px; position:relative; }
+#tree .treeLines .through:before, #tree .treeLines .last.bend:before, #tree .treeLines .bend:after {
+  content:"";
+  position:absolute;
+  inset-inline-start:calc(50% + 3px);
+  inset-block:0;
+  border-inline-start:1px solid color-mix(in srgb,var(--muted) 55%,transparent);
+}
+#tree .treeLines .last.bend:before { inset-block-end:50%; }
+#tree .treeLines .bend:after {
+  inset-block-start:50%;
+  border-inline-start:0;
+  width:5px;
+  border-top:1px solid color-mix(in srgb,var(--muted) 55%,transparent);
+}
+
+#projectTools button.egSelect { gap:2px; padding-inline:3px 1px; }
+#projectTools button.egSelect svg { width:12px; }

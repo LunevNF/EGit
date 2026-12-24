@@ -7,7 +7,10 @@
     <title>EGit - Контекстное меню</title>
     <link rel="stylesheet" href="shell.css" />
     <script src="catalog.js"></script>
+    <script src="explorer-icons.js"></script>
     <script defer src="shell.js"></script>
+    <link rel="stylesheet" href="tooltip.css">
+    <script defer src="tooltip.js"></script>
   </head>
   <body>
     <header>
@@ -27,7 +30,7 @@
         <button id="folderMenu"><span data-icon="egit"></span>EGit для папки</button>
       </div>
       <div class="toolbar">
-        <button id="up" aria-label="На уровень выше" title="На уровень выше" data-icon="up"></button>
+        <button id="up" aria-label="На уровень выше" data-tip="На уровень выше" data-icon="up"></button>
         <div id="crumbs" aria-label="Путь"></div>
         <label
           ><span data-icon="search"></span

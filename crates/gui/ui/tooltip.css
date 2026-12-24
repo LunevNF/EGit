@@ -1,0 +1,27 @@
+#egitTooltip {
+  z-index:1001;
+  position:fixed;
+  inset:auto;
+  margin:0;
+  box-sizing:border-box;
+  width:max-content;
+  max-width:min(320px,calc(100vw - 12px));
+  max-height:calc(100vh - 12px);
+  padding:6px 10px;
+  pointer-events:none;
+  white-space:pre-line;
+  overflow-wrap:anywhere;
+  border:1px solid var(--btn-edge,var(--rule,var(--line)));
+  border-radius:6px;
+  background:var(--panel,var(--bg));
+  color:var(--text,var(--fg));
+  box-shadow:0 4px 14px #0004;
+  font:600 12px/1.45 'Segoe UI',system-ui,sans-serif;
+  text-align:start;
+}
+#egitTooltip small {
+  display:block;
+  font:400 11px/1.45 'Segoe UI',system-ui,sans-serif;
+  color:var(--muted);
+}
+#egitTooltip::backdrop { background:transparent; pointer-events:none; }

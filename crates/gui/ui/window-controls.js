@@ -3,13 +3,12 @@
 (() => {
   const header = document.querySelector('body > header');
   const controls = header.querySelector('.windowControls');
-  const icon = path => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"
-    fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"><path d="${path}"/></svg>`;
+  const icon = key => window.explorerIcon(key,16);
   controls.innerHTML = `
-    <span class="windowGrip" title="${t('window.drag')}">${icon('M5 4v8M8 4v8M11 4v8')}</span>
-    <button type="button" data-window="minimize">${icon('M2.5 8.5h11')}</button>
+    <span class="windowGrip" title="${t('window.drag')}">${icon('grip-vertical')}</span>
+    <button type="button" data-window="minimize">${icon('minus')}</button>
     <button type="button" data-window="toggle"></button>
-    <button type="button" data-window="close">${icon('M3 3l10 10M13 3L3 13')}</button>`;
+    <button type="button" data-window="close">${icon('close')}</button>`;
 
   function label(button, text) {
     button.title = text;
@@ -21,8 +20,8 @@
     toggle.dataset.maximized = String(maximized);
     label(toggle, maximized ? t('window.restore') : t('window.maximize'));
     toggle.innerHTML = icon(maximized
-      ? 'M2.5 5.5h8v8h-8zM5.5 5.5v-3h8v8h-3'
-      : 'M3 3h10v10H3z');
+      ? 'copy'
+      : 'square');
   }
   label(controls.querySelector('[data-window="minimize"]'), t('window.minimize'));
   label(controls.querySelector('[data-window="close"]'), t('window.close'));

@@ -1,45 +1,6 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const paths = {
-  tree: 'M3 3h7v5H3zM6 8v11h7M6 12h7M13 10h8v4h-8zM13 17h8v4h-8z',
-  swap: 'M3 8h17l-4-4M21 16H4l4 4',
-  server: 'M3 3h18v7H3zM3 14h18v7H3zM7 6.5h1M7 17.5h1',
-  split: 'M3 4h18v16H3zM12 4v16',
-  inline: 'M3 4h18v16H3zM3 12h18',
-  prev: 'M6 15l6-6 6 6',
-  next: 'M6 9l6 6 6-6',
-  back: 'M20 12H4m7-7-7 7 7 7',
-  expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
-  wrap: 'M3 6h18M3 12h14a3 3 0 0 1 0 6h-5m3-3-3 3 3 3M3 18h4',
-  edit: 'M3 5h10M3 11h7M3 17h4M10 21l1-5L20 7l3 3-9 9z',
-
-  commands: 'M9 9H6a3 3 0 1 1 3-3v12a3 3 0 1 1-3-3h12a3 3 0 1 1-3 3V6a3 3 0 1 1 3 3H9',
-  search: 'M18 18l4 4 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
-  terminal: 'M4 5l7 7-7 7M13 19h8',
-  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
-  branch: 'M6 3v12M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 9q0 7-9 8',
-  box: 'M3 6l9-4 9 4v12l-9 4-9-4zM3 6l9 5 9-5M12 11v11',
-  clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
-  mouse: 'M6 9a6 6 0 0 1 12 0v6a6 6 0 0 1-12 0zM12 3v6',
-  spark: 'M10 3Q10 12 2 13Q10 14 10 22Q11 14 19 13Q11 12 10 3M19 2v6m-3-3h6',
-  grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-  folder: 'M2 5h8l2 3h10v12H2z',
-  plus: 'M5 12h14M12 5v14',
-  down: 'M6 9l6 6 6-6',
-  up: 'M12 18V3m-6 6 6-6 6 6M4 17v4h16v-4',
-  pull: 'M12 3v14m-6-6 6 6 6-6M4 17v4h16v-4',
-  file: 'M5 2h10l4 4v16H5zM9 12h6m-6 4h6',
-  pr: 'M6 8a3 3 0 1 1 0-6 3 3 0 1 1 0 6v8a3 3 0 1 1 0 6 3 3 0 1 1 0-6M18 16a3 3 0 1 1 0 6 3 3 0 1 1 0-6V9q0-4-5-4m3-3-3 3 3 3',
-  tag: 'M3 3h9l10 10-9 9L3 12zM8 8h.1',
-  check: 'M3 13l6 6L21 5',
-  close: 'M5 5l14 14M19 5 5 19',
-  graph: 'M4 4v16M4 10q0 4 6 4h4q5 0 5 6M19 4v4q0 3-4 3',
-  sync: 'M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6M21 13A9 9 0 0 1 5 18l-2-3m0 6v-6h6',
-};
-const icon = (name, size = 17) =>
-  name
-    ? `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`
-    : '';
+const icon = window.explorerIcon;
 document
   .querySelectorAll('[data-icon]')
   .forEach((n) => n.insertAdjacentHTML('afterbegin', icon(n.dataset.icon)));
@@ -49,7 +10,7 @@ const colors = ['a', 'blue', 'purple', 'gold', 'red'];
 const tone = (i) => 'style="--c:var(--' + colors[i % 5] + ')"';
 const people = ['Алексей Ким', 'Мария Орлова', 'Денис Котов', 'Ирина Ли', 'Олег Серов'];
 const avatar = (i, name = people[i]) =>
-  `<span class="avatar" ${tone(i)} title="${esc(name)}">${esc(
+  `<span class="avatar" ${tone(i)} data-tip="${esc(name)}">${esc(
     name
       .trim()
       .split(/\s+/)
@@ -59,7 +20,8 @@ const avatar = (i, name = people[i]) =>
   )}</span>`;
 const tag = (s, i = 0) =>
   `<span class="tag" ${tone(i)}>${icon('branch', 12)}<span class="ell">${esc(s)}</span></span>`;
-const projects = sampleProjects.map(([path, branch, changes]) => ({
+const projects = sampleProjects.map(([path, branch, changes, minutes]) => ({
+  minutes,
   name: path.split('/').at(-1),
   path: '~/' + path,
   branch,
@@ -129,7 +91,7 @@ function modal(title, content) {
     '<div class="block"><div class="row"><h2 id="modalTitle">' +
     title +
     '</h2><div class="spacer"></div>' +
-    btn('close', 'Закрыть', 'close') +
+    symbol('close', 'Закрыть', 'close') +
     '</div>' +
     content +
     '</div>';
@@ -151,25 +113,20 @@ function sidebar() {
   $('#side').innerHTML =
     btn('catalog', 'Проекты', 'grid', view === 'catalog' ? 'on' : '') +
     '<hr>' +
-    (p.kind
-      ? ''
-      : nav
-          .filter(([id]) => pro || id !== 'branches')
-          .map(([id, title, ic]) => btn(id, title, ic, id === selected ? 'on' : ''))
-          .join('')) +
+    nav
+      .filter(([id]) => pro || id !== 'branches')
+      .map(([id, title, ic]) => btn(id, title, ic, id === selected ? 'on' : ''))
+      .join('') +
     '<div style="margin-top:auto"></div>' +
-    (p.kind ? '' : btn('server', 'Сервер', 'server')) +
+    btn('server', 'Сервер', 'server') +
     btn('init', 'Создать Git', 'plus');
   $('#context').innerHTML =
-    btn('switchProject', '<strong class="ell">' + esc(p.name) + '</strong>' + icon('down', 13), 'box') +
-    (p.kind
-      ? ''
-      : btn('branches', '<span class="ell">' + esc(state.branch) + '</span>' + icon('down', 13), 'branch') +
-        symbol('new', 'Новая ветка', 'plus'));
-  $('#context').title = p.path;
-  $('#sync').innerHTML = p.kind
-    ? ''
-    : btn('pull', 'Pull', 'pull') + btn('push', 'Push: ' + state.ahead, 'up');
+    btn('switchProject', '<strong class="ell">' + esc(p.name) + '</strong>' + icon('down', 13), 'repository') +
+    btn('branches', '<span class="ell">' + esc(state.branch) + '</span>' + icon('down', 13), 'branch') +
+    symbol('new', 'Новая ветка', 'plus');
+  $('#context [data-do=switchProject]').dataset.tip = p.path;
+  $('#context [data-do=branches]').dataset.tip = state.branch;
+  renderRepoSync();
   $('footer span').textContent = 'Демо: ' + p.path;
 }
 function render() {
@@ -183,42 +140,26 @@ function render() {
     $('[data-do=' + key + ']').classList.toggle('on', pro === (key === 'pro'));
   const p = projects[repo];
   const tui = $('header a');
-  tui.href = p.kind || p.initial ? 'terminal.html' : projectUrl('terminal', sampleProjects[repo][0]);
+  tui.href = p.initial ? 'terminal.html' : projectUrl('terminal', sampleProjects[repo][0]);
   tui.hidden = Boolean(p.initial);
-  tui.title = p.kind ? 'Открыть демо TUI' : 'Открыть проект в TUI';
+  tui.dataset.tip = 'Переключиться на консольный интерфейс EGit (' + p.name + ')';
+  tui.setAttribute('aria-label', tui.dataset.tip);
   const body = $('#body');
   body.className = 'full';
   if (view === 'catalog') {
     catalog();
     return;
   }
-  if (p.kind) {
-    $('#top').innerHTML =
-      '<div class="block"><h1>' +
-      esc(p.name) +
-      '</h1><p style="overflow-wrap:anywhere">' +
-      esc(p.path) +
-      '</p></div>';
-    body.innerHTML =
-      '<div class="block"><h2>Локальный снимок - ' +
-      esc(p.kind) +
-      '</h2>' +
-      tag(p.branch) +
-      '<p>В снимке есть только путь, тип и HEAD. История и изменения не загружены.</p>' +
-      btn('catalog', 'Вернуться к списку', 'grid', 'outline') +
-      '</div>';
-    return;
-  }
   if (!pro) {
     const step = state.dirty.length
       ? ['changes', 'Подготовить изменения']
-      : state.ahead
-        ? ['push', 'Отправить коммиты']
+      : demoStatus({...p,index:repo}).ahead
+        ? ['push', 'Отправьте коммиты кнопкой в шапке']
         : ['reviewNew', 'Открыть PR / MR'];
     $('#top').insertAdjacentHTML(
       'beforeend',
       '<div class="tools nextSteps" style="padding-left:0"><b>Следующий шаг</b>' +
-        btn(step[0], step[1], 'check', 'outline') +
+        (step[0] === 'push' ? '<span>' + step[1] + '</span>' : btn(step[0], step[1], 'check', 'outline')) +
         btn('flow', 'Задача или релиз', 'graph') +
         '</div>',
     );
@@ -238,7 +179,7 @@ function render() {
   if (view === 'flow') flow();
 }
 function matches(p, q, i) {
-  const data = [p.name, p.path, states.get(i)?.branch ?? p.branch, p.kind]
+  const data = [p.name, p.path, states.get(i)?.branch ?? p.branch]
     .join(' ')
     .toLowerCase()
     .replaceAll('\\', '/');
@@ -252,7 +193,6 @@ function matches(p, q, i) {
 function results(q, group) {
   const actions = [
     ['catalog', 'Все проекты', 'grid'],
-    ['import', 'Импорт каталога', 'plus'],
     ['init', 'Создать Git', 'plus'],
     ['server', 'Настроить сервер', 'server'],
     ...tabs,
@@ -260,7 +200,7 @@ function results(q, group) {
     ['ai', 'Помощник ИИ', 'spark'],
   ];
   const commandList = !group
-    ? (projects[repo].kind ? actions.slice(0, 2) : actions)
+    ? actions
         .filter(([key, name]) => (name + ' ' + key).toLowerCase().includes(q.toLowerCase()))
         .map((a) => btn(...a))
         .join('')
@@ -277,7 +217,6 @@ function results(q, group) {
               tag(states.get(i)?.branch ?? p.branch, 1) +
               '<br><small>' +
               esc(p.path) +
-              (p.kind ? ' (' + esc(p.kind) + ')' : '') +
               '</small></span>',
           )
         : '',
@@ -427,45 +366,6 @@ function create(out) {
   changeBranch(name);
   if (out) dispatch('reviewNew');
 }
-function importData() {
-  modal(
-    'Импорт каталога',
-    '<p>Выберите JSON из tools/discover.py. Импортируются только имена, пути, типы и ветки. История и операции остаются демонстрационными.</p><input id="json" aria-label="Файл JSON" type="file" accept=".json"><span id="error" role="alert"></span>',
-  );
-  $('#json').onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const error = $('#error');
-    try {
-      if (file.size > 5000000) throw Error();
-      const list = JSON.parse(await file.text());
-      if (
-        !Array.isArray(list) ||
-        !list.every(
-          (p) =>
-            p && ['name', 'branch', 'kind', 'path'].every((k) => typeof p[k] === 'string' && p[k].length),
-        )
-      )
-        throw Error();
-      if (!dialog.open || !error.isConnected) return;
-      const paths = new Set(projects.map((p) => p.path));
-      let added = 0;
-      for (const { name, branch, kind, path } of list)
-        if (!paths.has(path)) {
-          projects.push({ name, branch, kind, path });
-          paths.add(path);
-          added++;
-        }
-      dialog.close();
-      resetCatalog('~', '@outside');
-      view = 'catalog';
-      render();
-      toast('Добавлено проектов - ' + added);
-    } catch {
-      error.textContent = 'Нужен JSON-массив discover.py до 5 МБ. Проверьте формат и повторите выбор.';
-    }
-  };
-}
 function dispatch(id) {
   const [key, value] = id.split(':'),
     i = Number(value);
@@ -551,9 +451,6 @@ function dispatch(id) {
     case 'search':
     case 'switchProject':
       quickSwitch(key === 'switchProject');
-      break;
-    case 'import':
-      importData();
       break;
     case 'commit':
       state.commit = i;
@@ -642,9 +539,27 @@ function dispatch(id) {
       state.staged.clear();
       state.draft = '';
       state.ahead++;
+      const cached=demoSync.get(projects[repo].path);
+      if(cached)cached.ahead++;
       state.commit = 0;
       filter = '';
       done('Коммит создан', 'history');
+      break;
+    }
+    case 'refresh':
+      render();
+      toast('Демо. Локальный статус обновлён');
+      break;
+    case 'fetch': {
+      const project={...projects[repo],index:repo};
+      if(project.initial && !state.remote)return dispatch('server');
+      if(!demoStatus(project).fetch_id)return toast('Сервер не настроен');
+      const trigger=$('#sync [data-do=fetch]');
+      if(trigger)trigger.disabled=true;
+      demoProjectSync.fetchProject(project).then(status=>{
+        if(trigger)trigger.disabled=false;
+        if(repo===project.index)toast('Демо. '+project.name+'. Входящие: '+status.behind);
+      });
       break;
     }
     case 'pull':
@@ -654,7 +569,7 @@ function dispatch(id) {
         break;
       }
       confirmDemo(
-        key === 'push' ? 'Отправить коммиты - ' + state.ahead : 'Обновить без слияния',
+        key === 'push' ? 'Отправить коммиты: ' + demoStatus({...projects[repo],index:repo}).ahead : 'Обновить без слияния',
         tag(state.branch) +
           '<p>' +
           esc(state.remote || 'origin') +
@@ -664,10 +579,14 @@ function dispatch(id) {
         'sync:' + key,
       );
       break;
-    case 'sync':
+    case 'sync': {
+      const project={...projects[repo],index:repo};
+      const {ahead,behind}=demoStatus(project);
+      demoSync.set(project.path,{ahead:value==='push'?0:ahead,behind:value==='pull'?0:behind});
       if (value === 'push') state.ahead = 0;
       done(value === 'push' ? 'Изменения отправлены' : 'Ветка актуальна');
       break;
+    }
     case 'switch':
       if (i)
         confirmDemo(
@@ -774,7 +693,7 @@ function dispatch(id) {
       done('Смоделирован выпуск v' + $('#version').value + ' - 5 пакетов');
       break;
     case 'ai':
-      if (projects[repo].kind || !state.dirty.length) {
+      if (!state.dirty.length) {
         modal('Помощник ИИ', '<p>Нет доступных изменений. Данные не отправляются.</p>');
         break;
       }

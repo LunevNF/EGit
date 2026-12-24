@@ -10,6 +10,8 @@
     <script src="lang-ui.js"></script>
     <script src="lang-ops.js"></script>
     <script src="lang-term.js"></script>
+    <script src="lang-explorer.js"></script>
+    <script src="explorer-icons.js"></script>
     <script src="bridge.js"></script>
   <link rel="stylesheet" href="terminal-tools.css" />
   <script defer src="common.js"></script>
@@ -28,7 +30,8 @@
   <script defer src="advanced.js"></script>
   <script defer src="discovery.js"></script>
   <script defer src="project-tree.js"></script>
-  <script defer src="terminal-projects.js"></script>
+  <script defer src="terminal-explorer.js"></script>
+    <script defer src="terminal-projects.js"></script>
   <script defer src="terminal-summary.js"></script>
   <script defer src="terminal-tools.js"></script>
   <link rel="stylesheet" href="palettes.css">
@@ -37,11 +40,15 @@
   <link rel="stylesheet" href="window-controls.css">
   <script defer src="window-controls.js"></script>
   <script defer src="palettes.js"></script>
-  <script defer src="terminal.js"></script>
+  <link rel="stylesheet" href="dropdown.css">
+    <link rel="stylesheet" href="tooltip.css">
+    <script defer src="dropdown.js"></script>
+    <script defer src="tooltip.js"></script>
+    <script defer src="terminal.js"></script>
   <header>
     <h1 dir="ltr"><button type="button" data-about aria-haspopup="dialog" data-i18n-title="about.title" data-i18n-aria-label="about.title"><img src="egit.svg" width="32" height="32" alt="">EGit</button></h1>
     <div id="location"></div>
-    <div id="termSync"></div>
+    <div id="termSync" class="syncIcons"></div>
     <div class="activity"></div>
     <div class="tools">
       <button data-action="init" data-i18n="term.init">Create Git repo</button>
@@ -66,13 +73,14 @@
         >/
         <input type="search" id="search" data-i18n-placeholder="term.search" data-i18n-aria-label="term.search" placeholder="Project, path, branch" aria-label="Project, path, branch"
       /><button type="button" data-action="scan" data-i18n-title="term.scan" data-i18n-aria-label="term.scan">
-          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 15V4h6l2 2h7v3M2 16l3-7h13l-3 7z"/></svg>
+          <span data-icon="folder-open"></span>
         </button>
       </div>
       <div id="scanStatus" hidden>
         <span role="status"></span>
         <button type="button" data-action="stopScan" data-i18n="term.cancel">Cancel</button>
       </div>
+      <div id="projectTools"></div>
       <div class="rows" id="tree"></div>
     </section>
     <section id="history">
@@ -93,10 +101,10 @@
       <div id="fileToolbar">
         <span id="summary"></span>
         <button type="button" data-action="layout-list" data-i18n-title="ui.fileListMode" data-i18n-aria-label="ui.fileListMode">
-          <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 3h1m3 0h8M2 8h1m3 0h8M2 13h1m3 0h8"/></svg>
+          <span data-icon="list"></span>
         </button>
         <button type="button" data-action="layout-tree" data-i18n-title="ui.fileTreeMode" data-i18n-aria-label="ui.fileTreeMode">
-          <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 2h3v3H2zM3.5 5v8H9M3.5 8H9M9 6.5h4v3H9zM9 11.5h4v3H9z"/></svg>
+          <span data-icon="tree"></span>
         </button>
       </div>
       <div class="rows" id="files"></div>
@@ -111,7 +119,7 @@
   <footer>
     <div>
       <b>GIT</b><span role="status" id="message"></span><time></time>
-      <button type="button" class="supportEgit" data-about aria-haspopup="dialog" data-i18n-title="about.support" data-i18n-aria-label="about.support"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21 3.2 12.4C-2.1 6.7 5.4-.8 11 4.7l1 1 1-1C18.6-.8 26.1 6.7 20.8 12.4Z"/></svg><span data-i18n="about.support">Support EGit</span></button>
+      <button type="button" class="supportEgit" data-about aria-haspopup="dialog" data-i18n-title="about.support" data-i18n-aria-label="about.support"><span data-icon="heart"></span><span data-i18n="about.support">Support EGit</span></button>
     </div>
     <nav></nav>
   </footer>

@@ -1,0 +1,176 @@
+/* Desktop controls. Only paint changes between resting, hover, pressed and focus. */
+:root {
+  --btn-h:32px;
+  --btn-main:#6757dc;
+  --btn-main-hover:#7565e3;
+  --btn-main-down:#5646c3;
+  --btn-gap:4px;
+  --btn-radius:6px;
+  --btn-surface:color-mix(in srgb,var(--panel) 76%,var(--nav));
+  --btn-edge:color-mix(in srgb,var(--muted) 24%,var(--nav));
+  --btn-over:color-mix(in srgb,var(--blue) 12%,var(--panel));
+  --btn-down:color-mix(in srgb,var(--blue) 20%,var(--panel));
+  --btn-selected:color-mix(in srgb,var(--blue) 23%,var(--nav));
+}
+body :is(button,a) {
+  transition:background-color 90ms ease,color 90ms ease,box-shadow 90ms ease;
+}
+body :is(button,a):focus-visible {
+  outline:2px solid var(--blue);
+  outline-offset:-2px;
+}
+body :is(button,a):disabled { cursor:default; opacity:.5; }
+body>header :is(#context,#sync,.switch), .editorTop .switch,
+body .commitActions,body .flowActions,body .nextSteps { gap:var(--btn-gap); }
+body>header :is(button,a):not(.switch button,.brand,.windowControls button),body .catalogTools button,
+body .flowActions button,body .card button,body .nextSteps button,
+body .pair>.primary,body .commitActions button,body dialog .block button.primary {
+  height:var(--btn-h);
+  padding-block:0;
+  border-radius:var(--btn-radius);
+}
+body>header #context button:not(.symbol),
+body>header a[data-icon=terminal],body .catalogTools button:not(.primary),
+body button.outline,body .nextSteps button:not(.primary),body .commitActions button:not(.symbol,.primary),
+body .flowActions button:not(.primary),body .batchDialog button:not(.primary) {
+  --surface:var(--btn-surface);
+  --stroke:var(--btn-edge);
+  border:0;
+  border-radius:var(--btn-radius);
+  box-shadow:inset 0 0 0 1px var(--stroke);
+  background:var(--surface);
+  color:var(--text);
+  font-weight:400;
+}
+body>header #context button[data-do=branches] { color:var(--purple); }
+body :is(button.outline,#context button:not(.symbol),header a[data-icon=terminal],
+.catalogTools button,.commitActions button,.flowActions button,.batchDialog button,.nextSteps button):not(.primary,:disabled):hover {
+  --surface:var(--btn-over);
+  --stroke:color-mix(in srgb,var(--blue) 48%,var(--nav));
+}
+body :is(button.outline,#context button,header a,.catalogTools button,
+.commitActions button,.flowActions button,.batchDialog button,.nextSteps button):not(.primary,:disabled):active {
+  --surface:var(--btn-down);
+}
+body button.primary { color:#fff; background:var(--btn-main); border:0; border-radius:var(--btn-radius); font-weight:650; }
+body button.primary:hover { filter:none; }
+body button.primary:enabled:hover { background:var(--btn-main-hover); }
+body button.primary:enabled:active { background:var(--btn-main-down); }
+
+/* Utilities stay flat. The hit area is present even when the icon is idle. */
+body button.symbol,body>header button[data-do=theme],body .commitActions button.symbol {
+  border:0; box-shadow:none; width:var(--btn-h); height:var(--btn-h);
+  padding:0; background:transparent; color:var(--muted); border-radius:var(--btn-radius);
+}
+body button.symbol.on,body .switch button.on,body>header .switch button.on {
+  color:var(--text); background:var(--btn-selected);
+}
+body :is(button.symbol,button[data-do=theme],.fileTools button,.editorFoot button,.return,footer button,footer a):not(:disabled):hover {
+  color:var(--text); background:var(--btn-over);
+}
+body .switch { padding:2px; gap:var(--btn-gap); border-radius:7px; }
+body .switch button { height:26px; padding-block:0; font-weight:400; border-radius:4px; }
+body>header .switch button:not(.on):hover,body .switch button:not(.on):hover { background:var(--panel); color:var(--text); }
+body .fileTools button,body .editorFoot button,body .return { height:26px; padding:0 6px; font-size:12px; }
+body .editorTop .symbol,body .jumps .symbol,body .compose .symbol,body .pairSlots .symbol { width:28px; height:28px; }
+body .explorer .mini:hover { color:var(--text); }
+body .explorer .treeLine [data-act=star]:hover { color:var(--gold); }
+body .explorer .treeLine [data-act=menu]:hover { color:var(--text); }
+body .explorer .treeLine [data-act=menu][aria-expanded=true] { color:var(--blue); }
+body .explorer .treeLine:has([data-act=menu][aria-expanded=true]):not(.chosen) { background:var(--hover); }
+body>header .search { height:var(--btn-h); }
+body>header a[data-icon=terminal] { gap:6px; padding-inline:8px; }
+body>header .switch button:not(.on) { background:transparent; color:var(--muted); }
+body .compose .primary,body .bar .outline,body .bar .primary {
+  height:var(--btn-h); padding-block:0; gap:6px;
+}
+body .jumps,body .editorTop,body .bar:not(.parents) { gap:var(--btn-gap); }
+body .editorTop .switch .on { background:var(--btn-selected); color:var(--text); }
+@media(max-width:1180px){
+  body>header a[data-icon=terminal] {
+    width:30px; padding:0; font-size:0; gap:0;
+  }
+}
+@media(max-width:880px){
+  body>header button[data-do=theme],body>header #context .symbol { width:26px; }
+  body>header a[data-icon=terminal] { width:26px; }
+  body>header #context { max-width:30vw; }
+}
+@media(prefers-reduced-motion:reduce){ body :is(button,a){transition:none;} }
+
+
+/* The repository setup form has its own shadow root. */
+:host(#egit-setup) dialog {
+  --radius:var(--btn-radius);
+  --action:var(--btn-main);
+}
+:host(#egit-setup) button {
+  min-height:var(--btn-h);
+  padding-block:4px;
+  font-size:13px;
+  font-weight:400;
+}
+:host(#egit-setup) .choices button { font-weight:600; }
+:host(#egit-setup) footer button[type=button] {
+  background:var(--btn-surface); border-color:var(--btn-edge);
+}
+:host(#egit-setup) footer button[type=button]:hover { background:var(--btn-over); }
+:host(#egit-setup) footer button[type=submit] { font-weight:650; }
+:host(#egit-setup) footer button[type=submit]:hover { background:var(--btn-main-hover); filter:none; }
+:host(#egit-setup) footer button[type=submit]:active { background:var(--btn-main-down); }
+
+
+:host(#egit-setup) header button[data-cmd=cancel] {
+  display:grid; place-items:center; width:var(--btn-h); height:var(--btn-h); padding:0;
+}
+
+
+/* Repository and multi-repository toolbars share one set of hit targets. */
+#sync[hidden] { display:none; }
+.catalogView .scopeSelection { display:contents; }
+.catalogView .scopeSelection label span { min-inline-size:15ch; font-variant-numeric:tabular-nums; }
+.catalogView .scopeSelection .syncIcons { margin-inline-start:auto; }
+body>header #sync,.catalogView .scopeSelection .syncIcons {
+  gap:var(--btn-gap); flex-wrap:nowrap; flex-shrink:0;
+}
+body>header #sync button,.catalogView .syncIcons button.outline {
+  display:grid; place-items:center; width:var(--btn-h); height:var(--btn-h);
+  flex:none; padding:0; border:0; border-radius:var(--btn-radius);
+  background:transparent; color:var(--text); box-shadow:none;
+}
+.catalogView .syncIcons button[hidden] { display:none; }
+body>header #sync button:enabled:hover,.catalogView .syncIcons button.outline:enabled:hover {
+  background:var(--btn-over); color:var(--blue);
+}
+body>header #sync button:enabled:active,.catalogView .syncIcons button.outline:enabled:active {
+  background:var(--btn-down);
+}
+.syncIcons svg { pointer-events:none; }
+@media(max-width:960px) {
+  .catalogView .catalogSync { column-gap:6px; }
+  .catalogView .scopeStats button { padding-inline:5px; }
+  .catalogView .scopeSelection label span { min-inline-size:14ch; }
+  .catalogView .syncIcons button.outline { width:26px; height:26px; }
+  body>header #sync { gap:2px; }
+  body>header #sync button { width:26px; height:26px; }
+}
+
+
+body>header #sync:empty {display:none}
+
+#branchPicker { position:fixed; margin:0; inset:auto; padding:8px; width:min(360px,calc(100vw - 16px)); border:var(--edge); background:var(--nav); color:var(--text); border-radius:10px; box-shadow:0 12px 42px #0005; }
+#branchPicker:popover-open { display:grid; gap:6px; }
+#branchPicker input { width:100%; height:32px; }
+#branchPicker .branchOptions { max-height:min(42vh,340px); overflow:auto; }
+#branchPicker button { width:100%; padding:0 8px; height:32px; justify-content:flex-start; text-align:left; font-size:13px; }
+#branchPicker button[aria-current=true] { color:var(--a); background:color-mix(in srgb,var(--a) 10%,transparent); }
+#branchPicker small { margin-inline-start:auto; }
+#branchPicker .branchAdd { border-top:var(--edge); color:var(--blue); }
+
+@media (min-width:1131px) {
+  body>header #context { max-width:27vw; }
+  body>header #context button:not(.symbol) { padding-inline:6px; gap:4px; }
+}
+body>header #context .repoGit { color:var(--a); }
+#branchPicker { max-height:calc(100dvh - 16px); overflow:auto; }
+#branchPicker.floating { display:grid; gap:6px; z-index:1000; }

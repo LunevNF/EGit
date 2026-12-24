@@ -50,3 +50,5 @@
 @media (max-width:640px) {
   #termSync button span { display:none; }
 }
+
+#termSync.syncIcons button {width:26px;height:26px;padding:0;justify-content:center;flex:none}

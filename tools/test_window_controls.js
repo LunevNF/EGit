@@ -36,7 +36,7 @@ async function check() {
   const actions = [];
   let maximized = true;
   let refresh;
-  vm.runInNewContext(read('ui/window-controls.js'), {
+  vm.runInNewContext(read('ui/explorer-icons.js') + '\n' + read('ui/window-controls.js'), {
     document: {querySelector: () => header}, window,
     t: key => key, clearTimeout() {}, setTimeout(fn) { refresh = fn; },
     async invoke(command, {action}) {

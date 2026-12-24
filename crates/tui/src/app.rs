@@ -184,6 +184,7 @@ impl App {
         if dump {
             app.scanned(catalog::indexed_scan(&app.root));
         } else {
+            app.tree.restore();
             if let Ok(items) = catalog::cached(&app.root) {
                 app.scanned(Ok(items));
             }
@@ -243,7 +244,9 @@ impl App {
             self.projects
                 .iter()
                 .enumerate()
-                .filter(|(_, p)| matches(&[&p.name, &p.path, &p.branch]))
+                .filter(|(_, p)| {
+                    self.tree.includes(&p.path) && matches(&[&p.name, &p.path, &p.branch])
+                })
                 .map(|(i, _)| i)
                 .collect()
         } else {
@@ -830,6 +833,10 @@ impl App {
 
     pub fn key(&mut self, key: KeyEvent) -> bool {
         use KeyCode::*;
+        if self.tree.menu.is_some() {
+            self.explorer_key(key.code);
+            return false;
+        }
         if self.summary.is_some() {
             self.summary_key(key.code);
             return false;
@@ -951,6 +958,7 @@ impl App {
             Char('*') if !self.comparison.active() && self.count(Files) > 0 => self.ask(All),
             Char('n') => self.next_patch(),
             Char('v') if self.pro && self.focus == Files => self.blame(),
+            Char('e') if self.focus == Projects => self.explorer(),
             Char('u') if self.focus == Projects => self.open_summary(),
             Char('[' | ']' | 'u') if self.focus == Patch => {
                 if let Some(index) = self.hunk_index() {
@@ -1070,6 +1078,7 @@ impl App {
                 }
             }
             Char(' ') if self.focus == Projects && self.project_folder() => self.scope_group(),
+            Char(' ') if self.focus == Projects => self.explorer(),
             Char(' ') if self.focus == History => self.pin(self.cursor[1]),
             Char(' ') if !self.comparison.active() => self.stage(),
             Char(c @ ('a' | 'b')) => {
@@ -1098,6 +1107,25 @@ impl App {
         false
     }
     pub fn mouse(&mut self, event: MouseEvent) {
+        if let Some(menu) = &mut self.tree.menu {
+            let pos = Position::new(event.column, event.row);
+            let code = match event.kind {
+                MouseEventKind::Down(MouseButton::Left) => {
+                    match self.targets.iter().find(|(rect, _)| rect.contains(pos)) {
+                        Some((_, Target::Menu(index))) => {
+                            menu.cursor = *index;
+                            KeyCode::Enter
+                        }
+                        _ => KeyCode::Esc,
+                    }
+                }
+                MouseEventKind::ScrollUp => KeyCode::Up,
+                MouseEventKind::ScrollDown => KeyCode::Down,
+                _ => return,
+            };
+            self.explorer_key(code);
+            return;
+        }
         if self.summary.is_some() {
             return self.summary_mouse(event);
         }
@@ -1276,6 +1304,8 @@ impl App {
                 Target::Key(' ') if self.focus == Projects && self.project_folder() => {
                     self.scope_group()
                 }
+                Target::Key(' ') if self.focus == Projects => self.explorer(),
+                Target::Key('e') => self.explorer(),
                 Target::Key(' ') if !self.comparison.active() => self.stage(),
                 Target::Key('u') => {
                     self.focus = Patch;

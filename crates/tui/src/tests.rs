@@ -23,6 +23,7 @@ fn keyboard_search_and_layout() {
     let mut app = russian_app("workspace".into());
     for name in ["Бета", "Альфа"] {
         app.projects.push(Project {
+            activity: 0,
             name: name.into(),
             path: format!("workspace/{name}"),
             branch: "main".into(),
@@ -781,6 +782,7 @@ fn live_filter_and_mouse_menu() {
     let mut app = russian_app("workspace".into());
     for name in ["editor", "tools"] {
         app.projects.push(Project {
+            activity: 0,
             name: name.into(),
             path: format!("workspace/{name}"),
             branch: "main".into(),
@@ -1404,6 +1406,7 @@ fn language_picker_can_restore_auto_or_pin_same_language() {
 fn nested_project_groups_preserve_selection_and_namesakes() {
     let mut app = russian_app("workspace".into());
     let projects = ["Cinema", "Cinema/api", "Cinema/web", "Other/api"].map(|part| Project {
+        activity: 0,
         path: format!("workspace/{part}"),
         name: part.rsplit('/').next().unwrap().into(),
         branch: "main".into(),
@@ -1537,6 +1540,39 @@ fn summary_checks_only_selected_group_and_requires_fetch_confirmation() {
     fs::write(tracked.join("note"), "changed").unwrap();
     let mut app = russian_app(root.to_str().unwrap().into());
     app.scanned(egit_core::catalog::scan(&app.root));
+    // A branch chosen in the explorer only opens the operation form.
+    git(&tracked, &["branch", "topic"]);
+    let mut chooser = russian_app(root.to_str().unwrap().into());
+    chooser.scanned(egit_core::catalog::scan(&chooser.root));
+    press(&mut chooser, KeyCode::Right);
+    assert_eq!(
+        Path::new(&chooser.selected_project().unwrap().path),
+        tracked
+    );
+    type_keys(&mut chooser, "e");
+    let menu = chooser.tree.menu.as_mut().unwrap();
+    menu.cursor = menu
+        .labels
+        .iter()
+        .position(|v| v.ends_with("Локальные ветки"))
+        .unwrap();
+    press(&mut chooser, KeyCode::Enter);
+    let menu = chooser.tree.menu.as_mut().unwrap();
+    menu.cursor = menu
+        .labels
+        .iter()
+        .position(|v| v.ends_with("topic"))
+        .unwrap();
+    press(&mut chooser, KeyCode::Enter);
+    assert_eq!(chooser.commands.fields[0], "topic");
+    assert_eq!(chooser.repo.as_ref().unwrap().branch, "main");
+    assert_eq!(
+        fs::read_to_string(tracked.join(".git/HEAD"))
+            .unwrap()
+            .trim(),
+        "ref: refs/heads/main"
+    );
+    drop(chooser);
     let before = snapshot(&mut app, 128, 36).unwrap();
     assert!(before.contains("Сводка"), "{before}");
     let hit = app
@@ -1725,6 +1761,7 @@ fn summary_fits_its_rows_while_resizing_and_loading() {
     let mut app = russian_app("workspace".into());
     app.scanned(Ok((0..3)
         .map(|i| Project {
+            activity: 0,
             path: format!("workspace/team/project{i}"),
             name: format!("project{i}"),
             branch: "main".into(),
@@ -1737,6 +1774,7 @@ fn summary_fits_its_rows_while_resizing_and_loading() {
         if loaded {
             for row in &mut report.items {
                 row.status = Some(egit_core::ProjectStatus {
+                    activity: 0,
                     branch: "main".into(),
                     changed: 1,
                     conflicts: 0,
@@ -1796,4 +1834,52 @@ fn summary_fits_its_rows_while_resizing_and_loading() {
             "{text}"
         );
     }
+}
+
+#[test]
+fn explorer_filters_order_tree_lines_and_summary_share_selection() {
+    use egit_core::shell::{ExplorerMode, ExplorerOrder};
+    let mut app = russian_app("workspace".into());
+    let projects = ["A/repo", "A/repo/api", "B/repo"]
+        .iter()
+        .enumerate()
+        .map(|(i, part)| Project {
+            activity: [12, 19, 30][i],
+            path: format!("workspace/{part}"),
+            name: part.rsplit('/').next().unwrap().into(),
+            branch: "main".into(),
+            kind: "worktree".into(),
+        })
+        .collect();
+    app.scanned(Ok(projects));
+    let frame = snapshot(&mut app, 128, 36).unwrap();
+    assert!(frame.contains("├─") && frame.contains("└─"), "{frame}");
+    fn choose(app: &mut App, label: &str) {
+        type_keys(app, "e");
+        let text = snapshot(app, 78, 24).unwrap();
+        assert!(text.contains(label), "{text}");
+        let menu = app.tree.menu.as_mut().unwrap();
+        menu.cursor = menu.labels.iter().position(|v| v.ends_with(label)).unwrap();
+        press(app, KeyCode::Enter);
+    }
+    choose(&mut app, "Сделать проектом");
+    choose(&mut app, "Проекты");
+    assert_eq!(app.tree.settings.mode, ExplorerMode::Roots);
+    assert_eq!(app.tree.matches, 2);
+    choose(&mut app, "В избранное");
+    choose(&mut app, "Избранное");
+    type_keys(&mut app, "u");
+    assert_eq!(app.summary.as_ref().unwrap().items.len(), 2);
+    press(&mut app, KeyCode::Esc);
+    choose(&mut app, "Папки");
+    choose(&mut app, "Недавние");
+    assert_eq!(app.tree.settings.order, ExplorerOrder::Feed);
+    press(&mut app, KeyCode::Home);
+    assert_eq!(app.selected_project().unwrap().path, "workspace/B/repo");
+    type_keys(&mut app, "e");
+    for (w, h) in [(26, 8), (75, 40), (160, 32)] {
+        snapshot(&mut app, w, h).unwrap();
+    }
+    press(&mut app, KeyCode::Esc);
+    assert!(app.tree.menu.is_none());
 }

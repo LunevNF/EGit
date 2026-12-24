@@ -1,30 +1,10 @@
 'use strict';
 
 const $ = (selector) => document.querySelector(selector);
-const paths = {
-  branch: 'M6 3v12m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6Zm3 3c5 0 9-3 9-9m0 0a3 3 0 1 0 0-6 3 3 0 1 0 0 6Z',
-  window: 'M3 4h18v16H3zM3 9h18M9 9v11',
-  terminal: 'M3 5l7 7-7 7m9 0h9',
-  mouse: 'M5 3l15 11-7 1-4 6Z',
-  folder: 'M2 5q0-2 2-2h6l3 3h7q2 0 2 2v10q0 2-2 2H4q-2 0-2-2ZM2 9h20',
-  file: 'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6',
-  up: 'M12 21V3m-7 7 7-7 7 7',
-  right: 'm9 6 6 6-6 6',
-  left: 'm15 6-6 6 6 6',
-  search: 'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2 6 6 6',
-  scan: 'M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M2 12h20',
-  diff: 'M3 7h8M7 3v8m6 6h8M3 21 21 3',
-  close: 'M5 5l14 14M5 19 19 5',
-  more: 'M5 12h.2M12 12h.2M19 12h.2',
-  history: 'M3 12a9 9 0 1 1 2 6M3 6v6h6M12 7v5l4 2',
-  lines: 'M3 5h3m4 0h11M3 12h3m4 0h8M3 19h3m4 0h11',
-  copy: 'M9 9h12v12H9zM15 5V3H3v12h2',
-  stage: 'M12 4v16M4 12h16',
-  info: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 11v6m0-10v.5',
-};
 function icon(name) {
   if (name === 'egit') return '<img src="egit.svg" width="18" height="18" alt="">';
-  return `<svg aria-hidden="true" class="${name}" viewBox="0 0 24 24" fill="${name === 'folder' ? '#ffca6833' : 'none'}" stroke="currentColor" stroke-width="${name === 'more' ? 3 : 1.75}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+  return window.explorerIcon(name === 'up' ? 'ahead' : name, 18)
+    .replace('class="lucide ', 'class="' + name + ' lucide ');
 }
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
 
@@ -135,7 +115,7 @@ function render() {
       <span>${icon(file ? 'file' : 'folder')}<span class="clip">${basename(path)}</span></span>
       <span>${['Сегодня, 12:45', 'Сегодня, 11:52', 'Вчера, 18:01', 'Пн, 10:28'][i % 4]}</span>
       <span class="${staged.has(path) ? 'ready' : changed(path) ? 'changed' : ''}">${status}</span>
-      <button aria-label="Меню ${basename(path)}" title="Контекстное меню">${icon('more')}</button></div>`;
+      <button aria-label="Меню ${basename(path)}" data-tip="Контекстное меню">${icon('more')}</button></div>`;
       })
       .join('') || empty($('#query').value ? 'Совпадений нет' : 'В демо нет других файлов');
 }

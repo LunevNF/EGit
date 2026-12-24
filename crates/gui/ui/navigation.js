@@ -1,32 +1,82 @@
 function uniqueProjects(list) {
   return [...new Map([...recentProjects().reverse(), ...list].map(p => [window.projectKey(p.path), p])).values()];
 }
-async function branches(id) {
-  main.innerHTML = '<div class="empty">' + t('ui.loadingBranches') + '</div>';
-  const names = (await action('branches')).split(/\r?\n/).filter(Boolean);
-  if (id !== revision) return;
-  const refs = [state.branch, ...names.filter((n) => n !== state.branch)];
-  main.innerHTML =
-    '<section class="branchPanel"><h2>' + t('ui.localBranches') + '</h2>' +
-    '<div class="row">' +
-    btn('new', t('ui.newBranch'), 'plus', 'outline') +
-    btn('operations', t('ui.operations'), 'branch', 'outline') +
-    btn('rebase', 'Rebase', 'graph') +
-    '</div><div class="list">' +
-    refs
-      .map((r, i) =>
-        btn(
-          'switch:' + i,
-          tag(r, i) +
-            (i === 0
-              ? '<span class="spacer good">' + t('ui.current') + '</span>'
-              : '<span class="spacer dim">' + t('ui.switch') + '</span>'),
-        ),
-      )
-      .join('') +
-    '</div></section>';
-  state.refs = refs;
+function pickBranch() {
+  const anchor = $('#context [data-do=branches]');
+  if (!anchor) return;
+  const previous = $('#branchPicker');
+  if (previous) return previous.closePicker();
+  const id = revision;
+  const panel = document.createElement('div');
+  panel.id = 'branchPicker';
+  panel.popover = 'manual';
+  panel.setAttribute('role','dialog');
+  panel.setAttribute('aria-label',t('ui.localBranches'));
+  panel.innerHTML = '<input aria-label="'+t('ui.search')+'" placeholder="'+t('ui.search')+'">' +
+    '<div class="branchOptions">'+t('ui.loadingBranches')+'</div>' +
+    btn('new', t('ui.newBranch'), 'plus', 'branchAdd') +
+    btn('operations', t('ui.operations'), 'branch') + btn('rebase','Rebase','graph');
+  document.body.append(panel);
+  const input = panel.querySelector('input');
+  const options = panel.querySelector('.branchOptions');
+  const lifetime = new AbortController();
+  const close = () => {
+    lifetime.abort();
+    panel.remove();
+    anchor.setAttribute('aria-expanded','false');
+  };
+  panel.closePicker = close;
+  const position = () => {
+    if (!anchor.isConnected || id !== revision) return close();
+    const rect = anchor.getBoundingClientRect();
+    panel.style.left = Math.max(8,Math.min(innerWidth-panel.offsetWidth-8,rect.left))+'px';
+    panel.style.top = Math.max(8,Math.min(innerHeight-panel.offsetHeight-8,rect.bottom+6))+'px';
+  };
+  const outside = event => {
+    if (!panel.contains(event.target) && !anchor.contains(event.target)) close();
+  };
+  const config = {signal:lifetime.signal};
+  document.addEventListener('pointerdown',outside,config);
+  document.addEventListener('focusin',outside,config);
+  window.addEventListener('resize',position,config);
+  panel.onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    event.stopPropagation();
+    close();
+    if (revision === id && anchor.isConnected) dispatch(button.dataset.do);
+  };
+  panel.onkeydown = event => {
+    event.stopPropagation();
+    if (event.key === 'Escape') { close(); anchor.focus(); }
+    if (event.key === 'Enter' && event.target === input && !event.isComposing)
+      options.querySelector('button')?.click();
+    if (!['ArrowDown','ArrowUp'].includes(event.key)) return;
+    event.preventDefault();
+    const items = [input,...panel.querySelectorAll('button')];
+    items[(items.indexOf(event.target)+(event.key==='ArrowDown'?1:-1)+items.length)%items.length].focus();
+  };
+  if (panel.showPopover) panel.showPopover();
+  else panel.classList.add('floating');
+  anchor.setAttribute('aria-expanded','true');
+  position();
+  input.focus();
+  return action('branches').then(result => {
+    if (!panel.isConnected || revision !== id || !anchor.isConnected) return close();
+    const names = result.split(/\r?\n/).filter(name => name && name !== state.branch);
+    state.refs = [state.branch,...names];
+    input.oninput = () => {
+      const query = input.value.trim().toLowerCase();
+      options.innerHTML = state.refs.map((name,i) => name.toLowerCase().includes(query)
+        ? '<button data-do="switch:'+i+'" aria-current="'+(i===0)+'">'+icon('branch')+
+          '<span class="ell">'+esc(name)+'</span>'+(i?'':'<small>'+t('ui.current')+'</small>')+'</button>'
+        : '').join('') || '<p>'+t('ui.noResultsTryPartOf')+'</p>';
+      position();
+    };
+    input.oninput();
+  }, error => { if (panel.isConnected) { close(); throw error; } });
 }
+
 function createBranch(index) {
   const flow = Number.isInteger(index);
   const base = flow ? (index === 2 ? 'main' : 'develop') : state.branch;
@@ -124,6 +174,8 @@ async function route(id) {
   if (key === 'close') return box.close();
   if (pending) return;
   if (box.open && key !== 'choose') box.close();
+  if (key === 'branches' && state.path)
+    return pickBranch();
   if (tabs.some((t) => t[0] === key) || ['catalog', 'operations', 'hosting', 'server', 'blame'].includes(key))
     return render(key);
   switch (key) {
@@ -162,8 +214,6 @@ async function route(id) {
       return scan($('#root')?.value || state.root);
     case 'clone':
       return cloneRepo();
-    case 'import':
-      return importData();
     case 'init':
       return startSetup(false, { path: $('#root')?.value || '', paths: projects.map((p) => p.path) });
     case 'publish':

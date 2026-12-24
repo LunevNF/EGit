@@ -9,16 +9,15 @@ The scanner uses only the Python 3.10+ standard library. Pass one or more local 
 ```powershell
 python tools/discover.py "D:\Sources" "D:\Worktrees"
 python tools/discover.py "D:\Sources" --filter "feature/"
-python tools/discover.py "D:\Sources" --json | Set-Content -Encoding ascii "$HOME\egit.json"
 ```
 
 ```sh
-python3 tools/discover.py ~/src ~/worktrees --json > ~/egit.json
+python3 tools/discover.py ~/src ~/worktrees
 ```
 
 The filter matches a case-insensitive substring in the name, absolute path, branch or repository type. Results are sorted by path. Overlapping roots produce one entry per path. The scanner descends into working trees to find nested repositories. It skips the contents of `.git` directories and recognized bare repositories.
 
-## Import format
+## Command output
 
 ```json
 [
@@ -27,7 +26,7 @@ The filter matches a case-insensitive substring in the name, absolute path, bran
 ]
 ```
 
-All four fields are strings. The export is ASCII-compatible JSON with Unicode escapes. Exit status 0 means the scan completed, 1 means partial results with diagnostics on stderr, and 2 means invalid arguments. JSON from a partial scan can still be imported.
+All four fields are strings. The optional `--json` flag emits ASCII-compatible JSON with Unicode escapes for scripts. Exit status 0 means the scan completed, 1 means partial results with diagnostics on stderr, and 2 means invalid arguments.
 
 - `name` is the directory name. Use `path`, the absolute root path, to distinguish copies with the same name.
 - `branch` is the local name from HEAD, including before the first commit. A detached HEAD appears as `@` followed by 12 SHA characters. A question mark means the branch is unknown.
@@ -39,7 +38,7 @@ The scanner lists names and checks file types. It reads at most 4,097 bytes per 
 
 It skips symlinks, Windows reparse points including junctions, and UNC roots. If a `.git` file points outside the supplied roots, the working tree is listed with branch `?`. Include the main checkout as another root to resolve it. Unix mounts and mapped drives can point to network storage. Choose trusted local roots. The scanner cannot prevent a concurrent process from replacing a directory with a symlink between inspection and reading.
 
-Exports include local paths and branch names. Store them outside your project and rescan before importing again.
+The output contains local paths and branch names. Keep any saved output outside the project.
 
 ## Test in isolated directories
 
@@ -58,16 +57,15 @@ Tests create temporary Git layouts for linked working trees, a submodule, a bare
 ```powershell
 python tools/discover.py "D:\Sources" "D:\Worktrees"
 python tools/discover.py "D:\Sources" --filter "feature/"
-python tools/discover.py "D:\Sources" --json | Set-Content -Encoding ascii "$HOME\egit.json"
 ```
 
 ```sh
-python3 tools/discover.py ~/src ~/worktrees --json > ~/egit.json
+python3 tools/discover.py ~/src ~/worktrees
 ```
 
 Фильтр ищет подстроку без учёта регистра в имени, полном пути, ветке или типе. Выдача отсортирована по пути. Пересекающиеся корни не создают дубликатов по пути. Сканер продолжает обход ниже рабочей копии. Содержимое служебных каталогов .git и найденных bare-репозиториев исключено из обхода.
 
-## Формат импорта
+## Вывод команды
 
 ```json
 [
@@ -76,7 +74,7 @@ python3 tools/discover.py ~/src ~/worktrees --json > ~/egit.json
 ]
 ```
 
-Все четыре поля строковые. Вывод использует ASCII-совместимый JSON с Unicode-экранированием. Код завершения 0 означает завершённый обход, 1 — частичный результат с диагностикой в stderr, 2 — неверные аргументы. При коде 1 JSON остаётся пригодным для импорта.
+Все четыре поля строковые. Для обработки в скриптах параметр `--json` выводит ASCII-совместимый JSON с Unicode-экранированием. Код завершения 0 означает завершённый обход, 1 — частичный результат с диагностикой в stderr, 2 — неверные аргументы.
 
 - `name` — имя каталога. Для различения одноимённых копий используйте `path`, абсолютный путь к корню.
 - `branch` — локальное имя из HEAD, в том числе до первого коммита, либо @ и 12 знаков SHA при detached HEAD. Знак ? означает, что ветку определить не удалось.
@@ -88,7 +86,7 @@ python3 tools/discover.py ~/src ~/worktrees --json > ~/egit.json
 
 Символические ссылки, точки повторной обработки Windows (в том числе junction) и UNC-корни пропускаются. Если файл .git указывает за пределы разрешённых корней, путь рабочей копии сохраняется с веткой ?. Для определения ветки добавьте корень с основной рабочей копией вторым аргументом. Обычные точки монтирования Unix и подключённые диски могут вести на сетевое хранилище. Используйте доверенные локальные корни. Обход не защищает от конкурентной подмены каталогов ссылками между проверкой и чтением.
 
-В экспорт попадают локальные пути и имена веток. Сохраняйте его вне проекта. Для повторного импорта сделайте новый снимок.
+Вывод содержит локальные пути и имена веток. Сохраняйте его вне проекта.
 
 ## Проверка на изолированных каталогах
 

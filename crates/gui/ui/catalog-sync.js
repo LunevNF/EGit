@@ -21,12 +21,7 @@ window.catalogSync = (container, model, redraw) => {
   let scope, job, filter = '', lastScope, timer;
   const tracked = s => s?.upstream && !s.upstream_gone;
   const counter = (s, field) => field === 'changed' ? s?.changed : tracked(s) ? s[field] : 0;
-  const arrows = {
-    behind:'M8 2v12m-5-5 5 5 5-5',
-    ahead:'M8 14V2M3 7l5-5 5 5',
-  };
-  const symbol = field => field === 'changed' ? icon('file',14) :
-    `<svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${arrows[field]}"/></svg>`;
+  const symbol = field => icon(field === 'changed' ? 'file' : field,14);
   const label = field => t(`batch.${field}`);
   const fields = ['changed','behind','ahead'];
   function row(p) {
@@ -56,7 +51,7 @@ window.catalogSync = (container, model, redraw) => {
     <div class="scopeSelection">
       <label><input type="checkbox" title="${label('visible')}" aria-label="${label('visible')}"><span></span></label>
       <div class="scopeCommands">${actions.map(action =>
-        `<button data-command="${action}" class="outline">${icon(action === 'fetch' ? 'sync' : action === 'push' ? 'up' : 'pull',15)}${actionName(action)}</button>`).join('')}</div>
+        `<button data-command="${action}" class="outline">${icon(action === 'fetch' ? 'fetch' : action === 'push' ? 'up' : 'pull',15)}${actionName(action)}</button>`).join('')}</div>
     </div><small role="status"></small>`;
   const button = name => toolbar.querySelector('[data-command="' + name + '"]');
   const all = toolbar.querySelector('.scopeSelection input');
@@ -259,6 +254,7 @@ window.catalogSync = (container, model, redraw) => {
       // Do not launch hundreds of Git processes on an unfiltered discovery root.
       if (scope.path !== model.root || scope.items.length <= 20 || model.autoStatus) refresh();
     },
+    activity: p => Math.max(get(p)?.activity || 0,p.activity || 0),
     branch: p => get(p)?.branch || p.branch,
     match: p => !filter || counter(get(p),filter) > 0,
   };
