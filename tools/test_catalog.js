@@ -19,7 +19,7 @@ const controls = new Map();
 Object.assign(ctx, {
   main: {classList:{add(){}}},
   $(selector) {
-    if (!controls.has(selector)) controls.set(selector,{replaceChildren(){},focus(){}});
+    if (!controls.has(selector)) controls.set(selector,{replaceChildren(){},focus(){assert.fail("Unexpected catalog focus: "+selector)}});
     return controls.get(selector);
   },
   t:key=>key, icon:()=>'', esc:String, lastQuery:'',
@@ -31,6 +31,7 @@ ctx.window.mountCatalog = (_,model)=>{catalogModel=model;return {update(){}};};
 for (const active of ['', '/projects/active']) {
   ctx.state.path = active;
   ctx.catalog();
+  assert.doesNotMatch(ctx.main.innerHTML,/\bautofocus\b/i);
   const actions = Array.from(ctx.main.innerHTML.matchAll(/data-do="([^"]+)"/g), match=>match[1]);
   for (const action of ['choose','open','scan','clone','init']) assert.ok(actions.includes(action), action);
   assert.equal(actions.includes('history'), Boolean(active));

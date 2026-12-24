@@ -91,7 +91,6 @@ function catalog() {
   });
   showScanProgress();
   $('.catalogRows').scrollTop = workspace.scroll || 0;
-  $('#query').focus({preventScroll:true});
 }
 
 // Keep the previous index visible until the live scan finishes. Results remain

@@ -115,5 +115,4 @@ function catalog() {
   local.remove();
   setupSyncButtons(commands);
   $('.catalogRows').scrollTop = model.scroll;
-  $('#query').focus({preventScroll:true});
 }
