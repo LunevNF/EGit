@@ -8,7 +8,7 @@
 Windows and Linux, desktop and terminal, one Rust core.</p>
 
 <p align="center">
-  <a href="https://t.me/LNF777"><img src="crates/gui/ui/telegram.svg" height="42" alt="Telegram @LNF777"></a>
+  <a href="https://t.me/LNF777"><img src="docs/media/telegram.svg" height="42" alt="Telegram @LNF777"></a>
   <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/windows.svg" height="42" alt="Windows x64 EXE / ZIP"></a>
   <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/linux.svg" height="42" alt="Linux x64 DEB / tar.gz"></a>
   <a href="#support"><img src="docs/media/support.svg" height="42" alt="Support EGit with USDT"></a>
@@ -140,7 +140,7 @@ Open the extracted [desktop](prototype/index.html), [console](prototype/terminal
 # EGit на русском языке
 
 <p align="center">
-  <a href="https://t.me/LNF777"><img src="crates/gui/ui/telegram.svg" height="42" alt="Telegram @LNF777"></a>
+  <a href="https://t.me/LNF777"><img src="docs/media/telegram.svg" height="42" alt="Telegram @LNF777"></a>
   <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/windows.svg" height="42" alt="Windows x64 EXE / ZIP"></a>
   <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/linux.svg" height="42" alt="Linux x64 DEB / tar.gz"></a>
   <a href="#donate-ru"><img src="docs/media/support-ru.svg" height="42" alt="Поддержать EGit в USDT"></a>
