@@ -8,14 +8,17 @@
 Windows and Linux, desktop and terminal, one Rust core.</p>
 
 <p align="center">
+  <a href="https://t.me/LNF777"><img src="crates/gui/ui/telegram.svg" height="42" alt="Telegram @LNF777"></a>
   <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/windows.svg" height="42" alt="Windows x64 EXE / ZIP"></a>
   <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/linux.svg" height="42" alt="Linux x64 DEB / tar.gz"></a>
   <a href="#support"><img src="docs/media/support.svg" height="42" alt="Support EGit with USDT"></a>
 </p>
 
+<p align="center">Developer and publisher <a href="https://github.com/LunevNF">LunevNF</a> | <a href="https://t.me/LNF777">Telegram @LNF777</a></p>
+
 <p align="center"><a href="#gallery">Gallery</a> | <a href="#install-and-start">Install</a> | <a href="#explorer">File Explorer</a> | <a href="#support">Donate</a> | <a href="#russian">Русский</a></p>
 
-[![EGit workflow with sample data](docs/media/tour.gif)](#gallery)
+[![Commit graph and history with sample data](docs/media/history.jpg)](docs/gallery.md)
 
 **[Download EGit for Debian and Ubuntu (.deb), Linux (.tar.gz) or Windows (.exe and .zip)](https://github.com/LunevNF/EGit/releases)**
 
@@ -33,17 +36,13 @@ EGit is free for personal and business use under its [own license](LICENSE). You
 
 ## Gallery
 
-Select a screenshot for full resolution. These views use sample data in the EGit interface.
+[All six screenshots at original resolution](docs/gallery.md) | [Animated tour](docs/media/tour.gif) | [Compare two commits](docs/media/compare.jpg) | [Resolve conflicts](docs/media/conflicts.jpg)
 
-| History and branches | Built-in console |
-|---|---|
-| [![History and branches](docs/media/history.jpg)](docs/media/history.jpg) | [![Built-in console](docs/media/console.jpg)](docs/media/console.jpg) |
-| **Compare revisions** | **Resolve conflicts** |
-| [![Compare revisions](docs/media/compare.jpg)](docs/media/compare.jpg) | [![Resolve conflicts](docs/media/conflicts.jpg)](docs/media/conflicts.jpg) |
-| **Compare in the console** | **Resolve in the console** |
-| [![Compare in the console](docs/media/console-compare.jpg)](docs/media/console-compare.jpg) | [![Resolve in the console](docs/media/console-conflicts.jpg)](docs/media/console-conflicts.jpg) |
+[![Built-in console with sample data](docs/media/console.jpg)](docs/gallery.md)
 
 ## Install and start
+
+Choose one package for Debian or Ubuntu. The full `egit_*.deb` includes the GUI. For SSH or a machine without a desktop, install `egit-terminal_*.deb` and run `egit-tui /path/to/repository`. The standalone terminal needs no WebKitGTK or WebView2. See [Linux installation options](docs/linux-install.md).
 
 1. Install Git. The Windows GUI uses WebView2. See [Linux dependencies](docs/linux.md) and [installer details](docs/installer.md).
 2. Pick the package for your OS on the Releases page. For a portable build, extract the entire archive and keep all three executables together. The archive includes `native.md` and `build.md`.
@@ -55,7 +54,9 @@ After a pull request merges into `main`, the [GitHub workflow](.github/workflows
 
 Switch between a flat file list and a folder tree in history, changes or comparisons. The list shows the directory below the file name. The tree keeps each checkbox with its file. The standalone terminal uses F10. All three interfaces remember the same preference.
 
-English is the default. Choose English, Russian, Simplified Chinese, German, French, Arabic or Spanish under **Settings** (`Ctrl+,`) in either desktop layout, or press F9 on the standalone terminal home screen. The choice is shared. Re-register the Explorer or Nautilus menu to update existing shortcuts. Git output, server responses and repository data retain their original language. Arabic text shaping in the standalone terminal depends on the terminal emulator.
+Open **About EGit** from the logo or Settings, or press F12 in the standalone terminal. It shows the version, publisher, [Telegram](https://t.me/LNF777) and optional USDT donations on Ethereum (ERC-20).
+
+EGit follows the system language and falls back to English. Choose English, Russian, Simplified Chinese, German, French, Arabic or Spanish under **Settings** (`Ctrl+,`) in either desktop layout, or press F9 on the standalone terminal home screen. The choice is shared. Windows updates the registered Explorer menu when you change the language. Git output, server responses and repository data retain their original language. Arabic text shaping in the standalone terminal depends on the terminal emulator.
 
 In a tall desktop window, the graph and diff use the full width. The built-in console places projects and files side by side above them. In the GUI, commit details move below the graph and the file list moves above the editor.
 
@@ -82,7 +83,7 @@ Before committing, review the entire index, including changes staged outside EGi
 
 ## EGit in File Explorer
 
-Enable the Explorer component during Windows setup. Right-click a file, folder or folder background and open EGit. On Windows 11, first check Show more options.
+Windows setup selects the Explorer menu and desktop shortcut by default on first install. Right-click a file, folder or folder background and open EGit. On Windows 11, first check Show more options.
 
 [![Diagram of the file and folder submenus in Explorer](docs/media/explorer.svg)](docs/shell.md)
 
@@ -137,10 +138,13 @@ Open the extracted [desktop](prototype/index.html), [console](prototype/terminal
 # EGit на русском языке
 
 <p align="center">
+  <a href="https://t.me/LNF777"><img src="crates/gui/ui/telegram.svg" height="42" alt="Telegram @LNF777"></a>
   <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/windows.svg" height="42" alt="Windows x64 EXE / ZIP"></a>
   <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/linux.svg" height="42" alt="Linux x64 DEB / tar.gz"></a>
   <a href="#donate-ru"><img src="docs/media/support.svg" height="42" alt="Поддержать EGit в USDT"></a>
 </p>
+
+Разработчик и издатель [LunevNF](https://github.com/LunevNF) | [Telegram @LNF777](https://t.me/LNF777)
 
 [Галерея](#gallery-ru) | [Проводник](#explorer-ru) | [Поддержать проект](#donate-ru)
 
@@ -160,17 +164,13 @@ EGit помогает работать с десятками проектов в
 
 ## Галерея
 
-Откройте снимок в полном размере. На снимках интерфейс EGit с демонстрационными данными.
+[Все шесть снимков в исходном разрешении](docs/gallery-ru.md) | [Демонстрация](docs/media/tour.gif)
 
-| История и граф | Встроенная консоль |
-|---|---|
-| [![История и граф](docs/media/ru/history.jpg)](docs/media/ru/history.jpg) | [![Встроенная консоль](docs/media/ru/console.jpg)](docs/media/ru/console.jpg) |
-| **Сравнение коммитов** | **Разрешение конфликтов** |
-| [![Сравнение коммитов](docs/media/ru/compare.jpg)](docs/media/ru/compare.jpg) | [![Разрешение конфликтов](docs/media/ru/conflicts.jpg)](docs/media/ru/conflicts.jpg) |
-| **Сравнение в консоли** | **Конфликты в консоли** |
-| [![Сравнение в консоли](docs/media/ru/console-compare.jpg)](docs/media/ru/console-compare.jpg) | [![Конфликты в консоли](docs/media/ru/console-conflicts.jpg)](docs/media/ru/console-conflicts.jpg) |
+[История и граф](docs/media/ru/history.jpg) | [Консоль](docs/media/ru/console.jpg) | [Сравнение коммитов](docs/media/ru/compare.jpg) | [Разрешение конфликтов](docs/media/ru/conflicts.jpg)
 
 ## Установка и запуск
+
+Для Debian и Ubuntu выберите один пакет. Полный `egit_*.deb` включает графическую оболочку. Для SSH или системы без рабочего стола установите `egit-terminal_*.deb` и запустите `egit-tui /путь/к/репозиторию`. Отдельный терминал работает без WebKitGTK и WebView2. [Настройка в Linux](docs/linux-install.md).
 
 1. Установите Git. Для GUI в Windows нужен WebView2. См. [зависимости Linux](docs/linux.md) и [установщики](docs/installer.md).
 2. В разделе «Выпуски» выберите пакет для своей ОС. Переносимый архив распакуйте целиком, оставив три программы в одной папке.
@@ -193,7 +193,9 @@ cargo test --workspace --locked
 
 В истории, изменениях и сравнении можно переключаться между списком и деревом. В списке каталог виден под именем файла. В дереве флажок сдвигается вместе с файлом. В отдельном терминале нажмите F10. Все три интерфейса сохраняют выбор в общем профиле.
 
-По умолчанию используется английский язык. В настройках (`Ctrl+,`) обеих оболочек или по F9 на главном экране отдельного терминала можно выбрать английский, русский, китайский (упрощённый), немецкий, французский, арабский или испанский. Выбор общий. Чтобы обновить уже установленные пункты Проводника или Nautilus, зарегистрируйте их повторно. Вывод Git, ответы серверов и данные репозитория сохраняют исходный язык. Отображение арабской письменности в системной консоли зависит от терминала.
+Нажмите на логотип или откройте «О программе» в настройках. В отдельном терминале нажмите F12. Здесь указаны версия, издатель, [Telegram](https://t.me/LNF777) и реквизиты для добровольной поддержки в USDT через Ethereum (ERC-20).
+
+EGit определяет язык системы. Если он не поддерживается, используется английский. В настройках (`Ctrl+,`) обеих оболочек или по F9 на главном экране отдельного терминала можно выбрать английский, русский, китайский (упрощённый), немецкий, французский, арабский или испанский. Выбор общий. В Windows при смене языка обновляется и зарегистрированное меню Проводника. Вывод Git, ответы серверов и данные репозитория сохраняют исходный язык. Отображение арабской письменности в системной консоли зависит от терминала.
 
 В вертикальном окне граф и сравнение занимают всю ширину рабочей области. Встроенная консоль показывает проекты и файлы рядом над графом. В GUI сведения о коммите переходят под граф, а файлы располагаются над редактором.
 
@@ -222,7 +224,7 @@ cargo test --workspace --locked
 
 ## EGit в Проводнике
 
-В установщике Windows включите «Команды EGit в Проводнике». Нажмите правой кнопкой на файл, папку или свободное место внутри папки и раскройте EGit. В Windows 11 сначала может понадобиться «Показать дополнительные параметры».
+При первой установке в Windows меню Проводника и ярлык на рабочем столе включены по умолчанию. Нажмите правой кнопкой на файл, папку или свободное место внутри папки и раскройте EGit. В Windows 11 сначала может понадобиться «Показать дополнительные параметры».
 
 [![Схема подменю EGit для файла и папки](docs/media/explorer.svg)](docs/shell.md)
 

@@ -1072,6 +1072,8 @@ dependencies = [
  "sha2 0.11.3",
  "tempfile",
  "webbrowser",
+ "windows-sys 0.61.2",
+ "winreg",
 ]
 
 [[package]]

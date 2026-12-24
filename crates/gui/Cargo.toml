@@ -2,6 +2,7 @@
 name = "egit-gui"
 edition.workspace = true
 version.workspace = true
+authors.workspace = true
 publish.workspace = true
 
 [dependencies]

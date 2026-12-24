@@ -80,6 +80,8 @@ use crate::{
 #[derive(Clone, Copy)]
 pub enum Target {
     Key(char),
+    About,
+    Telegram,
     FileView(bool),
     Sync(u8),
     Pin(usize),
@@ -127,6 +129,8 @@ pub struct App {
     pub theme: usize,
     pub picker: Option<crate::view::ThemePicker>,
     pub language_picker: Option<usize>,
+    pub auto_language: bool,
+    pub about: bool,
     pub pro: bool,
     pub prompt: Option<Prompt>,
     pub input: String,
@@ -163,6 +167,8 @@ impl App {
             theme: 0,
             picker: None,
             language_picker: None,
+            auto_language: false,
+            about: false,
             pro: true,
             prompt: None,
             input: String::new(),
@@ -892,11 +898,14 @@ impl App {
         }
         if let Some(index) = self.language_picker {
             let languages = git::shell::LANGUAGES;
-            let last = languages.len() - 1;
+            let last = languages.len();
             self.language_picker = match key.code {
                 Esc | F(9) => None,
                 Enter => {
-                    crate::i18n::select(languages[index]);
+                    self.auto_language = index == last;
+                    if let Some(code) = languages.get(index) {
+                        crate::i18n::select(code);
+                    }
                     None
                 }
                 Home => Some(0),
@@ -916,6 +925,23 @@ impl App {
                 }
                 code => picker.navigate(code),
             }
+            return false;
+        }
+        if self.about {
+            match key.code {
+                Esc | F(12) => self.about = false,
+                Enter => {
+                    if let Err(error) = git::open_telegram() {
+                        self.notice = error;
+                        self.about = false;
+                    }
+                }
+                _ => {}
+            }
+            return false;
+        }
+        if key.code == F(12) && matches!(self.prompt, None | Some(Help)) {
+            self.about = true;
             return false;
         }
         self.notice.clear();
@@ -1012,7 +1038,13 @@ impl App {
             }
             Char('t') => self.theme = (self.theme + 1) % git::shell::THEME_COUNT,
             F(7) => self.picker = Some(crate::view::ThemePicker::new(self.theme)),
-            F(9) => self.language_picker = Some(crate::i18n::index()),
+            F(9) => {
+                self.language_picker = Some(if self.auto_language {
+                    git::shell::LANGUAGES.len()
+                } else {
+                    crate::i18n::index()
+                })
+            }
             F(10) => self.file_tree = !self.file_tree,
             Char('o') => self.pro = !self.pro,
             Char('z') => {
@@ -1081,6 +1113,18 @@ impl App {
             return;
         }
         let pos = Position::new(event.column, event.row);
+        if self.about {
+            if event.kind == MouseEventKind::Down(MouseButton::Left) {
+                match self.targets.iter().find(|(rect, _)| rect.contains(pos)) {
+                    Some((_, Target::Telegram)) => {
+                        self.key(KeyCode::Enter.into());
+                    }
+                    Some((_, Target::Escape)) => self.about = false,
+                    _ => {}
+                }
+            }
+            return;
+        }
         if self.language_picker.is_some() {
             match event.kind {
                 MouseEventKind::Down(MouseButton::Left) => {
@@ -1199,6 +1243,10 @@ impl App {
         };
         match event.kind {
             MouseEventKind::Down(MouseButton::Left) => match target {
+                Target::About => {
+                    self.key(KeyCode::F(12).into());
+                }
+                Target::Telegram => {}
                 Target::Languages => {
                     self.key(KeyCode::F(9).into());
                 }

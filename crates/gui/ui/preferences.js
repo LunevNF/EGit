@@ -124,9 +124,12 @@ window.shellPreferences = async function () {
       .shell-options [role=alert] {color:var(--red,var(--bad,currentColor))}
       .shell-options #git-status:empty {display:none}
     </style>
-    <h2 id="shell-title">${t('ui.gitSettings')}</h2>
+    <div class="settings-heading">
+      <h2 id="shell-title">${t('ui.gitSettings')}</h2>
+      <button type="button" data-about aria-haspopup="dialog">${t('about.title')}</button>
+    </div>
     <label class="density">${t('ui.language')}
-      <select id="language" dir="ltr">${Array.from(languages, ([code, name]) =>
+      <select id="language"><option value="auto">${t('ui.systemLanguage')}</option>${Array.from(languages, ([code, name]) =>
         `<option value="${code}" lang="${code}">${name}</option>`).join('')}</select>
     </label>
     <p id="git-current" aria-live="polite">${t('ui.detectingGitVersion')}</p>
@@ -168,13 +171,16 @@ window.shellPreferences = async function () {
       else save.click();
     }
   };
-  const current = native ? await invoke('shell_default').catch(() => null) : localStorage.defaultShell;
+  const [current, choice] = await Promise.all([
+    native ? invoke('shell_default').catch(() => null) : localStorage.defaultShell,
+    languageChoice(),
+  ]);
   if (document.querySelector('.shell-options[open]')) return;
   document.body.append(panel);
   panel.showModal();
   const selected = panel.querySelector(current === 'console' ? '[value=console]' : '[value=gui]');
   const language = panel.querySelector('#language');
-  language.value = uiLanguage();
+  language.value = choice;
   const density = panel.querySelector('#history-density');
   density.value = compactHistory() ? 'compact' : 'original';
   selected.checked = true;
@@ -189,14 +195,12 @@ window.shellPreferences = async function () {
       const changed = await git.save();
       if (native && current !== shell) await invoke('shell_save', {shell});
       else if (!native) localStorage.defaultShell = shell;
-      const switchLanguage = language.value !== uiLanguage();
-      if (switchLanguage && native) await invoke('language_save', {lang:language.value});
+      const switchLanguage = language.value !== choice && await saveLanguage(language.value);
       const redraw = compactHistory() !== (density.value === 'compact');
       localStorage.historyDensity = density.value;
       applyHistoryDensity();
       panel.close();
       if (switchLanguage) {
-        localStorage.language = language.value;
         if (typeof gui === 'function') return gui(true);
         return route('reloadLanguage');
       }

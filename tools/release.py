@@ -44,7 +44,8 @@ def assets(value):
     return [
         f"EGit-{value}-windows-x64-setup.exe",
         "EGit-x86_64-pc-windows-msvc.zip",
-        f"mysoft-egit_{value}_amd64.deb",
+        f"egit_{value}_amd64.deb",
+        f"egit-terminal_{value}_amd64.deb",
         "EGit-x86_64-unknown-linux-gnu.tar.gz",
         "THIRD_PARTY_NOTICES.txt",
     ]
@@ -67,8 +68,8 @@ def manifest(folder, value):
 
 def downloads(value):
     base = f"https://github.com/{REPO}/releases/download/v{value}"
-    exe, portable, deb, archive, notices = assets(value)
-    return (f"[Debian / Ubuntu x64 (.deb)]({base}/{deb}) | [Linux x64 (.tar.gz)]({base}/{archive})\n\n"
+    exe, portable, deb, terminal, archive, notices = assets(value)
+    return (f"[Debian / Ubuntu x64 (.deb)]({base}/{deb}) | [CLI + TUI (.deb)]({base}/{terminal}) | [Linux x64 (.tar.gz)]({base}/{archive})\n\n"
             f"[Windows x64 (.exe)]({base}/{exe}) | [Windows x64 (.zip)]({base}/{portable})\n\n"
             f"[SHA256SUMS]({base}/SHA256SUMS) | [THIRD_PARTY_NOTICES]({base}/{notices})")
 
@@ -76,12 +77,12 @@ def downloads(value):
 def release_notes(value, pr, sha):
     links = downloads(value)
     return (f"## Download EGit {value}\n\n{links}\n\n"
-            f"Unsigned preview from #{pr}. Verify SHA256SUMS before installing. "
+            f"Choose one DEB. The terminal package runs without a desktop. Unsigned preview from #{pr}. Verify SHA256SUMS before installing. "
             "Tags lists source archives. Use the links above for ready-to-run packages.\n\n"
             f"## Скачать EGit {value}\n\n{links}\n\n"
-            f"Предварительные сборки из PR #{pr} без подписи. Перед установкой сверьте SHA256SUMS. "
+            f"Выберите один DEB. Терминальный пакет работает без графической среды. Предварительные сборки из PR #{pr} без подписи. Перед установкой сверьте SHA256SUMS. "
             "В Tags находятся архивы исходников. Готовые пакеты доступны по ссылкам выше.\n\n"
-            f"Commit / Коммит: {sha}")
+            f"[LunevNF on Telegram / Telegram разработчика](https://t.me/LNF777)\n\nCommit / Коммит: {sha}")
 
 
 def publish(value, pr):

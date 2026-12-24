@@ -1,14 +1,16 @@
 ﻿[CmdletBinding(SupportsShouldProcess=$true)]
 param([switch]$Remove, [string]$Bin = $PSScriptRoot)
 $ErrorActionPreference = 'Stop'
-$language = 'en'
+$languages = @('en','ru','zh','de','fr','ar','es')
+$language = (Get-UICulture).TwoLetterISOLanguageName
 $preference = Join-Path $env:APPDATA 'MySoft\EGit\language'
 try {
     if ([IO.File]::Exists($preference) -and ([IO.FileInfo]$preference).Length -le 64) {
-        $language = [IO.File]::ReadAllText($preference).Trim()
+        $saved = [IO.File]::ReadAllText($preference).Trim()
+        if ($saved -cin $languages) { $language = $saved }
     }
-} catch { $language = 'en' }
-$column = [Math]::Max(0, [Array]::IndexOf(@('en','ru','zh','de','fr','ar','es'), $language))
+} catch { Write-Verbose 'Using the system UI language because the EGit preference was unavailable.' }
+$column = [Math]::Max(0, [Array]::IndexOf($languages, $language))
 # installer.nsi reads the same command names at compile time.
 $labels = @{}
 $translations = @'
@@ -37,11 +39,20 @@ $tui = Join-Path $Bin 'egit-tui.exe'
 if (!$Remove -and (!(Test-Path -LiteralPath $gui) -or !(Test-Path -LiteralPath $tui))) {
     throw 'Select the folder with egit-gui.exe and egit-tui.exe via -Bin'
 }
+$icons = @{}
+if (!$Remove) {
+    foreach ($name in $labels.Keys) {
+        $icon = Join-Path $Bin "menu-icons\$name.ico"
+        if (!(Test-Path -LiteralPath $icon -PathType Leaf)) { throw "Missing $icon" }
+        $icons[$name] = $icon
+    }
+}
 foreach ($kind in @('*','Directory','Directory\Background')) {
     $root = "Software\Classes\$kind\shell\MySoft.EGit"
     $argument = if ($kind -eq 'Directory\Background') { '%V' } else { '%1' }
     if ($Remove) {
-        if ($PSCmdlet.ShouldProcess($root, 'Remove EGit menu')) {
+        $owner = [Microsoft.Win32.Registry]::GetValue("HKEY_CURRENT_USER\$root", 'Icon', '')
+        if ($owner -eq $gui -and $PSCmdlet.ShouldProcess($root, 'Remove EGit menu')) {
             $classes.DeleteSubKeyTree($root, $false)
         }
         continue
@@ -53,32 +64,35 @@ foreach ($kind in @('*','Directory','Directory\Background')) {
         $menu.SetValue('Icon',$gui)
         $menu.SetValue('SubCommands','')
         $items = @(
-          @('00',$labels.Open, $gui, '--open'),
-          @('01',$labels.Changes, $gui, '--changes'),
-          @('02',$labels.History, $gui, '--history'),
-          @('03',$labels.Terminal, $tui, ''),
-          @('04',$labels.Graph, $tui, '--history'),
-          @('11',$labels.Gui, $gui, '--gui'),
-          @('12',$labels.Console, $gui, '--console')
+          @('00','Open', $gui, '--open'),
+          @('01','Changes', $gui, '--changes'),
+          @('02','History', $gui, '--history'),
+          @('03','Terminal', $tui, ''),
+          @('04','Graph', $tui, '--history'),
+          @('11','Gui', $gui, '--gui'),
+          @('12','Console', $gui, '--console')
         )
         if ($kind -ne '*') {
             $items += @(
-              @('05',$labels.Projects, $gui, '--projects'),
-              @('10',$labels.Dirty, $gui, '--dirty'),
-              @('06',$labels.New, $gui, '--new')
+              @('05','Projects', $gui, '--projects'),
+              @('10','Dirty', $gui, '--dirty'),
+              @('06','New', $gui, '--new')
             )
         }
         if ($kind -eq '*') {
-            $items += ,@('08',$labels.Head, $gui, '--head')
-            $items += ,@('09',$labels.Stage, $gui, '--stage')
-            $items += ,@('10',$labels.Unstage, $gui, '--unstage')
-            $items += ,@('07',$labels.Blame, $gui, '--blame')
+            $items += ,@('08','Head', $gui, '--head')
+            $items += ,@('09','Stage', $gui, '--stage')
+            $items += ,@('10','Unstage', $gui, '--unstage')
+            $items += ,@('07','Blame', $gui, '--blame')
         }
         foreach ($item in $items) {
             $key = $menu.CreateSubKey("shell\$($item[0])")
             try {
-                $key.SetValue('', $item[1])
-                $key.SetValue('Icon', $item[2])
+                $key.SetValue('', $labels[$item[1]])
+                $key.SetValue('Icon', $icons[$item[1]])
+                if ($item[0] -in '03','05','07','09','11') {
+                    $key.SetValue('CommandFlags', 0x20, [Microsoft.Win32.RegistryValueKind]::DWord)
+                }
                 $cmd = $key.CreateSubKey('command')
                 try { $cmd.SetValue('', ('"{0}" "{1}" {2}' -f $item[2],$argument,$item[3])) }
                 finally { $cmd.Dispose() }

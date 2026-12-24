@@ -57,7 +57,7 @@ fn snapshot(app: &mut App, width: u16, height: u16) -> io::Result<String> {
 }
 
 fn main() -> io::Result<()> {
-    i18n::select(&shell::language());
+    i18n::select(&shell::startup_language());
     let mut root = None;
     let mut dump = false;
     let mut history = false;
@@ -88,7 +88,7 @@ fn main() -> io::Result<()> {
         } else if arg == "--history" {
             history = true;
         } else if arg == "--help" || arg == "-h" {
-            println!("egit-tui [--snapshot] [--history] [PATH] [--compare SHA_A SHA_B [FILE]]\n/ {}  H {}  ? {}  F9 {}  F10 {} / {}  Q {}",L::Find,L::History,L::Keys,L::Language,L::FileList,L::FileTree,L::Leave);
+            println!("egit-tui [--snapshot] [--history] [PATH] [--compare SHA_A SHA_B [FILE]]\n/ {}  H {}  ? {}  F9 {}  F10 {} / {}  F12 {}  Q {}",L::Find,L::History,L::Keys,L::Language,L::FileList,L::FileTree,L::About,L::Leave);
             return Ok(());
         } else if root.replace(PathBuf::from(arg)).is_some() {
             return Err(io::Error::other(L::OneFolder.get()));
@@ -109,6 +109,7 @@ fn main() -> io::Result<()> {
         (root, String::new())
     };
     let mut app = App::start(root, dump);
+    app.auto_language = shell::language_choice() == "auto";
     app.theme = shell::terminal_theme();
     if !relative.is_empty() {
         if let Some(i) = app
@@ -174,10 +175,11 @@ fn main() -> io::Result<()> {
         let previous_theme = app.theme;
         let previous_tree = app.file_tree;
         let previous_language = i18n::code();
+        let previous_auto = app.auto_language;
         match event::read()? {
             Event::Key(key) if key.kind == KeyEventKind::Press && app.key(key) => break,
             Event::Mouse(mouse) => app.mouse(mouse),
-            Event::Paste(value) => {
+            Event::Paste(value) if !app.about => {
                 let text: String = value.chars().filter(|c| !c.is_control()).collect();
                 if let Some(editor) = app.editor.as_mut() {
                     editor.paste(&value);
@@ -208,10 +210,18 @@ fn main() -> io::Result<()> {
                 app.notice = e;
             }
         }
-        if i18n::code() != previous_language {
-            if let Err(e) = shell::set_language(i18n::code()) {
+        if i18n::code() != previous_language || app.auto_language != previous_auto {
+            let choice = if app.auto_language {
+                "auto"
+            } else {
+                i18n::code()
+            };
+            if let Err(e) = shell::set_language(choice) {
+                app.auto_language = previous_auto;
                 i18n::select(previous_language);
                 app.notice = e;
+            } else if app.auto_language {
+                i18n::select(&shell::language());
             }
         }
     }

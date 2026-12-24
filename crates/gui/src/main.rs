@@ -114,7 +114,10 @@ macro_rules! command {
         }
     };
 }
-command!(language()->String,Ok(core::shell::language()));
+command!(app_version()->String,Ok(env!("CARGO_PKG_VERSION").to_owned()));
+command!(open_telegram()->(),core::open_telegram());
+command!(language()->String,Ok(core::shell::startup_language()));
+command!(language_choice()->String,Ok(core::shell::language_choice()));
 command!(language_save(lang:String)->(),core::shell::set_language(&lang));
 command!(file_view()->String,Ok(core::shell::file_view()));
 command!(file_view_save(mode:String)->(),core::shell::set_file_view(&mode));
@@ -219,7 +222,10 @@ fn main() {
             terminal,
             launch,
             language,
+            language_choice,
             language_save,
+            app_version,
+            open_telegram,
             file_view,
             file_view_save,
             shell_default,

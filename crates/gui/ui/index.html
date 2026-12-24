@@ -13,7 +13,7 @@
   </head>
   <body>
     <header>
-      <div class="brand" dir="ltr"><img src="egit.svg" width="32" height="32" alt="">EGit</div>
+      <button class="brand" dir="ltr" type="button" data-about aria-haspopup="dialog" data-i18n-title="about.title" data-i18n-aria-label="about.title"><img src="egit.svg" width="32" height="32" alt="">EGit</button>
       <div id="context"></div>
       <div id="historyBar"></div>
       <button data-i18n-aria-label="ui.quickSearch" data-do="search" class="search" title="Ctrl+K" data-icon="commands">
@@ -45,6 +45,8 @@
     <script src="lang-ops.js"></script>
     <script src="lang-term.js"></script>
     <script src="bridge.js"></script>
+    <link rel="stylesheet" href="about.css">
+    <script src="about.js"></script>
     <script src="preferences.js"></script>
     <script src="file-layout.js"></script>
     <script src="review.js"></script>

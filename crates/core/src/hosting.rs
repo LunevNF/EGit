@@ -240,7 +240,7 @@ pub fn hosting(
         format!("{host}/{suffix}")
     };
     let client = Client::builder()
-        .user_agent("MySoft-EGit/0.1")
+        .user_agent(concat!("EGit/", env!("CARGO_PKG_VERSION"), " (LunevNF)"))
         .redirect(Policy::none())
         .timeout(Duration::from_secs(30))
         .build()

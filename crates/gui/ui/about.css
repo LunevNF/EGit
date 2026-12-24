@@ -1,0 +1,97 @@
+header button.brand { padding: 0; border-radius: 0; }
+header h1 button[data-about] {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+}
+.shell-options .settings-heading, .egit-about .about-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.shell-options .settings-heading { margin-bottom: 16px; }
+.shell-options .settings-heading h2, .egit-about :is(h2,h3,p) { margin: 0; }
+dialog.egit-about {
+  --about-accent: var(--a, var(--hot));
+  width: min(644px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 22px;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: normal;
+}
+.egit-about h2, .egit-about h3 { font-size: 18px; color: inherit; }
+.egit-about button, .about-contact a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--field-radius, 0);
+}
+.egit-about :is(button,a):hover { border-color: var(--about-accent); }
+.about-identity, .about-contact {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  color: var(--muted);
+}
+.about-identity { margin: 22px 0 14px; }
+.about-identity strong, .about-owner b {
+  display: block;
+  color: var(--text, var(--fg));
+  text-align: inherit;
+}
+.about-identity strong { font: 720 28px/1.2 "Segoe UI", sans-serif; letter-spacing: -1px; }
+.about-version { min-height: 1.45em; }
+.about-owner { margin-inline-start: auto; text-align: end; }
+.about-owner b { font-size: 16px; }
+.about-contact a { color: var(--text, var(--fg)); }
+.about-contact [role=alert] { color: var(--red, var(--del)); }
+.about-donation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  gap: 24px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.about-info p { margin-block: 8px 14px; }
+.about-info code {
+  display: block;
+  width: 100%;
+  padding: 12px max(8px, calc(50% - 10.75ch));
+  user-select: all;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  text-align: center;
+  font: 15px/1.5 Consolas, monospace;
+  border: 1px solid var(--line);
+  border-radius: var(--field-radius, 0);
+  background: var(--panel, var(--bg));
+}
+.egit-about .about-copy {
+  width: 100%;
+  margin-block: 12px 6px;
+  color: var(--ink, var(--bg));
+  background: var(--about-accent);
+  font-weight: 650;
+}
+.about-info [role=status] { color: var(--about-accent); }
+.about-qr { display: block; justify-self: center; max-width: 100%; height: auto; }
+html[dir=rtl] .about-identity strong { text-align: right; }
+html[dir=rtl] .about-owner b { text-align: left; }
+@media (max-width: 565px) {
+  dialog.egit-about { padding: 16px; }
+  .about-owner { flex-basis: 100%; text-align: start; }
+  .about-donation { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}

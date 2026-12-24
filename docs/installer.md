@@ -6,14 +6,14 @@
 
 ## Install on Windows
 
-Run `EGit-<version>-windows-x64-setup.exe`. Setup installs for the current user under `%LOCALAPPDATA%\Programs\MySoft\EGit`. Install Git and WebView2 first. Close any running EGit windows before upgrading.
+Run `EGit-<version>-windows-x64-setup.exe`. Setup installs for the current user under `%LOCALAPPDATA%\Programs\EGit`. Install Git and WebView2 first. Close any running EGit windows before upgrading.
 
-Setup adds EGit and EGit Terminal to the Start menu. Two components are optional and independent.
+Setup adds EGit and EGit Terminal to the Start menu. Both optional components are selected on first install. Upgrades keep the existing location and choices. The publisher is [LunevNF](https://t.me/LNF777).
 
 - File Explorer commands add an EGit submenu for files, folders and the background of an open folder. On Windows 11 check Show more options.
 - The desktop shortcut starts the GUI.
 
-Reinstalling restores the previous component choices. Clear a checkbox and finish setup to remove that component. To uninstall, select MySoft EGit in Installed apps and choose Uninstall. Setup removes known application files, shortcuts and its own registrations. It keeps repositories, the user cache and menus you manually redirected to another copy of EGit.
+Reinstalling restores the previous component choices. Clear a checkbox and finish setup to remove that component. To uninstall, select EGit in Installed apps and choose Uninstall. Setup removes known application files, shortcuts and its own registrations. It keeps repositories, the user cache and menus you manually redirected to another copy of EGit.
 
 ## Build the Windows installer
 
@@ -78,14 +78,14 @@ For acceptance testing, install the package on a separate Mac, launch both inter
 
 ## Установка в Windows
 
-Запустите `EGit-<версия>-windows-x64-setup.exe`. Установщик работает от имени текущего пользователя и помещает программы в `%LOCALAPPDATA%\Programs\MySoft\EGit`. Понадобятся Git и WebView2. Если в меню «Пуск» уже есть версия EGit, закройте её окна перед обновлением.
+Запустите `EGit-<версия>-windows-x64-setup.exe`. Установщик работает от имени текущего пользователя и помещает программы в `%LOCALAPPDATA%\Programs\EGit`. Понадобятся Git и WebView2. Если в меню «Пуск» уже есть версия EGit, закройте её окна перед обновлением.
 
-В меню «Пуск» появятся EGit и EGit Terminal. Два дополнительных компонента можно выбрать независимо.
+В меню «Пуск» появятся EGit и EGit Terminal. При первой установке оба дополнительных компонента отмечены. Обновление сохраняет прежний путь и выбор компонентов. Издатель программы [LunevNF](https://t.me/LNF777).
 
 - «Команды EGit в Проводнике» добавляет подменю в контекстное меню файлов, папок и свободного места в папке. В Windows 11 оно может находиться в разделе «Показать дополнительные параметры».
 - «Ярлык на рабочем столе» открывает графический клиент.
 
-При повторной установке отмечены опции предыдущей установки. Чтобы убрать компонент, снимите флажок и завершите установку. Для полного удаления откройте «Установленные приложения» -> MySoft EGit -> «Удалить». Удаляются известные файлы программы, ярлыки и привязки установщика. Репозитории и пользовательский кэш не очищаются. Меню, вручную перенаправленное на другую копию EGit, сохраняется.
+При повторной установке отмечены опции предыдущей установки. Чтобы убрать компонент, снимите флажок и завершите установку. Для полного удаления откройте «Установленные приложения» -> EGit -> «Удалить». Удаляются известные файлы программы, ярлыки и привязки установщика. Репозитории и пользовательский кэш не очищаются. Меню, вручную перенаправленное на другую копию EGit, сохраняется.
 
 ## Сборка
 

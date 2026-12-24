@@ -1,1 +1,24 @@
 1 ICON "../gui/icons/icon.ico"
+
+1 VERSIONINFO
+FILEVERSION EGIT_VERSION
+PRODUCTVERSION EGIT_VERSION
+FILEOS 0x40004
+FILETYPE 1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "LunevNF"
+            VALUE "FileDescription", "EGit"
+            VALUE "FileVersion", EGIT_VERSION_TEXT
+            VALUE "ProductName", "EGit"
+            VALUE "ProductVersion", EGIT_VERSION_TEXT
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

@@ -19,3 +19,8 @@ pub use hosting::hosting;
 mod workflow;
 pub use workflow::seed;
 mod oauth;
+
+/// Open only the published support contact, never a URL supplied by a repository.
+pub fn open_telegram() -> Result<(), String> {
+    webbrowser::open("https://t.me/LNF777").map_err(|error| error.to_string())
+}

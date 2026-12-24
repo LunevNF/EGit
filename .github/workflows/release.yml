@@ -75,16 +75,24 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           docker build --platform linux/amd64 -f scripts/linux.Dockerfile --output type=local,dest=dist .
-          dpkg-deb --info dist/*.deb
+          for deb in dist/*.deb; do dpkg-deb --info "$deb"; done
           docker run --rm -v "$PWD/dist:/packages:ro" debian:bookworm-slim sh -ec '
             # The slim image excludes documentation unless explicitly requested.
             echo "path-include=/usr/share/doc/mysoft-egit/*" > /etc/dpkg/dpkg.cfg.d/zz-egit-doc
+            echo "path-include=/usr/share/doc/mysoft-egit-terminal/*" >> /etc/dpkg/dpkg.cfg.d/zz-egit-doc
             apt-get update -qq
-            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /packages/*.deb
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /packages/egit-terminal_*.deb
             git init -b main /tmp/repo
             echo test > /tmp/repo/example.txt
             egit status /tmp/repo > /tmp/status
             grep -F example.txt /tmp/status
+            test ! -e /usr/bin/egit-gui
+            if ldd /usr/bin/egit-tui | grep -Ei "webkit|libgtk|not found"; then exit 1; fi
+            egit-tui --snapshot /tmp/repo > /tmp/snapshot
+            grep -F example.txt /tmp/snapshot
+            cmp /packages/THIRD_PARTY_NOTICES.txt /usr/share/doc/mysoft-egit-terminal/THIRD_PARTY_NOTICES.txt
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /packages/egit_*.deb
+            test -x /usr/bin/egit-gui
             egit-tui --help
             cmp /packages/THIRD_PARTY_NOTICES.txt /usr/share/doc/mysoft-egit/THIRD_PARTY_NOTICES.txt
             dpkg --purge mysoft-egit

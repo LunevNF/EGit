@@ -109,7 +109,7 @@ Validate Forgejo version, Actions, trusted runners, signing credentials and even
 | 4. Distribution | Verify signed installation, updates and downloaded artifacts. A failed runner blocks partial publication. |
 | 5. Extensions | Test optional AI, privacy, offline operation, bulk actions, bisect, advanced rebase and comparative usability. |
 
-See the [comparison methodology](alternatives.md). Review naming before promotion because [Eclipse EGit](https://projects.eclipse.org/projects/technology.egit) exists. Proposed identifiers are MySoft.EGit for packages and MySoft EGit in catalogs. Retain the repository name.
+See the [comparison methodology](alternatives.md). Review naming before promotion because [Eclipse EGit](https://projects.eclipse.org/projects/technology.egit) exists. Use EGit as the product name and LunevNF as developer and publisher.
 
 ## Русская версия
 
@@ -222,4 +222,4 @@ See the [comparison methodology](alternatives.md). Review naming before promotio
 | 4 - поставка | Подписанные установщики, обновление и единый выпуск | Независимая установка, обратная сверка пакетов, отказ одного runner не публикует неполный набор |
 | 5 - расширения | ИИ, массовые операции, bisect и расширенный rebase | Проверка приватности и доступности без провайдера. Сравнительные пользовательские испытания |
 
-Метрики и методика сравнения приведены в [анализе клиентов](alternatives.md). До внешнего продвижения проверить название. Существует [Eclipse EGit](https://projects.eclipse.org/projects/technology.egit), поэтому для идентификаторов пакетов предлагается MySoft.EGit, а в заголовках каталогов — MySoft EGit. Имя репозитория сохраняется.
+Метрики и методика сравнения приведены в [анализе клиентов](alternatives.md). До внешнего продвижения проверить название. Существует [Eclipse EGit](https://projects.eclipse.org/projects/technology.egit). Название продукта EGit. Разработчик и издатель LunevNF.
