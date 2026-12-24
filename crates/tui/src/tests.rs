@@ -56,6 +56,23 @@ fn keyboard_search_and_layout() {
 }
 
 #[test]
+fn header_keeps_space_after_a_long_repository_name() {
+    let mut app = App::new("workspace".into());
+    app.repo = Some(app::Repo {
+        path: format!("{}/文書/тест", "project/".repeat(12)),
+        branch: "main".into(),
+        ahead: 0,
+        behind: 0,
+        files: Vec::new(),
+        commits: Vec::new(),
+    });
+    for width in [125, 128, 160] {
+        let screen = snapshot(&mut app, width, 36).unwrap();
+        assert!(screen.lines().next().unwrap().contains("/тест  Коммиты"));
+    }
+}
+
+#[test]
 fn mouse_switches_theme_and_focus() {
     let mut app = App::new("workspace".into());
     let text = snapshot(&mut app, 128, 36).unwrap();

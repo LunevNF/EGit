@@ -995,14 +995,17 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     frame.render_widget(" EGit ".fg(t.key).bold(), brand);
     let r = app.repo.as_ref();
     let path = clean(r.map_or(&app.root, |r| &r.path));
-    let path = if Span::raw(&path).width() > context.width as usize {
-        let mut end = path
-            .chars()
-            .rev()
-            .take(context.width.saturating_sub(1) as usize)
-            .collect::<Vec<_>>();
-        end.reverse();
-        format!("…{}", end.into_iter().collect::<String>())
+    // Keep the repository name and a gutter before the activity chart.
+    let path_width = context.width.saturating_sub(2) as usize;
+    let path = if Span::raw(&path).width() > path_width {
+        let mut start = path.len();
+        for (index, _) in path.char_indices().rev() {
+            if Span::raw(&path[index..]).width() >= path_width {
+                break;
+            }
+            start = index;
+        }
+        format!("…{}", &path[start..])
     } else {
         path
     };
