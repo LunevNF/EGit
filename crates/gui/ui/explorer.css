@@ -55,7 +55,7 @@
 .treeLine:is(:hover,:focus-within,.chosen) .mini,.treeLine:hover .mini { opacity:1; }
 .folderLine :is(.treeName,.groupTitle)>svg:not(:first-child), .folderLine .treeName>svg { color:var(--gold); }
 .projectLine :is(.treeName,.groupTitle) { font-weight:600; }
-.projectLine .treeName>svg,.projectLine .groupTitle>svg:nth-child(2) { color:var(--purple); }
+.projectLine .treeName>svg:first-child,.projectLine .groupTitle>svg:nth-child(2) { color:var(--purple); }
 .layersLine .treeName>svg { color:var(--blue); }
 .twisty,.groupTitle svg:first-child { color:var(--muted); }
 .twisty[aria-expanded=false] svg,.groupTitle[aria-expanded=false] svg:first-child { transform:rotate(-90deg); }
@@ -63,11 +63,13 @@
 .groupLine { grid-template-columns:minmax(0,1fr) 28px 28px; height:30px; background:var(--nav); }
 .groupLine,.repoLine { border-bottom:var(--edge); padding-inline-end:8px; }
 .groupLine .groupTitle { padding-inline-start:10px; }
-.repoLine { grid-template-columns:34px minmax(0,1fr) 210px 64px 30px 30px; height:34px; }
+.repoLine { grid-template-columns:34px minmax(0,1fr) 244px 64px 30px 30px; height:34px; }
 .repoLine label { height:100%; cursor:pointer; justify-content:center; }
 .repoLine.inFeed { height:46px; }
 .repoLine .repoTitle { display:grid; grid-template-columns:17px minmax(0,1fr) minmax(0,42%); font-size:13px; gap:7px; align-items:center; }
-.repoLine .repoTitle>svg { color:var(--a); }
+.explorer svg.repoGit { color:var(--a); }
+.explorer svg.repoGit.host-github { color:var(--purple); }
+.explorer svg.repoGit.host-gitlab { color:var(--gold); }
 .repoTitle .catalogBranch { padding-inline-end:10px; }
 .repoLine time { text-align:end; padding-inline-end:9px; }
 .repoLine:has(:checked) { background:color-mix(in srgb,var(--blue) 10%,transparent); }
@@ -94,7 +96,7 @@
 .explorer :is(.treeLine,.groupLine,.repoLine):has(:focus-visible) { outline:1px solid var(--blue); outline-offset:-1px; }
 
 .explorer .empty { padding:16px; }
-.explorer .empty button { display:block; color:var(--blue); }
+.explorer .empty > button { display:block; color:var(--blue); }
 .projectMenu {
   position:fixed; inset:auto; margin:0; padding:4px; background:var(--panel);
   border:1px solid color-mix(in srgb,var(--muted) 30%,var(--nav)); color:var(--text);
@@ -110,13 +112,13 @@
   .groupLine .groupTitle { padding-inline-start:7px; }
 }
 @media(max-width:1450px) {
-  .repoLine { grid-template-columns:34px minmax(0,1fr) 182px 59px 28px 28px; }
+  .repoLine { grid-template-columns:34px minmax(0,1fr) 214px 59px 28px 28px; }
   .repoLine .repoFacts { grid-template-columns:minmax(0,1fr) 40px 40px; }
   .explorerTabs button { padding-inline:4px; }
 }
 @media(max-width:1140px) {
   .explorer { grid-template-columns:240px minmax(0,1fr); }
-  .explorerTabs button svg { display:none; }
+  .explorerTabs [data-tab] svg { display:none; }
   .repoLine { grid-template-columns:32px minmax(0,1fr) 140px 56px 27px 27px; height:43px; }
   .repoLine .repoTitle { grid-template-columns:16px minmax(0,1fr); gap:2px 6px; }
   .repoLine .catalogBranch { grid-column:2; }
@@ -143,7 +145,29 @@
 [dir=rtl] .explorer :is(.twisty,.groupTitle)[aria-expanded=false] svg:first-child { transform:rotate(90deg); }
 [dir=rtl] .explorer :is(.crumb,.groupLine [data-act=choose]) .lucide-chevron-right { transform:scaleX(-1); }
 .explorerTabs button { min-width:max-content; }
+.groupTitle .twistySpace { flex:none; width:14px; }
 .explorerTabs { overflow-x:auto; scrollbar-width:thin; }
 .explorer .treeName>small,.repoLine time { white-space:nowrap; }
 .explorer .rightBody { min-width:0; }
+.catalogSync[hidden] + .rightBody {
+  grid-row:1 / 3;
+  grid-template-rows:subgrid;
+}
 .explorer .repoLine.active { box-shadow:inset 2px 0 var(--blue); }
+
+.explorerTabs { container-type:inline-size; }
+.explorerTabs .treeTools { display:flex; flex:none; border-inline-start:var(--edge); padding-inline-start:5px; }
+.explorerTabs .treeTools[hidden] { display:none; }
+.explorerTabs .treeTools button {
+  flex:none; width:28px; min-width:0; height:28px; padding:0; justify-content:center;
+  border-radius:var(--btn-radius); color:var(--muted);
+}
+.explorerTabs .treeTools button:enabled:hover { background:var(--btn-over); color:var(--text); }
+@container (max-width:365px) {
+  .explorerTabs [data-tab] svg { display:none; }
+  .explorerTabs [data-tab] { padding-inline:2px; }
+}
+@container (max-width:275px) {
+  .explorerTabs [data-tab] { font-size:0; gap:0; min-width:28px; }
+  .explorerTabs [data-tab] svg { display:block; }
+}

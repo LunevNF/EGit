@@ -10,7 +10,7 @@ const sandbox = vm.createContext({
   localStorage:{}, document:{documentElement:{}, addEventListener(){}, querySelectorAll:()=>[]}
 });
 const run = code => vm.runInContext(code,sandbox);
-for (const file of ['i18n.js','lang-ui.js','lang-ops.js','lang-term.js','lang-explorer.js']) run(read(file));
+for (const file of ['i18n.js','lang-ui.js','lang-ops.js','lang-term.js','lang-explorer.js','lang-clone.js','lang-accounts.js','lang-hub.js','lang-library.js']) run(read(file));
 const keys = new Map(run('messages'));
 const placeholders = text => (text.match(/\{[a-zA-Z0-9_]+\}/g) || []).sort();
 for (const [key, values] of keys) {

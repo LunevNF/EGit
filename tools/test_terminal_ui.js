@@ -42,9 +42,12 @@ const patch = 'diff --git a/a b/a\nindex abc..def 100644\n--- a/a\n+++ b/a\n@@ -
 function create(view, conflict = false, terminalPath = '') {
   const calls = [], nodes = new Map();
   let fileLayout = 'list';
+  const hubEvents = {};
+  let script = '';
   function element(selector) {
+    if(selector==='dialog[open]:not(#workspace)')return null;
     if (!nodes.has(selector)) nodes.set(selector, {
-      value: '', dataset: {}, style:{}, innerHTML: '', classList: { add(){}, toggle(){}, contains(){return false;} },
+      value: '', dataset: {}, style:{}, innerHTML: '', isConnected:true, classList: { add(){}, toggle(){}, contains(){return false;} },
       querySelector: element, querySelectorAll: () => [], focus(){}, scrollIntoView(){},
       showModal(){ this.open = true; }, close(){ this.open = false; },
       addEventListener(){}, removeEventListener(){}, setAttribute(){},
@@ -52,12 +55,14 @@ function create(view, conflict = false, terminalPath = '') {
     return nodes.get(selector);
   }
   const context = vm.createContext({
-    TextEncoder, TextDecoder,
+    TextEncoder, TextDecoder, innerWidth:1366,
     localStorage: {language:'ru',root:'/catalog'}, setInterval(){},
     sessionStorage:{terminalPath,egitTransfer:view && JSON.stringify({view,path:'/test',file:'a'}),removeItem(key){delete this[key];}},
     document:{
       body:element('body'),documentElement:element('html'),querySelector:element,
-      querySelectorAll:()=>[],addEventListener(){},
+      querySelectorAll:()=>[],addEventListener(type, cb){
+        if(script==='hub.js'||script==='hub-library.js')hubEvents[script+':'+type]=cb;
+      },
     },
   });
   context.window = context;
@@ -85,7 +90,9 @@ function create(view, conflict = false, terminalPath = '') {
         return context.delayScan || {...payload,cancelled:false};
       }
       case 'scan_cancel': return true;
+      case 'cached_statuses': return args.paths.map(path=>context.statusCache?.[path] || null);
       case 'project_status':
+        if (context.holdStatus) return context.holdStatus;
       case 'project_sync':
       case 'project_fetch': {
         if (args.path.endsWith('broken')) throw Error('Cannot read <x>');
@@ -102,13 +109,20 @@ function create(view, conflict = false, terminalPath = '') {
         parents:index === 0 ? ['b'.repeat(40),'c'.repeat(40)] : [],
       }));
       case 'diff': return patch;
+      case 'repo_profile': return {provider:'gitlab:work',project:'group/project',explicit:true};
       case 'hosting':
+        if (args.op === 'profiles') return JSON.stringify(args.provider==='gitlab'?[{provider:'gitlab:work',host:'https://git.example',connected:true}]:[]);
+        if (args.op === 'release-list') return JSON.stringify([{tag:'v2.1',title:'Client <v2>'}]);
         if (args.op === 'reviews') return JSON.stringify([{number:42, title:'Fix <x>',from:'feature',to:'main',status:'open'}]);
         if (args.op === 'review-diff') return patch;
         if (args.op === 'detail') return 'Title\n' + 'a'.repeat(40);
         if (args.op === 'comments') return '<script>';
         throw Error('Unexpected hosting command ' + args.op);
       case 'action':
+        if (args.op === 'remotes') return context.hasRemote?'origin':'';
+        if (args.op === 'origin') return 'git@git.example:group/project.git';
+        if (args.op === 'author') return 'Alex <test>\nalex@example.org';
+        if (args.op === 'hub-log') return ['914fdea','Commit <x>','User',1700000000].join('\0');
         if (args.op === 'rebase-apply') return 'Остановка для edit';
         if (args.op === 'conflicts') return 'a';
         if (args.op === 'conflict') return JSON.stringify({result:'<x>',ours:'ours',theirs:'theirs',base:'base'});
@@ -122,9 +136,21 @@ function create(view, conflict = false, terminalPath = '') {
   }}};
   const run = text => vm.runInContext(text,context);
   for (const name of scripts) {
+    script=name;
     new vm.Script(read(name).replace(/^start\(\).catch\(failure\);/m,''),{filename:name}).runInContext(context);
   }
-  return {calls,run,element,listeners};
+  async function hubKey(code) {
+    let handled=false;
+    hubEvents['hub.js:keydown']({code,target:{closest:()=>null},preventDefault(){handled=true;},stopImmediatePropagation(){}});
+    assert.ok(handled,code);
+    await new Promise(resolve=>setImmediate(resolve));
+  }
+  async function libraryClick(library) {
+    const button={dataset:{library}};
+    hubEvents['hub-library.js:click']({target:{closest:()=>button}});
+    await new Promise(resolve=>setImmediate(resolve));
+  }
+  return {calls,run,element,listeners,hubKey,libraryClick};
 }
 
 async function verifyProjects() {
@@ -223,6 +249,74 @@ async function verifyExplorer() {
   assert.ok(!calls.some(c => c.command === 'action' && c.args.op === 'switch'));
 }
 
+async function verifyBackgroundTreeRefresh() {
+  const {run,element} = create('projects');
+  await run(`
+    root='/work';
+    window.statusCache={'/work/B/repo':{cached_at:123,changed:5,branch:'old',upstream:'origin/old',ahead:2,behind:4}};
+    termExplorer.order='recent';
+    repos=['A','B'].map((folder,i)=>({name:'repo',path:'/work/'+folder+'/repo',branch:'old',activity:20-i}));
+    renderTree();
+    document.activeElement={closest:()=>$('#tree'),dataset:{action:'group-2'}};
+    window.refocused=false;
+    $('#tree [data-action="group-1"]').focus=()=>window.refocused=true;
+    window.holdStatus=Promise.resolve({branch:'feature/current',changed:3,activity:100});
+    refreshTreeStatuses(repos)
+  `);
+  assert.equal(run("repos[1].branch"),'feature/current');
+  assert.equal(run("repos[1].activity"),100);
+  assert.equal(run("projectGroups[1].path"),'/work/B');
+  assert.ok(run("refocused"));
+  assert.match(element('#tree').innerHTML,/feature\/current/);
+  await run(`
+    termExplorer.order='name';
+    window.holdStatus=Promise.resolve({branch:'feature/next',changed:2,activity:200});
+    refreshTreeStatuses(repos)
+  `);
+  assert.equal(element('span').textContent,'feature/next');
+  assert.equal(run("repos[1].activity"),200);
+}
+
+async function verifyCachedStatuses() {
+  const {calls,run,element} = create('projects');
+  run(`
+    root='/root';
+    window.statusCache={'/root/known':{cached_at:123,changed:5,branch:'old',remote:'origin',
+      fetch_id:'must-not-run',pull_id:'forbidden',upstream:'origin/old',ahead:2,behind:4,conflicts:0}};
+    window.holdStatus=new Promise(resolve=>window.releaseStatus=resolve);
+    synchronize(['known','new'].map(name=>({name,path:'/root/'+name,branch:'main'})));
+  `);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls.filter(c=>c.command==='project_status').length,1);
+  assert.equal(calls.find(c=>c.command==='project_status').args.path,'/root/known');
+  assert.match(run("projectCounters(repos[0])"),/Кеш/);
+  assert.match(run("projectCounters(repos[0])"),/incoming/);
+  assert.match(run("projectCounters(repos[0])"),/outgoing/);
+  assert.equal(run("groupTicket(statusCache['/root/known'],'fetch')"),undefined);
+  run("window.background=run('report-0'); void 0");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(element('#groupRow0').innerHTML,/Кеш/);
+  assert.doesNotMatch(element('#groupTotals').innerHTML,/Файлы: 5/);
+  await run("selectGroupRows(0,true);runGroupReport('pull')");
+  assert.equal(run("groupReport.rows[0].selected"),true);
+  assert.equal(calls.filter(c=>c.command==='project_sync').length,0);
+  await run("releaseStatus({changed:2,branch:'main',remote:'origin',fetch_id:'fresh',conflicts:0});background");
+  assert.doesNotMatch(element('#groupRow0').innerHTML,/Кеш/);
+  assert.equal(run("groupTicket(groupReport.rows[0].status,'fetch')"),'fresh');
+  assert.equal(run("projectSnapshots.get('/root/known').fetch_id"),undefined);
+  assert.equal(calls.filter(c=>c.command==='project_status').length,3);
+  await run(`
+    window.holdStatus = null;
+    statusCache['/root/broken'] = statusCache['/root/known'];
+    openGroupReport({name:'Errors',items:[{path:'/root/broken',branch:'main'}]})
+  `);
+  assert.match(element('#groupRow0').innerHTML,/Кеш/);
+  assert.match(element('#groupRow0').innerHTML,/Cannot read/);
+  await run("selectGroupRows(null,true);runGroupReport('fetch')");
+  assert.equal(calls.filter(c=>c.command==='project_fetch').length,0);
+
+}
+
 async function verifyGroupReport() {
   const {calls,run,element} = create('changes');
   await run(`
@@ -231,9 +325,8 @@ async function verifyGroupReport() {
       .map(path=>({path:'/r/'+path,name:path.split('/').pop(),branch:'dev'})));
     run('report-2')
   `);
-  assert.equal(calls.filter(c=>c.command.startsWith("project_")).length,0);
+  assert.equal(calls.filter(c=>c.command.startsWith("project_")).length,4);
   assert.equal(run("groupReport.rows.length"),4);
-  await run("routeTerminal('groupCheck')");
   assert.equal(calls.filter(c=>c.command==='project_status').length,4);
   assert.match(element('#groupRow0').innerHTML,/incoming/);
   assert.match(element('#groupRow0').innerHTML,/outgoing/);
@@ -286,6 +379,8 @@ async function verifyGroupReport() {
 async function verify() {
   await verifyProjects();
   await verifyExplorer();
+  await verifyBackgroundTreeRefresh();
+  await verifyCachedStatuses();
   await verifyGroupReport();
   const files = create('changes');
   await files.run('launchTerminal()');
@@ -391,7 +486,8 @@ async function verify() {
   await rebase.run('launchTerminal()');
   await rebase.run("mutate('action',{path:repo.path,op:'rebase-apply'},'Готово')");
   assert.equal(rebase.element('#message').textContent,'Остановка для edit');
-  const {run,element} = create('changes');
+  const {run,element,hubKey,libraryClick} = create('changes');
+  run('window.hasRemote=true');
   await run('launchTerminal()');
   assert.match(element('#diff').innerHTML,/&lt;script&gt;/);
   assert.equal(run('canStageHunk(repo.cache.patches[0])'),true);
@@ -408,9 +504,25 @@ async function verify() {
   assert.equal(run('parse(' + JSON.stringify(binary) + ')[0].path'),'а.png');
   assert.equal(run('workingRows([{path:"a",index:"U",worktree:"D"}])[0].partial'),false);
   await run('run("flow")');
-  assert.match(element('form').innerHTML,/Git Flow/);
+  const hub=()=>element('.remoteHub').innerHTML;
+  assert.match(element('#body').innerHTML,/remoteHub term/);
+  assert.match(hub(),/Git Flow/);
+  assert.match(hub(),/data-hub="feature"/);
+  assert.doesNotMatch(hub(),/data-hub="finish"/);
+  assert.match(hub(),/<kbd>4<\/kbd>/);
   await run('run("server")');
-  assert.match(element('.operations').innerHTML,/data-op="fetch"/);
+  assert.match(hub(),/data-hub="fetch"/);
+  assert.match(hub(),/git@git.example:group\/project.git/);
+  assert.match(hub(),/Alex &#60;test&#62;/);
+  assert.match(element('.hubLog').innerHTML,/Commit &#60;x&#62;/);
+  await hubKey('Digit3');
+  assert.equal(run('state.view'),'releases');
+  assert.match(hub(),/data-library="publish"/);
+  assert.match(hub(),/Client &#60;v2&#62;/);
+  await hubKey('Digit4');
+  assert.equal(run('state.view'),'flow');
+  await hubKey('Digit1');
+  assert.equal(run('state.view'),'server');
   await run('routeTerminal("operations")');
   assert.match(element('.operations').innerHTML,/data-op="branch"/);
   await run('routeTerminal("conflict")');
@@ -418,12 +530,15 @@ async function verify() {
   await run('routeTerminal("rebase")');
   assert.match(element('#confirm').innerHTML,/Интерактивный/);
   await run('prefs["host:/test"]="gitlab";prefs["host:/test:gitlab"]="group/project";run("review")');
-  assert.match(element('#body').innerHTML,/reviewNew/);
-  assert.match(element('.cards').innerHTML,/Fix &#60;x&#62;/);
-  await run('routeTerminal("discussion:0")');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(hub(),/data-library="create"/);
+  assert.match(hub(),/Fix &#60;x&#62;/);
+  assert.match(hub(),/MR !42/);
+  await libraryClick('discussion');
   assert.match(element('#confirm').innerHTML,/По строкам/);
   assert.doesNotMatch(element('#confirm').innerHTML,/<script>/);
-  await run('routeTerminal("review:0")');
+  await libraryClick('diff');
+  assert.equal(run('state.profile.provider'),'gitlab:work');
   assert.match(element('#body').innerHTML,/reviewFile/);
   assert.equal(run('state.snapshot.number'),42);
   await run('routeTerminal("back")');

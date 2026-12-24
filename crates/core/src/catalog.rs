@@ -1,6 +1,8 @@
-//! Discovery reads only directory entries, gitfiles and HEAD. It never runs Git.
+//! Discovery reads only directory entries and bounded local Git metadata. It never runs Git.
 //! A cached project is a navigation hint, not permission to execute commands.
+mod providers;
 use crate::i18n::{client, format_message, text};
+use providers::Providers;
 use rusqlite::{params, Connection, OpenFlags};
 use serde::Serialize;
 use std::env;
@@ -21,6 +23,7 @@ pub struct Project {
     pub branch: String,
     pub kind: String,
     pub activity: u64,
+    pub provider: Option<String>,
 }
 
 pub(crate) fn linked(meta: &Metadata) -> bool {
@@ -92,6 +95,78 @@ fn root_path(root: &str) -> Result<PathBuf, String> {
         return Err(text(client::DOT_GIT).into());
     }
     Ok(path)
+}
+
+fn folder_parent(parent: &str) -> Result<PathBuf, String> {
+    let path = root_path(parent)?;
+    if !plain_chain(&path) {
+        return Err(format_message(client::FOLDER_LINK, &[&path.display()]));
+    }
+    Ok(path)
+}
+
+/// Read one level on demand, independently of repository discovery.
+pub fn folders(parent: &str) -> Result<Vec<String>, String> {
+    let path = folder_parent(parent)?;
+    let mut result = Vec::new();
+    for entry in fs::read_dir(path).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        if entry.file_name().eq_ignore_ascii_case(".git")
+            || !entry.file_type().is_ok_and(|t| t.is_dir())
+            || !directory(&entry.path())
+        {
+            continue;
+        }
+        if let Ok(path) = entry.path().into_os_string().into_string() {
+            result.push(path);
+        }
+    }
+    result.sort_unstable();
+    Ok(result)
+}
+
+/// Detect new repositories when navigating an old index, without running a recursive scan.
+pub fn folder_listing(parent: &str) -> Result<(Vec<String>, Vec<Project>), String> {
+    let path = folder_parent(parent)?;
+    let paths = folders(parent)?;
+    let hosts = Providers::load();
+    let mut found = Vec::new();
+    for dir in std::iter::once(path.as_path()).chain(paths.iter().map(Path::new)) {
+        if let Some((kind, branch, activity, provider)) = identify_git(dir, &path, &hosts) {
+            found.push(Project {
+                name: dir
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned(),
+                path: dir.to_string_lossy().into_owned(),
+                branch: branch.unwrap_or_else(|| "?".into()),
+                kind: kind.into(),
+                activity: activity.max(modified(dir)),
+                provider,
+            });
+        }
+    }
+    Ok((paths, found))
+}
+
+pub fn create_folder(parent: &str, name: &str) -> Result<String, String> {
+    let parent = folder_parent(parent)?;
+    if name.trim().is_empty()
+        || name.ends_with(['.', ' '])
+        || name.contains(['/', '\\', ':'])
+        || name.chars().any(char::is_control)
+        || name.eq_ignore_ascii_case(".git")
+        || !matches!(
+            Path::new(name).components().next(),
+            Some(Component::Normal(_))
+        )
+    {
+        return Err(text(client::LOCAL_FOLDER).into());
+    }
+    let path = parent.join(name);
+    fs::create_dir(&path).map_err(|e| e.to_string())?;
+    Ok(path.display().to_string())
 }
 
 fn marker(path: &Path) -> Option<String> {
@@ -182,10 +257,19 @@ pub(crate) fn file_activity(root: &Path, relative: &[u8], deleted: bool) -> u64 
     modified(&path)
 }
 
-fn identify_git(path: &Path, root: &Path) -> Option<(&'static str, Option<String>, u64)> {
+type GitIdentity = (&'static str, Option<String>, u64, Option<String>);
+
+fn identify_git(path: &Path, root: &Path, hosts: &Providers) -> Option<GitIdentity> {
     let git = path.join(".git");
     if directory(&git) {
-        return database(&git).then(|| ("repository", branch(&git), head_activity(&git)));
+        return database(&git).then(|| {
+            (
+                "repository",
+                branch(&git),
+                head_activity(&git),
+                hosts.detect(&git),
+            )
+        });
     }
     let data = marker(&git)?;
     let pointer = data.strip_prefix("gitdir: ")?;
@@ -209,9 +293,22 @@ fn identify_git(path: &Path, root: &Path) -> Option<(&'static str, Option<String
                 && regular(&target.join("commondir"))
                 && regular(&target.join("gitdir"))));
     Some(if trusted {
-        (kind, branch(&target), head_activity(&target))
+        let config_dir = if kind == "worktree" {
+            target.parent()?.parent()?
+        } else {
+            &target
+        };
+        (
+            kind,
+            branch(&target),
+            head_activity(&target),
+            config_dir
+                .starts_with(root)
+                .then(|| hosts.detect(config_dir))
+                .flatten(),
+        )
     } else {
-        (kind, None, 0)
+        (kind, None, 0, None)
     })
 }
 
@@ -238,7 +335,14 @@ struct Batch {
 }
 
 impl Batch {
-    fn read(&mut self, path: &Path, root: &Path, entries: fs::ReadDir, cancel: &AtomicBool) {
+    fn read(
+        &mut self,
+        path: &Path,
+        root: &Path,
+        entries: fs::ReadDir,
+        cancel: &AtomicBool,
+        hosts: &Providers,
+    ) {
         self.visited += 1;
         let boundary = self.children.len();
         let mut git = false;
@@ -274,15 +378,19 @@ impl Batch {
                 _ => {}
             }
         }
-        let repo = if git { identify_git(path, root) } else { None };
-        let (kind, branch, activity) = if let Some(info) = repo {
+        let repo = if git {
+            identify_git(path, root, hosts)
+        } else {
+            None
+        };
+        let (kind, branch, activity, provider) = if let Some(info) = repo {
             info
         } else if head && database(path) {
             let Some(name) = branch(path) else {
                 return;
             };
             self.children.truncate(boundary);
-            ("bare", Some(name), head_activity(path))
+            ("bare", Some(name), head_activity(path), hosts.detect(path))
         } else {
             return;
         };
@@ -301,6 +409,7 @@ impl Batch {
             branch: branch.unwrap_or_else(|| "?".into()),
             kind: kind.to_string(),
             activity: activity.max(modified(path)),
+            provider,
         });
     }
 }
@@ -313,6 +422,7 @@ fn walk(
     if !plain_chain(root) {
         return Err(format_message(client::FOLDER_LINK, &[&root.display()]));
     }
+    let hosts = &Providers::load();
     let mut result = Scan::default();
     let mut pending = vec![root.to_path_buf()];
     let mut reported = 0;
@@ -349,7 +459,7 @@ fn walk(
             let path = &level[0];
             let mut batch = Batch::default();
             match fs::read_dir(path) {
-                Ok(entries) => batch.read(path, root, entries, cancel),
+                Ok(entries) => batch.read(path, root, entries, cancel, hosts),
                 Err(err) if path == root => return Err(format!("{}: {err}", path.display())),
                 Err(_) => batch.skipped += 1,
             }
@@ -373,7 +483,7 @@ fn walk(
                             break;
                         }
                         match fs::read_dir(path) {
-                            Ok(entries) => batch.read(path, root, entries, cancel),
+                            Ok(entries) => batch.read(path, root, entries, cancel, hosts),
                             Err(_) => batch.skipped += 1,
                         }
                     }
@@ -417,7 +527,7 @@ pub fn scan(root: &str) -> Result<Vec<Project>, String> {
     Ok(scan_progress(root, &AtomicBool::new(false), |_, _, _, _| {})?.projects)
 }
 
-fn cache_dir() -> Option<PathBuf> {
+pub(crate) fn cache_dir() -> Option<PathBuf> {
     let absolute = |key| {
         env::var_os(key)
             .map(PathBuf::from)
@@ -468,10 +578,17 @@ fn update(
     {
         tx.execute_batch("ALTER TABLE projects ADD COLUMN activity INTEGER NOT NULL DEFAULT 0")?;
     }
+    if !tx
+        .prepare("SELECT * FROM projects LIMIT 0")?
+        .column_names()
+        .any(|name| name == "provider")
+    {
+        tx.execute_batch("ALTER TABLE projects ADD COLUMN provider TEXT")?;
+    }
     tx.execute("DELETE FROM projects WHERE root = ?1", [root])?;
     {
         let mut insert = tx.prepare(
-            "INSERT INTO projects(root, path, name, branch, kind, activity) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            "INSERT INTO projects(root, path, name, branch, kind, activity, provider) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         )?;
         for p in projects {
             insert.execute(params![
@@ -480,7 +597,8 @@ fn update(
                 p.name,
                 p.branch,
                 p.kind,
-                p.activity as i64
+                p.activity as i64,
+                p.provider
             ])?;
         }
     }
@@ -542,6 +660,7 @@ pub fn cached(root: &str) -> Result<Vec<Project>, String> {
                 path: row.get("path")?,
                 branch: row.get("branch")?,
                 kind: row.get("kind")?,
+                provider: row.get("provider").ok(),
                 activity: row.get::<_, i64>("activity").unwrap_or_default().max(0) as u64,
             })
         })
@@ -555,10 +674,59 @@ mod tests {
     use super::*;
     use tempfile::tempdir;
 
+    #[test]
+    fn folders_without_repositories_are_browsable() {
+        let temp = tempdir().unwrap();
+        let parent = temp.path().to_str().unwrap();
+        fs::create_dir(temp.path().join(".git")).unwrap();
+        let first = create_folder(parent, "New project").unwrap();
+        assert_eq!(folders(parent).unwrap(), std::slice::from_ref(&first));
+        assert!(folders(&first).unwrap().is_empty());
+        let next = create_folder(&first, "вложенная").unwrap();
+        assert_eq!(folders(parent).unwrap(), std::slice::from_ref(&first));
+        assert_eq!(folders(&first).unwrap(), [next]);
+        for invalid in [
+            "",
+            ".",
+            "..",
+            ".Git",
+            ".git ",
+            "../escape",
+            r"a\b",
+            "C:test",
+            "New project",
+        ] {
+            assert!(create_folder(parent, invalid).is_err());
+        }
+    }
+
     fn repo(path: &Path) {
         fs::create_dir_all(path.join(".git/objects")).unwrap();
         fs::create_dir(path.join(".git/refs")).unwrap();
         fs::write(path.join(".git/HEAD"), "ref: refs/heads/dev\n").unwrap();
+    }
+
+    #[test]
+    fn new_checkout_appears_in_parent_and_own_listing() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("app");
+        fs::create_dir(&path).unwrap();
+        fs::write(path.join(".gitignore"), "bin/").unwrap();
+        assert!(folder_listing(temp.path().to_str().unwrap())
+            .unwrap()
+            .1
+            .is_empty());
+        repo(&path);
+        fs::write(
+            path.join(".git/config"),
+            "[remote \"origin\"]\nurl = git@github.com:org/app.git",
+        )
+        .unwrap();
+        for dir in [temp.path(), path.as_path()] {
+            let (_, found) = folder_listing(dir.to_str().unwrap()).unwrap();
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].provider.as_deref(), Some("github"));
+        }
     }
 
     #[test]
@@ -574,6 +742,7 @@ mod tests {
             branch: "main".into(),
             kind: "repository".into(),
             activity: 42,
+            provider: Some("github".into()),
         };
         update(temp.path(), "new", &[project]).unwrap();
         let values = db

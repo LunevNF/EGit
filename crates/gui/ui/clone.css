@@ -1,0 +1,109 @@
+/* Shared structure, native palette and density for each shell. */
+#cloneWindow {
+  --clone-fg:var(--control-fg);
+  --clone-active:var(--control-accent);
+  --clone-surface:var(--nav,var(--bg));
+  --clone-field:var(--panel,var(--bg));
+  --clone-radius:var(--control-radius);
+  --clone-h:var(--field-size);
+  box-sizing:border-box;
+  width:min(680px,94vw);
+  max-width:none;
+  max-height:94dvh;
+  overflow:auto;
+  padding:18px;
+  background:var(--clone-surface);
+  color:var(--clone-fg);
+  border:1px solid var(--line);
+  border-radius:calc(var(--clone-radius) * 2);
+  font-size:13px;
+}
+#cloneWindow::backdrop { background:#02051099; }
+#cloneWindow [hidden] { display:none!important; }
+#cloneWindow :is(.cloneHead,.cloneHead strong,.cloneSources,.cloneServer,.clonePages,.cloneFooter,.cloneProtocols) {
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+#cloneWindow .cloneHead { justify-content:space-between; margin-block-end:12px; }
+#cloneWindow .cloneHead strong { font-size:16px; }
+#cloneWindow .cloneHead svg { color:var(--clone-active); }
+#cloneWindow :is(button,input,select) {
+  box-sizing:border-box;
+  height:var(--clone-h);
+  min-width:0;
+  border-radius:var(--clone-radius);
+  font-size:inherit;
+  font-family:inherit;
+}
+#cloneWindow button { display:inline-flex; align-items:center; padding:0 var(--control-inset); white-space:nowrap; gap:6px; justify-content:center; }
+#cloneWindow button:not(.primary):not(.egSelect):not([aria-pressed=true]):hover {
+  background:color-mix(in srgb,var(--clone-active) 10%,var(--clone-field));
+}
+#cloneWindow button[aria-pressed=true] {
+  background:color-mix(in srgb,var(--clone-active) 14%,var(--clone-field));
+  color:var(--clone-active);
+  border-color:color-mix(in srgb,var(--clone-active) 50%,transparent);
+}
+#cloneWindow :is(.cloneClose,.cloneReload) { width:var(--clone-h); padding:0; flex:none; }
+#cloneWindow :is(.cloneSources,.cloneProtocols) { gap:3px; }
+#cloneWindow .cloneSources { border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:12px; }
+#cloneWindow .cloneSources button { flex:1; }
+#cloneWindow :is(.cloneCatalog,form) { display:grid; gap:var(--control-gap); grid-template-columns:minmax(0,1fr); margin:0; }
+#cloneWindow .cloneCatalog { margin-bottom:12px; }
+#cloneWindow .cloneServer :is(select,.egSelect) { flex:1; }
+#cloneWindow .cloneFilters { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:var(--control-gap); align-items:center; }
+/* Both fields share the same action column, including URL-only mode. */
+#cloneWindow form { grid-template-columns:minmax(0,1fr) max-content; align-items:center; }
+#cloneWindow form > :is(label,small,.cloneError,.cloneFooter) { grid-column:1 / -1; }
+#cloneWindow :is(.cloneAddress,.cloneDestination) { display:contents; }
+#cloneWindow :is(#cloneAddress,#clonePath) { grid-column:1; }
+#cloneWindow :is(.cloneProtocols,.cloneBrowse) { grid-column:2; justify-self:stretch; }
+#cloneWindow .cloneProtocols button { flex:1; }
+#cloneWindow :is(input,select,.egSelect) { width:100%; padding-inline:9px; text-align:start; }
+#cloneWindow .egSelect { justify-content:space-between; }
+#cloneWindow .cloneRepos {
+  overflow:auto;
+  overscroll-behavior:contain;
+  height:clamp(128px,calc(92dvh - 476px),246px);
+  border:1px solid var(--line);
+  border-radius:var(--clone-radius);
+  background:var(--bg);
+}
+#cloneWindow .cloneRepos button {
+  display:flex;
+  width:100%;
+  border:0;
+  border-bottom:1px solid var(--line);
+  border-radius:0;
+  text-align:start;
+  justify-content:flex-start;
+  align-items:center;
+  gap:var(--control-gap);
+}
+#cloneWindow .cloneRepos button:focus-visible { outline:2px solid var(--clone-active); outline-offset:-2px; }
+#cloneWindow .cloneRepos button bdi { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#cloneWindow .cloneRepos button[aria-pressed=false] svg:last-child { visibility:hidden; }
+#cloneWindow .cloneRepos p { margin:18px; text-align:center; color:var(--muted); }
+#cloneWindow .clonePages { min-height:var(--clone-h); justify-content:space-between; color:var(--muted); }
+#cloneWindow .clonePages button { color:var(--clone-active); }
+#cloneWindow .cloneError { color:var(--red,var(--del)); overflow-wrap:anywhere; max-height:5em; overflow:auto; }
+#cloneWindow form label { display:block; font-size:inherit; font-weight:600; margin:0; }
+#cloneWindow form small { font-size:12px; color:var(--muted); line-height:1.4; }
+#cloneWindow .cloneFooter { justify-content:flex-end; padding-top:8px; }
+html[data-theme] #cloneWindow { --clone-radius:0px; --clone-active:var(--hot); font-size:1rem; width:min(94vw,48rem); border-color:var(--hot); }
+html[data-theme] #cloneWindow form small { font-size:.86rem; }
+html[data-theme] #cloneWindow .cloneHead strong { font-size:1.05rem; }
+@media(max-width:540px) {
+  #cloneWindow { padding:12px; }
+  #cloneWindow :is(.cloneFilters,form) { grid-template-columns:minmax(0,1fr); }
+  #cloneWindow :is(.cloneProtocols,.cloneBrowse) { grid-column:1; justify-self:end; }
+  #cloneWindow .cloneSources { flex-wrap:wrap; }
+  #cloneWindow .cloneSources button { flex-basis:40%; }
+  #cloneWindow .cloneServer { flex-wrap:wrap; }
+  #cloneWindow .cloneServer :is(select,.egSelect) { flex-basis:75%; }
+}
+
+#cloneWindow .repoGit { color:var(--ok,var(--a)); }
+#cloneWindow .host-github { color:var(--alt,var(--purple)); }
+#cloneWindow .host-gitlab { color:var(--warn,var(--gold)); }

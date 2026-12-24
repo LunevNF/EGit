@@ -26,9 +26,11 @@ In the built-in console, Ctrl+K opens commands and project search. Branches, Git
 
 ## Find and open projects
 
+Right-click a folder in Projects to create a subfolder, initialize Git or clone a repository. The folder tree loads one level at a time, including folders without repositories. In the native terminal, focus Projects and press L to browse directories. Choose a URL or select a service, account, organization or group and repository. Load additional pages for larger accounts.
+
 Press Ctrl+K in the GUI, select a parent directory and choose “Find nested”. Search by name, path or branch. Selecting a result opens the working copy without checking out another revision. For a known path, enter the project root and choose Open. Recent paths are available on restart.
 
-SQLite stores the discovery index in the user's MySoft/EGit cache. Set `EGIT_CACHE_DIR` to an absolute directory to override it. Status and file contents load separately. A new search refreshes the index. Traversal of linked directories and junctions is restricted.
+SQLite stores the discovery index in the user's MySoft/EGit cache. Set `EGIT_CACHE_DIR` to an absolute directory to override it. The project view shows the last successful local check from status.sqlite3 while Git refreshes the counters in the background. The clock marks cached data. A large discovery root (over 20 repositories) automatically rechecks previously checked paths only. Select a project or use Refresh status to check the rest. No network request is made. Fetch updates the tracking branches. File contents, remote URLs and operation tickets are never stored in status.sqlite3. A new search refreshes the index. Traversal of linked directories and junctions is restricted.
 
 | Native terminal keys | Action |
 |---|---|
@@ -91,6 +93,8 @@ To inspect another revision without switching the main checkout, create a detach
 For interactive rebase in Pro mode, open Rebase and select “Interactive plan”. Choose a local base branch and review the top-to-bottom order. Use `pick`, `edit`, `squash`, `fixup` or `drop`. Start with `pick` or `edit`. At an edit stop, stage the changes, amend the paused commit and continue. The plan requires a clean working copy and linear history with a common base. Reopen it if the original SHAs change. In `egit-tui` choose `rebase-plan` under G. Use Up and Down to select a commit, Left and Right to change its action, and `[` or `]` to move it.
 
 ## Hosting services
+
+Add named profiles in Accounts (S in the native terminal), for example `gitlab:work` and `gitlab:personal`. Each can use a separate HTTPS server or a different login on the same server. Use a short label such as `work` when adding a profile. Connect each profile separately. In a repository, select a profile and bind it to that checkout. A catalog clone saves the binding automatically. EGit checks the origin URL and API server before reusing a binding. When multiple matching profiles are signed in, choose one explicitly. Git transport still uses Git credentials or SSH. Commit name and email are independent repository settings.
 
 ### Browser sign-in
 
@@ -198,7 +202,9 @@ Git ищется в PATH, затем в стандартных каталога�
 
 ## Найти и открыть
 
-В GUI нажмите Ctrl+K, выберите родительскую папку и «Найти вложенные». Поиск учитывает название, путь и ветку. Выбор результата открывает рабочую копию без checkout. Если известно расположение, укажите корень проекта и нажмите «Открыть». При повторном запуске есть недавние пути. Индекс SQLite хранится в пользовательском кэше MySoft/EGit. Переопределение — абсолютная папка EGIT_CACHE_DIR. Статус и содержимое файлов запрашиваются отдельно. Новый поиск обновляет индекс. Переход по ссылкам на каталоги и junction ограничен.
+Нажмите правой кнопкой на папку в проектах, чтобы создать подпапку, инициализировать Git или клонировать репозиторий. Дерево подгружает по одному уровню, включая папки без репозиториев. В нативном терминале выберите панель проектов и нажмите L. Для клонирования укажите ссылку или выберите сервис, аккаунт, организацию или группу и репозиторий. Большие списки загружаются по страницам.
+
+В GUI нажмите Ctrl+K, выберите родительскую папку и «Найти вложенные». Поиск учитывает название, путь и ветку. Выбор результата открывает рабочую копию без checkout. Если известно расположение, укажите корень проекта и нажмите «Открыть». При повторном запуске есть недавние пути. Индекс SQLite хранится в пользовательском кэше MySoft/EGit. Переопределение — абсолютная папка EGIT_CACHE_DIR. При запуске каталог показывает последнюю успешную проверку из status.sqlite3. Часы отмечают сохранённые данные. Git обновляет счётчики в фоне без обращения к серверу. Если в корне больше 20 репозиториев, автоматически перепроверяются уже знакомые пути. Для остальных выберите проект или нажмите «Обновить статус». Команда «Извлечь» обновляет данные с сервера. Содержимое файлов, адреса серверов и подтверждения операций в status.sqlite3 не сохраняются. Новый поиск обновляет индекс. Переход по ссылкам на каталоги и junction ограничен.
 
 В терминале клавиши 1–4 выбирают проекты, историю, файлы и патч. Tab меняет панель, / ищет проект, H фильтрует историю, Enter открывает, Z разворачивает, Esc возвращает, T меняет тему, O переключает сложность, P вызывает подтверждение push, ? показывает подсказки, Q завершает работу. G открывает команды Git, S — действия на сервере. F открывает GitFlow, R — PR/MR, Y — cherry-pick, L — историю файла, V — авторов строк, W — GUI. В GUI кнопка TUI переключает вид в том же окне. Ctrl+K -> «Открыть в системном терминале - TUI» запускает отдельный процесс.
 
@@ -248,6 +254,8 @@ GitFlow использует локальные main и develop. После пе
 В «Профи» откройте Rebase -> «Интерактивный план». Выберите локальную базовую ветку и проверьте порядок применения сверху вниз. Используйте pick, edit, squash, fixup или drop. Первым оставьте pick либо edit. Для edit подготовьте изменения в индексе, измените остановленный коммит и продолжите операцию. План принимает линейную историю с общей базой и чистую рабочую копию. При изменении исходных SHA откройте план заново. В egit-tui выберите G -> rebase-plan, ↑↓ выбирают коммит, ←→ меняют действие, [ и ] сдвигают строку.
 
 ## Серверы
+
+В «Аккаунтах» (S в нативном терминале) создайте профили, например `gitlab:work` и `gitlab:personal`. Укажите короткое имя вроде `work`. Можно указать разные серверы HTTPS или использовать разные логины на одном сервере. Войдите в каждый профиль отдельно. В открытом репозитории выберите аккаунт и привяжите его. При клонировании из каталога привязка сохраняется автоматически. EGit сверяет адрес origin и адрес API перед использованием привязки. Если подходят несколько подключённых профилей, выберите нужный явно. Для передачи данных Git использует свои учётные данные или SSH. Имя и почта автора коммитов задаются отдельно в репозитории.
 
 ### Вход через браузер
 

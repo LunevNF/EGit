@@ -1,9 +1,13 @@
 use crate::i18n::{format_message, hosting::*, text};
+use crate::oauth::{Account, Profile};
 use reqwest::{blocking::Client, redirect::Policy};
+use serde::Serialize;
 use serde_json::{json, Value};
-use std::{env, io::Read, time::Duration};
+use std::{io::Read, time::Duration};
 
+mod catalog;
 mod review;
+pub use catalog::{remote_catalog, RemoteCatalog, RemoteRepo};
 
 struct Request {
     route: String,
@@ -62,6 +66,22 @@ fn request(
         format!("repos/{project}")
     };
     let pulls = if gl { "merge_requests" } else { "pulls" };
+    if matches!(op, "create-described" | "release-described") {
+        let payload: Value = serde_json::from_str(value).map_err(|_| text(INVALID_REQUEST))?;
+        let title = payload["title"].as_str().ok_or(text(INVALID_REQUEST))?;
+        let description = payload["body"].as_str().ok_or(text(INVALID_REQUEST))?;
+        let command = if op == "create-described" {
+            "create"
+        } else {
+            "release"
+        };
+        let mut req = request(provider, project, command, title, base, head)?;
+        let body = req.body.as_mut().ok_or(text(INVALID_REQUEST))?;
+        if !description.is_empty() || command == "create" {
+            body[if gl { "description" } else { "body" }] = json!(description);
+        }
+        return Ok(req);
+    }
     let sha = |v: &str| matches!(v.len(), 40 | 64) && v.bytes().all(|b| b.is_ascii_hexdigit());
     if matches!(
         op,
@@ -143,7 +163,34 @@ fn request(
             };
             (route, None)
         }
-        "list" | "reviews" => (
+        "reviews-closed" | "reviews-merged" | "release-list" | "reviews" => {
+            let (resource, filter) = match op {
+                "release-list" => ("releases", ""),
+                "reviews-closed" => (pulls, "state=closed&"),
+                "reviews-merged" if gl => (pulls, "state=merged&"),
+                "reviews-merged" => return Err(text(INVALID_REQUEST).into()),
+                _ => (pulls, if gl { "state=opened&" } else { "state=open&" }),
+            };
+            let page = if value.is_empty() {
+                1
+            } else {
+                value
+                    .parse::<u32>()
+                    .ok()
+                    .filter(|n| *n > 0)
+                    .ok_or(text(INVALID_REQUEST))?
+            };
+            let size = if provider == "forgejo" {
+                "limit"
+            } else {
+                "per_page"
+            };
+            (
+                format!("{path}/{resource}?{filter}page={page}&{size}=30"),
+                None,
+            )
+        }
+        "list" => (
             format!(
                 "{path}/{pulls}?state={}",
                 if gl { "opened" } else { "open" }
@@ -195,6 +242,95 @@ fn describe(v: &Value) -> String {
         .collect()
 }
 
+struct Server {
+    profile: Profile,
+    prefix: String,
+    key: String,
+    fallback: String,
+    api: String,
+}
+
+impl Server {
+    fn load(account: Account<'_>) -> Result<Self, String> {
+        let provider = account.provider;
+        let suffix = match provider {
+            "github" => "api/v3",
+            "gitlab" => "api/v4",
+            "forgejo" => "api/v1",
+            _ => return Err(text(UNKNOWN_HOST).into()),
+        };
+        let prefix = format!("EGIT_{}", provider.to_uppercase());
+        let profile = Profile::load(account, &prefix)?;
+        let host = profile.host.as_str();
+        let key = account.key(&profile);
+        let fallback = account.setting(&prefix, "TOKEN").unwrap_or_default();
+        let api = if provider == "github" && host == "https://github.com" {
+            "https://api.github.com".to_owned()
+        } else {
+            format!("{host}/{suffix}")
+        };
+        Ok(Self {
+            profile,
+            prefix,
+            key,
+            fallback,
+            api,
+        })
+    }
+
+    fn client(&self) -> Result<Client, String> {
+        if self.profile.host.is_empty() {
+            return Err(text(SET_CLIENT).into());
+        }
+        Client::builder()
+            .user_agent(concat!("EGit/", env!("CARGO_PKG_VERSION"), " (LunevNF)"))
+            .redirect(Policy::none())
+            .timeout(Duration::from_secs(30))
+            .build()
+            .map_err(|e| e.to_string())
+    }
+
+    fn credentials(&self, client: &Client) -> Result<(bool, String), String> {
+        if !self.fallback.is_empty() {
+            return Ok((false, self.fallback.clone()));
+        }
+        let session = crate::oauth::session(
+            client,
+            &self.key,
+            &self.profile.host,
+            &self.prefix,
+            &self.profile.id,
+        )?;
+        Ok((session.is_some(), session.unwrap_or_default()))
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct AccountSummary {
+    pub provider: String,
+    pub host: String,
+    pub connected: bool,
+}
+
+pub(crate) fn account_profiles(provider: &str) -> Result<Vec<AccountSummary>, String> {
+    let account = Account::parse(provider)?;
+    let aliases = account.aliases()?;
+    let mut rows = Vec::with_capacity(aliases.len() + 1);
+    for name in std::iter::once(account.provider).chain(aliases.iter().map(String::as_str)) {
+        let item = Account::parse(name)?;
+        let server = Server::load(item)?;
+        if item.named() && !server.profile.custom {
+            continue;
+        }
+        rows.push(AccountSummary {
+            provider: name.to_owned(),
+            host: server.profile.host,
+            connected: !server.fallback.is_empty() || crate::oauth::connected(&server.key),
+        });
+    }
+    Ok(rows)
+}
+
 pub fn hosting(
     provider: &str,
     project: &str,
@@ -203,77 +339,63 @@ pub fn hosting(
     base: &str,
     head: &str,
 ) -> Result<String, String> {
-    let suffix = match provider {
-        "github" => "api/v3",
-        "gitlab" => "api/v4",
-        "forgejo" => "api/v1",
-        _ => return Err(text(UNKNOWN_HOST).into()),
-    };
-    let prefix = format!("EGIT_{}", provider.to_uppercase());
-    let profile = crate::oauth::Profile::load(provider, &prefix)?;
+    if op == "profiles" {
+        return serde_json::to_string(&account_profiles(provider)?).map_err(|e| e.to_string());
+    }
+    let account = Account::parse(provider)?;
+    let provider = account.provider;
+    let server = Server::load(account)?;
+    let profile = &server.profile;
     let host = profile.host.as_str();
-    let key = format!("{provider}@{host}#{}", profile.id);
-    let fallback = env::var(format!("{prefix}_TOKEN")).unwrap_or_default();
     if op == "profile" {
+        let available = !account.named() || profile.custom;
         return Ok(
-            json!({"host":host,"configured":!profile.id.is_empty() && !host.is_empty(),
-            "connected":!fallback.is_empty()||crate::oauth::connected(&key),
-            "managed":profile.managed,"custom":profile.custom,"externalToken":!fallback.is_empty()})
+            json!({"host":host,"configured":available && !profile.id.is_empty() && !host.is_empty(),
+            "connected":available && (!server.fallback.is_empty()||crate::oauth::connected(&server.key)),
+            "managed":profile.managed,"custom":profile.custom,"externalToken":!server.fallback.is_empty()})
             .to_string(),
         );
     }
     if matches!(op, "configure" | "reset-profile") {
-        return crate::oauth::change_profile(&key, || {
-            let current = crate::oauth::Profile::load(provider, &prefix)?;
-            if current.host != profile.host || current.id != profile.id {
+        return crate::oauth::change_profile(&server.key, || {
+            let current = Profile::load(account, &server.prefix)?;
+            if current.host != profile.host
+                || current.id != profile.id
+                || current.custom != profile.custom
+            {
                 return Err(text(PROFILE_CHANGED).into());
             }
-            current.change(provider, op, value, base)
+            current.change(account, op, value, base)
         });
     }
-    if host.is_empty() {
+    if account.named() && !profile.custom {
         return Err(text(SET_CLIENT).into());
     }
-    let api = if provider == "github" && host == "https://github.com" {
-        "https://api.github.com".to_owned()
-    } else {
-        format!("{host}/{suffix}")
-    };
-    let client = Client::builder()
-        .user_agent(concat!("EGit/", env!("CARGO_PKG_VERSION"), " (LunevNF)"))
-        .redirect(Policy::none())
-        .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = server.client()?;
     if matches!(
         op,
         "login" | "oauth" | "logout" | "oauth-confirm" | "oauth-wait" | "oauth-cancel"
     ) {
-        if !matches!(op, "logout" | "oauth-cancel") && !fallback.is_empty() {
+        if !matches!(op, "logout" | "oauth-cancel") && !server.fallback.is_empty() {
             return Err(text(UNSET_TOKEN).into());
         }
         if provider != "github" && matches!(op, "oauth-confirm" | "oauth-wait") {
             return Err(text(DEVICE_ONLY).into());
         }
-        return crate::oauth::auth(&client, host, &prefix, op, &key, &profile.id);
+        return crate::oauth::auth(&client, host, &server.prefix, op, &server.key, &profile.id);
     }
     if op == "server" {
-        let mode = if !fallback.is_empty() {
+        let mode = if !server.fallback.is_empty() {
             text(ENV_TOKEN)
-        } else if crate::oauth::connected(&key) {
+        } else if crate::oauth::connected(&server.key) {
             "OAuth"
         } else {
             text(NO_TOKEN)
         };
         return Ok(format!("{host}  {mode}"));
     }
-    let session = if fallback.is_empty() {
-        crate::oauth::session(&client, &key, host, &prefix, &profile.id)?
-    } else {
-        None
-    };
-    let oauth = session.is_some();
-    let token = session.unwrap_or(fallback);
+    let (oauth, token) = server.credentials(&client)?;
+    let api = &server.api;
     if op == "whoami" {
         if token.is_empty() {
             return Err(text(SIGN_IN).into());
@@ -322,7 +444,7 @@ pub fn hosting(
         }
         let refs = review::Refs::parse(provider, &read(&detail.route)?)?;
         if op == "review-context" {
-            let patch = hosting(provider, project, "review-diff", "", "", head)?;
+            let patch = hosting(account.name, project, "review-diff", "", "", head)?;
             let latest = review::Refs::parse(provider, &read(&detail.route)?)?;
             return refs.context(&latest, &patch);
         }
@@ -333,7 +455,7 @@ pub fn hosting(
     let endpoint = format!("{api}/{}", req.route);
     let mut call = if let Some(body) = req.body {
         if token.is_empty() {
-            return Err(format_message(TOKEN_REQUIRED, &[&prefix]));
+            return Err(format_message(TOKEN_REQUIRED, &[&server.prefix]));
         }
         if op == "merge" && provider != "forgejo" {
             client.put(endpoint)
@@ -390,7 +512,10 @@ pub fn hosting(
         .map(str::to_owned)
         .ok_or(text(MISSING_URL).into());
     }
-    if matches!(op, "comments" | "reviews") {
+    if matches!(
+        op,
+        "comments" | "reviews" | "reviews-closed" | "reviews-merged" | "release-list"
+    ) {
         let rows = v.as_array().ok_or(text(INVALID_RESPONSE))?;
         let field = |item: &Value, key: &str| {
             item.pointer(key)
@@ -412,13 +537,12 @@ pub fn hosting(
                 .collect::<Vec<_>>()
                 .join("\n\n"));
         }
-        if op == "reviews" {
-            return Ok(Value::Array(rows.iter().map(|r|json!({
-       "number":r.get("number").unwrap_or(&r["iid"]),"title":r["title"],"status":r["state"],
-       "from":r.pointer("/head/ref").unwrap_or(&r["source_branch"]),"to":r.pointer("/base/ref").unwrap_or(&r["target_branch"]),
-       "sha":r.pointer("/head/sha").unwrap_or(&r["sha"]),"author":r.pointer("/user/login").unwrap_or(&r["author"]["username"])
-     })).collect()).to_string());
-        }
+        return Ok(Value::Array(
+            rows.iter()
+                .map(|r| library_entry(r, op == "release-list"))
+                .collect(),
+        )
+        .to_string());
     }
     if op == "detail" {
         let field = |key: &str| v[key].as_str().unwrap_or_default();
@@ -484,6 +608,30 @@ pub fn hosting(
         return Ok(items.iter().map(describe).collect::<Vec<_>>().join("\n"));
     }
     Ok(describe(&v))
+}
+
+fn library_entry(r: &Value, release: bool) -> Value {
+    let body = r["body"]
+        .as_str()
+        .or_else(|| r["description"].as_str())
+        .unwrap_or_default();
+    if release {
+        return json!({
+            "title": r["name"].as_str().filter(|s| !s.is_empty()).unwrap_or_else(||r["tag_name"].as_str().unwrap_or_default()),
+            "tag":r["tag_name"], "body":body,
+            "date":r["published_at"].as_str().or_else(||r["released_at"].as_str()).or_else(||r["created_at"].as_str()),
+            "author":r["author"]["login"].as_str().or_else(||r["author"]["username"].as_str()),
+            "draft":r["draft"]==true, "prerelease":r["prerelease"]==true
+        });
+    }
+    json!({
+        "number":r.get("number").unwrap_or(&r["iid"]), "title":r["title"],"body":body,
+        "status":if r["merged"]==true || !r["merged_at"].is_null() { "merged" } else { r["state"].as_str().unwrap_or_default() },
+        "from":r.pointer("/head/ref").unwrap_or(&r["source_branch"]),
+        "to":r.pointer("/base/ref").unwrap_or(&r["target_branch"]),
+        "sha":r.pointer("/head/sha").unwrap_or(&r["sha"]),
+        "author":r.pointer("/user/login").unwrap_or(&r["author"]["username"])
+    })
 }
 
 #[cfg(feature = "acceptance")]
@@ -631,6 +779,35 @@ mod tests {
             assert!(append_changes(&mut out, &[row]).is_err());
         }
         assert!(out.is_empty());
+    }
+    #[test]
+    fn library_routes_and_payloads() {
+        for p in ["github", "forgejo", "gitlab"] {
+            let r = request(p, "a/b", "reviews-closed", "2", "", "").unwrap();
+            assert!(r.route.contains("state=closed&page=2&"));
+            assert!(request(p, "a/b", "release-list", "1&state=all", "", "").is_err());
+            let payload = json!({"title":"Title","body":"More\ntext"}).to_string();
+            for op in ["create-described", "release-described"] {
+                let data = request(p, "a/b", op, &payload, "main", "dev")
+                    .unwrap()
+                    .body
+                    .unwrap();
+                assert_eq!(
+                    data[if p == "gitlab" { "description" } else { "body" }],
+                    "More\ntext"
+                );
+            }
+        }
+        let gitlab = library_entry(
+            &json!({"tag_name":"v1","description":"body","released_at":"today"}),
+            true,
+        );
+        assert_eq!(gitlab["title"], "v1");
+        assert_eq!(gitlab["date"], "today");
+        assert_eq!(
+            library_entry(&json!({"state":"closed","merged_at":"date"}), false)["status"],
+            "merged"
+        );
     }
     #[test]
     fn routes() {

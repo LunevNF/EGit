@@ -90,6 +90,9 @@ VIAddVersionKey "LegalCopyright" "LunevNF"
   !insertmacro ${Action} Blame
 !macroend
 !insertmacro ForEachMenuCommand MenuLabels
+!insertmacro MenuLabels MarkRoot
+!insertmacro MenuLabels UnmarkRoot
+!insertmacro MenuLabels ToggleRoot
 !insertmacro Translations UnsafeFolder "Check the EGit installation folder and its registration before continuing." "Проверьте папку установки EGit и её регистрацию перед продолжением." "请先检查 EGit 安装目录及注册信息。" "Vor dem Fortfahren EGit-Installationsordner und Registrierung prüfen." "Vérifiez le dossier d’installation d’EGit et son enregistrement." "تحقق من مجلد تثبيت EGit وتسجيله قبل المتابعة." "Comprueba la carpeta de instalación de EGit y su registro antes de continuar."
 
 !macro InstallMenuIcon Command
@@ -174,14 +177,18 @@ VIAddVersionKey "LegalCopyright" "LunevNF"
   ClearErrors
 !macroend
 
-!macro MenuItem Group Id Command Exe Arg Flag Flags
+!macro MenuItemWithIcon Group Id Command Icon Exe Arg Flag Flags
   WriteRegStr HKCU "${SIZE_ROOT}\${Group}\shell\MySoft.EGit\shell\${Id}" "" "$(Egit${Command})"
-  WriteRegStr HKCU "${SIZE_ROOT}\${Group}\shell\MySoft.EGit\shell\${Id}" "Icon" "$INSTDIR\menu-icons\${Command}.ico"
+  WriteRegStr HKCU "${SIZE_ROOT}\${Group}\shell\MySoft.EGit\shell\${Id}" "Icon" "$INSTDIR\menu-icons\${Icon}.ico"
   ; ECF_SEPARATORBEFORE separates terminal, project/file, staging and shell actions.
   !if ${Flags} != 0
     WriteRegDWORD HKCU "${SIZE_ROOT}\${Group}\shell\MySoft.EGit\shell\${Id}" "CommandFlags" ${Flags}
   !endif
   WriteRegStr HKCU "${SIZE_ROOT}\${Group}\shell\MySoft.EGit\shell\${Id}\command" "" '"$INSTDIR\${Exe}.exe" "${Arg}" ${Flag}'
+!macroend
+
+!macro MenuItem Group Id Command Exe Arg Flag Flags
+  !insertmacro MenuItemWithIcon "${Group}" "${Id}" "${Command}" "${Command}" "${Exe}" "${Arg}" "${Flag}" "${Flags}"
 !macroend
 
 !macro AddMenu Group Arg
@@ -204,6 +211,13 @@ VIAddVersionKey "LegalCopyright" "LunevNF"
     !insertmacro MenuItem "${Group}" 10 Dirty egit-gui "${Arg}" "--dirty" 0
     !insertmacro MenuItem "${Group}" 05 Projects egit-gui "${Arg}" "--projects" 0x20
     !insertmacro MenuItem "${Group}" 06 New egit-gui "${Arg}" "--new" 0
+    !if "${Group}" == "Directory"
+      !insertmacro MenuItemWithIcon "${Group}" 13 MarkRoot Projects egit-gui "${Arg}" "--mark-root" 0x20
+      !insertmacro MenuItemWithIcon "${Group}" 14 UnmarkRoot Projects egit-gui "${Arg}" "--unmark-root" 0x20
+      WriteRegStr HKCU "${SIZE_ROOT}\${Group}\shell\MySoft.EGit\shell\14" "AppliesTo" 'System.ItemPathDisplay:=""'
+    !else
+      !insertmacro MenuItemWithIcon "${Group}" 13 ToggleRoot Projects egit-gui "${Arg}" "--toggle-root" 0x20
+    !endif
   !endif
 !macroend
 
@@ -309,6 +323,11 @@ Section "$(EgitExplorerTitle)" Explorer
   WriteRegDWORD HKCU "${APPKEY}" "Menu" 1
   IfErrors 0 +2
     Abort "$(EgitExplorerFailed)"
+  ExecWait '"$INSTDIR\egit-gui.exe" --refresh-menu' $0
+  ${If} ${Errors}
+  ${OrIf} $0 != 0
+    Abort "$(EgitExplorerFailed)"
+  ${EndIf}
 SectionEnd
 
 Section "$(EgitDesktopTitle)" DesktopLink

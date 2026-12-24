@@ -1,4 +1,6 @@
+mod browse;
 use super::{App, Entry, Panel, Tree, L};
+use browse::{Browser, Choice};
 use crossterm::event::KeyCode;
 use egit_core::shell::{self, ExplorerMode as Mode, ExplorerOrder as Order};
 use std::path::{Path, PathBuf};
@@ -86,7 +88,9 @@ impl Tree {
     }
 }
 
+#[derive(Clone)]
 enum Action {
+    Browse(Choice),
     Mode(Mode),
     Order(Order),
     Favorite,
@@ -100,6 +104,7 @@ enum Action {
 }
 
 pub struct Menu {
+    browser: Option<Browser>,
     pub cursor: usize,
     pub title: L,
     pub path: PathBuf,
@@ -136,12 +141,27 @@ impl App {
         }
     }
     pub(crate) fn explorer(&mut self) {
+        if self.tree.persist {
+            if let Some(saved) = shell::explorer_load() {
+                if self.tree.settings.roots != saved.roots {
+                    let old = self
+                        .project_path()
+                        .map(|p| (p.to_owned(), self.project_folder()));
+                    self.tree.settings.roots = saved.roots;
+                    self.filter(Panel::Projects);
+                    if let Some((path, folder)) = old {
+                        self.project_cursor(&path, folder);
+                    }
+                }
+            }
+        }
         self.focus = Panel::Projects;
         let path = self
             .project_path()
             .unwrap_or(Path::new(&self.root))
             .to_owned();
         let mut menu = Menu {
+            browser: None,
             cursor: 0,
             path,
             title: L::Explorer,
@@ -178,6 +198,11 @@ impl App {
             );
         }
         menu.push(L::GroupTitle, false, Action::Summary);
+        menu.push(
+            format!("L  {}", L::BrowseFolders),
+            false,
+            Action::Browse(Choice::Local),
+        );
         for (label, mode) in [
             (L::AllFolders, Mode::Folders),
             (L::ProjectRoots, Mode::Roots),
@@ -201,15 +226,21 @@ impl App {
         let Some(mut menu) = self.tree.menu.take() else {
             return;
         };
+        if menu.browser.is_some() && self.browse_key(&mut menu, keycode) {
+            self.tree.menu = Some(menu);
+            return;
+        }
         let last = menu.actions.len().saturating_sub(1);
         match keycode {
             Esc | Left => return,
             Home => menu.cursor = 0,
             End => menu.cursor = last,
+            PageUp => menu.cursor = menu.cursor.saturating_sub(8),
+            PageDown => menu.cursor = (menu.cursor + 8).min(last),
             Up | Char('k') => menu.cursor = menu.cursor.saturating_sub(1),
             Down | Char('j') | Tab => menu.cursor = (menu.cursor + 1).min(last),
             Enter | Right => {
-                let action = menu.actions.swap_remove(menu.cursor);
+                let action = menu.actions[menu.cursor].clone();
                 self.explorer_action(menu, action);
                 return;
             }
@@ -221,6 +252,7 @@ impl App {
         let path = menu.path.to_string_lossy().into_owned();
         self.project_cursor(&menu.path, menu.folder);
         match action {
+            Action::Browse(choice) => return self.browse_action(menu, choice),
             Action::Mode(mode) => {
                 self.tree.settings.mode = mode;
                 self.tree.scope = None;

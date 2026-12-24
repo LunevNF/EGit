@@ -77,7 +77,7 @@ box.oncancel = e => {
 };
 
 async function render(view) {
-  if (view === 'reviews') return reviews(frame(view));
+  if (['reviews','releases','flow'].includes(view)) { frame(view); return window.openHub(view); }
   if (view === 'reviewDiff') {
     const { files, type, number, title } = state.snapshot;
     frame(view);
@@ -103,6 +103,7 @@ async function render(view) {
 async function openRepo(path, initial = false, options = {}) {
   const view = options.view;
   await load(path, options);
+  if (['releases','flow','reviews'].includes(view)) return render(view);
   if (view === 'server' || view === 'operations') return operations(view, options.scroll || 0);
   if (workspace.open) workspace.close();
 }
@@ -143,30 +144,7 @@ function createRepository(path = '') {
 function publish() {
   return window.startSetup(true, { path: repo.path, branch: repo.branch, name: repo.name });
 }
-function flow() {
-  promptTask(t('term.flowNew'),
-    '<label>' + t('term.scenario') + '<select name="kind"><option value="feature">' + t('term.feature') + '</option>' +
-    '<option value="release">' + t('term.release') + '</option><option value="hotfix">' + t('term.hotfix') + '</option></select></label>' +
-    '<label>' + t('term.nameVersion') + '<input required name="value" autocomplete="off"></label>' +
-    '<p class="muted" id="route"></p><p>' + esc(repo.path) + '<br>' + esc(repo.branch) + '</p>' +
-    '<button type="button" data-do="finish">' + t('term.finish') + '</button>', t('term.begin'), async data => {
-      const op = data.get('kind'), value = data.get('value').trim();
-      if (!value) throw Error(t('term.enterName'));
-      await action(op, value);
-      await load(repo.path, {view:'history'});
-      message(t('term.branchCreated', { branch: repo.branch }));
-    });
-  const kind = taskBox.querySelector('select');
-  kind.onchange = () => {
-    taskBox.querySelector('input').placeholder = {feature:'session-timeout', release:'2.5.0', hotfix:'2.4.1'}[kind.value];
-    $('#route').textContent = {
-      feature:t('term.featureRoute'),
-      release:t('term.releaseRoute'),
-      hotfix:t('term.hotfixRoute'),
-    }[kind.value];
-  };
-  kind.onchange();
-}
+function flow() { return render('flow'); }
 async function pick() {
   const source = currentCommit(), path = repo.path;
   if (!source) return message(t('term.noPick'));
@@ -392,14 +370,7 @@ async function routeTerminal(id) {
       return;
     }
     case 'clone':
-      return promptTask(t('term.cloneRepo'),
-        '<label>' + t('term.url') + '<input name="url" required></label><label>' + t('term.folder') + '<input name="path" required></label>',
-        t('term.clone'), async data => {
-          const path = data.get('path').trim(), value = data.get('url').trim();
-          if (!path || !value || /^https?:\/\/[^/]*@/i.test(value)) throw Error(t('term.noCredentials'));
-          await action('clone',value,path);
-          await load(path,{view:'history'});
-        });
+      return globalThis.openClone(prefs.projectFolder && prefs.projectFolder !== '@outside' ? prefs.projectFolder : root);
     case 'manual': return manualPair();
     case 'mergePreview': return inspectMerge();
     case 'fileHistory': return inspectFile(key, workspace.open ? state.inspectedFile : selectedPath());

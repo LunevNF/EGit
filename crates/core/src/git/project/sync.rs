@@ -472,5 +472,5 @@ pub fn project_sync(path: &str, action: &str, sync_id: &str) -> Result<ProjectSt
     } else {
         push(path, &dest, &plan, deadline)?;
     }
-    inspect(path, deadline).map(|(summary, _)| summary)
+    super::check_and_remember(path, deadline)
 }

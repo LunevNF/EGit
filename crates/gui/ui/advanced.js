@@ -120,7 +120,7 @@ async function advanced(kind, opts = {}) {
   const api = (op, value='', service=provider) => invoke('hosting',{
     op, value, provider:service, project:opts.project || '', head:String(opts.head || ''), base:''
   });
-  if (kind === 'oauth') return window.openAccounts(opts.provider || state.profile?.provider || 'github');
+  if (kind === 'oauth') return window.openAccounts(opts.provider || state.profile?.provider);
   const [detail,comments] = await Promise.all([api('detail'),api('comments')]);
   if (state.path !== path) return;
   const sha = detail.split('\n')[1]?.match(/\b([0-9a-f]{40}|[0-9a-f]{64})\b/i)?.[0];
@@ -170,8 +170,8 @@ function editRebasePlan(plan, path) {
       Object.entries(types).map(([id,label]) => '<option value="'+id+'" '+(id===action?'selected':'')+'>'+id+': '+label+'</option>').join('') +
       '</select><span style="overflow-wrap:anywhere;'+(action==='drop'?'text-decoration:line-through;color:var(--muted)':'')+'"><code>' +
       esc(sha.slice(0,8)) + '</code> ' + esc(title) + '</span>' +
-      '<button data-move="-1" data-index="'+i+'" aria-label="' + t('ops.up') + '" '+(!i?'disabled':'')+'>↑</button>' +
-      '<button data-move="1" data-index="'+i+'" aria-label="' + t('ops.down') + '" '+(i===steps.length-1?'disabled':'')+'>↓</button></div>').join('');
+      '<button data-move="-1" data-index="'+i+'" aria-label="' + t('ops.up') + '" '+(!i?'disabled':'')+'>'+icon('up',16)+'</button>' +
+      '<button data-move="1" data-index="'+i+'" aria-label="' + t('ops.down') + '" '+(i===steps.length-1?'disabled':'')+'>'+icon('down',16)+'</button></div>').join('');
     const first = steps.find(s=>s.action!=='drop');
     submit.disabled = !['pick','edit'].includes(first?.action);
     info.textContent = submit.disabled ? t('ops.firstAction') :

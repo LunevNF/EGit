@@ -13,6 +13,8 @@ pub const APP_VERSION: &str = match env!("CARGO_PKG_VERSION_PATCH").as_bytes() {
 
 mod ops;
 pub use ops::validate_remote;
+mod accounts;
+pub use accounts::{bind_account, repo_account, repo_profile, RepoProfile};
 mod ai;
 pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
     match op {
@@ -21,7 +23,7 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
     }
 }
 mod hosting;
-pub use hosting::hosting;
+pub use hosting::{hosting, remote_catalog, RemoteCatalog, RemoteRepo};
 mod workflow;
 pub use workflow::seed;
 mod oauth;

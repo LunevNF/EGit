@@ -117,6 +117,7 @@
     const root = wrapper.attachShadow({ mode: 'open' });
     root.innerHTML =
       '<link rel="stylesheet" href="setup.css">' +
+      '<link rel="stylesheet" href="dialog-controls.css">' +
       '<link rel="stylesheet" href="dropdown.css">' +
       '<link rel="stylesheet" href="tooltip.css">' +
       '<dialog aria-labelledby="setup-title"><form novalidate></form></dialog>';
@@ -139,6 +140,7 @@
       ignore: 'basic',
       destination: 'local',
       mode: context.remote ? 'existing' : 'newRepo',
+      account: 'github',
       provider: 'GitHub.com',
       host: providers['GitHub.com'],
       namespace: '',
@@ -213,6 +215,20 @@
         '<small>' + t('ops.seedHint') + '</small>'
       );
     }
+    const profiles = new Map();
+    for(const kind of ['github','gitlab','forgejo']){
+      window.accountList?.(kind).then(list=>{
+        profiles.set(kind,list);
+        if(!form.elements.account || providerId(data)!==kind || busy)return;
+        const picker=form.elements.account;
+        picker.innerHTML=accountOptions();
+      }).catch(()=>{});
+    }
+    function accountOptions(){
+      const kind=providerId(data);
+      return (profiles.get(kind)||[{provider:kind}]).map(p=>
+        '<option value="'+html(p.provider)+'" '+(p.provider===data.account?'selected':'')+'>'+html(p.provider+(p.host?' ('+p.host+')':''))+'</option>').join('');
+    }
     function server() {
       const gitlab = data.provider.startsWith('GitLab');
       return (
@@ -231,6 +247,7 @@
             '<small>' + t('ops.existingHint') + '</small>'
           : '<div class="pair">' +
             select('provider', t('ops.platform'), Object.keys(providers)) +
+            '<label>'+t('ops.profileName')+'<select name="account">'+accountOptions()+'</select></label></div><div>' +
             field('host', t('ops.host'), data.provider.endsWith('.com') ? 'readonly' : '') +
             '</div>' +
             '<div class="pair">' +
@@ -359,8 +376,19 @@
       render('[data-choice="' + choice + '"][aria-pressed=true]');
     };
     form.onchange = async (e) => {
+      if(e.target.name==='account'){
+        capture();
+        const p=profiles.get(providerId(data))?.find(p=>p.provider===data.account);
+        if(p?.host){
+          data.host=p.host;
+          if(data.account.startsWith('gitlab'))data.provider=p.host===providers['GitLab.com']?'GitLab.com':'GitLab Self-Managed';
+          if(data.account.startsWith('github'))data.provider=p.host===providers['GitHub.com']?'GitHub.com':'GitHub Enterprise Server';
+        }
+        return render('[name=account]');
+      }
       if (e.target.name !== 'provider') return;
       capture();
+      data.account=providerId(data);
       data.host = providers[data.provider];
       render('[name=provider]');
       const chosen = data.provider;
@@ -415,7 +443,7 @@
       form.inert = true;
       const alert = form.querySelector('[role=alert]');
       alert.textContent = t('ops.running');
-      const provider = providerId(data),
+      const provider = data.account,
         path = data.path;
       const project = [data.namespace.trim(), data.project.trim()].filter(Boolean).join('/');
       const api = (op) => invoke('hosting', { provider, project, op, value: '', base: '', head: '' });
@@ -448,6 +476,7 @@
           if (data.mode !== 'existing') completed.push(t('ops.project') + ': ' + remote);
           await action('remote', remote, path);
           completed.push(t('ops.addedOrigin'));
+          if(data.mode!=='existing')await invoke('bind_account',{path,provider});
           await action('push', '', path);
           completed.push(t('ops.pushed'));
         }

@@ -1,72 +1,165 @@
 'use strict';
+window.accountList = async provider => JSON.parse(await invoke('hosting',{
+  provider,project:'',op:'profiles',value:'',base:'',head:''
+}));
+
+// UI hint only. The core rechecks origin and the profile when saving a binding.
+function accountMatchesOrigin(host, origin) {
+  try {
+    const server = new URL(host);
+    const remote = new URL(origin.replace(/^git@([^:]+):/, 'ssh://$1/'));
+    return remote.hostname === server.hostname &&
+      (remote.protocol === 'ssh:' || remote.origin === server.origin) &&
+      remote.pathname.startsWith(server.pathname.replace(/\/$/, '') + '/');
+  } catch { return false; }
+}
+
 window.openAccounts = async function (initial) {
   const services = {
+    forgejo: ['Forgejo', t('ops.forgejoScope')],
     github: ['GitHub', t('ops.githubScope')],
     gitlab: ['GitLab', t('ops.gitlabScope')],
-    forgejo: ['Forgejo', t('ops.forgejoScope')],
   };
+  const path = state.view === 'catalog' ? '' : state.path;
+  const callback = 'http://127.0.0.1:48127/callback';
+  const compact = (op, label, glyph) => `<button type="button" class="accountIcon" data-op="${op}"
+    aria-label="${esc(label)}" data-tip="${esc(label)}">${icon(glyph,16)}</button>`;
   modal(t('ops.accounts'), `<div class="accounts">
     <div class="providers">${Object.entries(services).map(([id,[name]]) =>
-      '<button data-service="'+id+'">'+name+'</button>').join('')}</div>
-    <div class="identity"><strong></strong><span></span></div>
+      `<button type="button" data-service="${id}">${icon(id,16)}${name}</button>`).join('')}</div>
+    <small id="apiBinding" dir="auto" hidden></small>
+    <div class="accountList"></div>
+    <div class="row accountCommands" hidden>${dialogAction('add',t('ops.addAccount'),'plus')}
+      ${dialogAction('custom',t('ops.customServer'),'server')}</div>
+    <form hidden>
+      <strong></strong>
+      <label id="newAlias">${t('ops.profileName')}<input name="alias" maxlength="48" autocomplete="off" placeholder="work">
+        <small>${t('account.alias')}</small></label>
+      <div class="accountServer">
+        <label>${t('ops.https')}<input type="url" name="server" placeholder="https://git.example.org"></label>
+        <label>${t('ops.client')}<input name="client" autocomplete="off" placeholder="${esc(t('ops.clientId'))}"></label>
+        <small class="accountRedirect"></small>
+      </div>
+      <div class="row">
+        <button type="button" data-op="reset-profile"></button>
+        ${dialogAction('back',t('term.cancel'))}<button class="primary"></button>
+      </div>
+    </form>
     <div class="scope"></div>
     <div role="status" aria-live="polite"></div>
-    <div class="row"><button class="primary" data-op="login">${t('ops.login')}</button>
     <button data-op="cancel" hidden>${t('ops.cancelLogin')}</button>
-    <button data-op="whoami">${t('ops.checkLogin')}</button>
-    <button data-op="logout">${t('ops.logout')}</button></div>
-    <details><summary>${t('ops.customServer')}</summary>
-      <form><label>${t('ops.https')}<input type="url" required placeholder="https://git.example.org"></label>
-      <label>${t('ops.client')}<input required autocomplete="off" placeholder="${t('ops.clientId')}"></label>
-      <small></small><div class="row"><button class="primary">${t('ops.save')}</button>
-      <button type="button" data-op="reset-profile">${t('ops.resetServer')}</button></div></form>
-    </details></div>`);
+    <small>${t('ops.apiOnly')}</small></div>`);
+
+  const close=box.querySelector('[data-do=close]');
+  close.setAttribute('aria-label',t('ui.close'));
+  close.innerHTML=icon('close',16);
   const root = box.querySelector('.accounts');
   const get = selector => root.querySelector(selector);
   const control = op => get('[data-op="'+op+'"]');
   const status = get('[role=status]');
   const form = get('form');
-  let provider = Object.hasOwn(services,initial) ? initial : 'github';
-  let active = false;
-  let cancellation;
-  const api = (op, value='', base='') =>
-    invoke('hosting',{provider, project:'', op, value, base, head:''});
+  const list = get('.accountList');
+  const commands = get('.accountCommands');
+  let provider = Object.hasOwn(services,initial?.split(':')[0]) ? initial : 'github';
+  const kind = () => provider.split(':')[0];
   const visible = () => box.open && root.isConnected;
+  let bound, origin='', adding=false, sequence=0, changed=false;
+  let active=false, cancellation;
+  const profiles = new Map(), names = new Map();
+  const api = (op, value='', base='', id=provider) =>
+    invoke('hosting',{provider:id,project:'',op,value,base,head:''});
   function busy(value) {
     for (const el of root.querySelectorAll('button:not([data-op=cancel]),input')) el.disabled = value;
     control('cancel').hidden = !active;
   }
-  async function load(note='') {
-    busy(true);
-    for (const button of root.querySelectorAll('[data-service]')) {
-      button.setAttribute('aria-pressed',String(button.dataset.service === provider));
+  function card([id,p]) {
+    const linked = bound?.explicit && bound.provider===id;
+    const canLink = path && bound && p.connected && accountMatchesOrigin(p.host,origin);
+    const name = names.get(id);
+    const alias = id.split(':')[1] || t('account.default');
+    const actions = [];
+    if (linked) actions.push(`<span class="accountLinked">${icon('check',15)}${t('account.linked')}</span>`,
+      compact('bind',t('ops.unbind'),'minus'));
+    else if (canLink) actions.push(dialogAction('bind',t('account.bind')));
+    if (p.connected) {
+      actions.push(dialogAction('whoami',t('ops.checkLogin'),'check'));
+      if (!p.externalToken) actions.push(dialogAction('logout',t('account.logout')));
+    } else {
+      if (!p.managed) actions.push(compact('edit',t('account.edit'),'edit'));
+      if (p.configured) actions.push(dialogAction('login',t('ops.login'),'server',true));
     }
-    get('details').hidden = true;
-    for (const op of ['whoami','logout','login']) control(op).hidden = true;
-    get('strong').textContent = services[provider][0];
-    get('.identity span').textContent = '';
-    get('.scope').textContent = services[provider][1];
-    status.textContent = t('ops.checkingProfile');
+    const label = p.externalToken ? t('ops.envToken') : p.connected ? t('ops.connected') : t('ops.disconnected');
+    return `<article data-profile="${esc(id)}">
+      <div class="accountHeading"><strong>${icon(kind(),16)}<bdi>${esc(p.host.replace(/^https:\/\//,'') || t('ops.setServer'))}</bdi></strong>
+      <small>${esc(label)}</small></div>
+      <div class="accountLine"><code>${esc(name?'@'+name+' ('+alias+')':alias)}</code>
+      <div class="accountButtons">${actions.join('')}</div></div></article>`;
+  }
+  function showForm(mode) {
+    adding = mode !== 'edit';
+    const p = mode === 'add' ? profiles.get(kind()) : profiles.get(provider);
+    const custom = mode !== 'add' || p.custom || p.managed;
+    status.textContent = '';
+    commands.hidden = list.hidden = true;
+    form.hidden = false;
+    form.reset();
+    get('form strong').textContent = adding ? t(custom?'ops.customServer':'ops.addAccount') : t('account.edit');
+    get('#newAlias').hidden = !adding;
+    const {alias,server,client} = form.elements;
+    alias.required = adding;
+    get('.accountServer').hidden = !custom;
+    server.required = client.required = custom;
+    server.value = !custom ? '' : mode==='custom' ? 'https://' : p.host;
+    if (!custom) get('form strong').textContent += ' ('+p.host+')';
+    get('.accountRedirect').innerHTML = kind()==='github' ? esc(t('ops.deviceFlow')) :
+      `<span>${esc(t('ops.callback',{url:callback}))}</span>${compact('copy',t('account.copy'),'copy')}`;
+    control('reset-profile').hidden = adding || !p.custom;
+    control('reset-profile').textContent = t(provider.includes(':')?'ops.removeAccount':'ops.resetServer');
+    get('form .primary').textContent = t(adding?'ops.login':'ops.save');
+    (adding ? alias : server).focus();
+  }
+  async function load(note='',restore=false) {
+    const version=++sequence;
+    active=false;
+    adding=false;
+    profiles.clear();
+    list.innerHTML='';
+    form.hidden=commands.hidden=true;
+    list.hidden=false;
+    status.textContent=t('ops.checkingProfile');
+    busy(true);
     try {
-      const p = JSON.parse(await api('profile'));
-      get('strong').textContent = p.host || t('ops.setServer');
-      get('.identity span').textContent = p.externalToken ? t('ops.envToken') : p.connected ? t('ops.connected') : t('ops.disconnected');
-      control('whoami').hidden = !p.connected;
-      control('logout').hidden = !p.connected || p.externalToken;
-      control('login').hidden = p.connected || !p.configured;
-      get('details').hidden = p.managed || p.connected;
-      get('details').open = !p.configured;
-      form.reset();
-      form.elements[0].value = p.host;
-      control('reset-profile').hidden = !p.custom;
-      get('small').textContent = provider === 'github' ? t('ops.deviceFlow') :
-        t('ops.callback', {url: 'http://127.0.0.1:48127/callback'});
-      status.textContent = note || (!p.configured && p.managed ? t('ops.envProfile') : '');
-    } catch (e) { status.textContent = String(e); }
+      if (path) {
+        [bound,origin]=await Promise.all([
+          invoke('repo_profile',{path}).catch(()=>null), action('origin','',path).catch(()=>'')
+        ]);
+        if(version!==sequence || !visible())return;
+        if(restore && bound?.provider)provider=bound.provider;
+      }
+      const selected=kind();
+      for (const button of root.querySelectorAll('[data-service]')) {
+        button.setAttribute('aria-pressed',String(button.dataset.service === selected));
+      }
+      get('#apiBinding').hidden=!path;
+      get('#apiBinding').textContent=bound?.project || path || '';
+      get('.scope').textContent=services[selected][1];
+      const accounts=await window.accountList(selected);
+      if(version!==sequence || !visible())return;
+      const entries=await Promise.all(accounts.map(async ({provider:id}) =>
+        [id, JSON.parse(await api('profile','','',id))]));
+      if(version!==sequence || !visible())return;
+      for(const [id,p] of entries)profiles.set(id,p);
+      if(!profiles.has(provider))provider=selected;
+      list.innerHTML=entries.map(card).join('');
+      commands.hidden=false;
+      const p=profiles.get(provider);
+      control('add').hidden=selected==='forgejo' && !profiles.get(selected)?.configured;
+      status.textContent=note || (p?.managed && !p.configured?t('ops.envProfile'):'');
+    } catch (e) { status.textContent=String(e); }
     finally {
-      busy(false);
-      if (visible() && !document.activeElement?.closest?.('button,input,summary')) {
-        get('[aria-pressed=true]')?.focus();
+      if(version===sequence && visible()){
+        busy(false);
+        get('[aria-pressed=true]')?.focus({preventScroll:true});
       }
     }
   }
@@ -88,9 +181,19 @@ window.openAccounts = async function (initial) {
   function closed() {
     if (visible()) return;
     box.removeEventListener('close',closed);
+    box.removeEventListener('cancel',backToList);
     cancel();
+    if(changed)document.dispatchEvent(new CustomEvent('egit:accounts-changed',{detail:{path}}));
   }
+  function backToList(event){
+    if(visible() && !form.hidden && !active && !control('back').disabled) {
+      event.preventDefault();
+      load();
+    }
+  }
+  box.addEventListener('cancel',backToList);
   box.addEventListener('close',closed);
+
   async function run(op, ...args) {
     active = op === 'login';
     cancellation = undefined;
@@ -99,8 +202,24 @@ window.openAccounts = async function (initial) {
     status.textContent = active ? t('ops.browser') : t('ops.waiting');
     let note;
     try {
+      if(op==='bind'){
+        await invoke('bind_account',{path,provider:bound?.explicit && bound.provider===provider?'':provider});
+        changed=true;
+        if(visible())box.close();
+        return;
+      }
       note = await api(op,...args);
-      if (active && provider === 'github') {
+      if(op==='configure' && adding && visible()){
+        changed=true;
+        form.hidden=true;
+        op='login';
+        active=true;
+        busy(true);
+        control('cancel').focus();
+        status.textContent=t('ops.browser');
+        note=await api('login');
+      }
+      if (active && kind() === 'github') {
         if (cancellation) await cancellation;
         if (!visible()) return cancel();
         if (cancellation) note = t('ops.cancelled');
@@ -109,8 +228,14 @@ window.openAccounts = async function (initial) {
           note = await api('oauth-wait');
         }
       }
+      if(op==='whoami')names.set(provider,note);
+      else {
+        changed=true;
+        names.delete(provider);
+      }
     } catch (e) {
       if (op === 'configure') {
+        if(adding)provider=kind();
         busy(false);
         status.textContent = String(e);
         return;
@@ -124,15 +249,39 @@ window.openAccounts = async function (initial) {
   }
   form.onsubmit = e => {
     e.preventDefault();
-    run('configure',form.elements[0].value,form.elements[1].value);
+    const {alias,server,client}=form.elements;
+    if(adding){
+      const name=alias.value.trim().toLowerCase();
+      if(!/^[a-z0-9][a-z0-9_-]{0,47}$/.test(name)){
+        status.textContent=t('account.alias');
+        alias.focus();
+        return;
+      }
+      const id=kind()+':'+name;
+      if(profiles.has(id)){status.textContent=t('account.duplicate');return;}
+      provider=id;
+    }
+    run('configure',server.value,client.value);
   };
-  root.onclick = e => {
-    const {service,op} = e.target.dataset;
-    if (service) {
-      provider = service;
+  root.onclick = async e => {
+    const button=e.target.closest?.('button') || e.target;
+    const {service,op}=button.dataset;
+    const id=button.closest?.('[data-profile]')?.dataset.profile;
+    if(id)provider=id;
+    if(service){
+      provider=service;
       load();
-    } else if (op === 'cancel') cancel();
-    else if (op) run(op);
+    } else if(op==='add'||op==='custom'||op==='edit'){
+      showForm(op);
+    } else if(op==='back'){
+      load();
+    } else if(op==='copy'){
+      try {
+        await navigator.clipboard.writeText(callback);
+        status.textContent=t('ops.done');
+      } catch { status.textContent=callback; }
+    } else if(op==='cancel')cancel();
+    else if(op)run(op);
   };
-  await load();
+  await load('',!initial || initial===state.profile?.provider);
 };

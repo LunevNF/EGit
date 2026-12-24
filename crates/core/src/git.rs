@@ -5,7 +5,7 @@ mod project;
 use crate::i18n::{client, text};
 use process::{execute, output};
 pub(crate) use process::{merge_tree, rebase_sequence, run};
-pub use project::{project_fetch, project_status, project_sync, ProjectStatus};
+pub use project::{cached_statuses, project_fetch, project_status, project_sync, ProjectStatus};
 use serde::Serialize;
 use std::path::{Component, Path};
 

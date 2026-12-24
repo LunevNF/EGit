@@ -83,8 +83,23 @@
       return Number.isSafeInteger(stamp) && stamp>0 && stamp<=8640000000000 ? stamp : 0;
     };
     const contains=(parent,child)=>child.id>parent.id && child.id<parent.end;
+    const disk = window.__TAURI__ && window.folderBrowser?.(model.root,path=>{
+      if(!container.isConnected)return;
+      const wasEmpty=!current.items.length;
+      rebuild();
+      const added=path && nodes.find(n=>key(n.path)===key(path));
+      if(added){
+        query.value='';
+        model.onQuery('');
+        choose(added);
+        left.querySelector('.chosen')?.scrollIntoView({block:'nearest'});
+      } else {
+        draw();
+        if(wasEmpty && current.items.length)sync.auto();
+      }
+    },found=>container.isConnected && !model.busy && !model.dirtyOnly && window.mergeDiscovered(model.items,found));
     function rebuild() {
-      tree=window.projectTree(model.root,model.items);
+      tree=window.projectTree(model.root,model.items,disk?.paths(),[...roots.paths(),model.selected].filter(Boolean));
       nodes=[];
       function register(n,parent) {
         n.id=nodes.push(n)-1;
@@ -95,12 +110,13 @@
           for(const project of child.items) nested.add(project);
         }
         n.direct=n.items.filter(p=>!nested.has(p));
+        n.own=n.direct.find(p=>key(p.path)===key(n.path));
         // Both terminals can bookmark a repository with no subfolders.
         // Keep these entries in the flat tabs without duplicating ordinary rows.
         for (const p of n.direct) {
           if (key(p.path)===key(n.path) || !(stars.has(p.path)||roots.has(p.path))) continue;
           const id=nodes.length;
-          nodes.push({id,end:id+1,parent:n,path:p.path,name:p.name,items:[p],direct:[p],children:[],leaf:true});
+          nodes.push({id,end:id+1,parent:n,path:p.path,name:p.name,items:[p],direct:[p],own:p,children:[],leaf:true});
         }
         n.end=nodes.length;
       }
@@ -121,6 +137,7 @@
           <button data-tab="folders">${mark('folder')}${t('explorer.folders')}</button>
           <button data-tab="roots">${mark('project')}${t('ui.projects')}</button>
           <button data-tab="stars">${mark('star')}${t('explorer.stars')}</button>
+          <div class="treeTools"><button type="button" class="mini" data-act="treeFoldAll"></button></div>
         </div>
         <div class="catalogNodes"></div>
       </aside>
@@ -164,9 +181,11 @@
       list.scrollTop=0;
       draw();
       sync.select();
+      disk?.read(n.path);
     }
     function leftRow(n,depth,flat=false) {
-      const open=!folded.has(n.path), arrow=n.children.length&&!flat;
+      const lazy=disk && !n.own && markable(n) && !n.children.length && !disk.loaded(n.path);
+      const open=!folded.has(n.path) && !lazy, arrow=(n.children.length||lazy)&&!flat;
       const path=flat?parentPath(n.path):'';
       return `<div data-node="${n.id}" style="--level:${depth}" class="treeLine ${current===n?'chosen':''} ${kind(n)}Line">
         ${arrow?`<button class="twisty" data-act="fold" aria-expanded="${open}" aria-label="${open?t('explorer.collapse'):t('explorer.expand')} ${esc(name(n))}">${mark('down',14)}</button>`:'<span></span>'}
@@ -200,8 +219,27 @@
         stack[depth]=row;
       }
     }
+    const searchClosed=new Set();
+    const single=n=>n.own && n.items.length===1 && !n.children.length;
+    const groups=()=>nodes.filter(n=>contains(current,n)&&!n.leaf&&n.items.length&&!single(n));
+    const groupState=()=>query.value.trim()?searchClosed:closed;
+    const treeBranches=()=>nodes.filter(n=>n.children.length);
+    const canExpand=branches=>branches.some(n=>folded.has(n.path));
     function drawLeft() {
-      container.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===mode)));
+      const tools=container.querySelector('.treeTools');
+      tools.hidden=mode!=='folders';
+      const button=tools.querySelector('[data-act=treeFoldAll]');
+      const branches=treeBranches();
+      const expand=canExpand(branches);
+      const label=expand?t('term.unfoldAll'):t('term.foldAll');
+      button.disabled=!branches.length;
+      button.setAttribute('aria-label',label);
+      button.setAttribute('data-tip',label);
+      button.innerHTML=mark(expand?'unfold':'fold');
+      container.querySelectorAll('[data-tab]').forEach(b=>{
+        b.setAttribute('aria-pressed',String(b.dataset.tab===mode));
+        b.setAttribute('aria-label',b.textContent.trim());
+      });
       const filtered=nodes.filter(mode==='stars'?isStar:isRoot).sort(compare);
       left.innerHTML=mode==='folders'?leftRow(tree,0)+(outside?leftRow(outside,0):''):filtered.map(n=>leftRow(n,0,true)).join('') ||
         `<div class="empty">${mode==='stars'?t('explorer.noStars'):t('explorer.noRoots')}<button data-act="folders">${t('explorer.back')}</button></div>`;
@@ -214,7 +252,7 @@
       const chain=nodes.filter(n=>current===n||contains(n,current));
       const crumb=chain.map(n=>`<button data-node="${n.id}" data-act="choose" data-tip="${esc(n.path)}">${esc(name(n))}</button>`).join(mark('right',12));
       const root=isRoot(current);
-      const hasClosed=nodes.some(n=>contains(current,n)&&closed.has(n.path));
+      const hasClosed=groups().some(n=>groupState().has(n.path));
       bar.innerHTML=`<div class="crumb">${mark(kind(current))}${crumb}</div>
         <button data-act="root" class="projectToggle" aria-pressed="${root}" data-tip="${root?t('explorer.unmark'):t('explorer.mark')}">
         ${mark(root?'check':'project')}${root?t('explorer.root'):t('explorer.make')}</button>
@@ -223,7 +261,7 @@
       if(!markable(current)) for(const b of bar.querySelectorAll('[data-act=root],[data-act=star]')) b.disabled=true;
       const trail=bar.querySelector('.crumb');
       trail.scrollLeft=document.dir==='rtl'?-trail.scrollWidth:trail.scrollWidth;
-      bar.querySelector('[data-act=foldAll]').disabled=order==='feed'||!current.children.length;
+      bar.querySelector('[data-act=foldAll]').disabled=order==='feed'||!groups().length;
     }
 
     function repoRow(p,level) {
@@ -234,7 +272,7 @@
       return `<div class="repoLine ${model.active&&key(p.path)===key(model.active)?'active':''} ${order==='feed'?'inFeed':''}" data-row="${i}" style="--level:${level}">
         <label><input type="checkbox" aria-label="${esc(t('explorer.select',{path:p.path}))}" ${sync.checked(p)?'checked':''}></label>
         <button data-act="history" class="repoTitle" data-tip="${esc(p.path)}">
-          ${mark('repository',16)}<span class="ell">${esc(p.name)}${order==='feed'?`<small class="ell">${esc(parent)}</small>`:''}</span>
+          ${mark(window.repoGlyph(p.provider),16)}<span class="ell">${esc(p.name)}${order==='feed'?`<small class="ell">${esc(parent)}</small>`:''}</span>
           <span class="catalogBranch" data-tip="${esc(sync.branch(p))}">${mark('branch',14)}<bdi class="ell">${esc(sync.branch(p))}</bdi></span>
         </button>
         ${sync.row(p)}
@@ -253,7 +291,7 @@
       if(order!=='name') for(const n of nodes) recent.set(n,n.items.reduce((max,p)=>Math.max(max,activity(p)),0));
       const words=query.value.trim().toLowerCase().replaceAll('\\','/').split(/\s+/).filter(Boolean);
       const matches=!words.length ? current.items : current.items.filter(p=>{
-        const search=[p.name,p.path,sync.branch(p),p.kind].join(' ').toLowerCase().replaceAll('\\','/');
+        const search=[p.name,p.path,sync.branch(p),p.kind,p.provider].join(' ').toLowerCase().replaceAll('\\','/');
         return words.every(w=>search.includes(w));
       });
       sync.paint(current,matches);
@@ -264,17 +302,27 @@
       function section(n,level) {
         const children=[...n.children].sort(compare);
         const direct=n.direct.filter(p=>visible.has(p));
+        for(const child of children) if(single(child) && visible.has(child.own)) direct.push(child.own);
         let result=direct.sort(byRepo).map(p=>repoRow(p,level)).join('');
         for(const child of children) {
+          if(single(child)) continue;
           const count=child.items.filter(p=>visible.has(p)).length;
-          if (!count) continue;
-          const open=!closed.has(child.path);
+          if (!count) {
+            if(disk && level===0 && !child.items.length && !sync.filtered() && words.every(w=>child.path.toLowerCase().replaceAll('\\','/').includes(w))) {
+              result+=`<div class="groupLine ${kind(child)}Line" data-node="${child.id}" style="--level:0">
+                <button data-act="choose" class="groupTitle"><span class="twistySpace"></span>${mark(kind(child),17)}<bdi class="ell">${esc(child.name)}</bdi></button>
+                ${action('choose','folder-open',t('explorer.open'))}${action('menu','more',t('explorer.actions'))}
+              </div>`;
+            }
+            continue;
+          }
+          const open=!groupState().has(child.path);
           result+=`<div class="groupLine ${kind(child)}Line" data-node="${child.id}" style="--level:${level}">
             <button data-act="group" aria-expanded="${open}" class="groupTitle">
               ${mark('down',14)}${mark(kind(child),17)}<bdi class="ell">${esc(child.name)}</bdi>
               <small>${count}</small>
             </button>
-            ${action('choose','right',t('explorer.open'))}${action('menu','more',t('explorer.actions'))}
+            ${action('choose','folder-open',t('explorer.open'))}${action('menu','more',t('explorer.actions'))}
           </div>`;
           if(open) result+=section(child,level+1);
         }
@@ -283,7 +331,11 @@
       const html=order==='feed'?[...visible].sort(byRepo).map(p=>repoRow(p,0)).join(''):section(current,0);
       sync.visible(rows);
       const empty=model.busy?'ui.findingProjects':words.length||current.items.length?'ui.noResultsTryPartOf':model.scanned?'catalog.none':'catalog.empty';
-      list.innerHTML=html || `<div class="empty">${t(empty)}</div>`;
+      list.innerHTML=html || (disk && markable(current) && !words.length && !current.items.length && !model.busy
+        ? `<div class="empty"><div class="nextSteps"><button data-act="mkdir">${mark('folder')}${t('explorer.newFolder')}</button>
+          <button data-act="init">${mark('plus')}${t('ui.initGit')}</button>
+          <button data-act="clone">${mark('pull')}${t('ui.clone')}</button></div></div>`
+        : `<div class="empty">${t(empty)}</div>`);
       connectRows(list);
       left.scrollTop=leftTop;
       list.scrollTop=listTop;
@@ -306,7 +358,10 @@
       popup.setAttribute('role','menu');
       popup.setAttribute('aria-label',name(n));
       popup.innerHTML=`
-        <button role="menuitem" data-menu="choose">${mark('folder')}${t('explorer.open')}</button>
+        <button role="menuitem" data-menu="choose">${mark('folder-open')}${t('explorer.open')}</button>
+        ${disk?`<button role="menuitem" data-menu="mkdir">${mark('folder')}${t('explorer.newFolder')}</button>
+        <button role="menuitem" data-menu="init">${mark('plus')}${t('ui.initGit')}</button>
+        <button role="menuitem" data-menu="clone">${mark('pull')}${t('ui.clone')}</button>`:''}
         <button role="menuitem" data-menu="root">${mark('project')}${isRoot(n)?t('explorer.unmark'):t('explorer.makeRoot')}</button>
         <button role="menuitem" data-menu="star">${mark('star')}${isStar(n)?t('explorer.unstar'):t('explorer.add')}</button>`;
       const rect=anchor.getBoundingClientRect();
@@ -379,21 +434,40 @@
         const target=nodes.find(node=>key(node.path)===key(n.path));
         if(!target)return;
         handle(item.dataset.menu,target);
-        (parent.querySelector(selector)||bar.querySelector('.projectToggle')).focus({preventScroll:true});
+        if(!document.querySelector("dialog[open]")) (parent.querySelector(selector)||bar.querySelector('.projectToggle')).focus({preventScroll:true});
       };
     }
     function handle(act,n) {
       if(!markable(n) && ['root','star'].includes(act))return;
       switch(act) {
-        case 'fold': toggle(folded,n.path);draw();break;
+        case 'mkdir': return disk.create(n.path);
+        case 'init': return window.startSetup(false,{path:n.path,paths:model.items.map(p=>p.path)});
+        case 'clone': return window.openClone(n.path);
+        case 'fold':
+          if(!n.children.length && disk && !disk.loaded(n.path)) folded.delete(n.path);
+          else toggle(folded,n.path);
+          if(!folded.has(n.path))disk?.read(n.path);
+          draw();break;
         case 'choose': choose(n);break;
         case 'root': toggleRoot(n);break;
         case 'star': toggle(stars,n.path);refreshMarks();break;
-        case 'group': toggle(closed,n.path);draw();break;
+        case 'treeFoldAll': {
+          const branches=treeBranches();
+          const expand=canExpand(branches);
+          for(const node of branches) {
+            // Keep top-level folders visible when collapsing a deeper tree.
+            if(expand || (node===tree && branches.length>1))folded.delete(node.path);
+            else folded.add(node.path);
+          }
+          save();drawLeft();
+          if(expand)left.querySelector('.chosen')?.scrollIntoView({block:'nearest'});
+          break;
+        }
+        case 'group': toggle(groupState(),n.path);draw();break;
         case 'foldAll': {
-          const sub=nodes.filter(c=>contains(current,c));
-          if(sub.some(c=>closed.has(c.path))) sub.forEach(c=>closed.delete(c.path));
-          else sub.forEach(c=>closed.add(c.path));
+          const sub=groups();
+          if(sub.some(c=>groupState().has(c.path))) sub.forEach(c=>groupState().delete(c.path));
+          else sub.forEach(c=>groupState().add(c.path));
           save();draw();break;
         }
         case 'folders': mode='folders';save();drawLeft();break;
@@ -448,8 +522,7 @@
     };
     query.oninput=()=>{
       model.onQuery(query.value);
-      if(query.value.trim()) for(const n of nodes) if(contains(current,n)) closed.delete(n.path);
-
+      searchClosed.clear();
       draw();
       list.scrollTop=0;
     };
@@ -482,6 +555,7 @@
     window.setupSyncButtons?.(container);
     if(model.leftScroll!=null) left.scrollTop=model.leftScroll;
     else left.querySelector('.chosen')?.scrollIntoView({block:'nearest'});
+    disk?.restore(model.selected);
     const version=settingsVersion;
     const profile=firstProfile || (window.__TAURI__ && writes.then(()=>window.invoke('explorer_load')));
     firstProfile=null;
@@ -494,9 +568,24 @@
       rebuild();
       draw();
     }).catch(()=>{});
+    async function reloadRoots() {
+      const expected=settingsVersion;
+      const profile=await writes.then(()=>window.invoke('explorer_load')).catch(()=>null);
+      if(container.isConnected)disk?.read(current.path,true);
+      if(!container.isConnected || expected!==settingsVersion || !Array.isArray(profile?.roots))return;
+      if(JSON.stringify(profile.roots)===JSON.stringify(roots.paths()))return;
+      roots=pathIndex(profile.roots);
+      prefs.projectExplorer=JSON.stringify({...profile,stars:stars.paths(),folded:folded.paths(),closed:closed.paths(),order,mode});
+      closeMenu?.();
+      rebuild();
+      refreshMarks();
+    }
+    if(window.__TAURI__)window.addEventListener?.('focus',reloadRoots);
     return {
+      selectedPath:()=>markable(current)?current.path:model.root,
       update,
       stop() {
+        window.removeEventListener?.('focus',reloadRoots);
         closeMenu?.();
         model.onScroll?.(left.scrollTop);
         sync.stop();

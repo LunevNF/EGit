@@ -1,7 +1,7 @@
 use crate::{
     app::{App, Target},
     i18n::{self, Label as L},
-    projects::Entry,
+    projects::{status::snapshot, Entry},
 };
 use crossterm::event::{KeyCode, MouseButton, MouseEvent, MouseEventKind};
 use egit_core::{self as git, ProjectStatus};
@@ -33,6 +33,9 @@ impl Operation {
         .trim()
     }
     fn ticket(self, status: &ProjectStatus) -> Option<String> {
+        if status.cached_at.is_some() {
+            return None;
+        }
         match self {
             Self::Fetch => status.fetch_id.clone(),
             Self::Pull => status.pull_id.clone(),
@@ -81,6 +84,9 @@ pub struct Summary {
 impl Summary {
     pub fn busy(&self) -> bool {
         self.job.is_some()
+    }
+    pub fn checking(&self) -> bool {
+        self.busy() && self.action == Operation::Status
     }
     pub fn count(&self) -> usize {
         if self.confirming {
@@ -163,7 +169,7 @@ impl Summary {
                 .iter_mut()
                 .enumerate()
                 .map(|(i, item)| {
-                    item.status = None;
+                    item.status = item.status.take().map(|s| snapshot(s, true));
                     item.error = None;
                     item.outcome = None;
                     (i, item.path.clone(), String::new(), String::new())
@@ -180,6 +186,16 @@ impl Summary {
         let flag = stop.clone();
         let (tx, updates) = mpsc::channel();
         i18n::spawn(move || {
+            if action == Operation::Status {
+                let paths: Vec<_> = work.iter().map(|(_, path, _, _)| path.clone()).collect();
+                for (i, cached) in git::cached_statuses(&paths).into_iter().enumerate() {
+                    if let Some(status) = cached {
+                        if tx.send((i, Ok(snapshot(status, true)))).is_err() {
+                            return;
+                        }
+                    }
+                }
+            }
             for (index, path, remote, id) in work {
                 if flag.load(Ordering::Relaxed) {
                     break;
@@ -224,7 +240,7 @@ impl Summary {
                 self.message = L::GroupCancelled.get().into();
             }
             Esc => return true,
-            _ if self.busy() => {}
+            _ if self.busy() && !self.checking() => {}
             Enter if self.confirming => self.begin(),
             _ if self.confirming => {}
             Char(' ') => self.items[self.cursor].selected = !self.items[self.cursor].selected,
@@ -234,6 +250,7 @@ impl Summary {
                     row.selected = select;
                 }
             }
+            _ if self.busy() => {}
             F(2) => self.preview(Operation::Fetch),
             F(3) => self.preview(Operation::Pull),
             F(4) => self.preview(Operation::Push),
@@ -269,7 +286,12 @@ impl App {
             .map(|p| Item {
                 path: p.path.clone(),
                 branch: p.branch.clone(),
-                status: None,
+                status: self
+                    .tree
+                    .snapshots
+                    .get(&p.path)
+                    .cloned()
+                    .map(|status| snapshot(status, true)),
                 error: None,
                 selected: false,
                 outcome: None,
@@ -279,7 +301,8 @@ impl App {
             self.notice = L::NoMatches.get().into();
             return;
         }
-        self.summary = Some(Summary {
+        self.tree.cancel_status();
+        let mut report = Summary {
             root,
             items,
             cursor: 0,
@@ -294,7 +317,11 @@ impl App {
             reload: false,
             plan: vec![],
             job: None,
-        });
+        };
+        if self.tree.live_status {
+            report.begin();
+        }
+        self.summary = Some(report);
     }
 
     pub fn summary_key(&mut self, key: KeyCode) {
@@ -359,8 +386,15 @@ impl App {
                     return;
                 }
             };
-            report.done += 1;
             let row = &mut report.items[index];
+            if result.as_ref().is_ok_and(|s| s.cached_at.is_some()) {
+                row.status = result.ok();
+                if let Some(status) = &row.status {
+                    self.tree.snapshots.insert(row.path.clone(), status.clone());
+                }
+                continue;
+            }
+            report.done += 1;
             match result {
                 Ok(status) => {
                     if let Some(repo) = self
@@ -382,10 +416,16 @@ impl App {
                     }
                     row.error = None;
                     row.outcome = (report.action != Operation::Status).then_some(L::Done);
+                    self.tree
+                        .snapshots
+                        .insert(row.path.clone(), snapshot(status.clone(), false));
                     row.status = Some(status);
                 }
                 Err(error) => {
-                    row.status = None;
+                    row.status = row.status.take().map(|s| snapshot(s, true));
+                    if let Some(status) = &row.status {
+                        self.tree.snapshots.insert(row.path.clone(), status.clone());
+                    }
                     row.outcome = None;
                     row.error = Some(error);
                     report.errors += 1;

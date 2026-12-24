@@ -1,0 +1,20 @@
+registerMessages({
+  "clone.account": ["Server account","Учётная запись сервера","服务器账户","Serverkonto","Compte serveur","حساب الخادم","Cuenta del servidor"],
+  "clone.noAccount": ["Connect a server in Accounts","Подключите сервер в разделе «Аккаунты»","请在账户中连接服务器","Server unter Konten verbinden","Connectez un serveur dans Comptes","اربط خادما في الحسابات","Conecta un servidor en Cuentas"],
+  "clone.bindError": ["Cloned, but the account was not linked","Репозиторий клонирован, но привязать аккаунт не удалось","已克隆，但未关联账户","Geklont, aber das Konto wurde nicht verknüpft","Dépôt cloné, mais le compte n’a pas été associé","تم الاستنساخ لكن تعذر ربط الحساب","Se ha clonado el repositorio, pero no se pudo vincular la cuenta"],
+  "clone.source": ["Clone from","Источник","克隆来源","Quelle","Source du clonage","مصدر الاستنساخ","Origen"],
+  "clone.group": ["Group or organization","Группа или организация","群组或组织","Gruppe oder Organisation","Groupe ou organisation","المجموعة أو المؤسسة","Grupo u organización"],
+  "clone.all": ["All groups","Все группы","所有群组","Alle Gruppen","Tous les groupes","كل المجموعات","Todos los grupos"],
+  "clone.find": ["Search loaded repositories","Поиск по загруженным репозиториям","搜索已加载的仓库","Geladene Repositorys durchsuchen","Rechercher dans les dépôts chargés","البحث في المستودعات المحملة","Buscar en los repositorios cargados"],
+  "clone.count": ["Matching repositories: {count} of {total}","Найдено: {count} из {total}","匹配仓库：{count}，共 {total} 个","Treffer: {count} von {total}","Résultats : {count} sur {total}","النتائج: {count} من {total}","Resultados: {count} de {total}"],
+  "clone.more": ["Load more","Загрузить ещё","加载更多","Weitere laden","Charger plus","تحميل المزيد","Cargar más"],
+  "clone.loading": ["Loading repositories","Загружаю репозитории","正在加载仓库","Repositorys werden geladen","Chargement des dépôts","جارٍ تحميل المستودعات","Cargando repositorios"],
+  "clone.empty": ["No repositories on the loaded pages","На загруженных страницах нет подходящих репозиториев","已加载的页面中没有匹配的仓库","Keine Treffer auf den geladenen Seiten","Aucun dépôt trouvé dans les pages chargées","لا توجد مستودعات مطابقة في الصفحات المحملة","No hay repositorios que coincidan en las páginas cargadas"],
+  "clone.retry": ["Retry","Повторить","重试","Erneut versuchen","Réessayer","إعادة المحاولة","Reintentar"],
+  "clone.address": ["Repository URL","URL репозитория","仓库地址","Repository-URL","URL du dépôt","رابط المستودع","URL del repositorio"],
+  "clone.addressHint": ["Use HTTPS, SSH or an absolute local path. Leave passwords and tokens out of the URL.","Введите HTTPS, SSH или абсолютный локальный путь. Не добавляйте пароль или токен в URL.","使用 HTTPS、SSH 或本地绝对路径。不要在网址中包含密码或令牌。","HTTPS, SSH oder absoluten lokalen Pfad verwenden. Keine Passwörter oder Tokens in der URL.","Utilisez HTTPS, SSH ou un chemin local absolu. Ne mettez aucun mot de passe ni jeton dans l’URL.","استخدم HTTPS أو SSH أو مسارا محليا مطلقا. لا تضع كلمات المرور أو الرموز في الرابط.","Usa HTTPS, SSH o una ruta local absoluta. Omite las contraseñas y los tokens en la URL."],
+  "clone.choose": ["Select a repository above","Выберите репозиторий в списке","请在上方选择仓库","Oben ein Repository auswählen","Sélectionnez un dépôt dans la liste","اختر مستودعا من القائمة","Selecciona un repositorio de la lista"],
+  "clone.path": ["Enter an absolute path to a new or empty folder","Укажите абсолютный путь к новой или пустой папке","请输入新文件夹或空文件夹的绝对路径","Absoluten Pfad zu einem neuen oder leeren Ordner eingeben","Indiquez le chemin absolu d’un dossier nouveau ou vide","أدخل مسارا مطلقا لمجلد جديد أو فارغ","Indica la ruta absoluta de una carpeta nueva o vacía"],
+  "clone.unavailable": ["No clone URL","Нет адреса для клонирования","没有克隆地址","Keine Klon-URL","Aucune URL de clonage","لا يوجد رابط للاستنساخ","Falta la URL de clonación"],
+  "clone.protocol": ["Protocol","Протокол","协议","Protokoll","Protocole","البروتوكول","Protocolo"]
+});

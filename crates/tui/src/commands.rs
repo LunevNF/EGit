@@ -4,7 +4,7 @@ use crossterm::event::KeyCode;
 use egit_core as git;
 mod account;
 mod preview;
-pub use account::PROVIDERS;
+pub use account::{profiles, Profile, PROVIDERS};
 pub mod session;
 use session::Session;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -31,6 +31,7 @@ const GIT: &[Item] = &[
     ("git-path", L::GitSetting, &[L::FullGitPath]),
     ("suggest", L::Suggest, &[]),
     ("seed", L::Seed, &[L::Template]),
+    ("builds", L::HubBuilds, &[]),
     (
         "merge-preview",
         L::MergePreview,
@@ -71,10 +72,17 @@ const HOST: &[Item] = &[
     (
         "configure",
         L::Configure,
-        &[L::Service, L::ServerUrl, L::PublicId],
+        &[L::Service, L::ServerUrl, L::OptionalClient],
     ),
     ("reset-profile", L::ResetProfile, &[L::Service]),
     ("logout", L::Logout, &[L::Service]),
+    (
+        "new-profile",
+        L::AddProfile,
+        &[L::Service, L::Alias, L::ServerUrl, L::OptionalClient],
+    ),
+    ("bind-account", L::BindProfile, &[L::Service]),
+    ("unbind-account", L::UnbindProfile, &[]),
     ("list", L::Requests, &[L::Service, L::Owner]),
     (
         "review-context",
@@ -89,7 +97,14 @@ const HOST: &[Item] = &[
     (
         "create",
         L::Create,
-        &[L::Service, L::Owner, L::Title, L::Target, L::Source],
+        &[
+            L::Service,
+            L::Owner,
+            L::Title,
+            L::Target,
+            L::Source,
+            L::Description,
+        ],
     ),
     ("releases", L::Releases, &[L::Service, L::Owner]),
     ("detail", L::Details, &[L::Service, L::Owner, L::Number]),
@@ -107,7 +122,7 @@ const HOST: &[Item] = &[
     (
         "release",
         L::PublishRelease,
-        &[L::Service, L::Owner, L::Title, L::Tag],
+        &[L::Service, L::Owner, L::Title, L::Tag, L::Description],
     ),
     ("repo", L::Private, &[L::Service, L::ProjectName]),
     ("public-repo", L::Public, &[L::Service, L::Owner]),
@@ -152,14 +167,17 @@ pub struct Commands {
     pub flow: bool,
     pub cursor: usize,
     pub field: usize,
-    pub fields: [String; 5],
+    pub fields: [String; 6],
     pub context: String,
     pub output: String,
     pub scroll: u16,
     pub left: u16,
     pub session: Option<Session>,
     direct: bool,
-    provider: usize,
+    pub provider: usize,
+    pub profiles: Vec<Profile>,
+    owner: Option<(String, String)>,
+    pub clone_account: Option<(String, String)>,
     pub cancelling: bool,
     pub warning: bool,
     progress: Option<Receiver<String>>,
@@ -174,11 +192,12 @@ impl Commands {
         } else if pro {
             GIT
         } else {
-            &GIT[..22]
+            &GIT[..23]
         }
     }
     pub fn open(&mut self, host: bool) {
         *self = Self {
+            profiles: std::mem::take(&mut self.profiles),
             provider: self.provider,
             step: Step::Menu,
             host,
@@ -215,10 +234,56 @@ impl Commands {
             let _ = tx.send(result.map(git_summary));
         });
     }
+    fn prepare_profiles(
+        &mut self,
+        op: &str,
+        labels: &[L],
+        mut available: Vec<Profile>,
+        linked: &git::RepoProfile,
+    ) {
+        let selected = if linked.provider.is_empty() {
+            self.profiles
+                .get(self.provider)
+                .map(|p| p.id.clone())
+                .unwrap_or_default()
+        } else {
+            linked.provider.clone()
+        };
+        if op == "new-profile" {
+            available.truncate(PROVIDERS.len());
+        }
+        self.profiles = available;
+        self.provider = self
+            .profiles
+            .iter()
+            .position(|p| p.id == selected)
+            .unwrap_or_default();
+        self.fields[0] = self.profiles[self.provider].id.clone();
+        self.owner = None;
+        if matches!(labels.get(1), Some(L::Owner))
+            && op != "public-repo"
+            && self.fields[0] == linked.provider
+            && !linked.project.is_empty()
+        {
+            self.fields[1] = linked.project.clone();
+            self.owner = Some((linked.provider.clone(), linked.project.clone()));
+        }
+    }
+
     pub fn select_provider(&mut self, provider: usize) {
         if self.host && self.step == Step::Form {
+            let Some(profile) = self.profiles.get(provider) else {
+                return;
+            };
+            if let Some((id, project)) = &self.owner {
+                if self.fields[1] == *project && *id != profile.id {
+                    self.fields[1].clear();
+                } else if self.fields[1].is_empty() && *id == profile.id {
+                    self.fields[1] = project.clone();
+                }
+            }
             self.provider = provider;
-            self.fields[0] = PROVIDERS[provider].into();
+            self.fields[0] = profile.id.clone();
             self.field = 0;
         }
     }
@@ -298,6 +363,12 @@ impl App {
             BackTab, Backspace, Char, Down, Enter, Esc, Left, PageDown, PageUp, Right, Tab, Up,
         };
         use Step::*;
+        if key == Esc && self.commands.step == Form && self.tree.returning.is_some() {
+            self.commands.step = Closed;
+            self.tree.menu = self.tree.returning.take();
+            self.notice.clear();
+            return;
+        }
         let hash = self
             .selected_commit()
             .map(|c| c.hash.clone())
@@ -331,6 +402,9 @@ impl App {
                 Confirm if !labels.is_empty() => Form,
                 _ => Menu,
             };
+            if cmd.step == Menu && self.hub.as_ref().is_some_and(|h| !h.advanced) {
+                cmd.step = Closed
+            }
             return;
         }
         match cmd.step {
@@ -352,7 +426,24 @@ impl App {
                     cmd.context = String::new();
                     cmd.warning = false;
                     if cmd.host {
-                        cmd.fields[0] = account::PROVIDERS[cmd.provider].into();
+                        if matches!(op, "bind-account" | "unbind-account") && self.repo.is_none() {
+                            self.notice = L::OpenFirst.get().into();
+                            return;
+                        }
+                        // Resolve the checkout only on command entry, never while drawing.
+                        let linked = self
+                            .repo
+                            .as_ref()
+                            .and_then(|r| git::repo_profile(&r.path).ok())
+                            .unwrap_or_default();
+                        cmd.prepare_profiles(op, labels, profiles(), &linked);
+                        if op == "unbind-account" {
+                            cmd.context = format!(
+                                "{}  {}",
+                                self.repo.as_ref().unwrap().path,
+                                linked.provider
+                            );
+                        }
                         if op == "create" {
                             cmd.fields[3] = "main".into();
                             cmd.fields[4] = self
@@ -465,7 +556,7 @@ impl App {
                     .into();
                 }
                 Left | Right if cmd.field == 0 && cmd.host => {
-                    let n = PROVIDERS.len();
+                    let n = cmd.profiles.len();
                     cmd.select_provider((cmd.provider + if key == Right { 1 } else { n - 1 }) % n);
                 }
                 Left | Right if cmd.field == 0 && op == "seed" => {
@@ -481,14 +572,43 @@ impl App {
                 Enter if cmd.field + 1 < labels.len() => cmd.field += 1,
                 Enter => {
                     if !matches!(op, "stash" | "rebase-amend")
-                        && cmd.fields[..labels.len()]
+                        && cmd.fields[..labels.len()
+                            - usize::from(
+                                cmd.host
+                                    && matches!(
+                                        op,
+                                        "configure" | "new-profile" | "release" | "create"
+                                    ),
+                            )]
                             .iter()
                             .any(|s| s.trim().is_empty())
                     {
                         self.notice = L::Required.get().into();
                         return;
                     }
-                    if cmd.host && account::handles(op) {
+                    if op == "new-profile" && cmd.host {
+                        if account::alias_id(&cmd.fields[0], &cmd.fields[1], &cmd.profiles)
+                            .is_none()
+                        {
+                            self.notice = L::AliasError.get().into();
+                            return;
+                        }
+                        cmd.context = account::notice(&cmd.fields[0], "configure").into();
+                    } else if op == "bind-account" && cmd.host {
+                        cmd.context = self.repo.as_ref().unwrap().path.clone();
+                    } else if op == "clone" && !cmd.host {
+                        if let Err(e) = git::validate_remote(&cmd.fields[0]) {
+                            self.notice = e;
+                            return;
+                        }
+                        if let Some((id, url)) = &cmd.clone_account {
+                            cmd.context = if cmd.fields[0] == *url {
+                                format!("{}: {id}", L::BindProfile)
+                            } else {
+                                String::new()
+                            };
+                        }
+                    } else if cmd.host && account::handles(op) {
                         cmd.context = account::notice(&cmd.fields[0], op).into();
                     } else if cmd.host {
                         match git::hosting(&cmd.fields[0], &cmd.fields[1], "server", "", "", "") {
@@ -554,6 +674,7 @@ impl App {
                 PageDown => cmd.scroll = cmd.scroll.saturating_add(8),
                 Left if op == "blame" => cmd.left = cmd.left.saturating_sub(12),
                 Right if op == "blame" => cmd.left = cmd.left.saturating_add(12),
+                Enter if self.hub.as_ref().is_some_and(|h| !h.advanced) => cmd.step = Closed,
                 Enter => cmd.step = Menu,
                 _ => {}
             },
@@ -569,7 +690,7 @@ impl App {
             .unwrap_or_default();
         let cmd = &mut self.commands;
         let host = cmd.host;
-        let fields = cmd.fields.clone();
+        let fields = std::array::from_fn(|i| cmd.fields[i].clone());
         let (tx, rx) = mpsc::channel();
         cmd.rx = Some(rx);
         cmd.step = Step::Previewing;
@@ -582,7 +703,7 @@ impl App {
         let cmd = &mut self.commands;
         let host = cmd.host;
         let (op, _, _) = cmd.items(self.pro)[cmd.cursor];
-        let [first, second, title, base, head] = cmd.fields.clone();
+        let [first, second, title, base, head, description] = cmd.fields.clone();
         let request = if let Some(session) = &cmd.session {
             match session.request() {
                 Ok(body) => Some((
@@ -604,6 +725,23 @@ impl App {
         let (tx, rx) = mpsc::channel();
         cmd.rx = Some(rx);
         cmd.step = Step::Busy;
+        if host && matches!(op, "bind-account" | "unbind-account" | "new-profile") {
+            crate::i18n::spawn(move || {
+                let result = if op == "new-profile" {
+                    let all = profiles();
+                    account::alias_id(&first, &second, &all)
+                        .ok_or_else(|| L::AliasError.get().to_string())
+                        .and_then(|id| {
+                            git::hosting(&id, "", "configure", title.trim(), base.trim(), "")
+                        })
+                } else {
+                    git::bind_account(&path, if op == "bind-account" { &first } else { "" })
+                        .map(|_| L::Done.get().into())
+                };
+                let _ = tx.send(result);
+            });
+            return;
+        }
         if host && account::handles(op) {
             cmd.output.clear();
             let (send, progress) = mpsc::channel();
@@ -623,10 +761,25 @@ impl App {
                 }
             } else if host {
                 let (title, base, head) = match op {
-                    "release" | "comment" | "merge" | "approve" => (title, String::new(), base),
+                    "release" => (
+                        serde_json::json!({"title":title,"body":head}).to_string(),
+                        String::new(),
+                        base,
+                    ),
+                    "create" => (
+                        serde_json::json!({"title":title,"body":description}).to_string(),
+                        base,
+                        head,
+                    ),
+                    "comment" | "merge" | "approve" => (title, String::new(), base),
                     "detail" | "checks" | "review-diff" | "comments" | "review-context"
                     | "line-comments" => (String::new(), String::new(), title),
                     _ => (title, base, head),
+                };
+                let op = match op {
+                    "create" => "create-described",
+                    "release" => "release-described",
+                    _ => op,
                 };
                 git::hosting(&first, &second, op, &title, &base, &head)
             } else if op == "default-ui" {
@@ -707,6 +860,20 @@ impl App {
         }
         cmd.step = Step::Result;
         let success = result.is_ok();
+        if let (Some(h), Some(repo)) = (&mut self.hub, &self.repo) {
+            h.log.insert(
+                0,
+                format!(
+                    "{}  {}",
+                    cmd.items(self.pro)[cmd.cursor].1,
+                    if success { L::Done } else { L::Error }
+                ),
+            );
+            h.log.truncate(5);
+            if success && !readonly(op) {
+                h.reload(repo.path.clone());
+            }
+        }
         let submitted = cmd.session.is_some();
         cmd.output = match result {
             Ok(v) if v.trim().is_empty() && readonly(op) && !submitted => L::Empty.get().into(),
@@ -754,12 +921,95 @@ impl App {
             if op == "clone" {
                 if success {
                     let path = cmd.fields[1].clone();
-                    self.load(path);
-                    self.rescan();
+                    if let Some((id, url)) = cmd.clone_account.take() {
+                        if url == cmd.fields[0] {
+                            if let Err(e) = git::bind_account(&path, &id) {
+                                cmd.output.push_str(&format!("\n{}: {e}", L::BindProfile));
+                            }
+                        }
+                    }
+                    if self.tree.returning.take().is_some() {
+                        self.open_directory(path);
+                    } else {
+                        self.load(path);
+                        self.rescan();
+                    }
+                } else if self.tree.returning.is_some() {
+                    self.notice = std::mem::take(&mut cmd.output);
+                    cmd.step = Step::Form;
                 }
             } else if let Some(repo) = &self.repo {
                 self.load(repo.path.clone());
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+    #[test]
+    fn narrow_picker_keeps_alias_reachable_with_mouse_and_keyboard() {
+        let mut app = App::new("workspace".into());
+        app.commands.host = true;
+        app.commands.step = Step::Form;
+        app.commands.profiles = ["github", "gitlab", "forgejo", "github:office-user"]
+            .iter()
+            .map(|id| Profile {
+                id: id.to_string(),
+                host: String::new(),
+                connected: true,
+            })
+            .collect();
+        app.commands.select_provider(3);
+        let text = crate::snapshot(&mut app, 38, 16).unwrap();
+        assert!(text.contains("office-user"), "{text}");
+        for index in [0, 2] {
+            assert!(app
+                .targets
+                .iter()
+                .any(|(_, target)| matches!(target,crate::app::Target::Provider(i) if *i==index)));
+        }
+        app.command_key(KeyCode::Right);
+        assert_eq!(app.commands.fields[0], "github");
+    }
+
+    #[test]
+    fn checkout_selects_alias_and_switching_clears_only_the_auto_filled_project() {
+        let profiles = || {
+            ["github", "gitlab", "forgejo", "gitlab:office"]
+                .into_iter()
+                .map(|id| Profile {
+                    id: id.into(),
+                    host: "https://example.org".into(),
+                    connected: true,
+                })
+                .collect()
+        };
+        let link = git::RepoProfile {
+            provider: "gitlab:office".into(),
+            project: "team/api/test".into(),
+            explicit: true,
+        };
+        let mut cmd = Commands {
+            host: true,
+            step: Step::Form,
+            ..Default::default()
+        };
+        cmd.prepare_profiles("create", &[L::Service, L::Owner], profiles(), &link);
+        assert_eq!(cmd.fields[0], "gitlab:office");
+        assert_eq!(cmd.fields[1], "team/api/test");
+        cmd.select_provider(0);
+        assert!(cmd.fields[1].is_empty());
+        cmd.select_provider(3);
+        assert_eq!(cmd.fields[1], "team/api/test");
+        cmd.fields[1] = "manual/choice".into();
+        cmd.select_provider(1);
+        assert_eq!(cmd.fields[1], "manual/choice");
+        cmd.fields = Default::default();
+        cmd.prepare_profiles("public-repo", &[L::Service, L::Owner], profiles(), &link);
+        assert!(cmd.fields[1].is_empty());
+        cmd.prepare_profiles("new-profile", &[L::Service, L::Alias], profiles(), &link);
+        assert_eq!(cmd.profiles.len(), PROVIDERS.len());
     }
 }

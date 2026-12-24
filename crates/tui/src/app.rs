@@ -107,6 +107,7 @@ pub struct App {
     pub editor: Option<crate::conflict::Editor>,
     pub origin: bool,
     pub activity: String,
+    pub hub: Option<crate::hub::Hub>,
     pub commands: crate::commands::Commands,
     pub projects: Vec<Project>,
     pub scan: Option<crate::projects::ScanJob>,
@@ -147,6 +148,7 @@ impl App {
             editor: None,
             origin: false,
             activity: String::new(),
+            hub: None,
             commands: Default::default(),
             projects: vec![],
             scan: None,
@@ -185,16 +187,42 @@ impl App {
             app.scanned(catalog::indexed_scan(&app.root));
         } else {
             app.tree.restore();
+            app.tree.live_status = true;
+            app.rescan();
             if let Ok(items) = catalog::cached(&app.root) {
                 app.scanned(Ok(items));
             }
-            app.rescan();
         }
         app.open_root();
         app
     }
     pub fn scanning(&self) -> bool {
         self.scan.is_some()
+    }
+    pub(crate) fn open_directory(&mut self, path: String) {
+        self.root = path;
+        self.scan = None;
+        self.tree.cancel_status();
+        self.tree.settings.mode = git::shell::ExplorerMode::Folders;
+        self.tree.scope = None;
+        self.tree.snapshots.clear();
+        self.projects.clear();
+        self.repo = None;
+        self.history_file.clear();
+        self.queries = Default::default();
+        self.indices = Default::default();
+        self.cursor = Default::default();
+        self.paths = None;
+        self.origin = false;
+        self.activity.clear();
+        self.focus = Projects;
+        self.zoom = false;
+        self.diff = Default::default();
+        self.patch = Default::default();
+        self.comparison = Default::default();
+        self.filter(Projects);
+        self.open_root();
+        self.rescan();
     }
     fn open_root(&mut self) {
         if self.repo.is_none()
@@ -587,7 +615,7 @@ impl App {
             .collect();
         (staging, files)
     }
-    fn ask(&mut self, prompt: Prompt) {
+    pub(crate) fn ask(&mut self, prompt: Prompt) {
         self.prompt = Some(prompt);
         if prompt == HistorySearch && self.paths.is_none() {
             if let Some(repo) = &self.repo {
@@ -748,10 +776,8 @@ impl App {
                             self.notice = e;
                             return;
                         }
-                        self.root = self.init_path.clone();
-                        self.scan = None;
-                        self.load(self.root.clone());
-                        self.rescan();
+                        self.tree.returning = None;
+                        self.open_directory(self.init_path.clone());
                     }
                     CommitMessage => {
                         if value.trim().is_empty() {
@@ -876,12 +902,23 @@ impl App {
             }
             return false;
         }
+        if key.code == Esc && self.tree.returning.is_some() && self.prompt == Some(Init) {
+            self.commands.step = crate::commands::Step::Closed;
+            self.prompt = None;
+            self.tree.menu = self.tree.returning.take();
+            self.notice.clear();
+            return false;
+        }
         if self.commands.step != crate::commands::Step::Closed {
             self.command_key(key.code);
             return false;
         }
         if key.modifiers.contains(KeyModifiers::CONTROL) {
             return key.code == Char('c');
+        }
+        if self.hub.is_some() {
+            self.hub_key(key.code);
+            return false;
         }
         if let Some(index) = self.language_picker {
             let languages = git::shell::LANGUAGES;
@@ -951,6 +988,9 @@ impl App {
             F(6) => self.shortcut(false, "default-ui"),
             F(8) => self.shortcut(false, "git-path"),
             F(4) | Char('p') => self.shortcut(false, "push"),
+            Char('f') if self.repo.is_some() => self.open_hub(crate::hub::Page::Flow),
+            Char('r') if self.repo.is_some() => self.open_hub(crate::hub::Page::Reviews),
+            Char('s') if self.repo.is_some() => self.open_hub(crate::hub::Page::Server),
             Char('f') => self.git_flow(),
             Char('y') if self.pro => self.shortcut(false, "cherry-pick"),
             Char('r') => self.shortcut(true, "create"),
@@ -1072,6 +1112,7 @@ impl App {
             {
                 self.ask(CommitMessage)
             }
+            Char('l') if self.focus == Projects => self.browse_folders(),
             Char('l') if self.focus == Files => {
                 if let Some(file) = self.file() {
                     self.show_history(file.name.clone());
@@ -1107,6 +1148,9 @@ impl App {
         false
     }
     pub fn mouse(&mut self, event: MouseEvent) {
+        if self.hub.is_some() && self.commands.step == crate::commands::Step::Closed {
+            return self.hub_mouse(event);
+        }
         if let Some(menu) = &mut self.tree.menu {
             let pos = Position::new(event.column, event.row);
             let code = match event.kind {

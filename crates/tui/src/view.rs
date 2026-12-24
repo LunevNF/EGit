@@ -8,6 +8,7 @@ use chrono::{Local, NaiveDate};
 use egit_core::{shell::CLASSIC_THEMES, themes::EXTRA_THEMES, Commit};
 mod about;
 mod files;
+mod hub;
 mod summary;
 mod themes;
 use crate::projects::Entry;
@@ -322,6 +323,38 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
                     suffix.extend(counts);
                 }
                 suffix
+            } else if let Some(status) = app.tree.snapshots.get(&project.path) {
+                let mut suffix = vec![];
+                if status.cached_at.is_some() {
+                    suffix.push(format!("{} {} ", L::CachedStatus, status.changed).fg(t.warn));
+                } else {
+                    suffix.push(if status.changed == 0 {
+                        "✓ ".fg(t.add)
+                    } else {
+                        format!("± {} ", status.changed).fg(t.warn)
+                    });
+                }
+                let mut counts = vec![];
+                if status.upstream.is_some() && !status.upstream_gone {
+                    if status.behind > 0 {
+                        counts.push(format!("↓ {} ", status.behind).fg(t.key));
+                    }
+                    if status.ahead > 0 {
+                        counts.push(format!("↑ {} ", status.ahead).fg(t.add));
+                    }
+                }
+                let used = suffix[0].width() + counts.iter().map(Span::width).sum::<usize>();
+                let date = if app.tree.sorted_by_activity() && project.activity > 0 && w >= 28 {
+                    6
+                } else {
+                    0
+                };
+                let branch_width = Span::raw(&status.branch).width().min(12).min(w / 3);
+                if w >= 10 + used + branch_width + date {
+                    suffix.extend(counts);
+                }
+                suffix.push(fit(&status.branch, branch_width).fg(t.dim));
+                suffix
             } else {
                 vec![fit(&project.branch, 12.min(w / 3)).fg(t.dim)]
             };
@@ -338,7 +371,16 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
                 }
             }
             let used = suffix.iter().map(Span::width).sum::<usize>();
-            let width = w.saturating_sub(4 + used);
+            let badge = match project.provider.as_deref() {
+                Some("github") => "GH ",
+                Some("gitlab") => "GL ",
+                Some("forgejo") => "FJ ",
+                _ => "",
+            };
+            let width = w.saturating_sub(4 + used + badge.len());
+            if !badge.is_empty() {
+                parts.push(badge.fg(t.dim));
+            }
             let label = if app.tree.feed() {
                 tail(&project.path, width)
             } else {
@@ -1195,6 +1237,13 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         conflict(frame, editor, &app.notice, t);
         return;
     }
+    if app.hub.is_some() {
+        hub::draw(frame, app, t);
+        if app.commands.step != crate::commands::Step::Closed {
+            commands(frame, app, t)
+        }
+        return;
+    }
     let big = area.height >= 31 && area.width >= 100;
     let [header, main, status, buttons] = Layout::vertical([
         Length(if big { 3 } else { 2 }),
@@ -1390,6 +1439,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             vec![
                 ('/', L::Find.get()),
                 ('e', L::Explorer.get()),
+                ('l', L::BrowseFolders.get()),
                 (' ', L::SelectGroup.get()),
                 ('\x1b', L::AllGroups.get()),
                 ('?', L::Keys.get()),
@@ -1425,6 +1475,9 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
                 ('?', L::Keys.get()),
             ]
         };
+        if app.focus == Projects && !group {
+            keys.insert(0, ('l', L::BrowseFolders.get()));
+        }
         if !app.pro && !group {
             keys.retain(|(k, _)| !matches!(k, ' ' | 'y'));
         }
@@ -1435,8 +1488,8 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         frame
             .buffer_mut()
             .set_style(area, Style::new().fg(t.dim).bg(t.bg));
-        let width = area.width.min(62);
-        let height = area.height.min(menu.labels.len() as u16 + 4);
+        let width = area.width.min(78);
+        let height = area.height.min(menu.labels.len().min(4096) as u16 + 4);
         let rect = Rect::new(
             (area.width - width) / 2,
             (area.height - height) / 2,
@@ -1451,10 +1504,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         frame.render_widget(Clear, rect);
         frame.render_widget(dialog, rect);
         let [path, list, status] = Layout::vertical([Length(1), Min(1), Length(1)]).areas(inside);
-        frame.render_widget(
-            tail(&menu.path.to_string_lossy(), path.width as usize).fg(t.dim),
-            path,
-        );
+        frame.render_widget(tail(&menu.context(), path.width as usize).fg(t.dim), path);
         let page = list.height as usize;
         let first = menu
             .cursor
@@ -1462,7 +1512,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             .min(menu.labels.len().saturating_sub(page));
         for (i, label) in menu.labels.iter().enumerate().skip(first).take(page) {
             let row = Rect::new(list.x, list.y + (i - first) as u16, list.width, 1);
-            let label = fit(label, row.width as usize);
+            let label = fit(&clean(label), row.width as usize);
             frame.render_widget(
                 if i == menu.cursor {
                     label.fg(t.bg).bg(t.key)
@@ -1473,11 +1523,19 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             );
             app.targets.push((row, Target::Menu(i)));
         }
-        frame.render_widget(
-            format!(" {}/{}   Enter   Esc", menu.cursor + 1, menu.labels.len()).fg(t.key),
-            status,
-        );
-        app.targets.push((status, Target::Escape));
+        if let Some(input) = menu.editing() {
+            frame.render_widget(tail(&input, status.width as usize).fg(t.key).bold(), status);
+            app.targets.push((status, Target::Menu(menu.cursor)));
+        } else {
+            frame.render_widget(
+                format!(" {}/{}   Enter   Esc", menu.cursor + 1, menu.labels.len()).fg(t.key),
+                status,
+            );
+            app.targets.push((status, Target::Escape));
+        }
+        if let Some(error) = menu.error() {
+            frame.render_widget(fit(&clean(error), path.width as usize).fg(t.del), path);
+        }
         return;
     }
     if let Some(summary) = &mut app.summary {
@@ -1657,13 +1715,54 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
                     Rect::new(body.x, y, body.width, 1),
                 );
                 let active = i == cmd.field;
-                if cmd.host && i == 0 && body.width >= 25 {
-                    let mut x = body.x;
-                    for (n, provider) in crate::commands::PROVIDERS.iter().enumerate() {
-                        let label = format!(" {provider} ");
-                        let tab = Rect::new(x, y + 1, label.len() as u16, 1);
+                if cmd.host && i == 0 && !cmd.profiles.is_empty() {
+                    let profile = &cmd.profiles[cmd.provider];
+                    let state = if profile.connected {
+                        L::ConnectedHint
+                    } else {
+                        L::Disconnected
+                    };
+                    frame.render_widget(
+                        fit(
+                            &clean(&format!(" {label}  {state}  {}", profile.host)),
+                            body.width as usize,
+                        )
+                        .fg(t.dim),
+                        Rect::new(body.x, y, body.width, 1),
+                    );
+                    let overflow = cmd.profiles.iter().map(|p| p.id.len() + 2).sum::<usize>()
+                        > body.width as usize;
+                    let edge = if overflow { 3 } else { 0 };
+                    if overflow {
+                        let count = cmd.profiles.len();
+                        for (x, label, index) in [
+                            (body.x, " < ", (cmd.provider + count - 1) % count),
+                            (body.right() - edge, " > ", (cmd.provider + 1) % count),
+                        ] {
+                            let arrow = Rect::new(x, y + 1, edge, 1);
+                            frame.render_widget(label.fg(t.key).bold(), arrow);
+                            app.targets.push((arrow, Target::Provider(index)));
+                        }
+                    }
+                    let mut x = body.x + edge;
+                    let mut first = cmd.provider;
+                    let mut free = body
+                        .width
+                        .saturating_sub(2 * edge + (profile.id.len() + 2) as u16);
+                    while first > 0 && free >= (cmd.profiles[first - 1].id.len() + 2) as u16 {
+                        first -= 1;
+                        free -= (cmd.profiles[first].id.len() + 2) as u16;
+                    }
+                    for (n, item) in cmd.profiles.iter().enumerate().skip(first) {
+                        let label = format!(" {} ", item.id);
+                        let available = body.right().saturating_sub(x + edge);
+                        if n != cmd.provider && available < label.len() as u16 {
+                            break;
+                        }
+                        let tab = Rect::new(x, y + 1, available.min(label.len() as u16), 1);
                         app.targets.push((tab, Target::Provider(n)));
-                        let text = if *provider == cmd.fields[0] {
+                        let label = tail(&label, tab.width as usize);
+                        let text = if n == cmd.provider {
                             if active {
                                 label.fg(t.bg).bg(t.key).bold()
                             } else {
@@ -1701,6 +1800,8 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
                 L::ShellHint.get()
             } else if op == "seed" {
                 L::TemplateHint.get()
+            } else if matches!(op, "configure" | "new-profile") && cmd.field + 1 == labels.len() {
+                L::PublicId.get()
             } else if cmd.host && cmd.field == 0 {
                 L::ProviderHint.get()
             } else {

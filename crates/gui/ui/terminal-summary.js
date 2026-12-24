@@ -4,7 +4,11 @@ let groupReport;
 
 function openGroupReport(group) {
   if (!group?.items.length) return;
-  const rows = group.items.map(({path,branch},index) => ({path,branch,index,selected:false}));
+  ++treeStatusRevision;
+  const rows = group.items.map(({path,branch},index) => {
+    const snapshot = projectSnapshots.get(projectKey(path));
+    return {path,branch,index,selected:false,status:snapshot && snapshotStatus(snapshot,true)};
+  });
   const version = frame('groupReport');
   groupReport = {rows, version, busy:false, stop:false};
   $('#context').textContent = t('term.groupReport') + ': ' + (group.path || group.name);
@@ -26,11 +30,13 @@ function openGroupReport(group) {
     else if (e.target.dataset.groupItem !== undefined) selectGroupRows(Number(e.target.dataset.groupItem),e.target.checked);
   };
   updateGroupControls(groupReport);
-  $('#groupReport [data-do=groupCheck]').focus();
+  const refresh = runGroupReport(null,true);
+  $('#groupReport [data-do=groupStop]').focus();
+  return refresh;
 }
 
 function selectGroupRows(index,checked) {
-  if (!groupReport || groupReport.busy) return;
+  if (!groupReport || (groupReport.busy && !groupReport.checking)) return;
   for (const row of groupReport.rows) {
     if (index === null || row.index === index) row.selected = checked;
   }
@@ -41,9 +47,16 @@ function selectGroupRows(index,checked) {
 }
 
 function groupTicket(status,action) {
-  if (!status?.remote) return;
+  if (!status?.remote || status.cached_at != null) return;
   if (action === 'fetch') return status.fetch_id;
   if (status.upstream && !status.upstream_gone) return status[action + '_id'];
+}
+
+function updateReportRow(row) {
+  const tr = $('#groupRow' + row.index);
+  const focused = document.activeElement?.dataset?.groupItem === String(row.index);
+  tr.innerHTML = reportCells(row);
+  if (focused) tr.querySelector('input')?.focus({preventScroll:true});
 }
 
 function reportCells(row) {
@@ -53,11 +66,14 @@ function reportCells(row) {
   const branch = '<td dir="auto">' + wrap(s?.branch || row.branch || '') + '</td>';
   const name = '<th scope="row" dir="ltr"><label><input type="checkbox" data-group-item="' + row.index +
     '" aria-label="' + esc(path) + '"' + (row.selected ? ' checked' : '') + '><span>' + wrap(path) + '</span></label>' +
+    (s?.cached_at != null ? '<div class="warn">' + esc(cachedCaption(s)) + '</div>' : '') +
     (row.outcome ? '<div class="outcome">' + esc(row.outcome) + '</div>' : '') +
     (s?.filters_disabled ? '<div class="warn">' + esc(t('term.filtersOff')) + '</div>' : '') +
     (error ? '<div class="warn">' + esc(error) + '</div>' : '') + '</th>';
   if (!s) return name + branch + muted.repeat(5);
-  const remote = '<td dir="auto">' + (s.remote ? wrap(s.upstream || s.remote) : '<span class="localOnly">' + esc(t('term.local')) + '</span>') + '</td>';
+  const destination = s.upstream || s.remote;
+  const remote = '<td dir="auto">' + (destination ? wrap(destination) :
+    s.cached_at != null ? '' : '<span class="localOnly">' + esc(t('term.local')) + '</span>') + '</td>';
   const files = '<td>' + s.changed + '</td><td class="' + (s.conflicts ? 'warn' : '') + '">' + s.conflicts + '</td>';
   const sync = s.upstream && !s.upstream_gone
     ? '<td>' + (syncCount(s,true) || '0') + '</td><td>' + (syncCount(s,false) || '0') + '</td>'
@@ -67,13 +83,13 @@ function reportCells(row) {
 
 function updateGroupControls(report) {
   const {busy,rows,stop} = report;
-  const statuses = rows.map(r => r.status).filter(Boolean);
+  const statuses = rows.map(r => r.status).filter(s => s && s.cached_at == null);
   const selected = rows.filter(row => row.selected);
   const all = $('#groupAll');
   all.checked = selected.length === rows.length;
   all.indeterminate = !!selected.length && !all.checked;
-  all.disabled = busy;
-  $('#groupReport .groupTable').inert = busy;
+  all.disabled = busy && !report.checking;
+  $('#groupReport .groupTable').inert = all.disabled;
   $('#groupSelection').textContent = t('batch.selected') + ': ' + selected.length + ' / ' + rows.length;
   const total = {changed:0, conflicts:0, ahead:0, behind:0, upstream:true};
   for (const s of statuses) {
@@ -114,7 +130,7 @@ function stopGroupReport() {
 
 // Freeze both the project list and the remote names before confirmation.
 // Stop between repositories. An operation already dispatched to Git runs to completion.
-async function runGroupReport(action) {
+async function runGroupReport(action, hydrate = false) {
   const report = groupReport;
   const current = () => report?.version === revision && workspace.open && state.view === 'groupReport';
   if (!current() || report.busy) return;
@@ -138,15 +154,27 @@ async function runGroupReport(action) {
     }
     if (!current() || report.busy) return;
   }
-  Object.assign(report,{busy:true,stop:false,total:work.length,done:0,errors:0,skipped,label:action ? label : t('batch.pending')});
+  Object.assign(report,{busy:true,checking:!action,stop:false,total:work.length,done:0,errors:0,skipped,label:action ? label : t('batch.pending')});
   for (const row of report.rows) {
     row.outcome = action && row.selected && !groupTicket(row.status,action) ? t('catalog.skipped') : '';
-    if (!action) {row.status = undefined;row.error = '';}
-    $('#groupRow' + row.index).innerHTML = reportCells(row);
+    if (!action) {row.status = row.status && snapshotStatus(row.status,true);row.error = '';}
+    updateReportRow(row);
   }
   updateGroupControls(report);
   const advice = $('#groupAdvice');
   try {
+    if (hydrate) {
+      const paths = report.rows.map(row => row.path);
+      const snapshots = await invoke('cached_statuses',{paths}).catch(() => []);
+      if (!current() || report.stop) return;
+      if (Array.isArray(snapshots)) snapshots.forEach((s,i) => {
+        const row = report.rows[i];
+        if (!row || !s) return;
+        row.status = snapshotStatus(s,true);
+        projectSnapshots.set(projectKey(row.path),row.status);
+        updateReportRow(row);
+      });
+    }
     for (const {row,index,remote,id} of work) {
       if (!current() || report.stop) break;
       advice.textContent = label + ': ' + row.path;
@@ -155,7 +183,9 @@ async function runGroupReport(action) {
         const status = await (!action ? invoke('project_status',{path}) :
           action === 'fetch' ? invoke('project_fetch',{path,remote,fetchId:id}) :
           invoke('project_sync',{path,action,syncId:id}));
+        if (!current()) return;
         row.status = status;
+        projectSnapshots.set(projectKey(path),snapshotStatus(status));
         const project = repos.find(r => projectKey(r.path) === projectKey(path));
         if (project) {
           project.activity = Math.max(project.activity || 0,status.activity || 0);
@@ -172,18 +202,21 @@ async function runGroupReport(action) {
         }
       } catch (error) {
         row.error = String(error);
-        row.status = undefined;
+        if (row.status) {
+          row.status = snapshotStatus(row.status,true);
+          projectSnapshots.set(projectKey(path),row.status);
+        }
         report.errors++;
       }
       if (!current()) return;
-      $('#groupRow' + index).innerHTML = reportCells(row);
+      updateReportRow(row);
       report.done++;
       updateGroupControls(report);
     }
   } finally {
     report.busy = false;
     if (current()) {
-      advice.textContent = report.rows.some(r => r.status?.remote && r.status.fetch_id)
+      advice.textContent = report.rows.some(r => groupTicket(r.status,'fetch'))
         ? t('term.groupHint') : t('term.noDestinations');
       updateGroupControls(report);
       renderTree();

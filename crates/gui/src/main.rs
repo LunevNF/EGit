@@ -129,8 +129,14 @@ command!(git_info()->core::GitInfo,core::git_info());
 command!(git_check(path:String)->core::GitInfo,core::git_check(&path));
 command!(git_save(path:String)->core::GitInfo,core::git_save(&path));
 command!(shell_save(shell:String)->(),core::shell::set_default(&shell));
+command!(folders(parent:String)->(Vec<String>,Vec<catalog::Project>),catalog::folder_listing(&parent));
+command!(create_folder(parent:String,name:String)->String,catalog::create_folder(&parent,&name));
+command!(bind_account(path:String,provider:String)->(),core::bind_account(&path,&provider));
+command!(repo_profile(path:String)->core::RepoProfile,core::repo_profile(&path));
+command!(remote_catalog(provider:String,page:u32)->core::RemoteCatalog,core::remote_catalog(&provider,page));
 command!(scan(root:String)->Vec<Project>,catalog::indexed_scan(&root));
 command!(cached(root:String)->Vec<Project>,catalog::cached(&root));
+command!(cached_statuses(paths:Vec<String>)->Vec<Option<core::ProjectStatus>>,Ok(core::cached_statuses(&paths)));
 command!(project_status(path:String)->core::ProjectStatus,core::project_status(&path));
 command!(project_sync(path:String,action:String,sync_id:String)->core::ProjectStatus,core::project_sync(&path,&action,&sync_id));
 command!(project_fetch(path:String,remote:String,fetch_id:String)->core::ProjectStatus,core::project_fetch(&path,&remote,&fetch_id));
@@ -213,6 +219,33 @@ fn main() {
         println!("{}", core::APP_VERSION);
         return;
     }
+    #[cfg(windows)]
+    {
+        let args: Vec<_> = std::env::args_os().skip(1).collect();
+        match args.as_slice() {
+            [flag] if flag == "--refresh-menu" => {
+                core::shell::startup_language();
+                return;
+            }
+            [folder, flag]
+                if flag == "--mark-root" || flag == "--unmark-root" || flag == "--toggle-root" =>
+            {
+                if let Err(message) = core::shell::set_project_root(
+                    std::path::Path::new(folder),
+                    (flag != "--toggle-root").then_some(flag == "--mark-root"),
+                ) {
+                    rfd::MessageDialog::new()
+                        .set_title("EGit")
+                        .set_description(message)
+                        .set_level(rfd::MessageLevel::Error)
+                        .show();
+                    std::process::exit(1);
+                }
+                return;
+            }
+            _ => {}
+        }
+    }
     tauri::Builder::default()
         .manage(discovery::Scans::default())
         .setup(window::setup)
@@ -241,10 +274,16 @@ fn main() {
             shell_save,
             file_history,
             choose,
+            folders,
+            create_folder,
+            bind_account,
+            repo_profile,
+            remote_catalog,
             scan,
             discovery::scan_start,
             discovery::scan_cancel,
             cached,
+            cached_statuses,
             project_status,
             project_fetch,
             project_sync,

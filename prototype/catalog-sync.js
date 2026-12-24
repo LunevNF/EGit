@@ -18,6 +18,9 @@ window.catalogSync = (container, model, redraw) => {
   const data = new Map();
   const key = window.projectKey;
   const get = p => data.get(key(p.path));
+  const cached = s => Number.isSafeInteger(s?.cached_at) && s.cached_at > 0 && s.cached_at <= 8640000000000;
+  const dates = new Intl.DateTimeFormat(typeof uiLanguage === 'function' ? uiLanguage() : undefined,
+    {dateStyle:'short',timeStyle:'short'});
   let scope, job, filter = '', lastScope, timer;
   const tracked = s => s?.upstream && !s.upstream_gone;
   const counter = (s, field) => field === 'changed' ? s?.changed : tracked(s) ? s[field] : 0;
@@ -26,15 +29,21 @@ window.catalogSync = (container, model, redraw) => {
   const fields = ['changed','behind','ahead'];
   function row(p) {
     const s = get(p);
-    if (!s || s.error) return `<span class="repoFacts placeholder" title="${esc(s?.error || '')}">${label(s ? 'error' : job ? 'pending' : 'unknown')}</span>`;
+    if (!s || (s.error && !cached(s))) {
+      const scheduled = job && (!job.targets || job.targets.has(key(p.path)));
+      return `<span class="repoFacts placeholder" title="${esc(s?.error || '')}">${label(s ? 'error' : scheduled ? 'pending' : 'unknown')}</span>`;
+    }
+    const saved = cached(s);
+    const hint = saved ? label('cached') + ': ' + dates.format(s.cached_at*1000) : '';
     const files = s.conflicts ? label('conflicts') + ': ' + s.conflicts :
       s.changed ? label('files') + ': ' + s.changed : label('clean');
     const remote = tracked(s) ? ['behind','ahead'].map(field =>
       `<span class="${field}" title="${esc(label(field)+' ('+s.upstream+')')}" aria-label="${label(field)}: ${s[field]}" data-zero="${!s[field]}">${symbol(field)}${s[field]}</span>`).join('')
       : `<span class="noTracking" title="${label(s.upstream_gone ? 'gone' : 'untracked')}">${label(s.upstream_gone ? 'gone' : 'untracked')}</span>`;
-    return `<span class="repoFacts">
-      <span class="${s.conflicts ? 'conflict' : s.changed ? 'changed' : 'repoClean'}" title="${esc(files + (s.filters_disabled ? ' ('+label('filters')+')' : ''))}">
-        ${icon(s.changed ? 'file' : 'check',14)}${s.changed || label('clean')}${s.conflicts || s.filters_disabled ? ' !' : ''}
+    const info = [hint,s.error && (label('error') + ': ' + s.error),files,s.filters_disabled && label('filters')].filter(Boolean).join(', ');
+    return `<span class="repoFacts${saved ? ' cached' : ''}">
+      <span class="${s.conflicts ? 'conflict' : s.changed ? 'changed' : 'repoClean'}" title="${esc(info)}" aria-label="${esc(info)}">
+        ${icon(saved ? 'clock' : s.changed ? 'file' : 'check',14)}${s.changed || label('clean')}${s.conflicts || s.filters_disabled || s.error ? ' !' : ''}
       </span>${remote}</span>`;
   }
 
@@ -43,7 +52,7 @@ window.catalogSync = (container, model, redraw) => {
   let visibleRows = [], searchRows = [];
   const selected = new Set();
   const checked = p => selected.has(key(p.path));
-  toolbar.innerHTML = `<div class="scopeStats"></div>
+  toolbar.innerHTML = `<div class="scopeStats"></div><small role="status"></small>
     <div class="scopeCommands">
       <button data-command="refresh" title="${label('local')}" class="outline">${icon('sync',15)}${label('refresh')}</button>
       <button data-command="stop" class="outline" hidden>${label('stop')}</button>
@@ -52,11 +61,11 @@ window.catalogSync = (container, model, redraw) => {
       <label><input type="checkbox" title="${label('visible')}" aria-label="${label('visible')}"><span></span></label>
       <div class="scopeCommands">${actions.map(action =>
         `<button data-command="${action}" class="outline">${icon(action === 'fetch' ? 'fetch' : action === 'push' ? 'up' : 'pull',15)}${actionName(action)}</button>`).join('')}</div>
-    </div><small role="status"></small>`;
+    </div>`;
   const button = name => toolbar.querySelector('[data-command="' + name + '"]');
   const all = toolbar.querySelector('.scopeSelection input');
   function selection() {
-    all.disabled = !visibleRows.length || !!job || !!model.busy;
+    all.disabled = !visibleRows.length || !!job?.action || !!model.busy;
     all.checked = selected.size > 0 && selected.size === visibleRows.length;
     all.indeterminate = selected.size > 0 && !all.checked;
     toolbar.querySelector('.scopeSelection span').textContent = label('selected') + ': ' + selected.size + '/' + visibleRows.length;
@@ -87,9 +96,9 @@ window.catalogSync = (container, model, redraw) => {
       lastScope = current.path;
     }
     const statuses = searchRows.map(get);
-    const ready = statuses.filter(s => s && !s.error);
-    const failures = statuses.length - ready.length - statuses.filter(s => !s).length;
-    const unknown = statuses.length - ready.length - failures;
+    const ready = statuses.filter(s => s && (!s.error || cached(s)));
+    const failures = statuses.filter(s => s?.error).length;
+    const unknown = statuses.filter(s => !s).length;
     const counts = fields.map(field => {
       const count = ready.filter(s => counter(s,field) > 0).length;
       return `<button data-filter="${field}" aria-pressed="${field === filter}" class="${field}" title="${label(field)}">
@@ -102,24 +111,70 @@ window.catalogSync = (container, model, redraw) => {
     selection();
     const info = loading ? [label('pending') + ': ' + job.finished + '/' + job.total] :
       unknown ? [label('unknown') + ': ' + unknown] : [];
+    const saved = ready.filter(cached).length;
+    if (saved) info.push(label('cached') + ': ' + saved);
     if (failures) info.push(label('error') + ': ' + failures);
     if (ready.some(s => s.filters_disabled)) info.push(label('filters'));
-    toolbar.querySelector('small').hidden = !info.length;
-    toolbar.querySelector('small').textContent = info.join('  ');
+    const notice = toolbar.querySelector('small');
+    notice.hidden = !info.length;
+    notice.textContent = info.join('  ');
+    notice.setAttribute?.('data-tip', [...info, ...(!loading && unknown ? [label('unknownHint')] : [])].join('\n'));
     toolbar.hidden = !current.items.length;
   }
-  async function refresh(action) {
-    if (job || !scope.items.length || model.busy) return;
+  // Cached values are display-only. Never restore operation tickets, or let a
+  // slow cache response replace a live result (including a failed live check).
+  async function restore(items, token) {
+    if (!model.readCached) return;
+    for (let i=0; i<items.length; i+=128) {
+      if (token !== job || !container.isConnected) return;
+      const paths = items.slice(i,i+128).map(p=>p.path);
+      let values;
+      try { values = await model.readCached(paths); }
+      catch { continue; }
+      if (token !== job || !container.isConnected) return;
+      if (!Array.isArray(values) || values.length !== paths.length) continue;
+      values.forEach((value,index) => {
+        if (!cached(value) || value.error) return;
+        const path = key(paths[index]);
+        const previous = data.get(path);
+        if (previous && (!cached(previous) || previous.cached_at >= value.cached_at)) return;
+        data.set(path,{...value,fetch_id:null,pull_id:null,push_id:null});
+      });
+    }
+  }
+  async function refresh(action, automatic = false) {
+    if (job?.action || !scope.items.length || model.busy) return;
+    const rootScope = key(scope.path) === key(model.root || '');
+    if (automatic && rootScope && model.indexState === 'loading') return;
     const batch = {path:scope.path === '@outside' ? scope.name : scope.path, scopePath:scope.path, items:action ? visibleRows.filter(checked) : scope.items.slice()};
     if (!batch.items.length) return;
-    const token = job = {finished:0,total:batch.items.length};
+    // User actions take precedence over a background pass. In-flight reads
+    // from the previous generation are ignored even for the same repository.
+    if (job) stop();
+    const token = job = {action,finished:0,total:batch.items.length};
     paint(scope,searchRows);
+    if (automatic) {
+      await restore(batch.items,token);
+      if (token !== job || !container.isConnected) return;
+      // Discovery alone is not consent to run Git across a large directory.
+      // Only revisit repositories with a previous local check at a large root.
+      if (rootScope && (batch.items.length > 20 || model.indexState === 'unavailable') && !model.autoStatus) {
+        batch.items = batch.items.filter(p=>cached(get(p)) || (get(p) && !get(p).error));
+        token.targets = new Set(batch.items.map(p=>key(p.path)));
+      }
+      token.total = batch.items.length;
+      if (token.total) redraw();
+    }
     await window.runProjectQueue(batch.items, 4, token, async p => {
       if (!container.isConnected) { token.stopped = true; return; }
       let status;
       try { status = await model.readStatus(p); }
       catch (error) { status = {error:String(error)}; }
       if (token !== job || !container.isConnected) return;
+      if (!status || status.cached_at != null) status = {error:label('unknown')};
+      // An unavailable disk must not erase the last successful observation.
+      const prior = get(p);
+      if (status.error && cached(prior)) status = {...prior,error:status.error};
       data.set(key(p.path), status);
       token.finished++;
       timer ??= setTimeout(() => { timer = undefined; if (container.isConnected) redraw(); }, 100);
@@ -143,14 +198,14 @@ window.catalogSync = (container, model, redraw) => {
   function select() {
     stop();
     filter = '';
-    if (scope?.path !== '@outside' && !model.busy) refresh();
+    if (scope?.path !== '@outside' && !model.busy) return refresh(undefined,true);
     else paint(scope,searchRows);
   }
   function confirmAction(batch,action) {
     const title = actionName(action);
     const id = action + '_id';
     const fetch = action === 'fetch';
-    const eligible = s => s?.remote && s[id];
+    const eligible = s => s?.cached_at == null && !s?.error && s?.remote && s[id];
     function reason(s) {
       if (s?.error) return s.error;
       if (eligible(s)) return '';
@@ -221,6 +276,7 @@ window.catalogSync = (container, model, redraw) => {
           output.className = 'success';
         } catch (error) {
           failed++;
+          data.set(key(project.path),{error:String(error)});
           output.textContent = label('error') + ': ' + String(error);
           output.className = 'error';
         }
@@ -251,11 +307,11 @@ window.catalogSync = (container, model, redraw) => {
     paint, row, select, stop, refresh, visible, checked, toggle,
     auto() {
       if (!scope?.items.length || scope.path === '@outside' || model.busy) return;
-      // Do not launch hundreds of Git processes on an unfiltered discovery root.
-      if (scope.path !== model.root || scope.items.length <= 20 || model.autoStatus) refresh();
+      return refresh(undefined,true);
     },
     activity: p => Math.max(get(p)?.activity || 0,p.activity || 0),
     branch: p => get(p)?.branch || p.branch,
+    filtered: () => Boolean(filter),
     match: p => !filter || counter(get(p),filter) > 0,
   };
 };

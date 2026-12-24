@@ -411,6 +411,99 @@ async function verifyAssistantHint() {
   assert.equal(calls.pop(),sandbox.t('ui.stageChangesFirst'));
 }
 
-verifyPendingRead().then(verifyLazyDiff).then(verifyHistoryNavigation).then(verifyMergePreview).then(verifyGitSettings).then(verifyFileLayouts).then(verifyAssistantHint).then(() => {
+
+// Exercise the real frame, delegated clicks, IPC responses and asynchronous updates.
+// The GUI has a div#workspace, unlike the terminal's dialog#workspace.
+async function verifyRemoteHub() {
+  const calls = [], nodes = new Map(), events = {};
+  let script, resolveAuthor;
+  function element(selector) {
+    if (selector === 'dialog#workspace' || selector === 'dialog[open]:not(#workspace)') return null;
+    if (!nodes.has(selector)) nodes.set(selector, {
+      dataset:{},style:{},isConnected:true,innerHTML:'',value:'',
+      classList:{toggle(){},add(){},contains(){return false;}},
+      replaceChildren(){}, querySelector:element,querySelectorAll:()=>[],
+      setAttribute(){},addEventListener(){},focus(){},scrollIntoView(){},
+      showModal(){this.open=true;},close(){this.open=false;},
+    });
+    return nodes.get(selector);
+  }
+  const context = vm.createContext({
+    TextEncoder,TextDecoder,innerWidth:1366,localStorage:{language:'ru'},addEventListener(){},
+    document:{
+      body:element('body'),documentElement:element('html'),querySelector:element,querySelectorAll:()=>[],
+      addEventListener(type, cb){if(script==='hub.js')events[type]=cb;},
+    },
+    __TAURI__:{core:{invoke:async (cmd,args)=>{
+      calls.push({cmd,...args});
+      if(cmd==='window_control')return false;
+      if(cmd==='repo_profile')return {provider:'forgejo:work',project:'org/repo',explicit:true};
+      if(cmd==='hosting'){
+        if(args.op==='profiles')return JSON.stringify(args.provider==='forgejo'?
+          [{provider:'forgejo:work',host:'https://git.example',connected:true}]:[]);
+        assert.equal(args.provider,'forgejo:work');
+        assert.equal(args.project,'org/repo');
+        if(args.op==='reviews')return JSON.stringify([{number:17,title:'Fix <x>',from:'feature/a',to:'develop'}]);
+        if(args.op==='release-list')return JSON.stringify([{tag:'v2.0',title:'Desktop'}]);
+      }
+      if(cmd==='action'){
+        if(args.op==='author'&&context.delayAuthor)return new Promise(resolve=>{resolveAuthor=resolve;});
+        if(args.op==='author')return 'Dev <user>\nuser@example.org';
+        if(args.op==='origin')return 'git@git.example:org/repo.git';
+        if(args.op==='remotes')return 'origin';
+        if(args.op==='hub-log')return ['0123456',args.value+' <commit>','<author>',1710000000].join('\0');
+      }
+      throw Error('Unexpected '+cmd+' '+args.op);
+    }}},
+  });
+  context.window=context;
+  for(script of sources)vm.runInContext(read(script).replace(/^start\(\).catch\(failure\);/m,''),context,{filename:script});
+  const run = text=>vm.runInContext(text,context);
+  const hub = ()=>element('.remoteHub').innerHTML;
+  async function click(hub) {
+    events.click({target:{closest:selector=>selector==='.remoteHub [data-hub]'?{dataset:{hub}}:null}});
+    await new Promise(resolve=>setImmediate(resolve));
+  }
+  await run("Object.assign(state,{path:'/repo',branch:'main',status:{branch:'main',files:[],upstream:'origin/main',behind:2,ahead:1}});render('server')");
+  assert.match(element('#body').innerHTML,/class="remoteHub/);
+  assert.doesNotMatch(hub(),/hubKeys|<kbd>/);
+  assert.match(hub(),/git@git.example:org\/repo.git/);
+  assert.match(hub(),/Dev &#60;user&#62;/);
+  for(const key of ['fetch','pull','push','refresh','identity','accounts'])
+    assert.equal(hub().split('data-hub="'+key+'"').length,2,key);
+  for(const [key,mode] of [['filter1','incoming'],['filter2','outgoing']]){
+    await click(key);
+    assert.equal(calls.at(-1).op,'hub-log');
+    assert.equal(calls.at(-1).value,mode);
+    assert.ok(element('.hubLog').innerHTML.includes(mode+' &#60;commit&#62;'));
+    assert.doesNotMatch(element('.hubLog').innerHTML,/<author>/);
+  }
+  await click('page1');
+  assert.equal(run('state.view'),'reviews');
+  assert.match(hub(),/PR #17/);
+  assert.match(hub(),/Fix &#60;x&#62;/);
+  await click('page2');
+  assert.equal(run('state.view'),'releases');
+  assert.match(hub(),/v2\.0/);
+  assert.match(hub(),/data-library="publish"/);
+  await click('page3');
+  assert.match(hub(),/Forgejo Actions/);
+  assert.doesNotMatch(hub(),/data-hub="finish"/);
+  for(const type of ['feature','release','hotfix']){
+    run('state.branch='+JSON.stringify(type+'/example'));
+    await click('page3');
+    assert.match(hub(),/data-hub="finish"/);
+  }
+  context.delayAuthor=true;
+  const stale=run("render('server')");
+  context.delayAuthor=false;
+  await click('page3');
+  resolveAuthor('Stale');
+  await stale;
+  assert.equal(run('state.view'),'flow');
+  assert.doesNotMatch(hub(),/Stale|data-hub="filter1"/);
+}
+
+verifyRemoteHub().then(verifyPendingRead).then(verifyLazyDiff).then(verifyHistoryNavigation).then(verifyMergePreview).then(verifyGitSettings).then(verifyFileLayouts).then(verifyAssistantHint).then(() => {
   console.log('EGit GUI - styles, IPC, diff, staging, blame, graph, search, pending reads OK');
 }).catch(error => { console.error(error); process.exitCode = 1; });

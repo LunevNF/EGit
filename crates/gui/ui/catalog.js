@@ -2,7 +2,7 @@
 
 const workspace = {
   generation: 0, selected: prefs.projectFolder || '', task: null,
-  report: null, view: null,
+  report: null, view: null, indexState: 'ready',
 };
 
 // Keep the project switcher local to the selected workspace. Ctrl+K stays global.
@@ -44,7 +44,7 @@ function showScanProgress() {
 function drawCatalog(restored = false) {
   if (state.view !== 'catalog' || !$('#catalogMount')) return;
   const items = projects;
-  workspace.view.update({items, restored, cancelled: workspace.report?.cancelled, busy: Boolean(workspace.task), scanned: Boolean(workspace.report)});
+  workspace.view.update({items, restored, indexState:workspace.indexState, cancelled: workspace.report?.cancelled, busy: Boolean(workspace.task), scanned: Boolean(workspace.report)});
   showScanProgress();
 }
 
@@ -67,7 +67,8 @@ function catalog() {
   $('#scanProgress button').onclick = () => workspace.task?.cancel().catch(failure);
   workspace.view = window.mountCatalog($('#catalogMount'), {
     root:state.root, items:projects, selected:workspace.selected, query:lastQuery,
-    busy:Boolean(workspace.task), scanned:Boolean(workspace.report),
+    dirtyOnly:workspace.dirtyOnly, busy:Boolean(workspace.task), scanned:Boolean(workspace.report), indexState:workspace.indexState,
+    readCached: paths => invoke('cached_statuses', {paths}),
     readStatus: p => invoke('project_status', {path:p.path}),
     syncProject: (p,action,syncId) => invoke('project_sync', {path:p.path,action,syncId}),
     fetchProject: (p,s) => invoke('project_fetch', {path:p.path,remote:s.remote,fetchId:s.fetch_id}),
@@ -99,8 +100,10 @@ async function scan(input, dirty = false) {
   const root = input.trim();
   if (!root) return;
   if (workspace.task && state.root === root) return;
+  workspace.dirtyOnly=dirty;
   const previous = workspace.task;
   const generation = ++workspace.generation;
+  workspace.indexState = 'unavailable';
   if (previous) previous.cancel().catch(() => {});
   const changedRoot = window.projectKey(root) !== window.projectKey(state.root);
   if (changedRoot || dirty) {
@@ -138,6 +141,7 @@ async function scan(input, dirty = false) {
     searching = false;
     workspace.report = report;
     if (report.cancelled || cancelled) return;
+    workspace.indexState = 'ready';
     if (!dirty) {
       projects = uniqueProjects(report.projects);
       if (state.path && state.status) {

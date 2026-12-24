@@ -60,7 +60,7 @@ pub fn language() -> String {
 pub fn startup_language() -> String {
     let lang = language();
     #[cfg(windows)]
-    explorer::refresh(&lang);
+    explorer::refresh(&lang, &super::explorer_load().unwrap_or_default().roots);
     lang
 }
 
@@ -85,7 +85,7 @@ pub fn set_language(lang: &str) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-mod explorer {
+pub(super) mod explorer {
     use super::LANGUAGES;
     use winreg::{
         enums::{HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE},
@@ -112,7 +112,8 @@ mod explorer {
         assert_eq!(translation("Stage", 7), None);
     }
 
-    pub(super) fn refresh(lang: &str) {
+    pub(in crate::shell) fn refresh(lang: &str, roots: &[String]) {
+        let condition = super::super::explorer::root_condition(roots);
         let Some(column) = LANGUAGES.iter().position(|code| *code == lang) else {
             return;
         };
@@ -138,7 +139,7 @@ mod explorer {
             };
             let icons = bin.join("menu-icons");
             for key in items.enum_keys().flatten() {
-                let Ok(item) = items.open_subkey_with_flags(key, KEY_READ | KEY_SET_VALUE) else {
+                let Ok(item) = items.open_subkey_with_flags(&key, KEY_READ | KEY_SET_VALUE) else {
                     continue;
                 };
                 let Ok(icon) = item.get_value::<String, _>("Icon") else {
@@ -156,6 +157,30 @@ mod explorer {
                 {
                     continue;
                 }
+                let id = match (id, key.as_str()) {
+                    ("Projects", "13") if group == r"Directory\Background" => {
+                        let _ = item.delete_value("AppliesTo");
+                        "ToggleRoot"
+                    }
+                    ("Projects", "13") => {
+                        if condition.is_empty() {
+                            let _ = item.delete_value("AppliesTo");
+                        } else {
+                            let _ = item.set_value("AppliesTo", &format!("NOT ({condition})"));
+                        }
+                        "MarkRoot"
+                    }
+                    ("Projects", "14") => {
+                        let query = if condition.is_empty() {
+                            "System.ItemPathDisplay:=\"\""
+                        } else {
+                            condition.as_str()
+                        };
+                        let _ = item.set_value("AppliesTo", &query);
+                        "UnmarkRoot"
+                    }
+                    _ => id,
+                };
                 let Some(label) = translation(id, column) else {
                     continue;
                 };

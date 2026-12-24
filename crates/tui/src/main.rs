@@ -3,6 +3,7 @@ mod app;
 mod commands;
 mod conflict;
 mod diff;
+mod hub;
 mod i18n;
 mod patch;
 mod projects;
@@ -165,14 +166,25 @@ fn main() -> io::Result<()> {
     let mut term = Terminal::new(CrosstermBackend::new(io::stdout()))?;
     loop {
         app.poll_scan();
+        app.poll_catalog();
         app.poll_summary();
         app.poll_command();
+        if let Some(h) = &mut app.hub {
+            h.poll()
+        }
         app.poll_patch();
         term.draw(|frame| view::draw(frame, &mut app))?;
         let wait = if app.diff.loading() {
             40
         } else if app.scanning()
+            || app.tree.loading_status()
+            || app
+                .tree
+                .menu
+                .as_ref()
+                .is_some_and(projects::explorer::Menu::loading)
             || app.commands.busy()
+            || app.hub.as_ref().is_some_and(hub::Hub::loading)
             || app.summary.as_ref().is_some_and(summary::Summary::busy)
         {
             120
@@ -191,7 +203,9 @@ fn main() -> io::Result<()> {
             Event::Mouse(mouse) => app.mouse(mouse),
             Event::Paste(value) if !app.about => {
                 let text: String = value.chars().filter(|c| !c.is_control()).collect();
-                if let Some(editor) = app.editor.as_mut() {
+                if let Some(menu) = app.tree.menu.as_mut() {
+                    menu.paste(&text);
+                } else if let Some(editor) = app.editor.as_mut() {
                     editor.paste(&value);
                 } else if app.commands.step == commands::Step::Form
                     && !(app.commands.host && app.commands.field == 0)

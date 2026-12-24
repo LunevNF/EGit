@@ -31,6 +31,7 @@ const catalogMessages = {
   "batch.ok": "Извлечено",
   "batch.stop": "Остановить очередь",
   "batch.pending": "Проверка",
+  "batch.unknownHint": "Нажмите «Обновить статус», чтобы проверить репозитории в этой папке.",
   "batch.unknown": "Не проверено",
   "batch.filters": "Проверено без фильтров Git",
   "batch.conflicts": "Конфликты",

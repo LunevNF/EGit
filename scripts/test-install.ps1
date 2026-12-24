@@ -16,7 +16,9 @@ if ($env:EGIT_RUNNER -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'Requires a disposable GitHub Windows runner'
 }
 $languageFile = Join-Path $env:APPDATA 'MySoft\EGit\language'
-$paths = @($languageFile, $homeDir, $legacyDir, $registration, $shortcuts, $legacy, $settings, $link, $oldLink)
+$explorerFile = Join-Path $env:APPDATA 'MySoft\EGit\project-explorer.json'
+$explorerLock = Join-Path $env:APPDATA 'MySoft\EGit\project-explorer.lock'
+$paths = @($languageFile, $explorerFile, $explorerLock, $homeDir, $legacyDir, $registration, $shortcuts, $legacy, $settings, $link, $oldLink)
 $paths += $menus | ForEach-Object { "HKCU:\Software\Classes\$_\shell\MySoft.EGit" }
 foreach ($path in $paths) {
     if (Test-Path -LiteralPath $path) { throw "Existing EGit installation at $path" }
@@ -41,12 +43,23 @@ function Assert-Menu([bool]$Enabled) {
             '11'=@('Gui','--gui'); '12'=@('Console','--console')
         }
         if ($kind -eq '*') {
+            foreach ($id in '13','14') {
+                if (Test-Path -LiteralPath "HKCU:\$base\shell\$id") { throw "Root action $id registered for files" }
+            }
             $actions += @{
                 '07'=@('Blame','--blame'); '08'=@('Head','--head')
                 '09'=@('Stage','--stage'); '10'=@('Unstage','--unstage')
             }
         } else {
-            $actions += @{'05'=@('Projects','--projects'); '06'=@('New','--new'); '10'=@('Dirty','--dirty')}
+            $actions += @{
+                '05'=@('Projects','--projects'); '06'=@('New','--new'); '10'=@('Dirty','--dirty')
+            }
+            if ($kind -eq 'Directory') {
+                $actions += @{'13'=@('Projects','--mark-root'); '14'=@('Projects','--unmark-root')}
+            } else {
+                $actions['13'] = @('Projects','--toggle-root')
+                if (Test-Path -LiteralPath "HKCU:\$base\shell\14") { throw 'Duplicate root action on background' }
+            }
         }
         foreach ($id in $actions.Keys) {
             $icon, $flag = $actions[$id]
@@ -57,20 +70,50 @@ function Assert-Menu([bool]$Enabled) {
             if ([Microsoft.Win32.Registry]::GetValue("$root\$id", 'Icon', '') -ne "$homeDir\menu-icons\$icon.ico") {
                 throw "Incorrect icon $kind $id"
             }
-            $separator = if ($id -in '03','05','07','09','11') { 0x20 } else { 0 }
+            $separator = if ($id -in '03','05','07','09','11','13','14') { 0x20 } else { 0 }
             if ([Microsoft.Win32.Registry]::GetValue("$root\$id", 'CommandFlags', 0) -ne $separator) {
                 throw "Incorrect separator $kind $id"
             }
         }
     }
 }
-function Assert-OpenLabel([string]$Expected) {
+function Assert-MenuLabels([int]$Column) {
     foreach ($kind in $menus) {
-        $key = "HKEY_CURRENT_USER\Software\Classes\$kind\shell\MySoft.EGit\shell\00"
-        if ([Microsoft.Win32.Registry]::GetValue($key, '', '') -cne $Expected) {
-            throw "Unexpected Explorer language in $kind, expected $Expected"
+        $commands = @{'00'='Open'}
+        if ($kind -eq 'Directory') { $commands += @{'13'='MarkRoot'; '14'='UnmarkRoot'} }
+        if ($kind -eq 'Directory\Background') { $commands['13'] = 'ToggleRoot' }
+        foreach ($id in $commands.Keys) {
+            $key = "HKEY_CURRENT_USER\Software\Classes\$kind\shell\MySoft.EGit\shell\$id"
+            $expected = $labels[$commands[$id]][1 + $Column]
+            if (!$expected -or [Microsoft.Win32.Registry]::GetValue($key, '', '') -cne $expected) {
+                throw "Unexpected Explorer language in $kind $id, expected $expected"
+            }
         }
     }
+}
+function Assert-RootMenu([string]$Folder) {
+    $match = 'System.ItemPathDisplay:="' + $Folder + '"'
+    $exclude = if ($Folder) { "NOT ($match)" } else { '' }
+    $base = 'HKEY_CURRENT_USER\Software\Classes\Directory'
+    $key = "$base\shell\MySoft.EGit\shell"
+    if ([Microsoft.Win32.Registry]::GetValue("$key\13", 'AppliesTo', '') -ne $exclude -or
+        [Microsoft.Win32.Registry]::GetValue("$key\14", 'AppliesTo', '') -ne $match) {
+        throw "Incorrect root filters for $Folder"
+    }
+    if ([Microsoft.Win32.Registry]::GetValue("$base\Background\shell\MySoft.EGit\shell\13", 'AppliesTo', '')) {
+        throw 'Background action must not use item filters'
+    }
+}
+function Invoke-RootAction([string]$Folder, [string]$Flag, [bool]$Mark) {
+    $arguments = '"{0}" {1}' -f $Folder,$flag
+    $process = Start-Process -FilePath "$homeDir\egit-gui.exe" -ArgumentList $arguments -WindowStyle Hidden -PassThru
+    if (!$process.WaitForExit(15000)) { $process.Kill(); throw "Timed out on $flag" }
+    if ($process.ExitCode) { throw "Failed $flag with exit code $($process.ExitCode)" }
+    $roots = (Get-Content -Raw -Encoding UTF8 -LiteralPath $explorerFile | ConvertFrom-Json).roots
+    if ($null -eq $roots -or $roots.Count -ne [int]$Mark -or ($Mark -and $roots[0] -ne $Folder)) {
+        throw "Unexpected project roots after $flag"
+    }
+    Assert-RootMenu $(if ($Mark) { $Folder } else { '' })
 }
 function Assert-Shortcuts {
     foreach ($name in @('EGit.lnk','EGit Terminal.lnk')) {
@@ -111,9 +154,14 @@ function Assert-Icons {
 
 Invoke-Setup $installer
 $names = @('en','ru','zh','de','fr','ar','es')
-$labels = ((Get-Content -Encoding UTF8 "$homeDir\context-menu.ps1" | Where-Object { $_ -like 'Open|*' }) -split '\|')
+$menuSource = Get-Content -Encoding UTF8 "$homeDir\context-menu.ps1"
+$labels = @{}
+foreach ($command in 'Open','MarkRoot','UnmarkRoot','ToggleRoot') {
+    $labels[$command] = ($menuSource | Where-Object { $_ -like "$command|*" }) -split '\|'
+}
 $osColumn = [Math]::Max(0, [Array]::IndexOf($names, (Get-UICulture).TwoLetterISOLanguageName))
-Assert-OpenLabel $labels[1 + $osColumn]
+Assert-MenuLabels $osColumn
+Assert-RootMenu ''
 $expected = $env:EGIT_RELEASE_VERSION
 if ($expected -notmatch '^\d+\.\d+\.[1-9]\d*$' -or
     (Get-Content crates/gui/tauri.conf.json -Raw | ConvertFrom-Json).version -ne $expected -or
@@ -147,6 +195,8 @@ if ($status -notlike '*example.txt*') {
     throw 'Installed CLI did not detect the new file'
 }
 & "$homeDir\egit-tui.exe" --help
+Invoke-RootAction $repo '--mark-root' $true
+Invoke-RootAction $repo '--mark-root' $true
 # Simulate the shortcut names used by older builds and verify migration.
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $languageFile) | Out-Null
 # The installed client must relabel its registered menu without reinstalling.
@@ -154,7 +204,8 @@ foreach ($code in @('ru', 'en', 'auto')) {
     Set-Content -LiteralPath $languageFile -Value $code -Encoding Ascii
     & "$homeDir\egit-tui.exe" --snapshot $repo | Out-Null
     $col = if ($code -eq 'auto') { $osColumn } else { [Array]::IndexOf($names, $code) }
-    Assert-OpenLabel $labels[1 + $col]
+    Assert-MenuLabels $col
+    Assert-RootMenu $repo
     Assert-Menu $true
 }
 foreach ($exe in @('egit','egit-tui','egit-gui')) {
@@ -175,16 +226,23 @@ foreach ($name in @('EGit.lnk','EGit Terminal.lnk')) {
 Invoke-Setup $installer
 Assert-Shortcuts
 Assert-Menu $true
-Assert-OpenLabel $labels[1 + $manual]
+Assert-MenuLabels $manual
+Assert-RootMenu $repo
 & "$homeDir\context-menu.ps1" -Remove
 Assert-Menu $false
 & "$homeDir\context-menu.ps1"
 Assert-Menu $true
 
-Assert-OpenLabel $labels[1 + $manual]
+Assert-MenuLabels $manual
+Assert-RootMenu $repo
+Invoke-RootAction $repo '--unmark-root' $false
+Invoke-RootAction $repo '--unmark-root' $false
+Invoke-RootAction $repo '--toggle-root' $true
+Invoke-RootAction $repo '--toggle-root' $false
+Remove-Item -LiteralPath $explorerFile,$explorerLock
 Set-Content -LiteralPath $languageFile -Value 'invalid' -Encoding Ascii
 & "$homeDir\context-menu.ps1"
-Assert-OpenLabel $labels[1 + $osColumn]
+Assert-MenuLabels $osColumn
 
 # Explicit preferences override first-install defaults.
 Set-ItemProperty -LiteralPath $settings -Name Desktop -Value 0
@@ -202,7 +260,7 @@ Set-ItemProperty -LiteralPath $settings -Name Desktop -Value 1
 Set-ItemProperty -LiteralPath $settings -Name Menu -Value 1
 Invoke-Setup $installer
 Assert-Menu $true
-Assert-OpenLabel $labels[1 + $osColumn]
+Assert-MenuLabels $osColumn
 Remove-Item -LiteralPath $languageFile
 if ((Get-FileHash -LiteralPath $link).Hash -ne $hash) { throw 'Installer replaced a foreign shortcut' }
 Invoke-Setup "$homeDir\Uninstall.exe"

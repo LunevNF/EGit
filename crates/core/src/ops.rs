@@ -517,6 +517,19 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
         ),
         "stashes" => run(path, &["stash", "list"]),
         "tags" => run(path, &["tag", "--list", "--sort=-version:refname"]),
+        "author" => {
+            let config = |key| run(path, &["config", "--get", key]).unwrap_or_default();
+            Ok(format!("{}\n{}", config("user.name").trim(), config("user.email").trim()))
+        }
+        "hub-log" => {
+            let range = match value {
+                "" => "HEAD",
+                "incoming" => "HEAD..@{upstream}",
+                "outgoing" => "@{upstream}..HEAD",
+                _ => return Err(text(UNKNOWN_OP).into()),
+            };
+            run(path, &["log", "-40", "--no-show-signature", "--format=%h%x00%s%x00%an%x00%at", range, "--"])
+        }
         "remotes" => run(path, &["remote"]),
         "branch" | "switch" | "merge" => {
             validate_name(path, value, "heads")?;

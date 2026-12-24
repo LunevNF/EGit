@@ -1,4 +1,5 @@
 pub mod explorer;
+pub(crate) mod status;
 use crate::{
     app::{App, Panel},
     i18n::{self, Label as L},
@@ -59,6 +60,7 @@ impl App {
     }
 
     pub fn poll_scan(&mut self) {
+        self.tree.poll_status();
         let Some(job) = &mut self.scan else { return };
         let result = loop {
             match job.updates.try_recv() {
@@ -92,6 +94,9 @@ impl App {
                     .project_path()
                     .map(|p| (p.to_owned(), self.project_folder()));
                 self.projects = items;
+                if self.summary.is_none() {
+                    self.tree.load_status(&self.projects, !self.scanning());
+                }
                 self.filter(Panel::Projects);
                 if let Some((path, group)) = old {
                     self.project_cursor(&path, group);
@@ -221,7 +226,11 @@ impl Row {
 
 #[derive(Default)]
 pub struct Tree {
+    pub live_status: bool,
+    pub snapshots: BTreeMap<String, egit_core::ProjectStatus>,
+    reader: Option<status::Reader>,
     pub menu: Option<explorer::Menu>,
+    pub returning: Option<explorer::Menu>,
     pub settings: egit_core::shell::Explorer,
     persist: bool,
     pub rows: Vec<Row>,
@@ -287,6 +296,39 @@ impl Tree {
                 }
             }
             folder.repos.push(i);
+        }
+        // A marked project remains visible before its first repository is created.
+        // Never create a second folder row for a repository that is already a leaf.
+        if !self.feed() && self.query.is_empty() && !self.settings.roots.is_empty() {
+            let repos: HashSet<_> = indices
+                .iter()
+                .map(|&i| Self::fold_key(Path::new(&projects[i].path)))
+                .collect();
+            for name in &self.settings.roots {
+                let path = Path::new(name);
+                let Ok(relative) = path.strip_prefix(root) else {
+                    continue;
+                };
+                if !self.includes(name)
+                    || self
+                        .scope
+                        .as_ref()
+                        .is_some_and(|scope| !path.starts_with(scope))
+                    || repos.contains(&Self::fold_key(path))
+                    || relative
+                        .components()
+                        .any(|part| !matches!(part, std::path::Component::Normal(_)))
+                    || !path.is_dir()
+                {
+                    continue;
+                }
+                let mut key = PathBuf::from(root);
+                let mut folder = &mut top;
+                for part in relative.components() {
+                    key.push(part);
+                    folder = folder.children.entry(key.clone()).or_default();
+                }
+            }
         }
         self.matches = top.count;
         self.rows.clear();
@@ -371,6 +413,7 @@ mod tests {
         i18n::select("ru");
         let mut app = App::new("workspace".into());
         app.scanned(Ok(vec![Project {
+            provider: None,
             activity: 0,
             name: "old".into(),
             path: "workspace/old".into(),
