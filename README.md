@@ -109,7 +109,11 @@ Windows setup selects the Explorer menu and desktop shortcut by default on first
 
 [![Diagram of the file and folder submenus in Explorer](docs/media/explorer.svg)](docs/shell.md)
 
-Check file history, compare with HEAD or stage a file. On a folder, find nested projects, list dirty repositories or initialize Git. Choose your default interface with `Ctrl+,` or override it once in the submenu.
+- **Folder**. Find nested repositories, create a repository or list projects with changes. **Set as project root** becomes **Remove project root mark** for a marked folder.
+- **Folder background**. Right-click empty space and choose **Toggle project root mark** to change the current folder's status.
+- **File**. Inspect line authors, compare with HEAD, stage or unstage the file.
+
+Choose the default interface in Settings (`Ctrl+,`). **Use GUI once** and **Use EGit console once** override that choice for one launch. **Open in terminal** starts the standalone terminal.
 
 <a id="support"></a>
 
@@ -249,9 +253,13 @@ EGit выбирает язык системы. Если он не поддерж
 
 При первой установке в Windows меню Проводника и ярлык на рабочем столе включены по умолчанию. Нажмите правой кнопкой на файл, папку или свободное место внутри папки и раскройте EGit. В Windows 11 сначала может понадобиться «Показать дополнительные параметры».
 
-[![Схема подменю EGit для файла и папки](docs/media/explorer.svg)](docs/shell.md)
+[![Схема подменю EGit для файла и папки](docs/media/ru/explorer.svg)](docs/shell.md)
 
-Выберите оболочку по умолчанию в настройках через `Ctrl+,`. Команды разового запуска сохраняют ваш выбор для следующего открытия.
+- **Папка**. Найдите вложенные репозитории, создайте новый или покажите только проекты с правками. У отмеченной папки команда «Сделать корнем проекта» меняется на «Снять метку корня проекта».
+- **Фон папки**. Нажмите правой кнопкой на свободное место и выберите «Переключить метку корня проекта».
+- **Файл**. Посмотрите авторов строк, сравните с HEAD, добавьте файл в индекс или уберите его оттуда.
+
+Оболочку по умолчанию можно выбрать в настройках (`Ctrl+,`). «Разово в GUI» и «Разово в консоли EGit» действуют только на текущий запуск. «Открыть в терминале» запускает отдельный терминальный клиент.
 
 <a id="donate-ru"></a>
 
