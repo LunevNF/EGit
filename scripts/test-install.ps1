@@ -88,6 +88,14 @@ function Assert-Icons {
     }
     $zip = [IO.Compression.ZipFile]::OpenRead((Get-Item 'dist/EGit-x86_64-pc-windows-msvc.zip').FullName)
     try {
+        foreach ($binary in @('egit.exe','egit-tui.exe','egit-gui.exe')) {
+            $stream = $zip.GetEntry($binary).Open()
+            try { $hash = (Get-FileHash -InputStream $stream).Hash }
+            finally { $stream.Dispose() }
+            if ($hash -ne (Get-FileHash -LiteralPath "$homeDir\$binary").Hash) {
+                throw "Portable and installed versions differ for $binary"
+            }
+        }
         foreach ($icon in $icons) {
             $entry = $zip.GetEntry("menu-icons/$($icon.Name)")
             $stream = $entry.Open()
@@ -106,9 +114,17 @@ $names = @('en','ru','zh','de','fr','ar','es')
 $labels = ((Get-Content -Encoding UTF8 "$homeDir\context-menu.ps1" | Where-Object { $_ -like 'Open|*' }) -split '\|')
 $osColumn = [Math]::Max(0, [Array]::IndexOf($names, (Get-UICulture).TwoLetterISOLanguageName))
 Assert-OpenLabel $labels[1 + $osColumn]
-$expected = (Get-Content crates/gui/tauri.conf.json -Raw | ConvertFrom-Json).version
-if ((Get-ItemPropertyValue $registration DisplayVersion) -ne $expected) {
-    throw 'Unexpected installed version'
+$expected = $env:EGIT_RELEASE_VERSION
+if ($expected -notmatch '^\d+\.\d+\.[1-9]\d*$' -or
+    (Get-Content crates/gui/tauri.conf.json -Raw | ConvertFrom-Json).version -ne $expected -or
+    (Get-ItemPropertyValue $registration DisplayVersion) -ne $expected) {
+    throw "Expected release version $expected in Tauri and in the installed app"
+}
+foreach ($file in @($installer,"$homeDir\Uninstall.exe","$homeDir\egit.exe","$homeDir\egit-tui.exe","$homeDir\egit-gui.exe")) {
+    $info = (Get-Item -LiteralPath $file).VersionInfo
+    if ($info.FileVersion -ne $expected -or $info.ProductVersion -ne $expected) {
+        throw "Expected $expected in $file, received $($info.FileVersion) and $($info.ProductVersion)"
+    }
 }
 if ((Get-ItemPropertyValue $registration DisplayName) -ne 'EGit' -or
     (Get-ItemPropertyValue $registration InstallLocation) -ne $homeDir -or
@@ -142,6 +158,8 @@ foreach ($code in @('ru', 'en', 'auto')) {
     Assert-Menu $true
 }
 foreach ($exe in @('egit','egit-tui','egit-gui')) {
+    $version = (& "$homeDir\$exe.exe" --version | Out-String).Trim()
+    if ($version -ne $expected) { throw "Expected $expected from $exe --version, received $version" }
     $info = (Get-Item -LiteralPath "$homeDir\$exe.exe").VersionInfo
     if ($info.CompanyName -ne 'LunevNF' -or $info.ProductName -ne 'EGit') {
         throw "Unexpected metadata for $exe"

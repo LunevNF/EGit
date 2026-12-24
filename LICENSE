@@ -1,5 +1,5 @@
 EGit Free Use and Source Code License
-Version 1.0
+Version 1.1
 
 Copyright in the original EGit project belongs to LunevNF.
 Contributors retain copyright in their respective contributions.
@@ -44,6 +44,27 @@ is available free of charge from the official source and purchasing
 services is not a condition of access. You may use EGit to create
 and sell your own products that do not include EGit.
 
+4.1. Attribution and donations
+
+LunevNF is the sole author of the original EGit project and its official
+publisher. These conditions apply to all copies, including internal
+builds, modifications and forks. Unless LunevNF gives prior written
+permission, you must preserve the following as provided in the official
+version on which your copy is based:
+
+- Keep the author and publisher credits, copyright notices, logo,
+  official repository and contact links visible and functional in
+  the interface, documentation, installer and package metadata.
+  Do not remove, conceal, replace or misrepresent these details.
+- Keep the donation controls, recipient, wallet address, asset, network,
+  QR codes, links and copy actions intact. Do not hide, disable, redirect
+  or replace them or solicit funds for another recipient within EGit
+  or its documentation.
+
+You may identify your own changes separately. Do not claim authorship
+of EGit or imply that LunevNF endorses your changes. Preserve attribution
+for independent contributions and third-party components.
+
 5. Contributions
 
 By submitting a contribution to the official repository, you confirm
@@ -65,7 +86,7 @@ your repositories before making changes.
 All rights not expressly granted remain with their respective holders.
 
 Лицензия EGit на бесплатное использование и работу с исходным кодом
-Версия 1.0
+Версия 1.1
 
 Авторские права на исходный проект EGit принадлежат LunevNF.
 Права на последующие вклады сохраняются у их авторов.
@@ -113,6 +134,30 @@ https://github.com/LunevNF/EGit. Разрешены просмотр и форк
 и приобретение услуг не является условием доступа к ней. Использование
 EGit для создания и продажи собственных продуктов, не включающих EGit,
 не ограничено.
+
+4.1. Авторство и донаты
+
+LunevNF является единственным автором исходного проекта EGit и его
+официальным издателем. Условия действуют для всех копий, включая
+внутренние сборки, модификации и форки. Без предварительного письменного
+разрешения LunevNF необходимо сохранять следующие сведения и функции
+из официальной версии, на которой основана копия.
+
+- Сведения об авторе и издателе, уведомления об авторских правах,
+  логотип, ссылки на официальный репозиторий и контакты должны оставаться
+  видимыми и доступными в интерфейсе, документации, установщике и
+  метаданных пакетов. Запрещено удалять, скрывать, подменять или
+  искажать эти сведения.
+- Сохраняйте элементы поддержки автора, получателя, адрес кошелька,
+  монету, сеть, QR-коды, ссылки и действие копирования адреса.
+  Запрещено скрывать, отключать, перенаправлять или подменять их,
+  а также собирать средства в пользу другого получателя в EGit
+  или его документации.
+
+Свои изменения можно подписывать отдельно. Нельзя приписывать себе
+авторство EGit или создавать впечатление, что LunevNF одобрил ваши
+изменения. Сохраняйте указания на авторов самостоятельных вкладов
+и сторонних компонентов.
 
 5. Вклады в проект
 

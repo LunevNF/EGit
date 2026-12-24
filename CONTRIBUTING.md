@@ -8,6 +8,8 @@
 2. Keep the change focused, add a regression test and write the commit title and body in Russian.
 3. Open a pull request targeting `dev` in the official repository. Include the user scenario, limitations, platforms and checks performed. The owner, @LunevNF, reviews changes and decides whether to merge. Updates to a PR require another review.
 
+Keep the original LunevNF credits, contacts and donation controls intact in forks and internal builds. Credit your own changes separately. See section 4.1.
+
 The [EGit license](LICENSE) covers contributions, including permission to distribute official builds. Submit only material you are entitled to contribute. Keep compiled binaries out of forks. The `main` branch is reserved for reviewed changes. The [GitHub workflow](.github/workflows/release.yml) checks pull requests to `dev` and `main`. Only a verified merge into the official `main` can trigger publication of unsigned Windows and Linux previews after successful checks.
 
 ## Implementation
@@ -42,6 +44,8 @@ Remote write tests require explicit permission and an isolated private project. 
 1. Создайте форк [LunevNF/EGit](https://github.com/LunevNF/EGit) и отдельную ветку от актуальной `dev`.
 2. Добавьте тест на изменённый сценарий. Заголовок и текст коммита пишите по-русски.
 3. Отправьте PR в ветку `dev` официального репозитория. Опишите сценарий, ограничения, платформы и проведённые проверки.
+
+Сохраняйте данные LunevNF, контакты, реквизиты и функции донатов в форках и внутренних сборках согласно пункту 4.1. Свои изменения подписывайте отдельно.
 
 Вклады принимаются по [лицензии EGit](LICENSE), включая разрешение на выпуск официальных сборок. Отправляйте только те материалы, на которые у вас есть права. Не размещайте сборки в форках. Владелец проекта @LunevNF рассматривает предложения, может запросить доработки и принимает решение о слиянии. После новых изменений требуется повторная проверка.
 

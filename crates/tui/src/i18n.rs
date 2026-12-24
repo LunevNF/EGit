@@ -147,6 +147,8 @@ catalog! {
     About => ["About EGit", "О программе", "关于 EGit", "Über EGit", "À propos d’EGit", "حول EGit", "Acerca de EGit"],
     SystemLanguage => ["System language", "Язык системы", "系统语言", "Systemsprache", "Langue du système", "لغة النظام", "Idioma del sistema"],
     Creator => ["Developer and publisher", "Разработчик и издатель", "开发者和发行商", "Entwickler und Herausgeber", "Développeur et éditeur", "المطور والناشر", "Desarrollador y editor"],
+    OriginNote => ["Made with care in Russia", "С заботой из России", "来自俄罗斯的用心之作", "Mit Sorgfalt aus Russland", "Conçu avec soin en Russie", "بكل عناية من روسيا", "Con cariño desde Rusia"],
+    SupportAuthor => ["Enjoying EGit? You can support the developer with a donation :)", "Тебе понравился EGit? Ты можешь поддержать автора донатом :)", "喜欢 EGit 吗？你可以捐款支持作者 :)", "Gefällt dir EGit? Mit einer Spende kannst du den Entwickler unterstützen :)", "EGit te plaît ? Tu peux soutenir son développeur avec un don :)", "هل أعجبك EGit؟ يمكنك دعم المطوّر بتبرع :)", "¿Te gusta EGit? Puedes apoyar al autor con una donación :)"],
     Donate => ["Support development", "Поддержать разработку", "支持开发", "Entwicklung unterstützen", "Soutenir le développement", "دعم التطوير", "Apoyar el desarrollo"],
     Hotfix => ["Start hotfix from main", "Начать hotfix от main", "从 main 创建修复分支", "Hotfix ab main", "Correctif depuis main", "بدء إصلاح من main", "Corrección desde main"],
     Finish => ["Finish Git Flow. Tag release or hotfix", "Завершить GitFlow  merge, для релиза/исправления тег", "结束 Git Flow，发布和修复创建标签", "Git Flow abschließen. Release und Hotfix taggen", "Terminer Git Flow. Tag de version ou correctif", "إنهاء Git Flow ووسم الإصدار أو الإصلاح", "Finalizar Git Flow y etiquetar versión o arreglo"],

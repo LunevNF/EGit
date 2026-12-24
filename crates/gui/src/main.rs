@@ -114,7 +114,7 @@ macro_rules! command {
         }
     };
 }
-command!(app_version()->String,Ok(env!("CARGO_PKG_VERSION").to_owned()));
+command!(app_version()->String,Ok(core::APP_VERSION.to_owned()));
 command!(open_telegram()->(),core::open_telegram());
 command!(language()->String,Ok(core::shell::startup_language()));
 command!(language_choice()->String,Ok(core::shell::language_choice()));
@@ -203,6 +203,10 @@ fn terminal(path: String, a: String, b: String, file: String) -> Result<(), Stri
     cmd.spawn().map(drop).map_err(|e| e.to_string())
 }
 fn main() {
+    if std::env::args_os().skip(1).eq(["--version"]) {
+        println!("{}", core::APP_VERSION);
+        return;
+    }
     tauri::Builder::default()
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {

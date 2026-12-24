@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="174" height="44" viewBox="0 0 174 44">
-  <rect x="1" y="1" width="172" height="42" rx="10" fill="#24283c"/>
-  <path fill="#92edcc" d="M26 33L16 23C9 13 22 9 26 16C30 9 43 13 36 23Z"/>
-  <text x="46" y="28" fill="#92edcc" font-family="Arial,sans-serif" font-size="16" font-weight="bold">USDT  ERC-20</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="188" height="44" viewBox="0 0 188 44">
+  <rect x="1" y="1" width="186" height="42" rx="10" fill="#302032" stroke="#a44467"/>
+  <g transform="translate(15 11) scale(.93)" fill="#ff799f"><path d="M12 21 3.2 12.4C-2.1 6.7 5.4-.8 11 4.7l1 1 1-1C18.6-.8 26.1 6.7 20.8 12.4Z"/></g>
+  <text x="109" y="28" fill="#ffe4ed" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="bold">Support EGit</text>
 </svg>

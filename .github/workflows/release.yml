@@ -41,6 +41,8 @@ jobs:
 
   package:
     needs: plan
+    env:
+      EGIT_RELEASE_VERSION: ${{ needs.plan.outputs.version }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -75,13 +77,18 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           docker build --platform linux/amd64 -f scripts/linux.Dockerfile --output type=local,dest=dist .
-          for deb in dist/*.deb; do dpkg-deb --info "$deb"; done
-          docker run --rm -v "$PWD/dist:/packages:ro" debian:bookworm-slim sh -ec '
+          for deb in dist/*.deb; do
+            dpkg-deb --info "$deb"
+            test "$(dpkg-deb --field "$deb" Version)" = "$EGIT_RELEASE_VERSION"
+          done
+          docker run --rm -e EGIT_RELEASE_VERSION -v "$PWD/dist:/packages:ro" debian:bookworm-slim sh -ec '
             # The slim image excludes documentation unless explicitly requested.
             echo "path-include=/usr/share/doc/mysoft-egit/*" > /etc/dpkg/dpkg.cfg.d/zz-egit-doc
             echo "path-include=/usr/share/doc/mysoft-egit-terminal/*" >> /etc/dpkg/dpkg.cfg.d/zz-egit-doc
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /packages/egit-terminal_*.deb
+            test "$(egit --version)" = "$EGIT_RELEASE_VERSION"
+            test "$(egit-tui --version)" = "$EGIT_RELEASE_VERSION"
             git init -b main /tmp/repo
             echo test > /tmp/repo/example.txt
             egit status /tmp/repo > /tmp/status
@@ -93,6 +100,10 @@ jobs:
             cmp /packages/THIRD_PARTY_NOTICES.txt /usr/share/doc/mysoft-egit-terminal/THIRD_PARTY_NOTICES.txt
             DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /packages/egit_*.deb
             test -x /usr/bin/egit-gui
+            for bin in egit egit-tui egit-gui; do
+              test "$("$bin" --version)" = "$EGIT_RELEASE_VERSION"
+              tar -xOf /packages/*.tar.gz "$bin" | cmp - "/usr/bin/$bin"
+            done
             egit-tui --help
             cmp /packages/THIRD_PARTY_NOTICES.txt /usr/share/doc/mysoft-egit/THIRD_PARTY_NOTICES.txt
             dpkg --purge mysoft-egit

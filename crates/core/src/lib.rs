@@ -5,6 +5,12 @@ pub mod shell;
 pub mod themes;
 pub use git::*;
 
+// Release builds replace the workspace patch number with the positive CI run number.
+pub const APP_VERSION: &str = match env!("CARGO_PKG_VERSION_PATCH").as_bytes() {
+    b"0" => concat!(env!("CARGO_PKG_VERSION"), "-dev"),
+    _ => env!("CARGO_PKG_VERSION"),
+};
+
 mod ops;
 pub use ops::validate_remote;
 mod ai;

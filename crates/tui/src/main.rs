@@ -57,6 +57,10 @@ fn snapshot(app: &mut App, width: u16, height: u16) -> io::Result<String> {
 }
 
 fn main() -> io::Result<()> {
+    if env::args_os().skip(1).eq(["--version"]) {
+        println!("{}", egit_core::APP_VERSION);
+        return Ok(());
+    }
     i18n::select(&shell::startup_language());
     let mut root = None;
     let mut dump = false;

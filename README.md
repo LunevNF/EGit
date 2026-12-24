@@ -14,7 +14,7 @@ Windows and Linux, desktop and terminal, one Rust core.</p>
   <a href="#support"><img src="docs/media/support.svg" height="42" alt="Support EGit with USDT"></a>
 </p>
 
-<p align="center">Developer and publisher <a href="https://github.com/LunevNF">LunevNF</a> | <a href="https://t.me/LNF777">Telegram @LNF777</a></p>
+<p align="center">Developer and publisher <a href="https://github.com/LunevNF">LunevNF</a> | <a href="https://t.me/LNF777">Telegram @LNF777</a><br><em>Made with care in Russia</em></p>
 
 <p align="center"><a href="#gallery">Gallery</a> | <a href="#install-and-start">Install</a> | <a href="#explorer">File Explorer</a> | <a href="#support">Donate</a> | <a href="#russian">Русский</a></p>
 
@@ -30,7 +30,7 @@ EGit is a Git client for Windows and Linux. Point it at a folder of projects, fi
 
 **Preview software.** The GUI, built-in console, standalone terminal and CLI share a Rust core. Commands can change files, the index, branches and remote projects. Use a trusted working copy. To explore with sample data, try the [prototypes](#prototypes).
 
-EGit is free for personal and business use under its [own license](LICENSE). You can inspect the code, modify it internally and submit changes to the official repository. The license prohibits selling EGit, charging for access and redistributing unofficial builds, including free copies.
+EGit is free for personal and business use under its [own license](LICENSE). You can inspect the code, modify it internally and submit changes to the official repository. The license prohibits selling EGit, charging for access and redistributing unofficial builds, including free copies. Preserve the original author and publisher credits, contacts and donation details in all copies, including forks. See section 4.1.
 
 <a id="gallery"></a>
 
@@ -93,7 +93,9 @@ Check file history, compare with HEAD or stage a file. On a folder, find nested 
 
 ## Support EGit
 
-Optional donations are welcome in **USDT on Ethereum (ERC-20)**. Copy the address or scan the QR code. It contains only the address. Select and verify the asset and network in your wallet before sending.
+**Enjoying EGit? You can support the developer with a donation :)**
+
+**USDT on Ethereum (ERC-20)**. Copy the address or scan the QR code. It contains only the address. Select and verify the asset and network in your wallet before sending.
 
 ```text
 0x589eD486Ba5C290240e60fb3ccaefAFbf2aE0c31
@@ -141,10 +143,12 @@ Open the extracted [desktop](prototype/index.html), [console](prototype/terminal
   <a href="https://t.me/LNF777"><img src="crates/gui/ui/telegram.svg" height="42" alt="Telegram @LNF777"></a>
   <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/windows.svg" height="42" alt="Windows x64 EXE / ZIP"></a>
   <a href="https://github.com/LunevNF/EGit/releases"><img src="docs/media/linux.svg" height="42" alt="Linux x64 DEB / tar.gz"></a>
-  <a href="#donate-ru"><img src="docs/media/support.svg" height="42" alt="Поддержать EGit в USDT"></a>
+  <a href="#donate-ru"><img src="docs/media/support-ru.svg" height="42" alt="Поддержать EGit в USDT"></a>
 </p>
 
 Разработчик и издатель [LunevNF](https://github.com/LunevNF) | [Telegram @LNF777](https://t.me/LNF777)
+
+*С заботой из России*
 
 [Галерея](#gallery-ru) | [Проводник](#explorer-ru) | [Поддержать проект](#donate-ru)
 
@@ -154,7 +158,7 @@ Open the extracted [desktop](prototype/index.html), [console](prototype/terminal
 
 [Официальный репозиторий](https://github.com/LunevNF/EGit) | [Выпуски](https://github.com/LunevNF/EGit/releases) | [Лицензия](LICENSE) | [Предложить изменение](CONTRIBUTING.md) | [Безопасность](SECURITY.md)
 
-EGit бесплатен для личного и корпоративного использования. Исходный код доступен для изучения, внутренней доработки и подготовки PR. Продажа, платный доступ и распространение сторонних сборок запрещены. Это собственная лицензия проекта.
+EGit бесплатен для личного и корпоративного использования. Исходный код доступен для изучения, внутренней доработки и подготовки PR. Продажа, платный доступ и распространение сторонних сборок запрещены. Во всех копиях, включая форки, сохраняйте данные автора и издателя, контакты и реквизиты для донатов согласно пункту 4.1 [лицензии](LICENSE).
 
 EGit помогает работать с десятками проектов в Windows и Linux. Укажите родительскую папку, найдите вложенный репозиторий по пути или ветке, сравните два коммита и подготовьте выпуск.
 
@@ -234,7 +238,9 @@ EGit определяет язык системы. Если он не подде
 
 ## Поддержать EGit
 
-Добровольные пожертвования принимаются в **USDT по сети Ethereum (ERC-20)**. Скопируйте адрес или отсканируйте QR-код. Он содержит только адрес. Валюту и сеть выберите в кошельке и проверьте перед отправкой.
+**Тебе понравился EGit? Ты можешь поддержать автора донатом :)**
+
+**USDT в сети Ethereum (ERC-20)**. Скопируй адрес или отсканируй QR-код. Он содержит только адрес. Перед отправкой проверь монету и сеть в кошельке.
 
 ```text
 0x589eD486Ba5C290240e60fb3ccaefAFbf2aE0c31

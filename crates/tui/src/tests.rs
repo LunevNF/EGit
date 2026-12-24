@@ -1303,14 +1303,18 @@ fn about_dialog_preserves_context_and_wallet_in_every_language() {
         for label in [
             i18n::Label::About.get(),
             i18n::Label::Creator.get(),
-            i18n::Label::Donate.get(),
+            i18n::Label::OriginNote.get(),
+            "♥",
             "LunevNF",
-            env!("CARGO_PKG_VERSION"),
+            egit_core::APP_VERSION,
             "https://t.me/LNF777",
             "USDT Ethereum ERC-20",
             "0x589eD486Ba5C290240e60fb3ccaefAFbf2aE0c31",
         ] {
             assert!(full.contains(label), "{label}\n{full}");
+        }
+        for word in i18n::Label::SupportAuthor.get().split_whitespace() {
+            assert!(full.contains(word), "{word}\n{full}");
         }
         let tiny = snapshot(&mut app, 26, 8).unwrap();
         for part in ["0x589eD486Ba5C290240e", "60fb3ccaefAFbf2aE0c31"] {

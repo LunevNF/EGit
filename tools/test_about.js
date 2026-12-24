@@ -61,6 +61,17 @@ async function checkAbout() {
   assert.equal(controls.get('.about-version').textContent, 'Версия 9.8.7-beta');
   await controls.get('.about-copy').onclick();
   assert.equal(copied, '0x589eD486Ba5C290240e60fb3ccaefAFbf2aE0c31');
+  assert.ok(panel.innerHTML.includes('С заботой из России'));
+  assert.ok(panel.innerHTML.includes('Тебе понравился EGit? Ты можешь поддержать автора донатом :)'));
+  const project = file => fs.readFileSync(path.join(__dirname, '..', file));
+  const readme = project('README.md').toString();
+  for (const phrase of ['С заботой из России', 'Made with care in Russia', copied, 'https://t.me/LNF777']) {
+    assert.ok(readme.includes(phrase), phrase);
+  }
+  const qr = project('crates/gui/ui/usdt-erc20.png');
+  assert.deepEqual(project('docs/media/usdt-erc20.png'), qr);
+  assert.equal(require('node:crypto').createHash('sha256').update(qr).digest('hex'),
+    '0435e15e31a193edf78c8f6007ad24da81702422ba399e818987038c908f3007');
   assert.ok(panel.innerHTML.includes(copied));
   assert.equal(controls.get('[role=status]').textContent, 'Адрес скопирован');
   delete sandbox.navigator.clipboard;

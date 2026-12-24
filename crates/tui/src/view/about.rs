@@ -81,7 +81,28 @@ pub(super) fn draw(frame: &mut Frame, targets: &mut Vec<(Rect, Target)>, t: Pale
         text.height -= address_rows;
     }
     let labels = text.height >= 6 && text.width >= 26;
-    let gap = (text.height - if labels { 6 } else { 4 }) / 4;
+    let mut support = Vec::<String>::new();
+    if labels {
+        let mut line = String::from("♥");
+        for word in L::SupportAuthor.get().split_whitespace() {
+            let next = format!("{line} {word}");
+            if Line::from(next.as_str()).width() <= usize::from(text.width) {
+                line = next;
+            } else {
+                support.push(line);
+                line = word.to_owned();
+            }
+        }
+        support.push(line);
+        if 5 + support.len() > usize::from(text.height) {
+            support = vec![L::Donate.get().to_owned()];
+        }
+    }
+    let used = if labels { 5 + support.len() as u16 } else { 4 };
+    let origin = L::OriginNote.get();
+    let show_origin =
+        labels && used < text.height && Line::from(origin).width() <= usize::from(text.width);
+    let gap = text.height.saturating_sub(used + u16::from(show_origin)) / 4;
     let mut y = text.y + gap;
     let mut row = |line: Line, space: u16| {
         y += space;
@@ -90,7 +111,7 @@ pub(super) fn draw(frame: &mut Frame, targets: &mut Vec<(Rect, Target)>, t: Pale
         y += 1;
         pos
     };
-    let version = env!("CARGO_PKG_VERSION");
+    let version = egit_core::APP_VERSION;
     let heading = if labels {
         format!("EGit   {} {version}", L::Version)
     } else {
@@ -106,14 +127,17 @@ pub(super) fn draw(frame: &mut Frame, targets: &mut Vec<(Rect, Target)>, t: Pale
         if labels { 0 } else { gap },
     );
 
+    if show_origin {
+        row(Line::from(origin).fg(t.dim), 0);
+    }
     let url = "https://t.me/LNF777";
     let mut link = row(Line::from(url).fg(t.key).underlined(), gap);
     link.x += (link.width - url.len() as u16) / 2;
     link.width = url.len() as u16;
     targets.push((link, Target::Telegram));
 
-    if labels {
-        row(Line::from(L::Donate.get()).fg(t.dim), gap);
+    for (i, line) in support.into_iter().enumerate() {
+        row(Line::from(line).fg(t.key), if i == 0 { gap } else { 0 });
     }
     row(
         Line::from("USDT Ethereum ERC-20").fg(t.fg).bold(),

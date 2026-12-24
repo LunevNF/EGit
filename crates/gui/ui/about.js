@@ -40,11 +40,13 @@
         <a href="https://t.me/LNF777" dir="ltr" rel="noopener noreferrer">
           <img src="telegram.svg" alt="" width="22" height="22">Telegram @LNF777
         </a>
+        <span class="about-origin">${t('about.origin')}</span>
         <span role="alert"></span>
       </div>
       <div class="about-donation">
         <div class="about-info">
-          <h3>${t('about.support')}</h3>
+          <h3><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21 3.2 12.4C-2.1 6.7 5.4-.8 11 4.7l1 1 1-1C18.6-.8 26.1 6.7 20.8 12.4Z"/></svg>${t('about.support')}</h3>
+          <p>${t('about.whySupport')}</p>
           <p>${t('about.network')}</p>
           <code dir="ltr" tabindex="0">${address}</code>
           <button type="button" class="about-copy">${t('about.copy')}</button>

@@ -55,6 +55,8 @@ dialog.egit-about {
 .about-owner { margin-inline-start: auto; text-align: end; }
 .about-owner b { font-size: 16px; }
 .about-contact a { color: var(--text, var(--fg)); }
+.about-origin { margin-inline-start: auto; }
+.about-contact [role=alert]:empty { display: none; }
 .about-contact [role=alert] { color: var(--red, var(--del)); }
 .about-donation {
   display: grid;
@@ -94,4 +96,26 @@ html[dir=rtl] .about-owner b { text-align: left; }
   dialog.egit-about { padding: 16px; }
   .about-owner { flex-basis: 100%; text-align: start; }
   .about-donation { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+
+footer button.supportEgit, .about-info h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+footer button.supportEgit {
+  flex: none;
+  padding: 0 5px;
+  min-height: 22px;
+  font-size: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
+footer .supportEgit span { max-width: none; }
+.supportEgit svg, .about-info h3 svg { color: #ee527e; }
+.about-info h3 svg { width: 20px; height: 20px; }
+.about-info p + p { color: var(--muted); font-size: 13px; }
+@media (max-width: 1030px) {
+  footer button.supportEgit span { display: none; }
+  footer button.supportEgit { width: 26px; }
 }
