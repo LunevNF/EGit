@@ -13,7 +13,7 @@
   </head>
   <body>
     <header>
-      <div class="brand" dir="ltr"><img src="egit.svg" width="32" height="32" alt="">EGit</div>
+      <button class="brand" dir="ltr" type="button" data-about aria-haspopup="dialog" data-i18n-title="about.title" data-i18n-aria-label="about.title"><img src="egit.svg" width="32" height="32" alt="">EGit</button>
       <div id="context"></div>
       <div id="historyBar"></div>
       <button data-i18n-aria-label="ui.quickSearch" data-do="search" class="search" title="Ctrl+K" data-icon="commands">
@@ -34,6 +34,7 @@
     <footer>
       <span data-icon="box" data-i18n="ui.local">Local</span><button data-do="log" data-icon="clock" data-i18n="ui.log">Activity log</button>
       <div class="spacer"></div>
+      <button type="button" class="supportEgit" data-about aria-haspopup="dialog" data-i18n-title="about.support" data-i18n-aria-label="about.support"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21 3.2 12.4C-2.1 6.7 5.4-.8 11 4.7l1 1 1-1C18.6-.8 26.1 6.7 20.8 12.4Z"/></svg><span data-i18n="about.support">Support EGit</span></button>
       <a href="#" data-do="shell" data-icon="mouse" data-i18n-title="ui.settings" data-i18n="ui.settings">Settings</a
       ><button data-do="ai" data-icon="spark" data-i18n="ui.aiAssistant">AI assistant</button>
     </footer>
@@ -45,6 +46,8 @@
     <script src="lang-ops.js"></script>
     <script src="lang-term.js"></script>
     <script src="bridge.js"></script>
+    <link rel="stylesheet" href="about.css">
+    <script src="about.js"></script>
     <script src="preferences.js"></script>
     <script src="file-layout.js"></script>
     <script src="review.js"></script>

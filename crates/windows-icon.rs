@@ -9,7 +9,10 @@ fn main() {
         };
         println!("cargo:rerun-if-changed=../gui/icons/icon.ico");
         println!("cargo:rerun-if-changed=../egit.rc");
-        embed_resource::compile_for("../egit.rc", [bin], embed_resource::NONE)
+        let version = env!("CARGO_PKG_VERSION");
+        let fields = format!("EGIT_VERSION={},0", version.replace('.', ","));
+        let text = format!("EGIT_VERSION_TEXT=\"{version}\"");
+        embed_resource::compile_for("../egit.rc", [bin], [fields.as_str(), text.as_str()])
             .manifest_required()
             .expect("Не удалось встроить значок EGit");
     }

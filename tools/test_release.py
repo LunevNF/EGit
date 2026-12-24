@@ -25,7 +25,7 @@ class ReleaseTests(unittest.TestCase):
             path = Path(temp)
             value = version(1)
             for name in [f"EGit-{value}-windows-x64-setup.exe", "EGit-x86_64-pc-windows-msvc.zip",
-                         f"mysoft-egit_{value}_amd64.deb", "EGit-x86_64-unknown-linux-gnu.tar.gz"]:
+                         f"egit_{value}_amd64.deb", f"egit-terminal_{value}_amd64.deb", "EGit-x86_64-unknown-linux-gnu.tar.gz"]:
                 (path / name).write_bytes(b"test")
             with self.assertRaises(ValueError):
                 manifest(path, value)

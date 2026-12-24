@@ -27,3 +27,11 @@
 !scripts/package.sh
 !scripts/linux-deb.sh
 !scripts/nautilus.sh
+!scripts/egit-desktop
+!scripts/test-linux.py
+!scripts/terminal-deb.sh
+!scripts/menu-icons/*.svg
+!docs/linux-install.md
+!crates/gui/ui/telegram.svg
+!crates/gui/ui/usdt-erc20.png
+!crates/tui/src/donation.txt

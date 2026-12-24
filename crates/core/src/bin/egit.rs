@@ -5,7 +5,8 @@ use egit_core::{
 };
 use serde_json::{json, Value};
 
-const HELP: &str = "egit git-info | git-check FILE | git-save FILE | git-auto
+const HELP: &str = "egit --version
+egit git-info | git-check FILE | git-save FILE | git-auto
 egit scan|cached|locate|status|history PATH [FILE]
 egit diff PATH MODE [A B FILE]
 egit init|stage|unstage|commit PATH VALUE
@@ -61,6 +62,10 @@ fn execute() -> Result<Value, String> {
     Ok(result)
 }
 fn main() {
+    if std::env::args_os().skip(1).eq(["--version"]) {
+        println!("{}", egit_core::APP_VERSION);
+        return;
+    }
     match execute() {
         Ok(v) => println!("{v}"),
         Err(e) => {

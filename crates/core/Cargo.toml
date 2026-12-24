@@ -3,6 +3,7 @@ name = "egit-core"
 build = "../windows-icon.rs"
 edition.workspace = true
 version.workspace = true
+authors.workspace = true
 publish.workspace = true
 
 [dependencies]
@@ -17,6 +18,8 @@ base64 = "0.22"
 webbrowser = "1"
 
 [target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Globalization"] }
+winreg = "0.56"
 keyring = { version = "3.6.3", features = ["windows-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

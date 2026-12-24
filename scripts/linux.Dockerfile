@@ -15,8 +15,9 @@ COPY Cargo.toml Cargo.lock README.md LICENSE ./
 COPY tools/third_party.py tools/
 COPY licenses/ licenses/
 COPY crates/ crates/
-COPY scripts/package.sh scripts/nautilus.sh scripts/linux-deb.sh scripts/
-COPY docs/build.md docs/native.md docs/linux.md docs/
+COPY scripts/package.sh scripts/nautilus.sh scripts/egit-desktop scripts/test-linux.py scripts/linux-deb.sh scripts/terminal-deb.sh scripts/
+COPY scripts/menu-icons/*.svg scripts/menu-icons/
+COPY docs/build.md docs/native.md docs/linux.md docs/linux-install.md docs/
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/egit/target,sharing=locked \
     cargo test --workspace --locked --release && \
@@ -25,5 +26,5 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 
 FROM scratch AS archive
 COPY --from=build /egit/dist/EGit-*.tar.gz /
-COPY --from=build /egit/dist/mysoft-egit_*.deb /
 COPY --from=build /egit/dist/THIRD_PARTY_NOTICES.txt /
+COPY --from=build /egit/dist/egit*.deb /

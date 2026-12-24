@@ -1,0 +1,219 @@
+#!/usr/bin/python3 -I
+"""Install per-user desktop integration in a real user session, never in dpkg."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parent
+SYSTEM = ROOT == Path("/usr/lib/mysoft-egit")
+ICONS = "Open Changes History Terminal Graph Gui Console Projects Dirty New Head Stage Unstage Blame".split()
+
+
+def xdg(key, fallback):
+    value = Path(os.environ.get(key, ""))
+    return value if value.is_absolute() else Path.home() / fallback
+
+
+def desktop_directory(config):
+    path = Path.home() / "Desktop"
+    settings = config / "user-dirs.dirs"
+    if settings.is_file():
+        # Never source user-dirs.dirs. An explicit HOME disables desktop files.
+        for line in settings.read_text().splitlines():
+            if line.startswith("XDG_DESKTOP_DIR="):
+                match = re.fullmatch(r'XDG_DESKTOP_DIR="([^"]*)"', line.strip())
+                if not match:
+                    return None
+                raw = match.group(1)
+                path = Path.home() / raw[6:] if raw.startswith("$HOME/") else Path(raw)
+    if path.is_absolute() and path.is_dir() and path.resolve() != Path.home().resolve():
+        return path
+    return None
+
+
+def shortcut(kind):
+    gui = kind == "gui"
+    # Exec has two escaping layers, the desktop string and a quoted argument.
+    program = "/usr/bin/egit-desktop" if SYSTEM else str(ROOT / "egit-desktop")
+    program = re.sub(r'(["\x60$\\])', r'\\\1', program).replace("\\", "\\\\").replace("%", "%%")
+    icon = "mysoft-egit" if SYSTEM else str(ROOT / "egit.svg").replace("\\", "\\\\")
+    return (f"[Desktop Entry]\nType=Application\nName={'EGit' if gui else 'EGit TUI'}\n"
+            f'Exec="{program}" {kind} %f\nIcon={icon}\n'
+            f"Terminal={'false' if gui else 'true'}\nCategories=Development;RevisionControl;\n").encode()
+
+
+def write(path, content, mode, replace):
+    out = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    temp = Path(out.name)
+    try:
+        with out:
+            out.write(content)
+            os.fchmod(out.fileno(), mode)
+        if replace:
+            os.replace(temp, path)
+        else:
+            os.link(temp, path)  # Atomic no-clobber creation.
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def metadata(path, icon):
+    if not os.environ.get("DBUS_SESSION_BUS_ADDRESS") or not Path("/usr/bin/gio").exists():
+        return
+    try:
+        subprocess.run(["/usr/bin/gio", "set", str(path), "metadata::custom-icon", icon.as_uri()],
+                       timeout=1, stderr=subprocess.DEVNULL, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        pass  # GVfs metadata support is optional.
+
+
+def configure(args, auto):
+    if os.getuid() == 0 or os.getuid() != os.geteuid() or not Path.home().is_absolute():
+        raise ValueError("Use your desktop account without sudo.")
+    if any(ord(c) < 32 for c in str(ROOT)):
+        raise ValueError("Use an installation path without control characters.")
+    config = xdg("XDG_CONFIG_HOME", ".config")
+    data = xdg("XDG_DATA_HOME", ".local/share")
+    profile = config / "MySoft/EGit"
+    profile.mkdir(parents=True, exist_ok=True)
+    state = profile / "desktop-integration.json"
+    # Serialize concurrent launches without leaving a lock or a background service.
+    lock = os.open(profile, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if state.is_symlink():
+            raise ValueError(f"Refusing symbolic link {state}")
+        old = json.loads(state.read_text()) if state.exists() else {}
+        if (not isinstance(old, dict) or not isinstance(old.get("files", {}), dict)
+                or not isinstance(old.get("options", []), list)):
+            raise ValueError(f"Invalid integration record: {state}")
+        if old.get("owner") not in (None, str(ROOT)) and old.get("files"):
+            raise ValueError("Remove desktop integration from the previous installation first.")
+        if not auto and args.action == "refresh":
+            if not old.get("options"):
+                return
+            options = old["options"]
+        elif auto:
+            if "options" in old and not old["options"]:
+                return
+            options = old.get("options", ["desktop", "menu", "nautilus"])
+        elif args.action == "install":
+            options = [key for key in ("desktop", "menu", "nautilus") if getattr(args, key)]
+            if SYSTEM and not args.menu:
+                options.append("hidden")
+        elif args.action == "remove":
+            options = []
+        else:
+            options = [o for o in old.get("options", []) if o != "nautilus"]
+            if args.action == "nautilus-install":
+                options.append("nautilus")
+
+        wanted = {}
+        if options and not all(os.access(ROOT / f"egit-{kind}", os.X_OK) for kind in ("gui", "tui")):
+            raise ValueError("Extract all EGit programs before installing shortcuts.")
+        desktop = desktop_directory(config)
+        if desktop and "desktop" in options:
+            wanted[desktop / "EGit.desktop"] = (shortcut("gui"), 0o755, None)
+        applications = data / "applications"
+        for kind in ("gui", "tui"):
+            item = applications / f"mysoft-egit-{kind}.desktop"
+            if not SYSTEM and "menu" in options:
+                wanted[item] = (shortcut(kind), 0o644, None)
+            elif SYSTEM and "hidden" in options:
+                wanted[item] = (shortcut(kind) + b"Hidden=true\n", 0o644, None)
+
+        menu = data / "nautilus/scripts/EGit"
+        tracked = old.get("files", {}).copy()
+        if "nautilus" in options or (not auto and args.action == "nautilus-remove"):
+            if menu.is_symlink() or (menu.exists() and str(menu / ".location") not in tracked):
+                raise ValueError(f"Existing Nautilus menu is not managed by this installer: {menu}")
+        if "nautilus" in options:
+            dispatcher = ROOT / "nautilus.sh"
+            labels = subprocess.check_output(["/bin/sh", dispatcher, "labels"], encoding="utf-8").splitlines()
+            language, *labels = labels
+            if len(labels) != len(ICONS) or any("/" in s or s.startswith(".") for s in labels):
+                raise ValueError("Invalid Nautilus menu labels.")
+            wanted[menu / ".location"] = (f"{ROOT}\n".encode(), 0o600, None)
+            wanted[menu / ".language"] = (f"{language}\n".encode(), 0o600, None)
+            script = dispatcher.read_bytes()
+            for name, label in zip(ICONS, labels):
+                wanted[menu / label] = (script, 0o755, ROOT / "menu-icons" / f"{name}.svg")
+
+        # Restrict deletion to known directories and previously recorded content.
+        allowed = {applications / f"mysoft-egit-{kind}.desktop" for kind in ("gui", "tui")}
+        if desktop:
+            allowed.add(desktop / "EGit.desktop")
+        conflicts = []
+        for path in set(wanted).union(map(Path, tracked)):
+            if (path.parent != menu and path not in allowed) or path.parent.is_symlink() or path.is_symlink():
+                conflicts.append(path)
+            elif path.exists() and (not path.is_file() or str(path) not in tracked
+                                    or path.stat().st_size > 1024 * 1024
+                                    or digest(path.read_bytes()) != tracked[str(path)]):
+                conflicts.append(path)
+        if conflicts:
+            raise ValueError(f"Unmanaged or changed file. No action taken: {conflicts[0]}")
+
+        try:
+            for path, (content, mode, icon) in wanted.items():
+                checksum = digest(content)
+                if path.exists() and tracked.get(str(path)) == checksum:
+                    continue
+                path.parent.mkdir(parents=True, exist_ok=True)
+                write(path, content, mode, str(path) in tracked)
+                tracked[str(path)] = checksum
+                if icon:
+                    metadata(path, icon)
+            for name in list(tracked):
+                path = Path(name)
+                if path not in wanted:
+                    path.unlink(missing_ok=True)
+                    del tracked[name]
+            if "nautilus" not in options and str(menu / ".location") in old.get("files", {}):
+                try:
+                    menu.rmdir()  # Never remove unrelated scripts.
+                except OSError:
+                    pass
+        finally:
+            current = {"owner": str(ROOT), "options": options, "files": tracked}
+            if old != current:
+                write(state, json.dumps(current).encode(), 0o600, state.exists())
+    finally:
+        os.close(lock)
+
+
+def main():
+    auto = sys.argv[1:2] in (["gui"], ["tui"])
+    args = None
+    if not auto:
+        parser = argparse.ArgumentParser(description="Manage EGit desktop integration for this account.")
+        parser.add_argument("action", choices=["install", "remove", "refresh", "nautilus-install", "nautilus-remove"])
+        for key in ("menu", "desktop", "nautilus"):
+            parser.add_argument("--no-" + key, action="store_false", dest=key)
+        args = parser.parse_args()
+    try:
+        configure(args, auto)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(f"EGit: {error}", file=sys.stderr)
+        if not auto:
+            return 1
+    if auto:
+        executable = str(ROOT / ("egit-" + sys.argv[1]))
+        os.execv(executable, [executable, *sys.argv[2:]])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

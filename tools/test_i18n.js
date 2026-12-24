@@ -39,3 +39,45 @@ for (const file of fs.readdirSync(ui).filter(f => /\.(js|html)$/.test(f) && !f.s
   }
 }
 console.log(keys.size+' desktop messages checked in seven languages');
+
+async function checkLanguageChoice() {
+  const localStorage = {};
+  const sessionStorage = {};
+  let choice = 'auto', system = 'de', reloads = 0;
+  const context = vm.createContext({
+    navigator:{language:'zh-CN'}, localStorage, sessionStorage,
+    document:{documentElement:{}, querySelectorAll:()=>[]},
+    window:{__TAURI__:{}, location:{reload(){ reloads++; }}},
+    async invoke(command,args) {
+      if (command === 'language_choice') return choice;
+      if (command === 'language') return choice === 'auto' ? system : choice;
+      assert.equal(command,'language_save');
+      choice = args.lang;
+    },
+  });
+  vm.runInContext(read('i18n.js'), context);
+  vm.runInContext(read('lang-ui.js'), context);
+  assert.equal(vm.runInContext('uiLanguage()',context), 'zh');
+  assert.equal(await context.languageChoice(), 'auto');
+  assert.equal(await context.syncLanguage({path:'/example'}), true);
+  assert.equal(localStorage.language, 'de');
+  assert.equal(JSON.parse(sessionStorage.egitTransfer).path, '/example');
+  assert.equal(await context.syncLanguage(), false);
+  assert.equal(reloads, 1);
+  assert.equal(await context.saveLanguage('de'), false);
+  assert.equal(choice, 'de');
+  system = 'ar';
+  assert.equal(await context.syncLanguage(), false);
+  assert.equal(await context.saveLanguage('auto'), true);
+  assert.equal(localStorage.language, 'ar');
+  assert.equal(await context.languageChoice(), 'auto');
+  await assert.rejects(context.saveLanguage('invalid'), /لغة غير مدعومة/);
+  assert.equal(choice, 'auto');
+  delete context.window.__TAURI__;
+  assert.equal(await context.syncLanguage(), true);
+  assert.equal(localStorage.language, 'zh');
+  context.navigator.language = 'ja-JP';
+  assert.equal(await context.syncLanguage(), true);
+  assert.equal(localStorage.language, 'en');
+}
+checkLanguageChoice().then(() => console.log('System language, explicit overrides and session transfer passed'));

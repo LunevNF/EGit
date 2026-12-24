@@ -51,22 +51,36 @@
       <path d="M14 125h160" stroke="#354860"/>
       <text x="20" y="152">Свойства</text>
     </g>
+    <g id="menuOpen" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M7 3H3Q2 3 2 4V13Q2 14 3 14H12Q13 14 13 13V9"/><path stroke="#14283d" d="M7 9L14 2M9 2H14V7"/></g><g stroke-width="1.6"><path stroke="#cedfee" d="M7 3H3Q2 3 2 4V13Q2 14 3 14H12Q13 14 13 13V9"/><path stroke="#5bf3ce" d="M7 9L14 2M9 2H14V7"/></g></g></g>
+    <g id="menuChanges" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M7 2H3Q2 2 2 3V13Q2 14 3 14H9M5 5H8"/><path stroke="#14283d" d="M6 11L7 8L12 3L14 5L9 10Z"/></g><g stroke-width="1.6"><path stroke="#cedfee" d="M7 2H3Q2 2 2 3V13Q2 14 3 14H9M5 5H8"/><path stroke="#ffcb75" d="M6 11L7 8L12 3L14 5L9 10Z"/></g></g></g>
+    <g id="menuHistory" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M2 7A6 6 0 1 1 3 12M2 3V7H6"/><path stroke="#14283d" d="M8 5V8L11 10"/></g><g stroke-width="1.6"><path stroke="#cedfee" d="M2 7A6 6 0 1 1 3 12M2 3V7H6"/><path stroke="#82c6ff" d="M8 5V8L11 10"/></g></g></g>
+    <g id="menuTerminal" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M2 3H14V13H2Z"/><path stroke="#14283d" d="M5 6L7 8L5 10M9 10H11"/></g><g stroke-width="1.6"><path stroke="#cedfee" d="M2 3H14V13H2Z"/><path stroke="#5bf3ce" d="M5 6L7 8L5 10M9 10H11"/></g></g></g>
+    <g id="menuGraph" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M4 5V11M4 9Q12 9 12 6V5"/><path stroke="#14283d" d="M2.5 3.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10.5 3.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M2.5 12.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0"/></g><g stroke-width="1.6"><path stroke="#cedfee" d="M4 5V11M4 9Q12 9 12 6V5"/><path stroke="#c1afff" d="M2.5 3.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10.5 3.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M2.5 12.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0"/></g></g></g>
+    <g id="menuGui" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M2 2H14V11H2ZM5 14H11M8 11V14"/><path stroke="#14283d" d="M6 3V10"/></g><g stroke-width="1.6"><path stroke="#cedfee" d="M2 2H14V11H2ZM5 14H11M8 11V14"/><path stroke="#82c6ff" d="M6 3V10"/></g></g></g>
+    <g id="menuConsole" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M2 3L7 8L2 13"/><path stroke="#14283d" d="M8 13H14"/></g><g stroke-width="1.6"><path stroke="#cedfee" d="M2 3L7 8L2 13"/><path stroke="#5bf3ce" d="M8 13H14"/></g></g></g>
+    <g id="menuProjects" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M5 12H2V3H6L8 5H13"/><path stroke="#14283d" d="M7 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 12L14 14"/></g><g stroke-width="1.6"><path stroke="#cedfee" d="M5 12H2V3H6L8 5H13"/><path stroke="#ffcb75" d="M7 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 12L14 14"/></g></g></g>
+    <g id="menuNew" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M5 13H2V3H6L8 5H14V7"/><path stroke="#14283d" d="M11 8V14M8 11H14"/></g><g stroke-width="1.6"><path stroke="#cedfee" d="M5 13H2V3H6L8 5H14V7"/><path stroke="#5bf3ce" d="M11 8V14M8 11H14"/></g></g></g>
+    <g id="menuDirty" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M7 13H2V3H6L8 5H14V7"/><path stroke="#14283d" d="M10 11.5a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></g><g stroke-width="1.6"><path stroke="#cedfee" d="M7 13H2V3H6L8 5H14V7"/><path stroke="#ff859c" d="M10 11.5a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></g></g></g>
+    <g id="menuBlame" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M2 14Q2 10 5 10T8 14M2.5 5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0"/><path stroke="#14283d" d="M11 4H14M11 8H14M11 12H13"/></g><g stroke-width="1.6"><path stroke="#cedfee" d="M2 14Q2 10 5 10T8 14M2.5 5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0"/><path stroke="#82c6ff" d="M11 4H14M11 8H14M11 12H13"/></g></g></g>
+    <g id="menuHead" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M2 5H14L11 2M14 11H2L5 14"/></g><g stroke-width="1.6"><path stroke="#c1afff" d="M2 5H14L11 2M14 11H2L5 14"/></g></g></g>
+    <g id="menuStage" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M2 10V14H14V10"/><path stroke="#14283d" d="M8 2V10M4 6H12"/></g><g stroke-width="1.6"><path stroke="#cedfee" d="M2 10V14H14V10"/><path stroke="#5bf3ce" d="M8 2V10M4 6H12"/></g></g></g>
+    <g id="menuUnstage" transform="scale(1.5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.85"><path stroke="#14283d" d="M2 10V14H14V10"/><path stroke="#14283d" d="M4 6H12"/></g><g stroke-width="1.6"><path stroke="#cedfee" d="M2 10V14H14V10"/><path stroke="#ff859c" d="M4 6H12"/></g></g></g>
     <g id="shared">
-      <use xlink:href="#logo" transform="translate(16 12) scale(.8)"/>
+      <use xlink:href="#menuOpen" transform="translate(16 12) scale(.8)"/>
       <text x="48" y="28">Открыть в EGit</text>
-      <use xlink:href="#logo" transform="translate(16 45) scale(.8)"/>
+      <use xlink:href="#menuChanges" transform="translate(16 45) scale(.8)"/>
       <text x="48" y="61">Изменения</text>
-      <use xlink:href="#logo" transform="translate(16 78) scale(.8)"/>
+      <use xlink:href="#menuHistory" transform="translate(16 78) scale(.8)"/>
       <text x="48" y="94">История и сравнение</text>
-      <use xlink:href="#logo" transform="translate(16 111) scale(.8)"/>
+      <use xlink:href="#menuTerminal" transform="translate(16 111) scale(.8)"/>
       <text x="48" y="127">Открыть в терминале</text>
-      <use xlink:href="#logo" transform="translate(16 144) scale(.8)"/>
+      <use xlink:href="#menuGraph" transform="translate(16 144) scale(.8)"/>
       <text x="48" y="160">Граф в терминале</text>
     </g>
     <g id="once">
-      <use xlink:href="#logo" transform="translate(16 0) scale(.8)"/>
+      <use xlink:href="#menuGui" transform="translate(16 0) scale(.8)"/>
       <text x="48" y="16">Разово в GUI</text>
-      <use xlink:href="#logo" transform="translate(16 33) scale(.8)"/>
+      <use xlink:href="#menuConsole" transform="translate(16 33) scale(.8)"/>
       <text x="48" y="49">Разово в консоли EGit</text>
     </g>
     <g id="cursor">
@@ -85,11 +99,11 @@
       <rect width="355" height="349" rx="11" fill="#192638" stroke="#486078"/>
       <use xlink:href="#shared"/>
       <rect x="6" y="171" width="343" height="32" rx="5" fill="#195052"/>
-      <use xlink:href="#logo" transform="translate(16 177) scale(.8)"/>
+      <use xlink:href="#menuProjects" transform="translate(16 177) scale(.8)"/>
       <text x="48" y="193" fill="#9dffdc">Найти вложенные репозитории</text>
-      <use xlink:href="#logo" transform="translate(16 210) scale(.8)"/>
+      <use xlink:href="#menuNew" transform="translate(16 210) scale(.8)"/>
       <text x="48" y="226">Создать репозиторий...</text>
-      <use xlink:href="#logo" transform="translate(16 243) scale(.8)"/>
+      <use xlink:href="#menuDirty" transform="translate(16 243) scale(.8)"/>
       <text x="48" y="259">Только проекты с правками...</text>
       <use xlink:href="#once" y="276"/>
       <use xlink:href="#cursor" x="327" y="198"/>
@@ -104,14 +118,14 @@
     <g transform="translate(193 101)">
       <rect width="355" height="382" rx="11" fill="#192638" stroke="#486078"/>
       <use xlink:href="#shared"/>
-      <use xlink:href="#logo" transform="translate(16 177) scale(.8)"/>
+      <use xlink:href="#menuBlame" transform="translate(16 177) scale(.8)"/>
       <text x="48" y="193">Авторы строк (blame)</text>
       <rect x="6" y="204" width="343" height="32" rx="5" fill="#195052"/>
-      <use xlink:href="#logo" transform="translate(16 210) scale(.8)"/>
+      <use xlink:href="#menuHead" transform="translate(16 210) scale(.8)"/>
       <text x="48" y="226" fill="#9dffdc">Сравнить с HEAD</text>
-      <use xlink:href="#logo" transform="translate(16 243) scale(.8)"/>
+      <use xlink:href="#menuStage" transform="translate(16 243) scale(.8)"/>
       <text x="48" y="259">Добавить в индекс...</text>
-      <use xlink:href="#logo" transform="translate(16 276) scale(.8)"/>
+      <use xlink:href="#menuUnstage" transform="translate(16 276) scale(.8)"/>
       <text x="48" y="292">Убрать из индекса...</text>
       <use xlink:href="#once" y="309"/>
       <use xlink:href="#cursor" x="234" y="221"/>

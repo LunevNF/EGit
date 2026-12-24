@@ -24,24 +24,7 @@ function png(size) {
   return images.get(size);
 }
 
-// ICONDIR followed by ICONDIRENTRY records and independent 32-bit PNG images.
-function ico(sizes) {
-  const directory = Buffer.alloc(6 + sizes.length * 16);
-  directory.writeUInt16LE(1, 2);
-  directory.writeUInt16LE(sizes.length, 4);
-  let offset = directory.length;
-  for (const [index, size] of sizes.entries()) {
-    const start = 6 + 16 * index;
-    directory[start] = directory[start + 1] = size === 256 ? 0 : size;
-    directory.writeUInt16LE(1, start + 4);
-    directory.writeUInt16LE(32, start + 6);
-    directory.writeUInt32LE(png(size).length, start + 8);
-    directory.writeUInt32LE(offset, start + 12);
-    offset += png(size).length;
-  }
-  return Buffer.concat([directory, ...sizes.map(png)]);
-}
-
+const ico = require('./ico.cjs');
 function chunk(type, payload) {
   const header = Buffer.alloc(8);
   header.write(type, 'ascii');
@@ -51,7 +34,7 @@ function chunk(type, payload) {
 const mac = {icp4:16, icp5:32, ic07:128, ic08:256, ic09:512,
   ic11:32, ic12:64, ic13:256, ic14:512, ic10:1024};
 output('icon.png', png(256));
-output('icon.ico', ico([16, 20, 24, 32, 40, 48, 64, 128, 256]));
+output('icon.ico', ico([16, 20, 24, 32, 40, 48, 64, 128, 256], png));
 output('icon.icns', chunk('icns', Buffer.concat(
   Object.entries(mac).map(([type, size]) => chunk(type, png(size)))
 )));

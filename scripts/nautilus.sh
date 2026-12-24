@@ -23,19 +23,35 @@ case ${XDG_CONFIG_HOME:-} in
   /*) config=$XDG_CONFIG_HOME ;;
   *) config=$HOME/.config ;;
 esac
-language=en
+language=
 preference=$config/MySoft/EGit/language
 if [ -f "$preference" ] && [ -r "$preference" ]; then
     language=$(head -c 65 "$preference" | tr -d '\r')
 fi
-case "$language" in en|ru|zh|de|fr|ar|es) ;; *) language=en ;; esac
+case "$language" in
+  en|ru|zh|de|fr|ar|es) ;;
+  *)
+    # GNU LANGUAGE is a priority list. Other variables may contain a
+    # territory, codeset, script or modifier (for example zh-Hans_CN.UTF-8).
+    language=$(printf '%s\n' "${LANGUAGE:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}" |
+      LC_ALL=C awk -F: '/[^[:space:]]/ {
+        for (i = 1; i <= NF; i++) {
+          code = tolower($i)
+          gsub(/^[[:space:]]+|[[:space:]]+$/, "", code)
+          sub(/[-_.@].*$/, "", code)
+          if (code ~ /^(en|ru|zh|de|fr|ar|es)$/) { print code; exit }
+        }
+        exit
+      }')
+    language=${language:-en}
+    ;;
+esac
+current=$language
 if [ "$(basename "$0")" = nautilus.sh ]; then
-    menu="${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/EGit"
-    case "$menu" in /*) ;; *) fail 'Use an absolute XDG_DATA_HOME path' 'Нужен абсолютный путь XDG_DATA_HOME' 'XDG_DATA_HOME 必须为绝对路径' 'Absoluten Pfad für XDG_DATA_HOME verwenden' 'Utilisez un chemin absolu pour XDG_DATA_HOME' 'استخدم مسارا مطلقا لـ XDG_DATA_HOME' 'Usa una ruta absoluta para XDG_DATA_HOME' ;; esac
     mode=${1:-}
-    if [ "$mode" = remove ] && [ -f "$menu/.language" ]; then
-        IFS= read -r language < "$menu/.language"
-    fi
+    case "$mode" in
+      install|remove) exec "$folder/egit-desktop" "nautilus-$mode" ;;
+    esac
 else
     IFS= read -r language < "$folder/.language" || exit 1
 fi
@@ -73,25 +89,7 @@ if [ "$(basename "$0")" = nautilus.sh ]; then
     set -- "$open" "$changes" "$history" "$terminal" "$graph" "$gui" "$console" \
         "$projects" "$dirty" "$new" "$head" "$stage" "$unstage" "$blame"
     case "$mode" in
-      install)
-        [ -x "$folder/egit-gui" ] && [ -x "$folder/egit-tui" ] || fail 'Extract the entire archive' 'Распакуйте архив целиком' '请完整解压压缩包' 'Archiv vollständig entpacken' 'Extrayez toute l’archive' 'فك الأرشيف بالكامل' 'Extrae todo el archivo'
-        umask 077
-        mkdir -p "$(dirname "$menu")"
-        mkdir "$menu" || fail 'EGit folder exists. Check it before installation.' 'Папка EGit уже существует. Проверьте её перед установкой.' 'EGit 文件夹已存在，请在安装前检查。' 'EGit-Ordner vorhanden. Vor Installation prüfen.' 'Dossier EGit existant. Vérifiez-le avant installation.' 'مجلد EGit موجود. تحقّق منه قبل التثبيت.' 'Ya existe la carpeta EGit. Revísala antes de instalar.'
-        printf '%s\n' "$folder" > "$menu/.location"
-        printf '%s\n' "$language" > "$menu/.language"
-        for label do install -m 755 "$0" "$menu/$label"; done
-        ;;
-      remove)
-        [ ! -L "$menu" ] && [ -f "$menu/.location" ] && [ "$(cat "$menu/.location")" = "$folder" ] ||
-            fail 'Menu not installed from this folder' 'Меню создано из другой папки или не установлено' '菜单未从此文件夹安装' 'Menü nicht aus diesem Ordner installiert' 'Menu non installé depuis ce dossier' 'لم يتم تثبيت القائمة من هذا المجلد' 'El menú no se instaló desde esta carpeta'
-        for label do
-            cmp -s "$0" "$menu/$label" || fail 'Scripts changed. Removal cancelled.' 'Сценарии изменены. Удаление отменено.' '脚本已修改，取消移除。' 'Skripte geändert. Entfernen abgebrochen.' 'Scripts modifiés. Suppression annulée.' 'تغيرت البرامج النصية. ألغيت الإزالة.' 'Scripts modificados. Eliminación cancelada.'
-        done
-        for label do rm -- "$menu/$label"; done
-        rm -- "$menu/.location" "$menu/.language"
-        rmdir "$menu"
-        ;;
+      labels) printf '%s\n' "$language" "$@" ;;
       *) fail 'Use sh nautilus.sh install or sh nautilus.sh remove' 'Используйте sh nautilus.sh install или sh nautilus.sh remove' '使用 sh nautilus.sh install 或 sh nautilus.sh remove' 'sh nautilus.sh install oder sh nautilus.sh remove verwenden' 'Utilisez sh nautilus.sh install ou sh nautilus.sh remove' 'استخدم sh nautilus.sh install أو sh nautilus.sh remove' 'Usa sh nautilus.sh install o sh nautilus.sh remove' ;;
     esac
     exit 0
@@ -102,6 +100,11 @@ case "$1" in /*) path=$1 ;; *) path="$PWD/$1" ;; esac
 [ -d "$path" ] || [ -f "$path" ] || fail 'File or folder unavailable' 'Файл или папка недоступны' '文件或文件夹不可用' 'Datei oder Ordner nicht verfügbar' 'Fichier ou dossier indisponible' 'الملف أو المجلد غير متاح' 'Archivo o carpeta no disponible'
 IFS= read -r bin < "$folder/.location" || fail 'Reinstall the menu' 'Установите меню заново' '请重新安装菜单' 'Menü neu installieren' 'Réinstallez le menu' 'أعد تثبيت القائمة' 'Reinstala el menú'
 case "$bin" in /*) ;; *) fail 'Invalid EGit path' 'Неверный путь к EGit' 'EGit 路径无效' 'Ungültiger EGit-Pfad' 'Chemin EGit incorrect' 'مسار EGit غير صالح' 'Ruta de EGit no válida' ;; esac
+if [ "$current" != "$language" ] && [ -x "$bin/egit-desktop" ]; then
+    # Continue dispatching this action under its previous label. Only newly
+    # opened menus use the replacement labels.
+    "$bin/egit-desktop" refresh || :
+fi
 case "$(basename "$0")" in
   "$open") flag=--open ;;
   "$gui") flag=--gui ;;

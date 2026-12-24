@@ -6,6 +6,7 @@ use crate::app::{
 use crate::i18n::Label as L;
 use chrono::{Local, NaiveDate};
 use egit_core::{shell::CLASSIC_THEMES, themes::EXTRA_THEMES, Commit};
+mod about;
 mod files;
 mod themes;
 use ratatui::{
@@ -1025,7 +1026,7 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
  G Git   S {}   F Git Flow   R PR/MR
  O {} / {}   T {}   F5 {}
  F6 GUI/TUI   {}    {}   F9 {}
- F10 {} / {}
+ F10 {} / {}   F12 {}
  Y Cherry-pick   W GUI   Q {}   Esc {}",
                 L::Projects,
                 L::Graph,
@@ -1054,6 +1055,7 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
                 L::Language,
                 L::FileList,
                 L::FileTree,
+                L::About,
                 L::Leave,
                 L::Reset
             ))
@@ -1147,6 +1149,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     ])
     .areas(header);
     frame.render_widget(" EGit ".fg(t.key).bold(), brand);
+    if !app.zoom {
+        frame.render_widget(" F12 ".fg(t.dim), Rect::new(brand.x, brand.y + 1, 5, 1));
+        app.targets.push((brand, Target::About));
+    }
     let r = app.repo.as_ref();
     let path = r.map_or(&app.root, |r| &r.path);
     // Keep the repository name and a gutter before the activity chart.
@@ -1328,6 +1334,11 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         }
         actions(frame, app, buttons, t, &keys);
     }
+    if app.about {
+        app.targets.clear();
+        about::draw(frame, &mut app.targets, t);
+        return;
+    }
     if let Some(prompt) = app
         .prompt
         .filter(|v| !matches!(v, Prompt::Project | Prompt::HistorySearch))
@@ -1345,7 +1356,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     if let Some(selected) = app.language_picker {
         app.targets.clear();
         let w = area.width.min(34);
-        let h = area.height.min(crate::i18n::NAMES.len() as u16 + 2);
+        let h = area.height.min(crate::i18n::NAMES.len() as u16 + 3);
         let rect = Rect::new((area.width - w) / 2, (area.height - h) / 2, w, h);
         frame.render_widget(Clear, rect);
         let block = Block::bordered()
@@ -1358,16 +1369,18 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         let first = (selected + 1).saturating_sub(inner.height as usize);
         for (row, name) in crate::i18n::NAMES
             .iter()
+            .copied()
+            .chain([L::SystemLanguage.get()])
             .skip(first)
             .take(inner.height as usize)
             .enumerate()
         {
             let index = row + first;
             let pos = Rect::new(inner.x, inner.y + row as u16, inner.width, 1);
-            let entry = format!(
-                "  {}   {name}",
-                egit_core::shell::LANGUAGES[index].to_ascii_uppercase()
-            );
+            let entry = match egit_core::shell::LANGUAGES.get(index) {
+                Some(code) => format!("  {}   {name}", code.to_ascii_uppercase()),
+                None => format!("  AUTO {name}"),
+            };
             frame.render_widget(
                 if selected == index {
                     entry.fg(t.bg).bg(t.key).bold()

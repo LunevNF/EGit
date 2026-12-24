@@ -56,6 +56,11 @@ foreach ($name in $inputFiles) {
     $file = Copy-Item -LiteralPath $source -Destination $staging -Force -PassThru
     if ($thumb -and $file.Extension -eq '.exe') { Set-EGitSignature $file.FullName }
 }
+$iconDir = New-Item -ItemType Directory -Force -Path "$staging\menu-icons"
+foreach ($icon in Get-ChildItem -LiteralPath "$PSScriptRoot\menu-icons" -Filter '*.ico' -File) {
+    $source = Join-Path $package "menu-icons\$($icon.Name)"
+    Copy-Item -LiteralPath $source -Destination $iconDir.FullName -Force
+}
 & $MakeNSIS /V2 /WX @defines (Join-Path $PSScriptRoot 'installer.nsi')
 if ($LASTEXITCODE -ne 0) { throw 'NSIS did not produce the installer' }
 $setup = Join-Path $staging $official

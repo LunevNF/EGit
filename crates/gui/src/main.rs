@@ -114,7 +114,10 @@ macro_rules! command {
         }
     };
 }
-command!(language()->String,Ok(core::shell::language()));
+command!(app_version()->String,Ok(core::APP_VERSION.to_owned()));
+command!(open_telegram()->(),core::open_telegram());
+command!(language()->String,Ok(core::shell::startup_language()));
+command!(language_choice()->String,Ok(core::shell::language_choice()));
 command!(language_save(lang:String)->(),core::shell::set_language(&lang));
 command!(file_view()->String,Ok(core::shell::file_view()));
 command!(file_view_save(mode:String)->(),core::shell::set_file_view(&mode));
@@ -200,6 +203,10 @@ fn terminal(path: String, a: String, b: String, file: String) -> Result<(), Stri
     cmd.spawn().map(drop).map_err(|e| e.to_string())
 }
 fn main() {
+    if std::env::args_os().skip(1).eq(["--version"]) {
+        println!("{}", core::APP_VERSION);
+        return;
+    }
     tauri::Builder::default()
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
@@ -219,7 +226,10 @@ fn main() {
             terminal,
             launch,
             language,
+            language_choice,
             language_save,
+            app_version,
+            open_telegram,
             file_view,
             file_view_save,
             shell_default,

@@ -42,6 +42,18 @@ try {
     # Include only this build's files, even when dist contains prior releases.
     $archive = "dist/$name.zip"
     Compress-Archive -LiteralPath $files -DestinationPath $archive -Force
+    # Keep the directory prefix in the ZIP and exclude any files from earlier builds.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $icons = Get-ChildItem -LiteralPath 'scripts/menu-icons' -Filter '*.ico' -File
+    if ($icons.Count -ne 14) { throw 'Expected 14 Explorer command icons' }
+    $iconDir = New-Item -ItemType Directory -Force -Path "$($package.FullName)/menu-icons"
+    $zip = [IO.Compression.ZipFile]::Open((Resolve-Path -LiteralPath $archive).Path, 'Update')
+    try {
+        foreach ($icon in $icons) {
+            $copy = Copy-Item -LiteralPath $icon.FullName -Destination $iconDir.FullName -Force -PassThru
+            $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $copy.FullName, "menu-icons/$($icon.Name)")
+        }
+    } finally { $zip.Dispose() }
     Get-FileHash -LiteralPath $archive -Algorithm SHA256
     if ($Installer) {
         & (Join-Path $PSScriptRoot 'installer.ps1')

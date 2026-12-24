@@ -13,6 +13,8 @@
     <script src="bridge.js"></script>
   <link rel="stylesheet" href="terminal-tools.css" />
   <script defer src="common.js"></script>
+  <link rel="stylesheet" href="about.css">
+  <script defer src="about.js"></script>
   <script defer src="preferences.js"></script>
   <script defer src="setup.js"></script>
   <script defer src="merge-preview.js"></script>
@@ -31,7 +33,7 @@
   <script defer src="palettes.js"></script>
   <script defer src="terminal.js"></script>
   <header>
-    <h1 dir="ltr"><img src="egit.svg" width="32" height="32" alt="">EGit</h1>
+    <h1 dir="ltr"><button type="button" data-about aria-haspopup="dialog" data-i18n-title="about.title" data-i18n-aria-label="about.title"><img src="egit.svg" width="32" height="32" alt="">EGit</button></h1>
     <div id="location"></div>
     <div id="termSync"></div>
     <div class="activity"></div>
@@ -95,6 +97,7 @@
   <footer>
     <div>
       <b>GIT</b><span role="status" id="message"></span><time></time>
+      <button type="button" class="supportEgit" data-about aria-haspopup="dialog" data-i18n-title="about.support" data-i18n-aria-label="about.support"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21 3.2 12.4C-2.1 6.7 5.4-.8 11 4.7l1 1 1-1C18.6-.8 26.1 6.7 20.8 12.4Z"/></svg><span data-i18n="about.support">Support EGit</span></button>
     </div>
     <nav></nav>
   </footer>

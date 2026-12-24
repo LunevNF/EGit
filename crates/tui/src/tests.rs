@@ -1290,3 +1290,113 @@ fn language_picker_changes_labels_without_changing_user_data() {
     });
     assert_eq!(i18n::code(), "en");
 }
+
+#[test]
+fn about_dialog_preserves_context_and_wallet_in_every_language() {
+    let mut app = russian_app("workspace".into());
+    app.notice = "keep".into();
+    let cursor = app.cursor;
+    for language in egit_core::shell::LANGUAGES {
+        i18n::select(language);
+        press(&mut app, KeyCode::F(12));
+        let full = snapshot(&mut app, 80, 24).unwrap();
+        for label in [
+            i18n::Label::About.get(),
+            i18n::Label::Creator.get(),
+            i18n::Label::OriginNote.get(),
+            "♥",
+            "LunevNF",
+            egit_core::APP_VERSION,
+            "https://t.me/LNF777",
+            "USDT Ethereum ERC-20",
+            "0x589eD486Ba5C290240e60fb3ccaefAFbf2aE0c31",
+        ] {
+            assert!(full.contains(label), "{label}\n{full}");
+        }
+        for word in i18n::Label::SupportAuthor.get().split_whitespace() {
+            assert!(full.contains(word), "{word}\n{full}");
+        }
+        let tiny = snapshot(&mut app, 26, 8).unwrap();
+        for part in ["0x589eD486Ba5C290240e", "60fb3ccaefAFbf2aE0c31"] {
+            assert!(tiny.contains(part), "{tiny}");
+        }
+        assert!(!tiny.contains('▀'));
+        press(&mut app, KeyCode::F(9));
+        assert!(app.language_picker.is_none());
+        press(&mut app, KeyCode::Esc);
+        assert!(!app.about);
+        assert_eq!(app.notice, "keep");
+        assert_eq!(app.cursor, cursor);
+    }
+}
+
+#[test]
+fn about_mouse_and_qr_match_source_including_quiet_zone() {
+    let mut app = russian_app("workspace".into());
+    let click = |app: &mut App, rect: ratatui::layout::Rect| {
+        app.mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: rect.x,
+            row: rect.y,
+            modifiers: KeyModifiers::empty(),
+        })
+    };
+    let screen = snapshot(&mut app, 80, 24).unwrap();
+    assert!(screen.contains("F12"));
+    let brand = app
+        .targets
+        .iter()
+        .find(|(_, t)| matches!(t, app::Target::About))
+        .unwrap()
+        .0;
+    click(&mut app, brand);
+    assert!(app.about);
+    for (width, height, x, y) in [(80, 24, 41, 1), (39, 31, 1, 11)] {
+        let screen = snapshot(&mut app, width, height).unwrap();
+
+        let matrix = include_str!("donation.txt");
+        assert_eq!(matrix.lines().count(), 37);
+        for (i, row) in matrix.lines().enumerate() {
+            assert_eq!(row.len(), 37);
+            let line = screen.lines().nth(y + i / 2).unwrap();
+            let actual: String = line
+                .chars()
+                .skip(x)
+                .take(37)
+                .map(|c| {
+                    if c == '█' || c == if i % 2 == 0 { '▀' } else { '▄' } {
+                        '1'
+                    } else {
+                        '0'
+                    }
+                })
+                .collect();
+            assert_eq!(actual, row, "row {i}");
+        }
+    }
+    let back = app
+        .targets
+        .iter()
+        .find(|(_, t)| matches!(t, app::Target::Escape))
+        .unwrap()
+        .0;
+    click(&mut app, back);
+    assert!(!app.about);
+}
+
+#[test]
+fn language_picker_can_restore_auto_or_pin_same_language() {
+    let mut app = russian_app("workspace".into());
+    press(&mut app, KeyCode::F(9));
+    press(&mut app, KeyCode::End);
+    assert!(snapshot(&mut app, 26, 8).unwrap().contains("Язык системы"));
+    press(&mut app, KeyCode::Enter);
+    assert!(app.auto_language);
+    press(&mut app, KeyCode::F(9));
+    assert_eq!(app.language_picker, Some(egit_core::shell::LANGUAGES.len()));
+    press(&mut app, KeyCode::Home);
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Enter);
+    assert!(!app.auto_language);
+    assert_eq!(i18n::code(), "ru");
+}
