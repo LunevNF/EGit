@@ -23,6 +23,38 @@ HEADER = re.compile(
     r"|// Copyright [^\n]+\n(?:// [^\n]+\n)*// except according to those terms\.)",
     re.S,
 )
+MPL_SOURCE = "https://www.mozilla.org/media/MPL/2.0/index.f75d2927d3c1.txt"
+# Bind each supplement to a package, version and revision recorded inside
+# its verified archive. Never reuse a previous release's notice after an update.
+SUPPLEMENTS = {
+    ("alloc-stdlib", "0.3.0"): ("rust-alloc-no-stdlib", "0a81fd6928ea3b33c8cd484aa4575d50ffb98012"),
+    ("dlopen2", "0.8.2"): ("dlopen2", "cc80e4a0a90d499b677fdf7743699b4b3a43a989"),
+    ("dlopen2_derive", "0.4.3"): ("dlopen2", "cc80e4a0a90d499b677fdf7743699b4b3a43a989"),
+    ("selectors", "0.41.0"): ("MPL-2.0", "34d25f741765a0bdb894f8271852e633299352d8"),
+    ("webview2-com", "0.39.1"): ("webview2-rs", "edc2caf886175ccaebe86078c9cfe1ae2a187328"),
+    ("webview2-com-macros", "0.8.1"): ("webview2-rs", "dffa41a8a46d3f5565eefbff2de57d38d399f158"),
+    ("webview2-com-sys", "0.39.1"): ("webview2-rs", "edc2caf886175ccaebe86078c9cfe1ae2a187328"),
+}
+SUPPLEMENT_SHA256 = {
+    "rust-alloc-no-stdlib": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae",
+    "dlopen2": "39fa265207450e77c62e90c5594a06c085b655d8374c7ced4bf7894b6bd95dd2",
+    "MPL-2.0": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+    "webview2-rs": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73",
+}
+
+
+def supplement(name, version, reference):
+    key, sha = SUPPLEMENTS[name, version]
+    if not reference.endswith("/tree/" + sha):
+        raise ValueError(f"{name} {version}: unexpected revision / неожиданная ревизия")
+    root = reference.replace("/tree/", "/blob/")
+    url = MPL_SOURCE if key == "MPL-2.0" else root + "/LICENSE"
+    local = f"licenses/{key}.txt"
+    text = (ROOT / local).read_text("utf8")
+    if hashlib.sha256(text.encode("utf8")).hexdigest() != SUPPLEMENT_SHA256[key]:
+        raise ValueError(f"{local}: checksum mismatch / несовпадение контрольной суммы")
+    source = root + "/selectors/lib.rs" if key == "MPL-2.0" else url
+    return local, text, source, url
 
 
 def source_reference(crate, name, manifest):
@@ -99,16 +131,21 @@ def generate():
     rows = []
     missing = []
     with_headers = 0
+    supplements = []
     for package in packages:
         expression, files, headers, reference = license_files(package)
         counts[expression] += 1
         name, version = package["name"], package["version"]
         url = f"https://crates.io/crates/{name}/{version}"
+        if not files and (name, version) in SUPPLEMENTS:
+            local, text, source, origin = supplement(name, version, reference)
+            files[origin] = text
+            supplements.append(f"| {name} {version} | [Source / Источник]({source}) | [{local}](../{local}) |")
         if not files:
             missing.append(f"{name} {version}  {reference or url}")
-        if headers:
-            with_headers += 1
-        for path, text in sorted((files or headers).items()):
+            if headers:
+                with_headers += 1
+        for path, text in sorted((files | headers).items()):
             references[text].append(f"{name} {version} / {path}")
         status = str(len(files)) if files else "Review / Проверить"
         rows.append(f"| [{name}]({url}) | {version} | {expression} | {status} |")
@@ -126,6 +163,8 @@ def generate():
         f"{len(missing)} package versions require manual review of the upstream sources. "
         f"For {with_headers} of them the notices include only source headers. "
         "Document counts include nested files and do not establish license compliance.", "",
+        "Supplemental texts in licenses/ are pinned to the revisions from Cargo and verified by SHA-256. "
+        f"The selectors header points to [Mozilla's MPL 2.0 text]({MPL_SOURCE}).", "",
         "See the [distribution audit](audit-distribution.md) to regenerate this report and the notices.", "",
         '<a id="russian"></a>', "",
         "# Состав зависимостей Rust", "",
@@ -135,18 +174,24 @@ def generate():
         f"Для {len(missing)} версий пакетов нужно вручную проверить исходники автора. "
         f"Для {with_headers} из них в уведомлениях приведены только заголовки исходных файлов. "
         "Число документов учитывает вложенные файлы и не означает проверку всех условий.", "",
+        "Дополнительные тексты в licenses/ привязаны к ревизиям из Cargo и проверяются по SHA-256. "
+        f"В заголовке selectors указана [лицензия MPL 2.0 от Mozilla]({MPL_SOURCE}).", "",
         "Повторная сборка отчёта и текстов уведомлений описана в [аудите](audit-distribution.md).", "",
         "| Cargo.toml declaration / Декларация в Cargo.toml | Package versions / Версий пакетов |", "|---|---:|",
         *(f"| {key} | {n} |" for key, n in sorted(counts.items())), "",
+        "| Package / Пакет | Revision / Ревизия | Supplement / Дополнительный текст |",
+        "|---|---|---|", *supplements, "",
         *table,
     ]
     notices = [
         "EGit third-party notices", "",
         "Generated from checksum-verified crates.io archives for all locked Rust targets, including build tools.",
+        "Supplemental license texts come from the corresponding source revisions and Mozilla.",
         "System components are separate. Review flagged packages before distributing binaries.",
         "Source headers are partial notices. Upstream references use repository URLs or commit IDs from Cargo metadata.", "",
         "Уведомления о сторонних компонентах EGit", "",
         "Данные взяты из проверенных архивов crates.io для всех платформ, включая инструменты сборки.",
+        "Дополнительные тексты взяты из соответствующих ревизий исходного кода и у Mozilla.",
         "Системные компоненты учитываются отдельно. До распространения сборок проверьте отмеченные пакеты.",
         "Заголовки исходных файлов содержат частичные уведомления. Адреса и SHA взяты из метаданных Cargo.", "",
         *table, "",

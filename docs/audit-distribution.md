@@ -26,7 +26,7 @@ python tools/third_party.py --check
 
 The generator verifies cached archives against Cargo.lock and reads declarations from Cargo.toml. Outputs are `docs/third-party.md` and `dist/THIRD_PARTY_NOTICES.txt`. Check mode compares without writing. Identical texts share a source list. See the generated inventory for the current number of packages requiring manual review.
 
-Inspect normal dependencies with `cargo tree --locked --offline --workspace --edges normal --target TARGET`. Both priority targets require manual review of alloc-stdlib and selectors. Also check webview2-com, webview2-com-macros and webview2-com-sys on x86_64-pc-windows-msvc, and dlopen2 and dlopen2_derive on x86_64-unknown-linux-gnu. A dependency tree alone cannot establish binary inclusion. The generator does not select alternative terms or insert unverified notices into installers.
+Inspect normal dependencies with `cargo tree --locked --offline --workspace --edges normal --target TARGET`. The current inventory includes 307 distinct texts. Supplemental sources cover alloc-stdlib, selectors, webview2-com, webview2-com-macros, webview2-com-sys, dlopen2 and dlopen2_derive. The complete lockfile still includes 29 versions flagged for manual review. A dependency tree alone does not establish binary inclusion.
 
 ## Release controls
 
@@ -71,7 +71,7 @@ python tools/third_party.py --check
 
 Получаются docs/third-party.md и dist/THIRD_PARTY_NOTICES.txt. Флаг --check сравнивает отчёт с текущим составом без записи. Совпадающие тексты хранятся один раз со списком источников. Список пакетов, требующих ручной проверки, приведён в актуальном отчёте.
 
-Для приоритетных платформ проверены обычные зависимости через cargo tree --locked --offline --workspace --edges normal --target с соответствующей целью. В обоих графах нужны ручная сверка alloc-stdlib и selectors. Для x86_64-pc-windows-msvc дополнительно проверить webview2-com, webview2-com-macros и webview2-com-sys. Для x86_64-unknown-linux-gnu — dlopen2 и dlopen2_derive. Граф сборки сам по себе не доказывает включение кода в бинарный файл. Генератор даёт материал для проверки, без автоматического выбора между альтернативными условиями или включения непроверенных уведомлений в установщик.
+Для приоритетных платформ проверены обычные зависимости через cargo tree --locked --offline --workspace --edges normal --target с соответствующей целью. В перечне 307 уникальных текстов, включая материалы для alloc-stdlib, selectors, webview2-com, webview2-com-macros, webview2-com-sys, dlopen2 и dlopen2_derive. Ещё 29 версий из полного Cargo.lock отмечены для ручной проверки. Граф сборки сам по себе не доказывает включение кода в бинарный файл.
 
 ## Сборка и контроль выпуска
 

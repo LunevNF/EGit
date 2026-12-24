@@ -6,7 +6,9 @@
 
 This report covers Cargo.lock for all targets, including test and build dependencies. An individual binary may contain fewer components. EGit has its own license.
 
-Verified 553 crates.io archives against SHA-256 checksums. 36 package versions require manual review of the upstream sources. For 3 of them the notices include only source headers. Document counts include nested files and do not establish license compliance.
+Verified 553 crates.io archives against SHA-256 checksums. 29 package versions require manual review of the upstream sources. For 2 of them the notices include only source headers. Document counts include nested files and do not establish license compliance.
+
+Supplemental texts in licenses/ are pinned to the revisions from Cargo and verified by SHA-256. The selectors header points to [Mozilla's MPL 2.0 text](https://www.mozilla.org/media/MPL/2.0/index.f75d2927d3c1.txt).
 
 See the [distribution audit](audit-distribution.md) to regenerate this report and the notices.
 
@@ -16,7 +18,9 @@ See the [distribution audit](audit-distribution.md) to regenerate this report an
 
 Отчёт собран из Cargo.lock всех целевых ОС, включая тестовые и сборочные зависимости. Состав конкретного исполняемого файла может быть уже. Лицензия EGit здесь не определяется.
 
-Проверка SHA-256 охватила все архивы crates.io (553). Для 36 версий пакетов нужно вручную проверить исходники автора. Для 3 из них в уведомлениях приведены только заголовки исходных файлов. Число документов учитывает вложенные файлы и не означает проверку всех условий.
+Проверка SHA-256 охватила все архивы crates.io (553). Для 29 версий пакетов нужно вручную проверить исходники автора. Для 2 из них в уведомлениях приведены только заголовки исходных файлов. Число документов учитывает вложенные файлы и не означает проверку всех условий.
+
+Дополнительные тексты в licenses/ привязаны к ревизиям из Cargo и проверяются по SHA-256. В заголовке selectors указана [лицензия MPL 2.0 от Mozilla](https://www.mozilla.org/media/MPL/2.0/index.f75d2927d3c1.txt).
 
 Повторная сборка отчёта и текстов уведомлений описана в [аудите](audit-distribution.md).
 
@@ -53,13 +57,23 @@ See the [distribution audit](audit-distribution.md) to regenerate this report an
 | Zlib | 3 |
 | Zlib OR Apache-2.0 OR MIT | 15 |
 
+| Package / Пакет | Revision / Ревизия | Supplement / Дополнительный текст |
+|---|---|---|
+| alloc-stdlib 0.3.0 | [Source / Источник](https://github.com/dropbox/rust-alloc-no-stdlib/blob/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE) | [licenses/rust-alloc-no-stdlib.txt](../licenses/rust-alloc-no-stdlib.txt) |
+| dlopen2 0.8.2 | [Source / Источник](https://github.com/OpenByteDev/dlopen2/blob/cc80e4a0a90d499b677fdf7743699b4b3a43a989/LICENSE) | [licenses/dlopen2.txt](../licenses/dlopen2.txt) |
+| dlopen2_derive 0.4.3 | [Source / Источник](https://github.com/OpenByteDev/dlopen2/blob/cc80e4a0a90d499b677fdf7743699b4b3a43a989/LICENSE) | [licenses/dlopen2.txt](../licenses/dlopen2.txt) |
+| selectors 0.41.0 | [Source / Источник](https://github.com/servo/stylo/blob/34d25f741765a0bdb894f8271852e633299352d8/selectors/lib.rs) | [licenses/MPL-2.0.txt](../licenses/MPL-2.0.txt) |
+| webview2-com 0.39.1 | [Source / Источник](https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE) | [licenses/webview2-rs.txt](../licenses/webview2-rs.txt) |
+| webview2-com-macros 0.8.1 | [Source / Источник](https://github.com/wravery/webview2-rs/blob/dffa41a8a46d3f5565eefbff2de57d38d399f158/LICENSE) | [licenses/webview2-rs.txt](../licenses/webview2-rs.txt) |
+| webview2-com-sys 0.39.1 | [Source / Источник](https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE) | [licenses/webview2-rs.txt](../licenses/webview2-rs.txt) |
+
 | Package / Пакет | Version / Версия | Declaration / Декларация | Documents / Документы |
 |---|---|---|---:|
 | [adler2](https://crates.io/crates/adler2/2.0.1) | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | 3 |
 | [aes](https://crates.io/crates/aes/0.8.4) | 0.8.4 | MIT OR Apache-2.0 | 2 |
 | [aho-corasick](https://crates.io/crates/aho-corasick/1.1.5) | 1.1.5 | Unlicense OR MIT | 3 |
 | [alloc-no-stdlib](https://crates.io/crates/alloc-no-stdlib/3.0.0) | 3.0.0 | BSD-3-Clause | 1 |
-| [alloc-stdlib](https://crates.io/crates/alloc-stdlib/0.3.0) | 0.3.0 | BSD-3-Clause | Review / Проверить |
+| [alloc-stdlib](https://crates.io/crates/alloc-stdlib/0.3.0) | 0.3.0 | BSD-3-Clause | 1 |
 | [allocator-api2](https://crates.io/crates/allocator-api2/0.2.22) | 0.2.22 | MIT OR Apache-2.0 | 2 |
 | [android_system_properties](https://crates.io/crates/android_system_properties/0.1.7) | 0.1.7 | MIT OR Apache-2.0 | 2 |
 | [anyhow](https://crates.io/crates/anyhow/1.0.105) | 1.0.105 | MIT OR Apache-2.0 | 2 |
@@ -149,8 +163,8 @@ See the [distribution audit](audit-distribution.md) to regenerate this report an
 | [dispatch2](https://crates.io/crates/dispatch2/0.3.1) | 0.3.1 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
 | [displaydoc](https://crates.io/crates/displaydoc/0.2.7) | 0.2.7 | MIT OR Apache-2.0 | 2 |
 | [dlib](https://crates.io/crates/dlib/0.5.3) | 0.5.3 | MIT | 1 |
-| [dlopen2](https://crates.io/crates/dlopen2/0.8.2) | 0.8.2 | MIT | Review / Проверить |
-| [dlopen2_derive](https://crates.io/crates/dlopen2_derive/0.4.3) | 0.4.3 | MIT | Review / Проверить |
+| [dlopen2](https://crates.io/crates/dlopen2/0.8.2) | 0.8.2 | MIT | 1 |
+| [dlopen2_derive](https://crates.io/crates/dlopen2_derive/0.4.3) | 0.4.3 | MIT | 1 |
 | [dom_query](https://crates.io/crates/dom_query/0.30.1) | 0.30.1 | MIT | 1 |
 | [downcast-rs](https://crates.io/crates/downcast-rs/1.2.1) | 1.2.1 | MIT/Apache-2.0 | 2 |
 | [dpi](https://crates.io/crates/dpi/0.1.2) | 0.1.2 | Apache-2.0 AND MIT | 2 |
@@ -393,7 +407,7 @@ See the [distribution audit](audit-distribution.md) to regenerate this report an
 | [secret-service](https://crates.io/crates/secret-service/4.0.0) | 4.0.0 | MIT OR Apache-2.0 | 2 |
 | [security-framework](https://crates.io/crates/security-framework/3.7.0) | 3.7.0 | MIT OR Apache-2.0 | 2 |
 | [security-framework-sys](https://crates.io/crates/security-framework-sys/2.17.0) | 2.17.0 | MIT OR Apache-2.0 | 2 |
-| [selectors](https://crates.io/crates/selectors/0.41.0) | 0.41.0 | MPL-2.0 | Review / Проверить |
+| [selectors](https://crates.io/crates/selectors/0.41.0) | 0.41.0 | MPL-2.0 | 1 |
 | [semver](https://crates.io/crates/semver/1.0.28) | 1.0.28 | MIT OR Apache-2.0 | 2 |
 | [serde](https://crates.io/crates/serde/1.0.230) | 1.0.230 | MIT OR Apache-2.0 | 2 |
 | [serde-untagged](https://crates.io/crates/serde-untagged/0.1.9) | 0.1.9 | MIT OR Apache-2.0 | 2 |
@@ -520,9 +534,9 @@ See the [distribution audit](audit-distribution.md) to regenerate this report an
 | [webbrowser](https://crates.io/crates/webbrowser/1.2.8) | 1.2.8 | MIT OR Apache-2.0 | 2 |
 | [webkit2gtk](https://crates.io/crates/webkit2gtk/3.1.0) | 3.1.0 | MIT | 1 |
 | [webkit2gtk-sys](https://crates.io/crates/webkit2gtk-sys/3.1.0) | 3.1.0 | MIT | 1 |
-| [webview2-com](https://crates.io/crates/webview2-com/0.39.1) | 0.39.1 | MIT | Review / Проверить |
-| [webview2-com-macros](https://crates.io/crates/webview2-com-macros/0.8.1) | 0.8.1 | MIT | Review / Проверить |
-| [webview2-com-sys](https://crates.io/crates/webview2-com-sys/0.39.1) | 0.39.1 | MIT | Review / Проверить |
+| [webview2-com](https://crates.io/crates/webview2-com/0.39.1) | 0.39.1 | MIT | 1 |
+| [webview2-com-macros](https://crates.io/crates/webview2-com-macros/0.8.1) | 0.8.1 | MIT | 1 |
+| [webview2-com-sys](https://crates.io/crates/webview2-com-sys/0.39.1) | 0.39.1 | MIT | 1 |
 | [winapi](https://crates.io/crates/winapi/0.3.9) | 0.3.9 | MIT/Apache-2.0 | 2 |
 | [winapi-i686-pc-windows-gnu](https://crates.io/crates/winapi-i686-pc-windows-gnu/0.4.0) | 0.4.0 | MIT/Apache-2.0 | Review / Проверить |
 | [winapi-util](https://crates.io/crates/winapi-util/0.1.11) | 0.1.11 | Unlicense OR MIT | 3 |
