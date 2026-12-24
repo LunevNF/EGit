@@ -1,5 +1,6 @@
 //! Persistent credentials are isolated by provider, exact instance and OAuth client.
 use super::exchange;
+use crate::i18n::{hosting::*, text};
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -37,12 +38,9 @@ impl Slot {
     fn clear(&mut self, removed: bool) -> Result<String, String> {
         *self = if removed { Self::System } else { Self::Blocked };
         if !removed {
-            return Err("Сеанс заблокирован до перезапуска. Удалите запись в хранилище ОС и отзовите доступ у провайдера.".into());
+            return Err(text(SESSION_LOCK).into());
         }
-        Ok(
-            "Сеанс удалён на этом устройстве. Для отзыва разрешения используйте настройки сервера."
-                .into(),
-        )
+        Ok(text(SESSION_REMOVED).into())
     }
 }
 
@@ -68,7 +66,7 @@ impl Grant {
         let token = data["access_token"]
             .as_str()
             .filter(|v| !v.is_empty())
-            .ok_or("Сервер не подтвердил вход. Повторите авторизацию.")?;
+            .ok_or(text(AUTH_RETRY))?;
         let refresh = data["refresh_token"]
             .as_str()
             .filter(|v| !v.is_empty())
@@ -133,11 +131,11 @@ pub fn store(key: &str, data: &Value, remember: bool) -> Result<String, String> 
     let mut current = profile.lock().unwrap();
     grant.persistent = remember && os::save(key, &grant);
     let status = if grant.persistent {
-        "Вход выполнен - сохранено в хранилище ОС"
+        text(VAULT_SAVED)
     } else if remember {
-        "Хранилище ОС недоступно - вход только до закрытия EGit"
+        text(VAULT_UNAVAILABLE)
     } else {
-        "Вход выполнен до завершения приложения"
+        text(SESSION_MEMORY)
     };
     *current = if grant.persistent {
         Slot::System
@@ -172,7 +170,7 @@ pub fn session(
         return Ok(Some(grant.token));
     }
     let Some(refresh) = grant.refresh.as_deref() else {
-        return Err("Сеанс истёк. Войдите заново".into());
+        return Err(text(SESSION_EXPIRED).into());
     };
     let route = if prefix == "EGIT_GITLAB" {
         "/oauth/token"
@@ -194,7 +192,7 @@ pub fn session(
     }
     if grant.persistent && !os::save(key, &new) {
         *current = Slot::Transient(new);
-        return Err("Не удалось сохранить обновлённый сеанс в хранилище ОС".into());
+        return Err(text(REFRESH_SAVE).into());
     }
     if !grant.persistent {
         *current = Slot::Transient(new.clone());

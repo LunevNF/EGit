@@ -1,4 +1,4 @@
-use egit_core::{action, validate_remote};
+use egit_core::{action, status, validate_remote};
 use std::fs;
 use std::process::Command;
 use tempfile::{tempdir, TempDir};
@@ -44,6 +44,49 @@ fn commit(root: &str, file: &str, text: &str) -> String {
     git(root, &["add", "--", file]);
     git(root, &["commit", "-m", text]);
     git(root, &["rev-parse", "HEAD"])
+}
+
+#[test]
+fn forecast_preserves_index_worktree_and_refs() {
+    let (dir, path) = setup();
+    let file = "общий файл.txt";
+    let initial = commit(&path, file, "initial");
+    git(&path, &["switch", "-c", "topic"]);
+    let topic = commit(&path, file, "topic");
+    git(&path, &["switch", "main"]);
+    let forecast = |base: &str, head: &str, remote: bool| {
+        let value = serde_json::json!({"base":base,"head":head,"remote":remote});
+        action(&path, "merge-preview", &value.to_string())
+            .map(|s| serde_json::from_str::<serde_json::Value>(&s).unwrap())
+    };
+    let fast = forecast("HEAD", "refs/heads/topic", false).unwrap();
+    assert_eq!(fast["clean"], true);
+    assert_eq!(fast["files"], serde_json::json!([]));
+    let main = commit(&path, file, "main");
+    fs::write(dir.path().join(file), "index").unwrap();
+    git(&path, &["add", "--", file]);
+    fs::write(dir.path().join(file), "working copy").unwrap();
+    let conflicted = forecast("main", "topic", false).unwrap();
+    assert_eq!(conflicted["base"], main);
+    assert_eq!(conflicted["head"], topic);
+    assert_eq!(conflicted["clean"], false);
+    assert_eq!(conflicted["files"], serde_json::json!([file]));
+    assert_eq!(git(&path, &["show", &format!(":{file}")]), "index");
+    assert_eq!(
+        fs::read_to_string(dir.path().join(file)).unwrap(),
+        "working copy"
+    );
+    assert_eq!(git(&path, &["rev-parse", "HEAD"]), main);
+    assert!(git(&path, &["ls-files", "-u"]).is_empty());
+    assert!(!dir.path().join(".git/MERGE_HEAD").exists());
+    assert!(forecast("main", "topic", true).is_err());
+    git(&path, &["update-ref", "refs/remotes/origin/main", &initial]);
+    git(&path, &["update-ref", "refs/remotes/origin/topic", &topic]);
+    assert_eq!(forecast("main", "topic", true).unwrap(), fast);
+    assert_eq!(forecast(&initial, &topic, false).unwrap(), fast);
+    for bad in ["--help", "main..topic", "HEAD~1", "unknown", "topic\nmain"] {
+        assert!(forecast("HEAD", bad, false).is_err());
+    }
 }
 
 #[test]
@@ -110,6 +153,58 @@ fn local_switch_does_not_overwrite_ignored_files() {
         fs::read_to_string(dir.path().join("config")).unwrap(),
         "Настройки"
     );
+}
+
+#[test]
+fn picks_and_fast_forward_preserve_ignored_local_files() {
+    let (dir, path) = setup();
+    let file = dir.path().join("config");
+    commit(&path, ".gitignore", "config");
+    git(&path, &["switch", "-c", "upstream"]);
+    fs::write(&file, "upstream").unwrap();
+    git(&path, &["add", "-f", "config"]);
+    git(&path, &["commit", "-m", "Добавление конфигурации"]);
+    let add = git(&path, &["rev-parse", "HEAD"]);
+    let other = commit(&path, "other", "unrelated");
+    git(&path, &["switch", "main"]);
+    git(&path, &["branch", "--set-upstream-to=upstream", "main"]);
+    let head = git(&path, &["rev-parse", "HEAD"]);
+    fs::write(&file, "local").unwrap();
+    assert!(action(&path, "pull", "").is_err());
+    assert!(action(&path, "cherry-pick", &add).is_err());
+    assert_eq!(git(&path, &["rev-parse", "HEAD"]), head);
+    action(&path, "cherry-pick", &other).unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), "local");
+
+    fs::remove_file(&file).unwrap();
+    git(&path, &["switch", "upstream"]);
+    git(&path, &["rm", "config"]);
+    git(&path, &["commit", "-m", "Удаление конфигурации"]);
+    let remove = git(&path, &["rev-parse", "HEAD"]);
+    fs::write(&file, "local").unwrap();
+    assert!(action(&path, "revert", &remove).is_err());
+    assert_eq!(fs::read_to_string(&file).unwrap(), "local");
+    assert_eq!(git(&path, &["rev-parse", "HEAD"]), remove);
+}
+
+#[test]
+fn flow_and_stash_preserve_distinct_staged_and_working_versions() {
+    let (dir, path) = setup();
+    let file = dir.path().join("page");
+    commit(&path, "page", "original");
+    action(&path, "branch", "develop").unwrap();
+    action(&path, "feature", "draft").unwrap();
+    fs::write(&file, "staged only").unwrap();
+    git(&path, &["add", "page"]);
+    fs::write(&file, "working only").unwrap();
+    assert!(action(&path, "finish", "").is_err());
+    assert_eq!(git(&path, &["branch", "--show-current"]), "feature/draft");
+    action(&path, "stash", "Черновик").unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), "original");
+    action(&path, "pop", "").unwrap();
+    assert_eq!(git(&path, &["show", ":page"]), "staged only");
+    assert_eq!(fs::read_to_string(&file).unwrap(), "working only");
+    assert!(git(&path, &["stash", "list"]).is_empty());
 }
 
 #[test]
@@ -206,6 +301,53 @@ fn local_clone_and_publish() {
 }
 
 #[test]
+fn tracking_counts_and_confirmed_push_follow_the_selected_branch() {
+    let (_dir, path) = setup();
+    let store = tempdir().unwrap();
+    let remote = store.path().to_str().unwrap();
+    git(remote, &["init", "--bare", "-b", "stable"]);
+    git(&path, &["remote", "add", "team", remote]);
+    git(&path, &["config", "status.aheadBehind", "false"]);
+    assert_eq!(status(&path).unwrap().upstream, None);
+    git(&path, &["push", "-u", "team", "main:stable"]);
+    let check = |ahead, behind, gone| {
+        let s = status(&path).unwrap();
+        assert_eq!(s.upstream.as_deref(), Some("team/stable"));
+        assert_eq!((s.ahead, s.behind, s.upstream_gone), (ahead, behind, gone));
+    };
+    check(0, 0, false);
+    let tip = commit(&path, "first", "outgoing");
+    check(1, 0, false);
+    for wrong in ["", "origin/main", "team/main"] {
+        assert!(action(&path, "push", wrong).is_err());
+    }
+    assert_ne!(git(remote, &["rev-parse", "stable"]), tip);
+    action(&path, "push", "team/stable").unwrap();
+    assert_eq!(git(remote, &["rev-parse", "stable"]), tip);
+    assert_eq!(git(remote, &["branch", "--list", "main"]), "");
+    check(0, 0, false);
+    git(&path, &["switch", "-c", "incoming"]);
+    commit(&path, "second", "incoming");
+    git(&path, &["push", "team", "incoming:stable"]);
+    git(&path, &["switch", "main"]);
+    git(&path, &["update-ref", "refs/remotes/team/stable", &tip]);
+    action(&path, "fetch", "").unwrap();
+    check(0, 1, false);
+    assert!(action(&path, "pull", "origin/main").is_err());
+    commit(&path, "third", "local");
+    commit(&path, "fourth", "local");
+    check(2, 1, false);
+    assert!(action(&path, "pull", "team/stable").is_err());
+    assert!(action(&path, "push", "team/stable").is_err());
+    check(2, 1, false);
+    git(&path, &["update-ref", "-d", "refs/remotes/team/stable"]);
+    check(0, 0, true);
+    assert!(action(&path, "push", "team/stable").is_err());
+    git(&path, &["switch", "--detach"]);
+    assert!(action(&path, "push", "").is_err());
+}
+
+#[test]
 fn refuse_options_credentials_and_ranges() {
     for url in [
         "https://example.org:3000/a/b",
@@ -255,6 +397,43 @@ fn linked_worktree_and_blame() {
     assert_eq!(git(&path, &["branch", "--show-current"]), "main");
     assert!(git(target, &["branch", "--show-current"]).is_empty());
 }
+#[test]
+fn custom_conflict_markers_and_external_edits_are_not_staged() {
+    let (dir, path) = setup();
+    git(&path, &["config", "merge.conflictStyle", "diff3"]);
+    commit(&path, ".gitattributes", "page conflict-marker-size=9");
+    commit(&path, "page", "base");
+    git(&path, &["switch", "-c", "topic"]);
+    commit(&path, "page", "theirs");
+    git(&path, &["switch", "main"]);
+    commit(&path, "page", "ours");
+    assert!(action(&path, "merge", "topic").is_err());
+    let file = dir.path().join("page");
+    let original = fs::read_to_string(&file).unwrap();
+    assert!(original.contains("||||||||| "));
+    let snapshot: serde_json::Value =
+        serde_json::from_str(&action(&path, "conflict", "page").unwrap()).unwrap();
+    assert_eq!(snapshot["markerSize"], 9);
+    assert!(egit_core::stage(&path, "page", true).is_err());
+    assert!(egit_core::stage(&path, "page", false).is_err());
+    let save = |result: &str| {
+        let payload = serde_json::json!({"file":"page","original":original,"result":result});
+        action(&path, "resolve", &payload.to_string())
+    };
+    for edited in [
+        &original[..],
+        "ours\n||||||||| base\n",
+        "ours\n=========\ntheirs",
+    ] {
+        assert!(save(edited).is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), original);
+    }
+    fs::write(&file, "external").unwrap();
+    assert!(save("resolved").is_err());
+    assert_eq!(fs::read_to_string(&file).unwrap(), "external");
+    assert_eq!(action(&path, "conflicts", "").unwrap(), "page");
+}
+
 #[test]
 fn conflict_editor_and_rebase_continue() {
     let (dir, path) = setup();

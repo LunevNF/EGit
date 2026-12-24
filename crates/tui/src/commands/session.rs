@@ -1,3 +1,4 @@
+use crate::i18n::Label as L;
 use crate::patch::PatchData;
 use crossterm::event::KeyCode;
 use serde_json::{json, Value};
@@ -16,17 +17,17 @@ fn field<'a>(obj: &'a Value, name: &str) -> &'a str {
 
 impl Session {
     pub fn parse(json: &str, host: bool) -> Result<Self, String> {
-        let mut data: Value = serde_json::from_str(json).map_err(|_| "Неверный ответ ядра")?;
+        let mut data: Value = serde_json::from_str(json).map_err(|_| L::CoreResponse.get())?;
         let patch = if host {
             let raw = data["patch"].take();
             let patch = PatchData::parse(raw.as_str().unwrap_or_default().into(), false, None);
             if patch.files.is_empty() || patch.lines.is_empty() {
-                return Err("Нет текстовых изменений для построчного ревью".into());
+                return Err(L::NoReview.get().into());
             }
             Some(patch)
         } else {
             if data["steps"].as_array().is_none_or(Vec::is_empty) {
-                return Err("Нет коммитов для переноса".into());
+                return Err(L::NoRebase.get().into());
             }
             None
         };
@@ -90,7 +91,7 @@ impl Session {
                 String::new()
             };
             format!(
-                "{:.10} - {} {pos}",
+                "{:.10}  {} {pos}",
                 field(&self.data, "sha"),
                 p.files[index].name
             )
@@ -98,9 +99,10 @@ impl Session {
             let steps = self.data["steps"].as_array().unwrap();
             let count = |op| steps.iter().filter(|s| s["action"] == op).count();
             format!(
-                "{} -> {} - {} коммитов - drop {} - fixup/squash {} - edit {}",
+                "{} -> {}  {}: {}  drop: {}  fixup/squash: {}  edit: {}",
                 field(&self.data, "branch"),
                 field(&self.data, "base"),
+                L::Commits,
                 steps.len(),
                 count("drop"),
                 count("fixup") + count("squash"),
@@ -117,11 +119,11 @@ impl Session {
             .offsets
             .partition_point(|&n| n <= self.row)
             .checked_sub(1)
-            .ok_or("Выберите строку кода")?;
+            .ok_or(L::SelectLine.get())?;
         let file = &p.files[index];
         let (old, new) = p.numbers[self.row];
         let side = if new.is_some() { "RIGHT" } else { "LEFT" };
-        let line = new.or(old).ok_or("Выберите строку кода")?;
+        let line = new.or(old).ok_or(L::SelectLine.get())?;
         Ok(json!({"path":file.name,"oldPath":file.old_name,"line":line,"oldLine":old,"side":side,
             "body":self.draft.trim(),"expectedBase":self.data["base"],"expectedStart":self.data["start"]}).to_string())
     }

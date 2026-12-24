@@ -18,7 +18,7 @@ A separate read-only test on [rust-lang/rust PR 168145](https://github.com/rust-
 
 Chrome tests used captured core responses for history, A/B selection and a round trip to the terminal view with file selection retained. Tauri writes were outside the [visual checks](parity.md).
 
-Windows and Linux x64 builds were produced. Debian container tests covered package installation, CLI execution, TUI help and removal. Windows tests checked archive and installer contents and integrity. Clean Windows installation, macOS builds, signing, notarization and the complete three-runner workflow require separate verification.
+Windows and Linux x64 builds were produced. Debian container tests covered package installation, CLI execution, TUI help and removal. A [Windows Server 2022 runner](https://github.com/LunevNF/EGit/actions/runs/51560825451) installed, reinstalled and removed the unsigned package, checked the registered version and shortcuts, ran CLI status and TUI help and verified the test file after removal. Desktop integration on Windows 10 and 11 needs separate interactive checks. macOS and signing are deferred.
 
 ## Permanent registrations
 
@@ -48,7 +48,7 @@ GitHub.com проверен отдельно в режиме чтения на [
 
 В Chrome на снимке ответов ядра проверены история, выбор A/B и переход из сравнения в терминальный вид и обратно с сохранением выбранного файла. Это проверка фронтенда без записи через Tauri. [Сравнение с прототипом](parity.md) фиксирует границы проверки.
 
-Собраны Windows x64 и Linux x64. В контейнере Debian проверены установка и удаление пакета, запуск CLI и справки TUI. Для Windows проверены содержимое и целостность архива и установщика. Проверка на чистой Windows остаётся отдельной задачей. Сборка macOS, подписи издателя, нотарификация и запуск полного workflow на трёх раннерах требуют отдельной проверки.
+Собраны Windows x64 и Linux x64. В контейнере Debian проверены установка и удаление пакета, запуск CLI и справки TUI. На [чистой Windows Server 2022](https://github.com/LunevNF/EGit/actions/runs/51560825451) прошли установка, повторная установка и удаление неподписанного пакета. Проверены версия в реестре, ярлыки, CLI status, справка TUI и сохранность тестового файла после удаления. Интеграцию с рабочим столом Windows 10 и 11 требуется проверить отдельно. macOS и подпись отложены.
 
 ## Постоянные регистрации EGit
 

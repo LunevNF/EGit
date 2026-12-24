@@ -1,5 +1,6 @@
 //! Discovery reads only directory entries, gitfiles and HEAD. It never runs Git.
 //! A cached project is a navigation hint, not permission to execute commands.
+use crate::i18n::{client, format_message, text};
 use rusqlite::{params, Connection, OpenFlags};
 use serde::Serialize;
 use std::env;
@@ -77,12 +78,12 @@ fn local_path(path: &Path) -> Option<PathBuf> {
 
 fn root_path(root: &str) -> Result<PathBuf, String> {
     if root.is_empty() {
-        return Err("Не указана папка поиска".into());
+        return Err(text(client::SEARCH_ROOT).into());
     }
     let path = std::path::absolute(root).map_err(|e| e.to_string())?;
-    let path = local_path(&path).ok_or("Укажите локальную папку")?;
+    let path = local_path(&path).ok_or(text(client::LOCAL_FOLDER))?;
     if path.iter().any(|name| name.eq_ignore_ascii_case(".git")) {
-        return Err("Служебную папку .git нельзя использовать как корень поиска".into());
+        return Err(text(client::DOT_GIT).into());
     }
     Ok(path)
 }
@@ -157,10 +158,7 @@ struct Scan {
 
 fn walk(root: &Path) -> Result<Scan, String> {
     if !plain_chain(root) {
-        return Err(format!(
-            "Папка недоступна или является ссылкой: {}",
-            root.display()
-        ));
+        return Err(format_message(client::FOLDER_LINK, &[&root.display()]));
     }
     let mut pending = vec![root.to_path_buf()];
     let mut projects = Vec::new();
@@ -230,7 +228,7 @@ fn walk(root: &Path) -> Result<Scan, String> {
     }
     projects.sort_unstable_by(|a, b| a.path.cmp(&b.path));
     if skipped > 0 {
-        eprintln!("EGit: пропущено недоступных записей при поиске: {skipped}");
+        eprintln!("{}", format_message(client::SKIPPED, &[&skipped]));
     }
     Ok(Scan { projects, skipped })
 }
@@ -272,7 +270,7 @@ fn update(
     dir.recursive(true).create(folder)?;
     let file = folder.join("catalog.sqlite3");
     if fs::symlink_metadata(&file).is_ok_and(|m| linked(&m) || !m.is_file()) {
-        return Err("Неверный тип файла кэша".into());
+        return Err(text(client::CACHE_TYPE).into());
     }
     let mut db =
         Connection::open_with_flags(file, OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
@@ -305,7 +303,7 @@ pub fn indexed_scan(root: &str) -> Result<Vec<Project>, String> {
     if result.skipped == 0 {
         if let (Some(folder), Some(key)) = (cache_dir(), root.to_str()) {
             if let Err(e) = update(&folder, key, &result.projects) {
-                eprintln!("EGit: не удалось обновить кэш проектов: {e}");
+                eprintln!("{}", format_message(client::CACHE_UPDATE, &[&e]));
             }
         }
     }
@@ -323,9 +321,7 @@ pub fn cached(root: &str) -> Result<Vec<Project>, String> {
     match fs::symlink_metadata(&file) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(e.to_string()),
-        Ok(meta) if !meta.is_file() || linked(&meta) => {
-            return Err("Неверный тип файла кэша".into())
-        }
+        Ok(meta) if !meta.is_file() || linked(&meta) => return Err(text(client::CACHE_TYPE).into()),
         Ok(_) => {}
     }
     let db = Connection::open_with_flags(
@@ -339,17 +335,14 @@ pub fn cached(root: &str) -> Result<Vec<Project>, String> {
         .prepare("SELECT name, path, branch, kind FROM projects WHERE root = ?1 ORDER BY path")
         .map_err(|e| e.to_string())?;
     let rows = statement
-        .query_map(
-            [root.to_str().ok_or("Путь не представим в UTF-8")?],
-            |row| {
-                Ok(Project {
-                    name: row.get(0)?,
-                    path: row.get(1)?,
-                    branch: row.get(2)?,
-                    kind: row.get(3)?,
-                })
-            },
-        )
+        .query_map([root.to_str().ok_or(text(client::PATH_ENCODING))?], |row| {
+            Ok(Project {
+                name: row.get(0)?,
+                path: row.get(1)?,
+                branch: row.get(2)?,
+                kind: row.get(3)?,
+            })
+        })
         .map_err(|e| e.to_string())?;
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())

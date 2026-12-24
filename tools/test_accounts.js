@@ -28,7 +28,7 @@ function shell(terminal, respond) {
     return nodes.get(selector);
   }
   const ctx = vm.createContext({
-    TextEncoder, TextDecoder, innerWidth: 1366, localStorage: {}, sessionStorage: {removeItem(){}}, setInterval(){},
+    TextEncoder, TextDecoder, innerWidth: 1366, localStorage: {language:'ru'}, sessionStorage: {removeItem(){}}, setInterval(){},
     document: {body:node('body'),documentElement:node('html'),querySelector:node,
       querySelectorAll:()=>[],addEventListener(){}},
     __TAURI__: {core: {invoke: async (cmd, args) => {

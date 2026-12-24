@@ -1,0 +1,14 @@
+/* Keep comparison headings in the same order as the source columns. */
+html[dir=rtl] :is(.pairSlots,.compare,.stats,#hint > span:first-child,#files small,#tree .group,#tree .warn,#count) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+html[dir=rtl] #tree .group { text-align: right; }
+html[dir=rtl] #tree .row > b { transform: scaleX(-1); }
+html[dir=rtl] main > section > h2 {
+  left: auto;
+  right: var(--term-inset);
+  padding-inline: 0 .55rem;
+}
+html[dir=rtl] #searchBox { padding-inline: var(--term-inline) 0; }

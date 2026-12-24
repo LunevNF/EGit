@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="174" height="44" viewBox="0 0 174 44">
+  <rect x="1" y="1" width="172" height="42" rx="10" fill="#24283c"/>
+  <path fill="#92edcc" d="M26 33L16 23C9 13 22 9 26 16C30 9 43 13 36 23Z"/>
+  <text x="46" y="28" fill="#92edcc" font-family="Arial,sans-serif" font-size="16" font-weight="bold">USDT  ERC-20</text>
+</svg>

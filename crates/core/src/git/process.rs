@@ -1,57 +1,14 @@
 //! Shared process boundary for all Git operations.
+use super::installation::selected;
+use crate::i18n::{client, text};
 use std::{
-    env,
     io::Read,
-    path::{Path, PathBuf},
+    path::Path,
     process::{Command, Stdio},
 };
 
-fn executable() -> Result<PathBuf, String> {
-    let mut candidates = Vec::new();
-    if let Some(p) = env::var_os("EGIT_GIT") {
-        candidates.push(PathBuf::from(p));
-    } else {
-        let name = if cfg!(windows) { "git.exe" } else { "git" };
-        candidates.extend(
-            env::split_paths(&env::var_os("PATH").unwrap_or_default()).map(|p| p.join(name)),
-        );
-        #[cfg(windows)]
-        for (var, rel) in [
-            ("ProgramFiles", r"Git\cmd\git.exe"),
-            ("LOCALAPPDATA", r"Programs\Git\cmd\git.exe"),
-            (
-                "LOCALAPPDATA",
-                r"Atlassian\SourceTree\git_local\cmd\git.exe",
-            ),
-        ] {
-            if let Some(p) = env::var_os(var) {
-                candidates.push(PathBuf::from(p).join(rel));
-            }
-        }
-        #[cfg(unix)]
-        candidates.extend([
-            "/usr/bin/git".into(),
-            "/opt/homebrew/bin/git".into(),
-            "/usr/local/bin/git".into(),
-        ]);
-    }
-    candidates
-        .into_iter()
-        .find(|p| p.is_absolute() && p.is_file())
-        .ok_or_else(|| "Установите Git или задайте полный путь EGIT_GIT".into())
-}
-
-pub(super) fn output(path: &str, args: &[&str], no_index: bool) -> Result<String, String> {
-    execute(path, args, no_index, None, None)
-}
-pub(super) fn execute(
-    path: &str,
-    args: &[&str],
-    no_index: bool,
-    input: Option<&str>,
-    sequence: Option<(&Path, &str, &str)>,
-) -> Result<String, String> {
-    let mut cmd = Command::new(executable()?);
+pub(super) fn command(executable: &Path) -> Command {
+    let mut cmd = Command::new(executable);
     for key in [
         "EGIT_AI_TOKEN",
         "EGIT_GITLAB_TOKEN",
@@ -82,6 +39,50 @@ pub(super) fn execute(
     ] {
         cmd.env_remove(key);
     }
+    cmd
+}
+
+pub(super) fn output(path: &str, args: &[&str], no_index: bool) -> Result<String, String> {
+    execute(path, args, no_index, None, None)
+}
+pub(super) fn execute(
+    path: &str,
+    args: &[&str],
+    no_index: bool,
+    input: Option<&str>,
+    sequence: Option<(&Path, &str, &str)>,
+) -> Result<String, String> {
+    capture(path, args, no_index, input, sequence).map(|(_, text)| text)
+}
+
+// For merge-tree, exit 1 is a completed prediction with conflicts. The
+// filenames alone cannot tell us this (e.g. some directory rename conflicts).
+pub(crate) fn merge_tree(path: &str, base: &str, head: &str) -> Result<(bool, String), String> {
+    capture(
+        path,
+        &[
+            "merge-tree",
+            "--write-tree",
+            "--name-only",
+            "--no-messages",
+            "-z",
+            base,
+            head,
+        ],
+        true,
+        None,
+        None,
+    )
+}
+
+fn capture(
+    path: &str,
+    args: &[&str],
+    accept_one: bool,
+    input: Option<&str>,
+    sequence: Option<(&Path, &str, &str)>,
+) -> Result<(bool, String), String> {
+    let mut cmd = command(&selected()?.0);
     // Git uses a shell for its editor. Only a fixed program goes there; paths,
     // refs and todo contents are data. Recheck the checkout after pre-rebase.
     let editor = if let Some((todo, branch, head)) = sequence {
@@ -149,9 +150,9 @@ pub(super) fn execute(
     let error = errors.join().unwrap_or_default();
     result.map_err(|e| e.to_string())?;
     if data.len() > LIMIT {
-        return Err("Вывод Git больше 16 МиБ. Сузьте выборку.".into());
+        return Err(text(client::OUTPUT_LIMIT).into());
     }
-    if !(status.success() || no_index && status.code() == Some(1)) {
+    if !(status.success() || accept_one && status.code() == Some(1)) {
         return Err(if error.is_empty() {
             format!(
                 "git {} - {status}\n{}",
@@ -162,11 +163,12 @@ pub(super) fn execute(
             error
         });
     }
-    if matches!(args[0], "status" | "ls-files" | "cat-file") || args.contains(&"-z") {
-        String::from_utf8(data).map_err(|_| "Имя файла не в UTF-8".into())
+    let text = if matches!(args[0], "status" | "ls-files" | "cat-file") || args.contains(&"-z") {
+        String::from_utf8(data).map_err(|_| text(client::FILENAME_ENCODING))?
     } else {
-        Ok(String::from_utf8_lossy(&data).into_owned())
-    }
+        String::from_utf8_lossy(&data).into_owned()
+    };
+    Ok((status.success(), text))
 }
 pub(crate) fn run(path: &str, args: &[&str]) -> Result<String, String> {
     output(path, args, false)

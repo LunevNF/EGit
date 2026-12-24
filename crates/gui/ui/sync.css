@@ -1,0 +1,52 @@
+#termSync {
+  display:flex;
+  align-items:center;
+  gap:var(--term-gap);
+  flex:none;
+}
+#termSync:empty { display:none; }
+#termSync button {
+  height:var(--term-control);
+  background:var(--bg);
+  border:1px solid var(--line);
+  padding:0 .55rem;
+  font-size:clamp(12px,.86rem,15px);
+}
+#termSync button:hover:enabled { color:var(--hot); border-color:currentColor; }
+#termSync button:disabled, #sync button:disabled { opacity:.55; cursor:default; }
+#termSync button, #sync button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  white-space:nowrap;
+  gap:6px;
+}
+#sync { flex:none; }
+#sync button { padding-inline:8px; }
+.syncCount {
+  display:inline-flex;
+  align-items:center;
+  vertical-align:middle;
+  gap:4px;
+  padding:1px 5px;
+  font:600 12px/16px ui-monospace,monospace;
+  color:var(--a,var(--ok));
+  background:color-mix(in srgb,currentColor 12%,transparent);
+  border-radius:4px;
+}
+.syncCount svg { flex:none; stroke-width:2.5; }
+.syncCount.incoming { color:var(--blue,var(--hot)); }
+#tree .syncCount { padding:0 3px; gap:2px; margin-left:3px; }
+@media (max-width:1650px) {
+  #termSync:not(:empty) + .activity { display:none; }
+}
+@media (max-width:1200px) {
+  #termSync button span, #sync button span { display:none; }
+}
+@media (max-width:950px) {
+  #termSync button span { display:inline; }
+}
+@media (max-width:640px) {
+  #termSync button span { display:none; }
+}

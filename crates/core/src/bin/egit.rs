@@ -1,10 +1,12 @@
+use egit_core::i18n::{client, text};
 use egit_core::{
     action, catalog, commit, diff, file_history, history, hosting, hunk, init, locate, stage,
     status,
 };
 use serde_json::{json, Value};
 
-const HELP: &str = "egit scan|cached|locate|status|history PATH [FILE]
+const HELP: &str = "egit git-info | git-check FILE | git-save FILE | git-auto
+egit scan|cached|locate|status|history PATH [FILE]
 egit diff PATH MODE [A B FILE]
 egit init|stage|unstage|commit PATH VALUE
 egit hunk PATH FILE stage|unstage INDEX < diff.patch
@@ -16,6 +18,10 @@ fn execute() -> Result<Value, String> {
     let a = |i: usize| argv.get(i).map(String::as_str).unwrap_or("");
     let path = if a(1).is_empty() { "." } else { a(1) };
     let result = match a(0) {
+        "git-info" => json!(egit_core::git_info()?),
+        "git-check" if argv.len() == 2 => json!(egit_core::git_check(a(1))?),
+        "git-save" if argv.len() == 2 && !a(1).is_empty() => json!(egit_core::git_save(a(1))?),
+        "git-auto" if argv.len() == 1 => json!(egit_core::git_save("")?),
         "scan" => json!(catalog::indexed_scan(path)?),
         "cached" => json!(catalog::cached(path)?),
         "locate" => json!(locate(path)?),
@@ -33,7 +39,7 @@ fn execute() -> Result<Value, String> {
         }
         "hunk" if matches!(a(3), "stage" | "unstage") => {
             use std::io::{self, Read};
-            let index = a(4).parse().map_err(|_| "Укажите номер блока с нуля")?;
+            let index = a(4).parse().map_err(|_| text(client::HUNK_NUMBER))?;
             let patch = io::read_to_string(io::stdin().take(16 * 1024 * 1024 + 1))
                 .map_err(|e| e.to_string())?;
             hunk(path, a(2), a(3) == "stage", &patch, index)?;
@@ -50,7 +56,7 @@ fn execute() -> Result<Value, String> {
         }
         "hosting" => json!(hosting(a(1), a(2), a(3), a(4), a(5), a(6))?),
         "--help" | "-h" | "" => json!(HELP),
-        _ => return Err("Неизвестная команда. См. egit --help".into()),
+        _ => return Err(text(client::COMMAND).into()),
     };
     Ok(result)
 }

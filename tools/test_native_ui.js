@@ -11,8 +11,9 @@ const sandbox = vm.createContext({
   TextDecoder,
   window: {},
   innerWidth: 1366,
-  localStorage: {},
+  localStorage: {language:'ru'},
   document: {
+    documentElement: {dataset:{}},
     querySelectorAll: () => [],
     querySelector: () => null,
     addEventListener() {},
@@ -75,7 +76,13 @@ const rows = [
   { hash: 'b', lane: 1, parents: [] },
   { hash: 'c', lane: 7, parents: [] },
 ];
+assert.match(sandbox.rails(rows)[0], /height="22"/);
+assert.match(sandbox.rails(rows)[0], /C13 17/);
+sandbox.localStorage.historyDensity = 'original';
+sandbox.applyHistoryDensity();
 assert.match(sandbox.rails(rows)[0], /C13 38/);
+delete sandbox.localStorage.historyDensity;
+sandbox.applyHistoryDensity();
 assert.ok(!sandbox.rails(rows).join('').includes('undefined'));
 assert.equal(sandbox.ancestors(rows, 'a').size, 3);
 assert.equal(sandbox.matches({ name: 'SDK', path: 'x', branch: 'release' }, 'sdk release'), true);
@@ -183,6 +190,173 @@ async function verifyLazyDiff() {
   assert.match(run('state.log[0]'), /stats unavailable/);
   assert.equal(run('state.working[0].error'), undefined);
 }
-verifyPendingRead().then(verifyLazyDiff).then(() => {
+async function verifyHistoryNavigation() {
+  const run = text => vm.runInContext(text, sandbox);
+  const a = '1'.repeat(40);
+  const b = '2'.repeat(40);
+  const requests = [];
+  sandbox.invoke = (command, args) => new Promise((resolve, reject) => {
+    requests.push({ command, args, resolve, reject });
+  });
+  sandbox.render = view => run(`state.view = '${view}'`);
+  run("state = { path: '/first', view: 'history', historyFile: '', file: 5 }");
+  run('state').pair = [a, b];
+  const count = sandbox.pairFiles(a, b);
+  const opening = sandbox.openPair();
+  assert.equal(requests.length, 1, 'Count and editor share a pending comparison');
+  run('detailToken++');
+  requests[0].resolve(patch);
+  await Promise.all([count, opening]);
+  assert.equal(run('state.view'), 'pair', 'Refreshing details does not cancel opening the editor');
+  assert.equal(run('state.beforePair'), 5);
+  run('patches = state.snapshot.files');
+  const failed = sandbox.openPair(true);
+  assert.equal(requests[1].args.a, b);
+  assert.equal(requests[1].args.b, a);
+  requests[1].reject(Error('Comparison failed'));
+  await assert.rejects(failed, /Comparison failed/);
+  assert.equal(run('state.pair[0]'), a, 'Failed reversal must leave the visible order intact');
+  const reversed = sandbox.openPair(true);
+  requests[2].resolve(patch.replaceAll('/a', '/other') + patch);
+  await reversed;
+  assert.equal(run('state.snapshot.a'), b);
+  assert.equal(run('state.file'), 1, 'Reversal restores the same file even when its index changed');
+  run("state.view = 'history'; state.historyFile = 'other'");
+  const filtered = sandbox.openPair();
+  assert.equal(requests[3].args.file, 'other');
+  run('state.pair = []');
+  requests[3].resolve(patch);
+  await filtered;
+  assert.equal(run('state.view'), 'history', 'Clearing A/B cancels pending navigation');
+  const old = run('loadPaths(revision)');
+  const latest = run('loadPaths(++revision)');
+  requests[4].resolve(a + '\nold');
+  await old;
+  assert.equal(run('state.paths'), undefined);
+  assert.equal(run('state.searchBusy === revision'), true);
+  requests[5].resolve(b + '\nnew');
+  await latest;
+  assert.equal(run('state.paths').get(b)[0], 'new');
+}
+async function verifyMergePreview() {
+  const head = 'a'.repeat(40), base = 'b'.repeat(40);
+  const calls = [];
+  let response = { head, base, clean: true, files: [] };
+  sandbox.invoke = async (command, args) => {
+    if (command === 'hosting') {
+      assert.equal(args.op, 'reviews');
+      return JSON.stringify([{ number: 10, to: 'main', from: 'feature', sha: head }]);
+    }
+    assert.equal(command, 'action');
+    assert.equal(args.op, 'merge-preview');
+    calls.push(JSON.parse(args.value));
+    return JSON.stringify(response);
+  };
+  const report = await sandbox.previewMerge('/repo', 'HEAD', 'refs/heads/feature');
+  assert.ok(report.clean);
+  assert.deepEqual(calls.pop(), { base: 'HEAD', head: 'refs/heads/feature', remote: false });
+  const request = { op: 'merge', project: 'demo/test', provider: 'github', head: '10', value: head };
+  assert.ok((await sandbox.previewRequest('/repo', request)).clean);
+  assert.deepEqual(calls.pop(), { base: 'main', head: 'feature', remote: true });
+  response.head = base;
+  assert.equal((await sandbox.previewRequest('/repo', request)).clean, false, 'Stale origin must not pass');
+  response = { head, base, clean: false, files: ['src/change.js'] };
+  const conflict = await sandbox.previewRequest('/repo', {op:'create', head:'release', base:'main'});
+  assert.deepEqual(calls.pop(), { base:'main', head:'release', remote:true });
+  assert.equal(conflict.clean, false);
+  assert.match(conflict.text, /src\/change\.js/);
+  sandbox.dialog = async (_, detail, label) => {
+    assert.match(detail, /src\/change\.js/);
+    assert.match(label, /несмотря на риск/);
+    return false;
+  };
+  sandbox.lock = () => {};
+  vm.runInContext("state = { path:'/repo', branch:'release/1', status: {branch:'release/1'} }", sandbox);
+  await sandbox.perform('merge', 'feature');
+  assert.deepEqual(calls.pop(), { base:'HEAD', head:'refs/heads/feature', remote:false });
+  await sandbox.perform('finish');
+  assert.deepEqual(calls.slice(-2).map(check => check.base), ['refs/heads/main', 'refs/heads/develop']);
+  sandbox.invoke = async () => { throw Error('missing origin'); };
+  const unavailable = await sandbox.previewMerge('/repo', 'main', 'branch', true);
+  assert.equal(unavailable.clean, false);
+  assert.match(unavailable.text, /missing origin/);
+}
+const firstConflict = '<<<<<<< HEAD\nours\n||||||| parent\nbase\n=======\ntheirs\n>>>>>>> other\n';
+const secondConflict = '<<<<<<<< local\n========\nadded\n>>>>>>>> remote';
+const conflicted = 'custom\n' + firstConflict + 'keep\n' + secondConflict;
+const blocks = sandbox.conflictBlocks(conflicted, 8);
+assert.equal(blocks.length, 2);
+assert.equal(sandbox.chooseBlock(conflicted, blocks[0], 'both'), 'custom\nours\ntheirs\nkeep\n' + secondConflict);
+assert.equal(sandbox.chooseBlock(conflicted, blocks[1], 'ours'), 'custom\n' + firstConflict + 'keep\n');
+assert.equal(sandbox.conflictBlocks('<<<<<<< HEAD\n' + firstConflict).length, 0);
+assert.equal(sandbox.conflictBlocks('<<<<<<< HEAD\nnot resolved').length, 0);
+const shortMarkers = '<<< HEAD\na\n===\nb\n>>> other\n';
+assert.equal(sandbox.conflictBlocks(shortMarkers).length, 0);
+assert.equal(sandbox.conflictBlocks(shortMarkers, 3).length, 1);
+assert.equal(sandbox.resolutionText('a\r\nb\r\n', 'x\ny\n'), 'x\r\ny\r\n');
+assert.equal(sandbox.resolutionText('a\nb', 'x\ny'), 'x\ny');
+assert.throws(() => sandbox.resolutionText('a\r\nb\n', 'x\ny'), /окончания строк/);
+async function verifyGitSettings() {
+  const fields = {};
+  const querySelector = key => fields[key] ||= {value:'',textContent:''};
+  const panel = {querySelector};
+  const save = {};
+  const input = querySelector('#git-path');
+  const current = querySelector('#git-current');
+  const status = querySelector('#git-status');
+  const calls = [];
+  let info = {source:'auto',path:'/usr/bin/git',version:'2.45.0'};
+  let picked = null;
+  sandbox.invoke = async (cmd, params) => {
+    calls.push([cmd,params?.path]);
+    if (cmd === 'git_info') {
+      if (typeof info === 'string') throw Error(info);
+      return info;
+    }
+    if (cmd === 'choose_git') return picked;
+    if (params.path === 'missing') throw Error('Абсолютный путь');
+    return {path:params.path || '/usr/bin/git',source:params.path ? 'custom' : 'auto',version:'2.45.0'};
+  };
+  const git = sandbox.gitPreferences(panel, save);
+  await git.load();
+  assert.match(current.textContent,/2.45.0.*автопоиск/);
+  assert.equal(input.value,'');
+  await querySelector('#git-browse').onclick();
+  await git.save();
+  assert.deepEqual(calls.map(c => c[0]),['git_info','choose_git']);
+  input.value = 'missing';
+  input.oninput();
+  await querySelector('#git-check').onclick();
+  assert.match(querySelector('[role=alert]').textContent,/Абсолютный путь/);
+  await assert.rejects(git.save(),/Абсолютный путь/);
+  assert.equal(save.disabled,false);
+  picked = 'D:/Program Files/Git/cmd/git.exe';
+  await querySelector('#git-browse').onclick();
+  await querySelector('#git-check').onclick();
+  assert.equal(input.value,picked);
+  assert.match(status.textContent,/Проверено/);
+  assert.deepEqual(calls.at(-1),['git_check',picked]);
+  assert.equal(await git.save(),true);
+  assert.deepEqual(calls.at(-1),['git_save',picked]);
+  await querySelector('#git-auto').onclick();
+  assert.deepEqual(calls.at(-1),['git_check','']);
+  await git.save();
+  assert.deepEqual(calls.at(-1),['git_save','']);
+  for (info of ['Git не найден','Ошибка EGIT_GIT',{source:'env',path:'/opt/git',version:'2.52'}]) {
+    const prefs = sandbox.gitPreferences(panel, save);
+    await prefs.load();
+    assert.equal(querySelector('fieldset').disabled,info !== 'Git не найден');
+    if (prefs.locked) {
+      input.oninput();
+      await prefs.save();
+      assert.equal(calls.at(-1)[0],'git_info');
+    } else {
+      await querySelector('#git-browse').onclick();
+      await prefs.save();
+      assert.deepEqual(calls.at(-1),['git_save',picked]);
+    }
+  }
+}
+verifyPendingRead().then(verifyLazyDiff).then(verifyHistoryNavigation).then(verifyMergePreview).then(verifyGitSettings).then(() => {
   console.log('EGit GUI - styles, IPC, diff, staging, blame, graph, search, pending reads OK');
 }).catch(error => { console.error(error); process.exitCode = 1; });

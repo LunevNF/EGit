@@ -1,4 +1,5 @@
 //! One in-flight Git read per window. Fast navigation replaces the queued request.
+use crate::i18n::Label as L;
 use crate::{
     app::{App, Comparison},
     patch::PatchData,
@@ -100,7 +101,7 @@ impl Loader {
             let result = match rx.try_recv() {
                 Ok(data) => data,
                 Err(TryRecvError::Empty) => return None,
-                Err(_) => Err("Чтение изменений прервано".into()),
+                Err(_) => Err(L::ReadStopped.get().into()),
             };
             self.running = None;
             // A newer selection or an empty panel invalidates even a completed read.
@@ -198,7 +199,7 @@ impl App {
                     self.cursor[2] = i;
                     self.cursor[3] = self.patch.offsets[i];
                 } else {
-                    self.notice = format!("Файл отсутствует в сравнении {file}");
+                    self.notice = format!("{}: {file}", L::NotCompared);
                 }
             }
         }
@@ -244,7 +245,7 @@ mod tests {
         assert_eq!(app.diff.queued.as_ref().unwrap().file, "c");
         assert!(snapshot(&mut app, 128, 36)
             .unwrap()
-            .contains("Загрузка изменений"));
+            .contains("Loading changes"));
         tx.send(Err("stale".into())).unwrap();
         app.poll_patch();
         assert!(app.diff.error.is_none());

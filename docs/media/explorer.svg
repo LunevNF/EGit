@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1200" height="532" viewBox="0 0 1200 532" role="img" aria-labelledby="title description"
+     font-family="Segoe UI, Arial, sans-serif" font-size="17" fill="#e1ecf8">
+  <title id="title">EGit in File Explorer / EGit в Проводнике</title>
+  <desc id="description">Right-click a folder to find repositories or a file to compare it with HEAD.
+    В меню папки можно найти вложенные репозитории. В меню файла можно сравнить его с HEAD.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#132637"/>
+      <stop offset=".55" stop-color="#080f1c"/>
+      <stop offset="1" stop-color="#101d32"/>
+    </linearGradient>
+    <g id="logo">
+      <rect width="24" height="24" rx="6" fill="#0b1c28" stroke="#396074"/>
+      <path d="M17 5H9a4 4 0 0 0-4 4v6a4 4 0 0 0 4 4h8M5 15c3 0 3-3 7-3h3"
+            fill="none" stroke="#36decb" stroke-width="2.7" stroke-linecap="round"/>
+      <circle cx="17" cy="5" r="2.5" fill="#97ffcf"/>
+      <circle cx="15" cy="12" r="2.3" fill="#70f6bc"/>
+      <circle cx="17" cy="19" r="2.5" fill="#19dbd0"/>
+    </g>
+    <g id="folder">
+      <path d="M0 4Q0 1 3 1H12L16 5H29Q32 5 32 8V23H0Z" fill="#de953c"/>
+      <rect y="8" width="32" height="18" rx="3" fill="#ffcf6e"/>
+    </g>
+    <g id="file">
+      <path d="M4 0H19L27 8V30H4Z" fill="#d4e5f7"/>
+      <path d="M19 0V8H27M9 14H22M9 19H22M9 24H17" fill="none" stroke="#5279a4" stroke-width="2"/>
+    </g>
+    <g id="context">
+      <rect width="188" height="168" rx="11" fill="#192638" stroke="#3b5068"/>
+      <text x="20" y="33">Открыть</text>
+      <rect x="6" y="46" width="176" height="38" rx="6" fill="#234457"/>
+      <use xlink:href="#logo" x="16" y="53"/>
+      <text x="51" y="71" font-weight="bold" fill="#8affda">EGit</text>
+      <path d="M161 59l6 6-6 6" fill="none" stroke="#8affda" stroke-width="2"/>
+      <text x="20" y="111">Копировать</text>
+      <path d="M14 125h160" stroke="#354860"/>
+      <text x="20" y="152">Свойства</text>
+    </g>
+    <g id="shared">
+      <use xlink:href="#logo" transform="translate(16 12) scale(.8)"/>
+      <text x="48" y="28">Открыть в EGit</text>
+      <use xlink:href="#logo" transform="translate(16 45) scale(.8)"/>
+      <text x="48" y="61">Изменения</text>
+      <use xlink:href="#logo" transform="translate(16 78) scale(.8)"/>
+      <text x="48" y="94">История и сравнение</text>
+      <use xlink:href="#logo" transform="translate(16 111) scale(.8)"/>
+      <text x="48" y="127">Открыть в терминале</text>
+      <use xlink:href="#logo" transform="translate(16 144) scale(.8)"/>
+      <text x="48" y="160">Граф в терминале</text>
+    </g>
+    <g id="once">
+      <use xlink:href="#logo" transform="translate(16 0) scale(.8)"/>
+      <text x="48" y="16">Разово в GUI</text>
+      <use xlink:href="#logo" transform="translate(16 33) scale(.8)"/>
+      <text x="48" y="49">Разово в консоли EGit</text>
+    </g>
+    <g id="cursor">
+      <path d="M0 0l1 25 6-6 5 10 5-3-5-10 9-1Z" stroke="#07111d" stroke-width="2" fill="#fff" stroke-linejoin="round"/>
+    </g>
+  </defs>
+  <rect width="1200" height="532" rx="18" fill="url(#background)"/>
+  <path d="M600 27V505" stroke="#354865"/>
+  <g transform="translate(26 26)">
+    <text x="2" y="19" fill="#99afc9" font-size="15" font-weight="bold">ПАПКА</text>
+    <rect y="37" width="548" height="52" rx="8" fill="#18384a" stroke="#37637a"/>
+    <use xlink:href="#folder" x="17" y="49"/>
+    <text x="64" y="70" font-size="20" font-weight="bold">Workspace</text>
+    <use xlink:href="#context" y="101"/>
+    <g transform="translate(193 101)">
+      <rect width="355" height="349" rx="11" fill="#192638" stroke="#486078"/>
+      <use xlink:href="#shared"/>
+      <rect x="6" y="171" width="343" height="32" rx="5" fill="#195052"/>
+      <use xlink:href="#logo" transform="translate(16 177) scale(.8)"/>
+      <text x="48" y="193" fill="#9dffdc">Найти вложенные репозитории</text>
+      <use xlink:href="#logo" transform="translate(16 210) scale(.8)"/>
+      <text x="48" y="226">Создать репозиторий...</text>
+      <use xlink:href="#logo" transform="translate(16 243) scale(.8)"/>
+      <text x="48" y="259">Только проекты с правками...</text>
+      <use xlink:href="#once" y="276"/>
+      <use xlink:href="#cursor" x="327" y="198"/>
+    </g>
+  </g>
+  <g transform="translate(626 26)">
+    <text x="2" y="19" fill="#99afc9" font-size="15" font-weight="bold">ФАЙЛ</text>
+    <rect y="37" width="548" height="52" rx="8" fill="#18384a" stroke="#37637a"/>
+    <use xlink:href="#file" x="17" y="48"/>
+    <text x="64" y="70" font-size="20" font-weight="bold">README.md</text>
+    <use xlink:href="#context" y="101"/>
+    <g transform="translate(193 101)">
+      <rect width="355" height="382" rx="11" fill="#192638" stroke="#486078"/>
+      <use xlink:href="#shared"/>
+      <use xlink:href="#logo" transform="translate(16 177) scale(.8)"/>
+      <text x="48" y="193">Авторы строк (blame)</text>
+      <rect x="6" y="204" width="343" height="32" rx="5" fill="#195052"/>
+      <use xlink:href="#logo" transform="translate(16 210) scale(.8)"/>
+      <text x="48" y="226" fill="#9dffdc">Сравнить с HEAD</text>
+      <use xlink:href="#logo" transform="translate(16 243) scale(.8)"/>
+      <text x="48" y="259">Добавить в индекс...</text>
+      <use xlink:href="#logo" transform="translate(16 276) scale(.8)"/>
+      <text x="48" y="292">Убрать из индекса...</text>
+      <use xlink:href="#once" y="309"/>
+      <use xlink:href="#cursor" x="234" y="221"/>
+    </g>
+  </g>
+</svg>

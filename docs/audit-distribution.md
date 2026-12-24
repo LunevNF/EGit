@@ -10,9 +10,19 @@ History contains an author address, an internal server and local paths. Current 
 
 ## Dependencies and terms
 
-Cargo.lock listed three workspace packages and 553 registry packages across targets and build tools. SHA-256 and license declarations were checked against [all registry archives](third-party.md). The set includes MIT, Apache-2.0, BSD-3-Clause, Unicode-3.0, Zlib, combinations and MPL-2.0. MPL packages include cssparser, cssparser-macros, dtoa-short, option-ext and selectors. Two r-efi versions offer LGPL-2.1-or-later alongside MIT and Apache-2.0. Offline locked metadata returned 553 external packages. This review did not check a current vulnerability database.
+Cargo.lock listed three workspace packages and 563 registry packages across targets and build tools. SHA-256 and license declarations were checked against [all registry archives](third-party.md). The set includes MIT, Apache-2.0, BSD-3-Clause, Unicode-3.0, Zlib, combinations and MPL-2.0. MPL packages include cssparser, cssparser-macros, dtoa-short, option-ext and selectors. Two r-efi versions offer LGPL-2.1-or-later alongside MIT and Apache-2.0. Offline locked metadata returned 563 external packages.
 
-For each release target, distinguish build tools from shipped components, verify the actual texts, prepare notices and assess source availability requirements. Include bundled SQLite, system libraries, packagers and build environment components. Verify icon SVG provenance and record the generator version. See [LICENSE](../LICENSE) for EGit's own code. External release still needs complete third-party notices and a real Debian maintainer contact.
+For each release target, distinguish build tools from shipped components, verify the actual texts, prepare notices and assess source availability requirements. Include bundled SQLite, system libraries, packagers and build environment components. Verify icon SVG provenance and record the generator version. See [LICENSE](../LICENSE) for EGit's own code. Debian metadata lists the GitHub noreply address and project homepage. Use GitHub Issues for support. The build includes the generated notices inside each package.
+
+## RustSec snapshot
+
+On 2026-12-24, `cargo audit --no-fetch` with cargo-audit 0.23.0 checked all 566 locked packages against [1691 RustSec advisories](https://github.com/RustSec/advisory-db/tree/b935532369496f94343cd356147c9516516e0f42). It reported zero known vulnerabilities and seven unmaintained package versions.
+
+- [chrono](https://rustsec.org/advisories/RUSTSEC-2026-0543) 0.4.46 is in the normal dependency trees for both Windows x64 MSVC and Linux x64 GNU.
+- [zbus_names](https://rustsec.org/advisories/RUSTSEC-2026-0371) 4.3.5, [zvariant](https://rustsec.org/advisories/RUSTSEC-2026-0370) 5.15.1 and [zvariant_derive](https://rustsec.org/advisories/RUSTSEC-2026-0372) 5.15.1 appear in the Linux tree. The derive crate is a procedural macro.
+- The lockfile also includes zbus_names 3.0.0, zvariant 4.2.0 and zvariant_derive 4.2.0. These versions were absent from the normal trees for both targets.
+
+Refresh the advisory database and repeat the scan before each release. Track upstream replacements for unmaintained dependencies. This check covers known RustSec entries only.
 
 ## Reproducing the inventory
 
@@ -24,9 +34,13 @@ python tools/third_party.py
 python tools/third_party.py --check
 ~~~
 
-The generator verifies cached archives against Cargo.lock and reads declarations from Cargo.toml. Outputs are `docs/third-party.md` and `dist/THIRD_PARTY_NOTICES.txt`. Check mode compares without writing. Identical texts share a source list. See the generated inventory for the current number of packages requiring manual review.
+The generator verifies cached archives against Cargo.lock and reads declarations from Cargo.toml. Outputs are `docs/third-party.md` and `dist/THIRD_PARTY_NOTICES.txt`. Check mode compares without writing. Identical texts share a source list. Generation fails if a package lacks a document and a verified supplement. A source header alone is insufficient.
 
-Inspect normal dependencies with `cargo tree --locked --offline --workspace --edges normal --target TARGET`. The current inventory includes 307 distinct texts. Supplemental sources cover alloc-stdlib, selectors, webview2-com, webview2-com-macros, webview2-com-sys, dlopen2 and dlopen2_derive. The complete lockfile still includes 29 versions flagged for manual review. A dependency tree alone does not establish binary inclusion.
+Inspect normal dependencies with `cargo tree --locked --offline --workspace --edges normal --target TARGET`. The current inventory includes 320 distinct texts. All 563 locked registry packages have documents. Of those, 36 use supplements. The notices include direct download links for the five unmodified MPL-2.0 packages. A dependency tree alone does not establish binary inclusion.
+
+For packages with several license options the new supplements use MIT. The objc2 project links to MIT from its license document. The notices also include the same terms offline using the plain MIT text from ndk. Review the [upstream Apple SDK note](../licenses/objc2.txt) before distributing macOS builds.
+
+The archives for libappindicator-sys and rsqlite-vfs include a revision but omit the repository URL. The inventory links those revisions to the upstream projects. Two winapi import library archives lack revision metadata. Every original file in them matched the [upstream tree](https://github.com/retep998/winapi-rs/tree/9497609ef44cc9bcd16cd2411c0ee6ccaf5483aa), including Cargo.toml.orig in place of Cargo's generated manifest. The comparison covered 1390 i686 and 1419 x86_64 files. The generator pins both archive checksums.
 
 ## Release controls
 
@@ -52,12 +66,22 @@ Keep common Git operations and shell preferences in the shared core. Exercise in
 
 ## Компоненты и лицензии
 
-В проверенном Cargo.lock три пакета рабочей области и 553 пакета реестра crates.io с контрольными суммами. Полный набор охватывает несколько ОС и инструменты сборки. Его состав отличается от компонентов конкретного бинарного файла.
+В проверенном Cargo.lock три пакета рабочей области и 563 пакета реестра crates.io с контрольными суммами. Полный набор охватывает несколько ОС и инструменты сборки. Его состав отличается от компонентов конкретного бинарного файла.
 
-- Проверены SHA-256 и декларации лицензий [всех 553 пакетов](third-party.md) по фактическим архивам Cargo. Среди них MIT, Apache-2.0, BSD-3-Clause, Unicode-3.0, Zlib, сочетания условий и MPL-2.0. В последней группе обнаружены cssparser, cssparser-macros, dtoa-short, option-ext и selectors. Для каждой платформы следует отделить инструменты сборки от реально поставляемых компонентов.
-- После загрузки зависимостей cargo metadata --locked --offline вернул 553 внешних пакета. Для двух версий r-efi в декларации есть вариант LGPL-2.1-or-later наряду с MIT и Apache-2.0. Актуальная проверка базы уязвимостей зависимостей не выполнялась.
+- Проверены SHA-256 и декларации лицензий [всех 563 пакетов](third-party.md) по фактическим архивам Cargo. Среди них MIT, Apache-2.0, BSD-3-Clause, Unicode-3.0, Zlib, сочетания условий и MPL-2.0. В последней группе обнаружены cssparser, cssparser-macros, dtoa-short, option-ext и selectors. Для каждой платформы следует отделить инструменты сборки от реально поставляемых компонентов.
+- После загрузки зависимостей cargo metadata --locked --offline вернул 563 внешних пакета. Для двух версий r-efi в декларации есть вариант LGPL-2.1-or-later наряду с MIT и Apache-2.0.
 - До распространения нужно собрать перечень компонентов для каждой целевой сборки, сверить тексты условий, подготовить уведомления и проверить применимость требований о доступности исходников. Учесть bundled SQLite, системные библиотеки, упаковщики и компоненты сборочной среды. Для иконок проверить происхождение исходного SVG и задокументировать версию генератора.
-- Условия для собственного кода закреплены в [LICENSE](../LICENSE). Для поставки пока нет полного комплекта уведомлений о сторонних компонентах. Для Debian также требуется заменить служебный контакт сопровождающего перед внешней публикацией.
+- Условия для собственного кода закреплены в [LICENSE](../LICENSE). В метаданных Debian указаны адрес GitHub noreply и страница проекта. Для обращений используйте GitHub Issues. Сборка включает уведомления о лицензиях в каждый пакет.
+
+## Проверка RustSec
+
+24 декабря 2026 года команда `cargo audit --no-fetch` с cargo-audit 0.23.0 проверила 566 пакетов из Cargo.lock по [1691 записи RustSec](https://github.com/RustSec/advisory-db/tree/b935532369496f94343cd356147c9516516e0f42). Известных уязвимостей не обнаружено. Семь предупреждений относятся к версиям пакетов без сопровождения.
+
+- [chrono](https://rustsec.org/advisories/RUSTSEC-2026-0543) 0.4.46 входит в граф обычных зависимостей Windows x64 MSVC и Linux x64 GNU.
+- [zbus_names](https://rustsec.org/advisories/RUSTSEC-2026-0371) 4.3.5, [zvariant](https://rustsec.org/advisories/RUSTSEC-2026-0370) 5.15.1 и [zvariant_derive](https://rustsec.org/advisories/RUSTSEC-2026-0372) 5.15.1 встречаются в графе Linux. Последний пакет содержит процедурный макрос.
+- В Cargo.lock также входят zbus_names 3.0.0, zvariant 4.2.0 и zvariant_derive 4.2.0. Эти версии отсутствовали в графах обычных зависимостей обеих платформ.
+
+Перед каждым выпуском следует обновить базу и повторить проверку. Для пакетов без сопровождения нужно отслеживать варианты замены. Проверка охватывает только известные записи RustSec.
 
 ## Воспроизводимый перечень уведомлений
 
@@ -69,9 +93,13 @@ python tools/third_party.py
 python tools/third_party.py --check
 ~~~
 
-Получаются docs/third-party.md и dist/THIRD_PARTY_NOTICES.txt. Флаг --check сравнивает отчёт с текущим составом без записи. Совпадающие тексты хранятся один раз со списком источников. Список пакетов, требующих ручной проверки, приведён в актуальном отчёте.
+Получаются docs/third-party.md и dist/THIRD_PARTY_NOTICES.txt. Флаг --check сравнивает отчёт с текущим составом без записи. Совпадающие тексты хранятся один раз со списком источников. Если у пакета нет документа и проверенного дополнения, генератор останавливается. Одного заголовка исходного файла недостаточно.
 
-Для приоритетных платформ проверены обычные зависимости через cargo tree --locked --offline --workspace --edges normal --target с соответствующей целью. В перечне 307 уникальных текстов, включая материалы для alloc-stdlib, selectors, webview2-com, webview2-com-macros, webview2-com-sys, dlopen2 и dlopen2_derive. Ещё 29 версий из полного Cargo.lock отмечены для ручной проверки. Граф сборки сам по себе не доказывает включение кода в бинарный файл.
+Обычные зависимости проверяются командой `cargo tree --locked --offline --workspace --edges normal --target TARGET`. В перечне 320 уникальных текстов. Документы есть для всех 563 пакетов реестра, в том числе для 36 пакетов с дополнениями. В уведомлениях приведены прямые ссылки на архивы пяти неизменённых пакетов под MPL-2.0. Граф сборки сам по себе не доказывает включение кода в бинарный файл.
+
+Для новых дополнений с несколькими вариантами лицензии выбран MIT. Проект objc2 ссылается на MIT в своём документе. Для чтения без сети добавлен тот же текст MIT из ndk. Перед выпуском для macOS нужно отдельно изучить [оговорку авторов об Apple SDK](../licenses/objc2.txt).
+
+В архивах libappindicator-sys и rsqlite-vfs есть ревизия без адреса репозитория. В отчёте указаны ссылки на эти ревизии в исходных проектах. В двух архивах библиотек импорта winapi отсутствуют сведения о ревизии. Все исходные файлы совпали с [деревом проекта](https://github.com/retep998/winapi-rs/tree/9497609ef44cc9bcd16cd2411c0ee6ccaf5483aa). Сравнение охватило 1390 файлов i686 и 1419 файлов x86_64, включая Cargo.toml.orig вместо сгенерированного манифеста Cargo. Генератор проверяет зафиксированные контрольные суммы обоих архивов.
 
 ## Сборка и контроль выпуска
 

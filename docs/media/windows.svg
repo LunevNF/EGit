@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="174" height="44" viewBox="0 0 174 44">
+  <rect x="1" y="1" width="172" height="42" rx="10" fill="#9fbaff"/>
+  <path fill="#131b30" d="M17 13h8v8h-8zM27 13h8v8h-8zM17 23h8v8h-8zM27 23h8v8h-8z"/>
+  <text x="46" y="28" fill="#131b30" font-family="Arial,sans-serif" font-size="16" font-weight="bold">Windows x64</text>
+</svg>

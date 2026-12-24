@@ -1,5 +1,6 @@
 use super::{clean, local_branch, rebasing, run, validate_name};
 use crate::git::rebase_sequence;
+use crate::i18n::{format_message, ops::*, text};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, io::Write};
 use tempfile::NamedTempFile;
@@ -7,11 +8,10 @@ use tempfile::NamedTempFile;
 pub(super) fn amend(path: &str, message: &str) -> Result<String, String> {
     let gitdir = run(path, &["rev-parse", "--absolute-git-dir"])?;
     let marker = std::path::Path::new(gitdir.trim_end()).join("rebase-merge/amend");
-    let expected =
-        std::fs::read_to_string(marker).map_err(|_| "Нет остановки rebase на команде edit")?;
+    let expected = std::fs::read_to_string(marker).map_err(|_| text(NO_EDIT))?;
     let head = run(path, &["rev-parse", "HEAD"])?;
     if expected.trim_end() != head.trim_end() {
-        return Err("Коммит уже изменён. Проверьте историю перед продолжением".into());
+        return Err(text(ALREADY_EDITED).into());
     }
     if message.trim().is_empty() {
         run(path, &["commit", "--amend", "--no-edit"])
@@ -38,7 +38,7 @@ struct Step {
 
 fn plan(path: &str, base: &str) -> Result<Plan, String> {
     if rebasing(path)? {
-        return Err("Сначала завершите текущий rebase".into());
+        return Err(text(FINISH_REBASE).into());
     }
     clean(path)?;
     validate_name(path, base, "heads")?;
@@ -47,9 +47,9 @@ fn plan(path: &str, base: &str) -> Result<Plan, String> {
     let branch = current
         .trim_end()
         .strip_prefix("refs/heads/")
-        .ok_or("Нужна локальная ветка")?;
+        .ok_or(text(LOCAL_REQUIRED))?;
     if base == branch {
-        return Err("Выберите другую базовую ветку".into());
+        return Err(text(DIFFERENT_BASE).into());
     }
     let head = run(path, &["rev-parse", "--verify", "HEAD"])?
         .trim_end()
@@ -57,7 +57,7 @@ fn plan(path: &str, base: &str) -> Result<Plan, String> {
     let onto = run(path, &["rev-parse", "--verify", &target])?
         .trim_end()
         .to_owned();
-    run(path, &["merge-base", &head, &onto]).map_err(|_| "У веток нет общей базы")?;
+    run(path, &["merge-base", &head, &onto]).map_err(|_| text(NO_MERGE_BASE))?;
     let range = format!("{onto}..{head}");
     // NUL keeps commit titles separate even when they contain tabs.
     let rows = run(
@@ -74,11 +74,11 @@ fn plan(path: &str, base: &str) -> Result<Plan, String> {
     let mut fields = rows.split_terminator('\0');
     let mut steps = Vec::new();
     while let Some(sha) = fields.next() {
-        let parents = fields.next().ok_or("Отсутствуют родители")?;
+        let parents = fields.next().ok_or(text(NO_PARENTS))?;
         if parents.split_ascii_whitespace().count() != 1 {
-            return Err("В диапазоне есть слияние. Выберите перенос с сохранением слияний".into());
+            return Err(text(MERGES_IN_RANGE).into());
         }
-        let title = fields.next().ok_or("Нет заголовка")?;
+        let title = fields.next().ok_or(text(MISSING_TITLE))?;
         steps.push(Step {
             sha: sha.into(),
             title: title.into(),
@@ -86,7 +86,7 @@ fn plan(path: &str, base: &str) -> Result<Plan, String> {
         });
     }
     if steps.is_empty() {
-        return Err("Нет коммитов для переноса".into());
+        return Err(text(NO_REBASE_COMMITS).into());
     }
     Ok(Plan {
         branch: branch.into(),
@@ -102,13 +102,13 @@ pub(super) fn preview(path: &str, base: &str) -> Result<String, String> {
 }
 
 pub(super) fn apply(path: &str, value: &str) -> Result<String, String> {
-    let desired: Plan = serde_json::from_str(value).map_err(|_| "Неверный план rebase")?;
+    let desired: Plan = serde_json::from_str(value).map_err(|_| text(INVALID_PLAN))?;
     let current = plan(path, &desired.base)?;
     if current.head != desired.head
         || current.branch != desired.branch
         || current.onto != desired.onto
     {
-        return Err("Ветка или база изменилась. Составьте план заново".into());
+        return Err(text(STALE_PLAN).into());
     }
     let mut expected: HashSet<_> = current.steps.iter().map(|s| s.sha.as_str()).collect();
     let mut todo = NamedTempFile::new().map_err(|e| e.to_string())?;
@@ -116,7 +116,7 @@ pub(super) fn apply(path: &str, value: &str) -> Result<String, String> {
     let mut edit = false;
     for step in &desired.steps {
         if !expected.remove(step.sha.as_str()) {
-            return Err("В плане есть лишний или повторный коммит".into());
+            return Err(text(EXTRA_COMMIT).into());
         }
         match step.action.as_str() {
             "pick" | "edit" => {
@@ -125,14 +125,14 @@ pub(super) fn apply(path: &str, value: &str) -> Result<String, String> {
             }
             "drop" => (),
             "squash" | "fixup" if kept => (),
-            "squash" | "fixup" => return Err("Нет предыдущего коммита для объединения".into()),
-            _ => return Err("Неизвестная команда rebase".into()),
+            "squash" | "fixup" => return Err(text(NO_PREVIOUS).into()),
+            _ => return Err(text(UNKNOWN_REBASE).into()),
         }
         // Never feed user-supplied commit titles or raw todo commands to Git.
         writeln!(todo, "{} {}", step.action, step.sha).map_err(|e| e.to_string())?;
     }
     if !expected.is_empty() || !kept {
-        return Err("Каждый коммит нужен в плане. Оставьте хотя бы один pick или edit".into());
+        return Err(text(INCOMPLETE_PLAN).into());
     }
     let branch = format!("refs/heads/{}", current.branch);
     super::check_incoming(path, &current.onto)?;
@@ -154,11 +154,8 @@ pub(super) fn apply(path: &str, value: &str) -> Result<String, String> {
         &current.head,
     )?;
     if edit && rebasing(path)? {
-        Ok("Пауза edit. Измените коммит и продолжите rebase".into())
+        Ok(text(EDIT_PAUSE).into())
     } else {
-        Ok(format!(
-            "Ветка {} перенесена на {}",
-            current.branch, current.base
-        ))
+        Ok(format_message(REBASED, &[&current.branch, &current.base]))
     }
 }

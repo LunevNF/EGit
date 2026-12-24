@@ -1,4 +1,12 @@
 /* Keep theme choices local to the dialog, without rerendering the editor. */
+dialog:has(#resolution) { width:95vw; }
+dialog:has(#sequence) { width:min(900px,95vw); }
+dialog:has(#resolution) .block { gap:var(--gap-lg); }
+dialog:has(#resolution) [role=alert]:empty { display:none; }
+.resolveTools { flex-wrap:wrap; }
+.resolveTools button { border:var(--divider); }
+.resolveTools strong { margin-right:auto; }
+#mergeCheck [role=status] { padding-block:var(--gap); }
 .themeChoices { display:grid; gap:6px; margin-top:16px; }
 .themeChoices button { justify-content:flex-start; padding:10px 12px; gap:14px; border:1px solid var(--line); }
 .themeChoices button[aria-pressed=true] { border-color:var(--a); background:var(--active); }
@@ -202,4 +210,7 @@ dialog form:not(.row) {
   .editorFoot:has([data-do='hunk']) span:nth-child(4) {
     display: none;
   }
+}
+@media (min-width:881px) and (max-width:899px) {
+  body { --files-width:248px; }
 }

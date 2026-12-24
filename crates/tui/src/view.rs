@@ -3,6 +3,7 @@ use crate::app::{
     Panel::{self, *},
     Prompt, Target, PANELS,
 };
+use crate::i18n::Label as L;
 use chrono::{Local, NaiveDate};
 use egit_core::{shell::CLASSIC_THEMES, themes::EXTRA_THEMES, Commit};
 mod themes;
@@ -57,7 +58,7 @@ const fn mono(name: &'static str, bg: Color, fg: Color, dim: Color, selection: C
 }
 const THEMES: [Palette; CLASSIC_THEMES.len()] = [
     Palette {
-        name: "Кибер",
+        name: "cyber",
         bg: rgb(0x080f1c),
         fg: rgb(0xd7e4f6),
         dim: rgb(0x91a7c3),
@@ -70,7 +71,7 @@ const THEMES: [Palette; CLASSIC_THEMES.len()] = [
         warn: rgb(0xffd284),
     },
     Palette {
-        name: "Матрица",
+        name: "matrix",
         bg: rgb(0x030d08),
         fg: rgb(0xc3ffcf),
         dim: rgb(0x82bf94),
@@ -83,14 +84,14 @@ const THEMES: [Palette; CLASSIC_THEMES.len()] = [
         warn: rgb(0xf5f6a0),
     },
     mono(
-        "Чёрно-белая",
+        "black-white",
         Color::Black,
         Color::White,
         rgb(0xbbbbbb),
         rgb(0x212121),
     ),
     mono(
-        "Бело-чёрная",
+        "white-black",
         Color::White,
         Color::Black,
         rgb(0x555555),
@@ -100,12 +101,37 @@ const THEMES: [Palette; CLASSIC_THEMES.len()] = [
 
 fn palette(index: usize) -> Palette {
     if let Some(palette) = THEMES.get(index) {
-        return *palette;
+        return Palette {
+            name: [L::Cyber, L::Matrix, L::BlackWhite, L::WhiteBlack][index].get(),
+            ..*palette
+        };
     }
-    let (_, name, [bg, panel, fg, muted, line, hot, alt, ok, del, warn]) =
+    let (id, _, [bg, panel, fg, muted, line, hot, alt, ok, del, warn]) =
         EXTRA_THEMES[index - THEMES.len()];
     Palette {
-        name,
+        name: match id {
+            "abyss" => L::ThemeAbyss.get(),
+            "aurora" => L::ThemeAurora.get(),
+            "amber" => L::ThemeAmber.get(),
+            "orchid" => L::ThemeOrchid.get(),
+            "ruby" => L::ThemeRuby.get(),
+            "forest" => L::ThemeForest.get(),
+            "cobalt" => L::ThemeCobalt.get(),
+            "copper" => L::ThemeCopper.get(),
+            "graphite" => L::ThemeGraphite.get(),
+            "plum" => L::ThemePlum.get(),
+            "neon" => L::ThemeNeon.get(),
+            "dune" => L::ThemeDune.get(),
+            "fog" => L::ThemeFog.get(),
+            "mint" => L::ThemeMint.get(),
+            "ice" => L::ThemeIce.get(),
+            "lavender" => L::ThemeLavender.get(),
+            "peach" => L::ThemePeach.get(),
+            "rose" => L::ThemeRose.get(),
+            "olive" => L::ThemeOlive.get(),
+            "china" => L::ThemeChina.get(),
+            _ => id,
+        },
         bg: rgb(bg),
         selection: rgb(panel),
         fg: rgb(fg),
@@ -181,20 +207,59 @@ pub fn activity(commits: &[Commit]) -> String {
         .collect()
 }
 fn fit(text: &str, width: usize) -> String {
+    if width == 0 {
+        return String::new();
+    }
     let mut value = clean(text);
     let mut used = Span::raw(&value).width();
     if used > width {
-        while used >= width && !value.is_empty() {
-            value.pop();
-            used = Span::raw(&value).width();
+        // A commit subject may be huge. Measure its visible prefix only once.
+        used = 1;
+        let mut end = 0;
+        for glyph in Span::raw(&value).styled_graphemes(Style::default()) {
+            let cells = Span::raw(glyph.symbol).width();
+            if used + cells > width {
+                break;
+            }
+            used += cells;
+            end += glyph.symbol.len();
         }
-        if width > 0 {
-            value.push('…');
-            used += 1;
-        }
+        value.truncate(end);
+        value.push('…');
     }
     value + " ".repeat(width.saturating_sub(used)).as_str()
 }
+// Preserve the cursor or the end of a path even for double-width characters.
+fn tail(text: &str, width: usize) -> String {
+    let value = clean(text);
+    if Span::raw(&value).width() <= width {
+        return value;
+    }
+    if width == 0 {
+        return String::new();
+    }
+    let mut start = value.len();
+    for (index, _) in value.char_indices().rev() {
+        if Span::raw(&value[index..]).width() >= width {
+            break;
+        }
+        start = index;
+    }
+    format!("…{}", &value[start..])
+}
+fn sync_counts(repo: &crate::app::Repo, t: Palette) -> Vec<Span<'static>> {
+    let mut spans = Vec::new();
+    if repo.upstream.is_some() && !repo.upstream_gone {
+        for (arrow, count, color) in [("↓", repo.behind, t.key), ("↑", repo.ahead, t.add)] {
+            if count > 0 {
+                spans.push(format!("  {arrow} ").fg(color).bold());
+                spans.push(count.to_string().fg(t.fg));
+            }
+        }
+    }
+    spans
+}
+
 fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> Line<'static> {
     let selected = n == app.cursor[p as usize];
     let mut parts: Vec<Span> = vec![];
@@ -215,17 +280,24 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
             } else {
                 "└ ".fg(t.key)
             });
-            let suffix = if let Some(r) = active {
-                if r.files.is_empty() {
-                    format!("✓  ↑{}", r.ahead).fg(t.add)
+            let mut suffix = if let Some(r) = active {
+                let state = if r.files.is_empty() {
+                    "✓".fg(t.add)
                 } else {
-                    format!("± {}  ↑{}", r.files.len(), r.ahead).fg(t.warn)
+                    format!("± {}", r.files.len()).fg(t.warn)
+                };
+                let mut suffix = vec![state];
+                let counts = sync_counts(r, t);
+                if w >= 10 + suffix[0].width() + counts.iter().map(Span::width).sum::<usize>() {
+                    suffix.extend(counts);
                 }
+                suffix
             } else {
-                fit(&project.branch, 12.min(w / 3)).fg(t.dim)
+                vec![fit(&project.branch, 12.min(w / 3)).fg(t.dim)]
             };
-            parts.push(fit(&project.name, w.saturating_sub(4 + suffix.width())).into());
-            parts.push(suffix);
+            let used = suffix.iter().map(Span::width).sum::<usize>();
+            parts.push(fit(&project.name, w.saturating_sub(4 + used)).into());
+            parts.append(&mut suffix);
         }
         History => {
             let Some(repo) = &app.repo else {
@@ -282,15 +354,10 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
                 'D' => t.del,
                 _ => t.warn,
             }));
-            let added = format!("+{} ", file.added);
+            let added = format!(" +{} ", file.added);
             let removed = format!("−{}", file.removed);
-            parts.push(
-                fit(
-                    &file.name,
-                    w.saturating_sub(4 + added.len() + removed.chars().count()),
-                )
-                .into(),
-            );
+            let available = w.saturating_sub(4 + added.len() + removed.chars().count());
+            parts.push(fit(&tail(&file.name, available), available).into());
             parts.push(added.fg(t.add));
             parts.push(removed.fg(t.del));
         }
@@ -309,7 +376,7 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
                 "D" | "U" => t.del,
                 _ => t.warn,
             }));
-            parts.push(clean(&f.name).into());
+            parts.push(tail(&f.name, w.saturating_sub(7)).into());
         }
         Patch => {
             let line = &app.patch.lines[n];
@@ -390,42 +457,35 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         short(&c.single)
     };
     let (label, info) = match p {
-        Projects => ("ПРОЕКТЫ", format!("{len} / {}", app.projects.len())),
+        Projects => (L::Projects.get(), format!("{len} / {}", app.projects.len())),
         History => {
-            let remote = if let Some(r) = r.filter(|_| app.origin) {
-                format!("origin ↑{} ↓{}", r.ahead, r.behind)
-            } else {
-                "локально".into()
-            };
             let suffix = if app.history_file.is_empty() {
                 String::new()
             } else {
-                format!(" - {}", clean(&app.history_file))
+                format!("  {}", clean(&app.history_file))
             };
             (
-                "ГРАФ",
-                format!(
-                    "{remote} - {len}/{}{suffix}",
-                    r.map_or(0, |r| r.commits.len())
-                ),
+                L::Graph.get(),
+                format!("{len}/{}{suffix}", r.map_or(0, |r| r.commits.len())),
             )
         }
         Files if c.active() => (
-            "СРАВНЕНИЕ",
+            L::Compare.get(),
             if c.paired() {
-                format!("A -> B - {len}")
+                format!("A -> B  {}: {len}", L::Files)
             } else {
-                format!("{caption} - {len}")
+                format!("{caption}  {}: {len}", L::Files)
             },
         ),
         Files => (
-            "ИЗМЕНЕНИЯ",
+            L::Changes.get(),
             format!(
-                "{len} - {} {count}",
+                "{}: {len}  {}: {count}",
+                L::Files,
                 if app.pro {
-                    "в индексе"
+                    L::Staged.get()
                 } else {
-                    "выбрано"
+                    L::Selected.get()
                 }
             ),
         ),
@@ -435,17 +495,44 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         ),
     };
     let active = app.focus == p;
+    let mut title = vec![
+        " ".into(),
+        format!(" {} ", idx + 1)
+            .fg(if active { t.bg } else { t.key })
+            .bg(if active { t.key } else { t.selection })
+            .bold(),
+        format!(" {label} ").fg(t.fg).bold(),
+    ];
+    if let Some(repo) = r.filter(|_| p == History) {
+        let counts = sync_counts(repo, t);
+        let available = (area.width as usize)
+            .saturating_sub(15 + counts.iter().map(Span::width).sum::<usize>());
+        if repo.upstream_gone {
+            title.push(L::MissingRef.get().fg(t.warn));
+        } else if let Some(upstream) = &repo.upstream {
+            title.push(
+                fit(upstream, available.min(28))
+                    .trim_end()
+                    .to_owned()
+                    .fg(t.dim),
+            );
+            title.extend(counts);
+        } else {
+            title.push(
+                if app.origin {
+                    L::Untracked.get()
+                } else {
+                    L::Local.get()
+                }
+                .fg(t.dim),
+            );
+        }
+        title.push("  ".into());
+    }
+    title.push(format!("{info} ").fg(t.dim));
     let block = Block::bordered()
         .border_style(if active { t.key } else { t.line })
-        .title(Line::from(vec![
-            " ".into(),
-            format!(" {} ", idx + 1)
-                .fg(if active { t.bg } else { t.key })
-                .bg(if active { t.key } else { t.selection })
-                .bold(),
-            format!(" {label} ").fg(t.fg).bold(),
-            format!("{info} ").fg(t.dim),
-        ]));
+        .title(Line::from(title));
     let mut inside = block.inner(area);
     frame.render_widget(block, area);
     app.targets.push((area, Target::Focus(p)));
@@ -455,8 +542,10 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         let pair_width = if p == History {
             if search.width >= 63 {
                 42
-            } else {
+            } else if search.width >= 47 {
                 30
+            } else {
+                13
             }
         } else {
             0
@@ -464,21 +553,23 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         let [strip, mut pair] = Layout::horizontal([Min(5), Length(pair_width)]).areas(search);
         let query = &app.queries[idx];
         let hint = if p == Projects {
-            "Проект, путь, ветка"
+            L::SearchProjects.get()
         } else {
-            "Коммит, ветка, автор, путь"
+            L::SearchLog.get()
         };
         frame.render_widget(
             Paragraph::new(Line::from(vec![
                 if p == Projects {
                     " / ".fg(t.key)
                 } else {
-                    " H - ".fg(t.dim)
+                    " H   ".fg(t.dim)
                 },
                 if (p == Projects && app.prompt == Some(Prompt::Project))
                     || (p == History && app.prompt == Some(Prompt::HistorySearch))
                 {
-                    format!("{}█", clean(query)).fg(t.key)
+                    let prefix = if p == Projects { 3 } else { 5 };
+                    let available = strip.width.saturating_sub(prefix + 1);
+                    format!("{}█", tail(query, available as usize)).fg(t.key)
                 } else if query.is_empty() {
                     hint.fg(t.dim)
                 } else {
@@ -490,15 +581,19 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         );
         app.targets
             .push((strip, Target::Key(if p == Projects { '/' } else { 'h' })));
-        if p == History {
+        if p == History && pair.width < 30 {
+            for (key, label) in [('a', " A "), ('x', "⇄"), ('b', " B "), ('\x1b', " × ")] {
+                button(frame, &mut app.targets, &mut pair, t, label, key, false);
+            }
+        } else if p == History {
             let wide = pair.width >= 42;
             let from = if c.a.is_empty() {
-                "начало".to_string()
+                L::From.get().to_string()
             } else {
                 short(&c.a)
             };
             let to = if c.b.is_empty() {
-                "конец".to_string()
+                L::To.get().to_string()
             } else {
                 short(&c.b)
             };
@@ -540,7 +635,7 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                 &mut app.targets,
                 &mut pair,
                 t,
-                if wide { " × Сброс " } else { " × " },
+                if wide { L::Reset.get() } else { " × " },
                 '\x1b',
                 false,
             );
@@ -570,7 +665,7 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                         &mut app.targets,
                         &mut strip,
                         t,
-                        " X ⇄ Сменить ",
+                        L::SwapKey.get(),
                         'x',
                         false,
                     );
@@ -580,15 +675,34 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                     &mut app.targets,
                     &mut strip,
                     t,
-                    " Esc Выйти ",
+                    L::Exit.get(),
                     '\x1b',
+                    true,
+                );
+            } else if app.file().is_some_and(|f| f.code == "U") {
+                button(
+                    frame,
+                    &mut app.targets,
+                    &mut strip,
+                    t,
+                    L::Resolve.get(),
+                    ' ',
                     true,
                 );
             } else {
                 let all = if count == len && len > 0 {
-                    " Снять все "
+                    L::UnstageAll.get()
                 } else {
-                    " Выбрать все "
+                    L::StageAll.get()
+                };
+                let all = if strip.width < 27 {
+                    if count == len && len > 0 {
+                        L::Unstage.get()
+                    } else {
+                        L::All.get()
+                    }
+                } else {
+                    all
                 };
                 button(frame, &mut app.targets, &mut strip, t, all, '*', false);
                 button(
@@ -596,27 +710,45 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                     &mut app.targets,
                     &mut strip,
                     t,
-                    &format!(" Коммит - {count} "),
+                    &format!(" {}: {count} ", L::Commit),
                     'c',
                     true,
                 );
             }
+        } else if app.file().is_some_and(|f| f.code == "U") {
+            button(
+                frame,
+                &mut app.targets,
+                &mut strip,
+                t,
+                L::OpenEditor.get(),
+                ' ',
+                true,
+            );
         } else if let Some(delta) = file {
             let total = app.patch.files.len();
             let working = app.file().map(|f| f.mode == "staged");
             let text = if c.active() {
                 caption
             } else if working == Some(true) {
-                "В индексе".into()
+                L::Index.get().into()
             } else {
-                "В рабочей копии".into()
+                L::Worktree.get().into()
             };
             let hint = Line::from(vec![
                 format!(" +{} ", delta.added).fg(t.add),
                 format!("−{} ", delta.removed).fg(t.del),
                 text.fg(t.dim),
             ]);
-            let w = (hint.width() as u16).min(strip.width.saturating_sub(31));
+            let controls = 14
+                + if total > 1 { 18 } else { 0 }
+                + if app.hunk_index().is_some() { 15 } else { 0 }
+                + if working.is_some() || (app.pro && !app.comparison.paired()) {
+                    14
+                } else {
+                    0
+                };
+            let w = (hint.width() as u16).min(strip.width.saturating_sub(controls));
             frame.render_widget(hint, Rect::new(strip.x, strip.y, w, 1));
             strip.x += w + 1;
             strip.width = strip.width.saturating_sub(w + 1);
@@ -626,7 +758,12 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                     &mut app.targets,
                     &mut strip,
                     t,
-                    &format!(" Файл {}/{} -> ", app.cursor[2] + 1, total),
+                    &format!(
+                        " {} {}/{} -> ",
+                        L::File.get().trim(),
+                        app.cursor[2] + 1,
+                        total
+                    ),
                     'n',
                     false,
                 );
@@ -637,7 +774,12 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                     &mut app.targets,
                     &mut strip,
                     t,
-                    &format!(" U блок {}/{} ", index + 1, app.patch.hunks.len()),
+                    &format!(
+                        " U {} {}/{} ",
+                        L::Hunk.get().trim().to_lowercase(),
+                        index + 1,
+                        app.patch.hunks.len()
+                    ),
                     'u',
                     false,
                 );
@@ -649,9 +791,9 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                     &mut strip,
                     t,
                     if staged {
-                        " Снять "
+                        L::Unstage.get()
                     } else {
-                        " В индекс "
+                        L::Stage.get()
                     },
                     ' ',
                     false,
@@ -673,9 +815,9 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                 &mut strip,
                 t,
                 if app.zoom {
-                    " Esc Назад "
+                    L::Back.get()
                 } else {
-                    " Z Развернуть "
+                    L::ZoomKey.get()
                 },
                 'z',
                 false,
@@ -686,7 +828,7 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                 &mut app.targets,
                 &mut strip,
                 t,
-                " Перейти к истории ",
+                L::GoHistory.get(),
                 '2',
                 false,
             );
@@ -738,9 +880,10 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                 if y + 1 >= inside.bottom() {
                     break;
                 }
-                let name = fit(
-                    &format!(" ▾ {}/", group.replace('\\', "/")),
-                    inside.width as usize,
+                let folder = format!("{}/", group.replace('\\', "/"));
+                let name = format!(
+                    " ▾ {}",
+                    tail(&folder, inside.width.saturating_sub(3) as usize)
                 );
                 frame.render_widget(name.fg(t.dim), Rect::new(inside.x, y, inside.width, 1));
                 parent = Some(group);
@@ -780,14 +923,14 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
     }
     if len == 0 {
         let text = match p {
-            Projects if app.scanning() => " Сканирование...",
-            Projects if app.queries[0].is_empty() => " I  Создать Git в корне",
-            Projects => " Совпадений нет",
-            _ if app.repo.is_none() => " Выберите проект в панели 1",
-            History if !app.queries[1].is_empty() => " Совпадений нет",
-            History => " Пока нет коммитов",
-            Files if !c.active() => " Нет изменений",
-            Files | Patch if app.diff.loading() => " Загрузка изменений...",
+            Projects if app.scanning() => L::Scanning.get(),
+            Projects if app.queries[0].is_empty() => L::InitHere.get(),
+            Projects => L::NoMatches.get(),
+            _ if app.repo.is_none() => L::ChooseProject.get(),
+            History if !app.queries[1].is_empty() => L::NoMatches.get(),
+            History => L::NoCommits.get(),
+            Files if !c.active() => L::NoChanges.get(),
+            Files | Patch if app.diff.loading() => L::Loading.get(),
             Files | Patch if app.diff.error.is_some() => {
                 let error = clean(app.diff.error.as_deref().unwrap_or_default());
                 frame.render_widget(
@@ -796,7 +939,7 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                 );
                 return;
             }
-            _ => " Нет различий",
+            _ => L::NoDiff.get(),
         };
         frame.render_widget(Paragraph::new(text).fg(t.dim), inside);
     }
@@ -842,65 +985,48 @@ fn actions(frame: &mut Frame, app: &mut App, mut area: Rect, t: Palette, keys: &
 fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
     let area = frame.area();
     let w = area.width.min(78);
-    let h = area.height.min(if prompt == Prompt::Help { 13 } else { 7 });
+    let h = area.height.min(if prompt == Prompt::Help { 14 } else { 7 });
     let rect = Rect::new((area.width - w) / 2, (area.height - h) / 2, w, h);
     frame.render_widget(Clear, rect);
     let (title, hint) = match prompt {
-        Prompt::Help => ("Клавиши - Esc закрыть", String::new()),
-        Prompt::InitPath => (
-            "Создать Git - путь",
-            "Полный путь к существующей папке - Enter далее".into(),
-        ),
+        Prompt::Help => (L::KeyHelp.get(), String::new()),
+        Prompt::InitPath => (L::InitPath.get(), L::InitHint.get().into()),
         Prompt::All => {
             let (stage, files) = app.all();
             (
                 if stage {
-                    "Добавить все в индекс"
+                    L::AddAll.get()
                 } else {
-                    "Снять все из индекса"
+                    L::RemoveAll.get()
                 },
-                format!("{} файлов - Enter подтвердить - Esc отмена", files.len()),
+                format!("{}: {}  {}", L::Files, files.len(), L::Accept),
             )
         }
         Prompt::Hunk => {
             let label = if app.file().is_some_and(|f| f.mode == "staged") {
-                "Снять блок с индекса"
+                L::RemoveHunk.get()
             } else {
-                "Добавить блок в индекс"
+                L::AddHunk.get()
             };
             let i = app.hunk_index().unwrap_or_default();
             (
                 label,
                 format!(
-                    "Блок {} - {} - {}",
+                    "{} {}  {}  {}",
+                    L::Block,
                     i + 1,
                     app.file().map_or_else(String::new, |f| clean(&f.name)),
                     clean(&app.patch.lines[app.patch.hunks[i]])
                 ),
             )
         }
-        Prompt::ShaPair if app.diff.manual() => (
-            "Сравнение любых коммитов",
-            "Загрузка изменений... Esc отменить".into(),
-        ),
-        Prompt::ShaPair => (
-            "Сравнение любых коммитов",
-            "Два полных SHA через пробел - Enter сравнить - Esc отмена".into(),
-        ),
-        Prompt::Project => (
-            "Найти проект",
-            "Имя, путь или ветка - Enter применить - Esc отмена".into(),
-        ),
-        Prompt::HistorySearch => (
-            "Поиск по истории",
-            "SHA, автор, метка, заголовок - Enter применить - Esc отмена".into(),
-        ),
-        Prompt::Init => (
-            "Создать Git - введите имя первой ветки, например main - Enter",
-            clean(&app.init_path),
-        ),
+        Prompt::ShaPair if app.diff.manual() => (L::Pair.get(), L::LoadingPair.get().into()),
+        Prompt::ShaPair => (L::Pair.get(), L::PairHint.get().into()),
+        Prompt::Project => (L::FindProject.get(), L::ProjectHint.get().into()),
+        Prompt::HistorySearch => (L::FindHistory.get(), L::HistoryHint.get().into()),
+        Prompt::Init => (L::InitBranch.get(), clean(&app.init_path)),
         Prompt::CommitMessage => (
-            "Коммит всего индекса - Enter принять - Esc отмена",
+            L::CommitPrompt.get(),
             app.repo
                 .as_ref()
                 .map_or_else(String::new, |r| clean(&r.path)),
@@ -914,19 +1040,45 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
     frame.render_widget(block, rect);
     if prompt == Prompt::Help {
         frame.render_widget(
-            Paragraph::new(
-                " 1–4, Tab    Переключить панель      ↑↓, PgUp/PgDn  Перемещение
- /           Поиск проектов          H              Поиск коммитов
- Enter       Открыть проект, коммит или файл
- A / B       Пометить коммиты в графе для сравнения
- X           Поменять A и B          Esc            Назад, сбросить
- Space       Добавить файл в индекс / убрать из индекса
- C           Коммит индекса          I              Создать Git в корне
- Z           Diff во весь экран      ← ->            Прокрутка diff
- T           Следующая тема   F7 Все темы   O Режим
- G Git   S Сервер   F5 Обновить   F6 Оболочка   L История файла   Q Выход
- P Push  R PR/MR   F Git Flow   Y Cherry-pick   W GUI   D два SHA",
-            )
+            Paragraph::new(format!(
+                " 1-4 Tab    {}    {}    {}    Diff
+ ↑↓ PgUp/PgDn   Enter {}   I {}
+ / {}    H {}   L {}
+ A / B {}   X {}   D {}
+ Space {}   C {}   Z {}
+ F2 {}  F3 {}  F4 / P {}
+ G Git   S {}   F Git Flow   R PR/MR
+ O {} / {}   T {}   F5 {}
+ F6 GUI/TUI   {}    {}   F9 {}
+ Y Cherry-pick   W GUI   Q {}   Esc {}",
+                L::Projects,
+                L::Graph,
+                L::Changes,
+                L::Open,
+                L::Init,
+                L::FindProject,
+                L::FindHistory,
+                L::FileHistory,
+                L::Pair,
+                L::Swap,
+                L::TwoSha,
+                L::Staging,
+                L::Commit,
+                L::Zoom,
+                L::Fetch,
+                L::Pull,
+                L::Push,
+                L::Server,
+                L::Easy,
+                L::Pro,
+                L::Theme,
+                L::Refresh,
+                L::AllThemes,
+                L::GitPath,
+                L::Language,
+                L::Leave,
+                L::Reset
+            ))
             .fg(t.fg),
             inner,
         );
@@ -937,7 +1089,7 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
             hints,
         );
         let value = if matches!(prompt, Prompt::Hunk | Prompt::All) {
-            Line::from(" Enter подтвердить - Esc отмена")
+            Line::from(L::Accept.get())
         } else {
             Line::from(format!(" › {}█", clean(&app.input)))
         };
@@ -958,13 +1110,37 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
     }
 }
 
+fn workspace(area: Rect, main: Rect, big: bool) -> Option<[Rect; 4]> {
+    // Most terminal cells are about twice as tall as they are wide.
+    // Measure the whole window, not the space left after drawing the toolbar.
+    if area.width >= 56 && area.height >= 34 && area.height.saturating_mul(2) > area.width {
+        let [top, history, patch] = Layout::vertical([Percentage(25), Percentage(35), Min(0)])
+            .spacing(1)
+            .areas(main);
+        let [projects, files] = Layout::horizontal([Percentage(50), Min(0)])
+            .spacing(1)
+            .areas(top);
+        return Some([projects, history, files, patch]);
+    }
+    if area.width < 76 || area.height < 17 {
+        return None;
+    }
+    let [left, right] = Layout::horizontal([Percentage(28), Min(0)])
+        .spacing(1)
+        .areas(main);
+    let grid = Layout::vertical([Percentage(52), Min(0)]).spacing(if big { 1 } else { 0 });
+    let [projects, files] = grid.areas(left);
+    let [history, patch] = grid.areas(right);
+    Some([projects, history, files, patch])
+}
+
 pub fn draw(frame: &mut Frame, app: &mut App) {
     app.targets.clear();
     let t = palette(app.picker.as_ref().map_or(app.theme, |p| p.selected));
     let area = frame.area();
     frame.render_widget(Block::default().style(Style::new().bg(t.bg).fg(t.fg)), area);
     if area.width < 26 || area.height < 8 {
-        frame.render_widget(Paragraph::new("EGit - 26×8 минимум").fg(t.key), area);
+        frame.render_widget(Paragraph::new(L::Minimum.get()).fg(t.key), area);
         return;
     }
     if let Some(editor) = &app.editor {
@@ -994,31 +1170,20 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     .areas(header);
     frame.render_widget(" EGit ".fg(t.key).bold(), brand);
     let r = app.repo.as_ref();
-    let path = clean(r.map_or(&app.root, |r| &r.path));
+    let path = r.map_or(&app.root, |r| &r.path);
     // Keep the repository name and a gutter before the activity chart.
     let path_width = context.width.saturating_sub(2) as usize;
-    let path = if Span::raw(&path).width() > path_width {
-        let mut start = path.len();
-        for (index, _) in path.char_indices().rev() {
-            if Span::raw(&path[index..]).width() >= path_width {
-                break;
-            }
-            start = index;
-        }
-        format!("…{}", &path[start..])
-    } else {
-        path
-    };
-    let label = r.map_or("Проекты", |r| r.branch.as_str());
-    let label_width = if controls.width == 0 {
+    let path = tail(path, path_width);
+    let label = r.map_or(L::ProjectsTitle.get(), |r| r.branch.as_str());
+    let sync_visible = !app.zoom && r.is_some() && area.width >= 80;
+    let label_width = if sync_visible && controls.width < 63 {
+        context.width.saturating_sub(28)
+    } else if controls.width == 0 {
         context.width.saturating_sub(13)
     } else {
         context.width
     };
-    let label = clean(label)
-        .chars()
-        .take(label_width.saturating_sub(3) as usize)
-        .collect::<String>();
+    let label = fit(label, label_width.saturating_sub(3) as usize);
     frame.render_widget(
         Paragraph::new(vec![
             Line::from(path.fg(t.key).bold()),
@@ -1029,7 +1194,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     if activity.width > 0 && r.is_some() {
         frame.render_widget(
             Paragraph::new(vec![
-                Line::from("Коммиты - 21 день".fg(t.dim)),
+                Line::from(L::Activity.get().fg(t.dim)),
                 Line::from(app.activity.as_str().fg(t.add)),
             ]),
             activity,
@@ -1038,8 +1203,23 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     if !app.zoom {
         let w = 13;
         let pos = Rect::new(header.right() - w, header.y + 1, w, 1);
-        frame.render_widget(" F7 Все темы ".fg(t.key).bg(t.selection), pos);
+        frame.render_widget(L::AllThemes.get().fg(t.key).bg(t.selection), pos);
         app.targets.push((pos, Target::Themes));
+        if controls.width > 0 {
+            let pos = Rect::new(header.right() - 29, header.y + 1, 15, 1);
+            frame.render_widget(L::GitPath.get().fg(t.key).bg(t.selection), pos);
+            app.targets.push((pos, Target::GitPath));
+        }
+    }
+    if sync_visible {
+        let mut x = header.right() - 63;
+        for (key, label) in [(2, L::Fetch.get()), (3, L::Pull.get()), (4, L::Push.get())] {
+            let w = Span::raw(label).width() as u16;
+            let pos = Rect::new(x, header.y + 1, w, 1);
+            frame.render_widget(label.fg(t.key).bg(t.selection), pos);
+            app.targets.push((pos, Target::Sync(key)));
+            x += w + 1;
+        }
     }
     if controls.width >= 63 {
         button(
@@ -1047,7 +1227,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             &mut app.targets,
             &mut controls,
             t,
-            " + Создать Git ",
+            L::Init.get(),
             'i',
             false,
         );
@@ -1056,7 +1236,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             &mut app.targets,
             &mut controls,
             t,
-            " Сервер ",
+            L::Server.get(),
             's',
             false,
         );
@@ -1066,11 +1246,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         &mut app.targets,
         &mut controls,
         t,
-        if app.pro {
-            " Профи ⇄ "
-        } else {
-            " Лёгкий ⇄ "
-        },
+        if app.pro { L::Pro.get() } else { L::Easy.get() },
         'o',
         false,
     );
@@ -1094,54 +1270,79 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     );
     if app.zoom {
         panel(frame, app, Patch, area, t);
-    } else if area.width < 76 || area.height < 17 {
-        panel(frame, app, app.focus, main, t);
-    } else {
-        let [left, right] = Layout::horizontal([Percentage(28), Min(0)])
-            .spacing(1)
-            .areas(main);
-        let grid = Layout::vertical([Percentage(52), Min(0)]).spacing(if big { 1 } else { 0 });
-        let [projects, files] = grid.areas(left);
-        let [history, patch] = grid.areas(right);
-        for (p, rect) in PANELS.into_iter().zip([projects, history, files, patch]) {
+    } else if let Some(panels) = workspace(area, main, big) {
+        for (p, rect) in PANELS.into_iter().zip(panels) {
             panel(frame, app, p, rect, t);
         }
+    } else {
+        panel(frame, app, app.focus, main, t);
     }
     if !app.zoom {
-        let [live, msg, clock] = Layout::horizontal([Length(8), Min(0), Length(9)]).areas(status);
-        frame.render_widget(" ● GIT ".fg(t.key).bold(), live);
+        let [live, msg, _, clock] =
+            Layout::horizontal([Length(8), Min(0), Length(1), Length(9)]).areas(status);
+        frame.render_widget(
+            format!(" F9 {} ", crate::i18n::code().to_ascii_uppercase())
+                .fg(t.key)
+                .bg(t.selection)
+                .bold(),
+            live,
+        );
+        app.targets.push((live, Target::Languages));
         let notice = if !app.notice.is_empty() {
             clean(&app.notice).fg(t.warn)
         } else if app.scanning() {
-            format!("Поиск репозиториев - {}", clean(&app.root)).fg(t.key)
+            format!("{}: {}", L::Scan, clean(&app.root)).fg(t.key)
         } else if app.focus == Projects {
             clean(app.selected_project().map_or(&app.root, |p| &p.path)).fg(t.dim)
+        } else if app.comparison.pinned() && !app.comparison.paired() {
+            let slot = if app.comparison.a.is_empty() {
+                "A"
+            } else {
+                "B"
+            };
+            format!(
+                "{}  {slot} / Enter   H {}   Esc {}",
+                L::Second,
+                L::Find,
+                L::Reset.get().trim()
+            )
+            .fg(t.key)
+        } else if !app.comparison.single.is_empty() {
+            L::SingleHint.get().to_owned().fg(t.dim)
         } else {
-            "Локальная сессия - G команды - F5 обновить - Q выход"
-                .to_owned()
-                .fg(t.dim)
+            L::Idle.get().to_owned().fg(t.dim)
         };
         frame.render_widget(notice, msg);
         frame.render_widget(Local::now().format("%H:%M:%S").to_string().fg(t.dim), clock);
         let mut keys = if app.comparison.paired() {
             vec![
-                ('h', "История"),
-                ('a', "Начало"),
-                ('b', "Конец"),
-                ('x', "Поменять"),
-                ('z', "Развернуть"),
-                ('\x1b', "Выйти"),
+                ('h', L::History.get()),
+                ('a', L::Start.get()),
+                ('b', L::End.get()),
+                ('x', L::Swap.get()),
+                ('z', L::Zoom.get()),
+                ('\x1b', L::Leave.get()),
+            ]
+        } else if app.focus == History || app.comparison.active() || app.comparison.pinned() {
+            vec![
+                ('h', L::History.get()),
+                ('a', L::Start.get()),
+                ('b', L::End.get()),
+                ('d', L::TwoSha.get()),
+                ('z', L::Zoom.get()),
+                ('y', "Cherry-pick"),
+                ('?', L::Keys.get()),
             ]
         } else {
             vec![
-                ('/', "Найти"),
-                (' ', "Индекс"),
-                ('c', "Коммит"),
-                ('p', "Push"),
+                ('/', L::Find.get()),
+                (' ', L::Staging.get()),
+                ('c', L::Commit.get()),
+                ('p', L::Send.get()),
                 ('f', "Git Flow"),
                 ('r', "PR / MR"),
                 ('y', "Cherry-pick"),
-                ('?', "Клавиши"),
+                ('?', L::Keys.get()),
             ]
         };
         if !app.pro {
@@ -1163,6 +1364,43 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         app.targets.clear();
         picker.draw(frame, &mut app.targets, t);
     }
+    if let Some(selected) = app.language_picker {
+        app.targets.clear();
+        let w = area.width.min(34);
+        let h = area.height.min(crate::i18n::NAMES.len() as u16 + 2);
+        let rect = Rect::new((area.width - w) / 2, (area.height - h) / 2, w, h);
+        frame.render_widget(Clear, rect);
+        let block = Block::bordered()
+            .title(format!(" F9 {} ", L::Language.get()))
+            .title_bottom(" Enter   Esc ")
+            .fg(t.key)
+            .bg(t.bg);
+        let inner = block.inner(rect);
+        frame.render_widget(block, rect);
+        let first = (selected + 1).saturating_sub(inner.height as usize);
+        for (row, name) in crate::i18n::NAMES
+            .iter()
+            .skip(first)
+            .take(inner.height as usize)
+            .enumerate()
+        {
+            let index = row + first;
+            let pos = Rect::new(inner.x, inner.y + row as u16, inner.width, 1);
+            let entry = format!(
+                "  {}   {name}",
+                egit_core::shell::LANGUAGES[index].to_ascii_uppercase()
+            );
+            frame.render_widget(
+                if selected == index {
+                    entry.fg(t.bg).bg(t.key).bold()
+                } else {
+                    entry.fg(t.fg)
+                },
+                pos,
+            );
+            app.targets.push((pos, Target::Language(index)));
+        }
+    }
 }
 
 fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
@@ -1181,7 +1419,7 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
         items.len() as u16 + 5
     } else if cmd.step == Choose {
         area.height
-    } else if cmd.step == Result {
+    } else if matches!(cmd.step, Result | Preview) {
         24
     } else {
         15
@@ -1192,14 +1430,16 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
         if cmd.flow {
             " Git Flow ".into()
         } else if cmd.host {
-            " Сервер - GitHub / GitLab / Forgejo ".to_owned()
+            L::ServerTitle.get().to_owned()
         } else if app.pro {
-            " Git - Профи ".to_owned()
+            L::ProTitle.get().to_owned()
         } else {
-            " Git - Лёгкий - O для всех команд после выхода ".to_owned()
+            L::EasyTitle.get().to_owned()
         }
+    } else if matches!(cmd.step, Preview | Previewing) {
+        L::Preview.get().to_owned()
     } else {
-        format!(" {op} - {desc} ")
+        format!(" {op}  {desc} ")
     };
     let block = Block::bordered().title(heading).fg(t.key).bg(t.bg);
     let [body, error, hint] =
@@ -1228,7 +1468,31 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
                 }
                 frame.render_widget(line, row);
             }
-            " ↑↓ выбрать - Enter открыть - Esc закрыть"
+            L::ChooseHint.get()
+        }
+        Form if op == "git-path" => {
+            let [label, field, info] = Layout::vertical([Length(1), Length(1), Min(1)]).areas(body);
+            let [title, auto] = Layout::horizontal([Min(1), Length(10)]).areas(label);
+            frame.render_widget(L::Executable.get().fg(t.dim), title);
+            frame.render_widget(L::Auto.get().fg(t.key).bg(t.selection), auto);
+            app.targets.push((auto, Target::GitAuto));
+            let path = &cmd.fields[0];
+            let value = if path.is_empty() {
+                L::Automatic.get().into()
+            } else {
+                format!(" {}█", tail(path, field.width.saturating_sub(2) as usize))
+            };
+            frame.render_widget(value.fg(t.key).bg(t.selection), field);
+            let rows = std::iter::once(Line::from(L::InUse.get().fg(t.dim)))
+                .chain(
+                    cmd.context
+                        .lines()
+                        .map(|line| Line::from(format!(" {}", clean(line)).fg(t.fg))),
+                )
+                .chain([Line::from(L::Trust.get().fg(t.warn))])
+                .collect::<Vec<_>>();
+            frame.render_widget(Paragraph::new(rows).wrap(Default::default()), info);
+            L::VerifyHint.get()
         }
         Form => {
             let first = cmd
@@ -1282,20 +1546,20 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
             }
             if op == "login" && body.height >= 5 {
                 frame.render_widget(
-                    Paragraph::new(" Свой сервер? В меню S выберите configure. Для проверки подключения выберите whoami.")
+                    Paragraph::new(L::SelfHosted.get())
                         .fg(t.dim)
                         .wrap(Default::default()),
                     Rect::new(body.x, body.y + 3, body.width, body.height - 3),
                 );
             }
             if op == "default-ui" {
-                " ← -> оболочка - Enter далее - Esc назад"
+                L::ShellHint.get()
             } else if op == "seed" {
-                " ← -> шаблон - Enter далее - Esc назад"
+                L::TemplateHint.get()
             } else if cmd.host && cmd.field == 0 {
-                " ← -> сервис - Enter далее - Esc назад"
+                L::ProviderHint.get()
             } else {
-                " ↑↓ поле - Enter далее - Esc назад"
+                L::FieldHint.get()
             }
         }
         Choose => {
@@ -1331,9 +1595,9 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
                 frame.render_widget(row, area);
             }
             if cmd.host {
-                " ↑↓ строка - ←→ код - Enter комментировать"
+                L::LineHint.get()
             } else {
-                " ↑↓ выбор - ←→ действие - [ ] переместить - Enter далее"
+                L::PickHint.get()
             }
         }
         Comment => {
@@ -1359,37 +1623,53 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
                     .scroll((0, left)),
                 input,
             );
-            " Enter проверить отправку - Esc назад"
+            L::ReviewHint.get()
+        }
+        Confirm if op == "git-path" => {
+            let prompt = if cmd.fields[0].is_empty() {
+                L::AutoPrompt.get()
+            } else {
+                L::PathPrompt.get()
+            };
+            let mut rows = vec![Line::from(prompt.fg(t.key).bold())];
+            rows.extend(
+                cmd.output
+                    .lines()
+                    .map(|line| Line::from(format!(" {}", clean(line)).fg(t.fg))),
+            );
+            frame.render_widget(Paragraph::new(rows).wrap(Default::default()), body);
+            L::SaveHint.get()
         }
         Confirm => {
-            let mut rows = vec![Line::from(clean(&cmd.context).fg(t.key).bold())];
+            let mut rows = Vec::new();
+            if cmd.warning {
+                rows.push(Line::from(L::ConflictPrompt.get()).fg(t.warn).bold());
+            }
+            rows.push(Line::from(clean(&cmd.context).fg(t.key).bold()));
             for (i, label) in labels.iter().enumerate() {
-                rows.push(Line::from(format!(" {label} - {}", clean(&cmd.fields[i]))));
+                rows.push(Line::from(format!(" {label}: {}", clean(&cmd.fields[i]))));
             }
             if let Some(session) = &cmd.session {
                 rows.push(Line::from(clean(&session.describe()).fg(t.key)));
                 if cmd.host {
                     rows.push(
-                        Line::from(format!(" Опубликовать - {}", clean(&session.draft))).fg(t.warn),
+                        Line::from(format!("{}: {}", L::Publish, clean(&session.draft))).fg(t.warn),
                     );
                 } else {
-                    rows.push(Line::from(" Переписать историю текущей ветки?").fg(t.warn));
+                    rows.push(Line::from(L::RewritePrompt.get()).fg(t.warn));
                 }
             }
             let para = Paragraph::new(rows).fg(t.fg).wrap(Default::default());
             frame.render_widget(para, body);
-            " Enter подтвердить выполнение - Esc назад"
+            L::ConfirmHint.get()
         }
         Busy if op == "login" => {
             let message = if cmd.cancelling {
-                "Отмена входа...".into()
+                L::Cancelling.get().into()
             } else if cmd.output.is_empty() {
-                "Подтвердите вход в браузере. Ожидаю ответ сервера...".into()
+                L::AwaitLogin.get().into()
             } else {
-                format!(
-                    "{}\n\nПодтвердите вход в браузере. EGit проверит код автоматически.",
-                    clean(&cmd.output)
-                )
+                format!("{1}\n\n{0}", L::BrowserCheck, clean(&cmd.output))
             };
             frame.render_widget(
                 Paragraph::new(message)
@@ -1398,11 +1678,19 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
                     .wrap(Default::default()),
                 body,
             );
-            " Вход через браузер"
+            L::Browser.get()
+        }
+        Previewing => {
+            frame.render_widget(L::CheckingMerge.get().fg(t.key), body);
+            L::Wait.get()
+        }
+        GitInfo | GitCheck => {
+            frame.render_widget(L::CheckingGit.get().fg(t.key), body);
+            L::Wait.get()
         }
         Busy => {
-            frame.render_widget(" Выполняется...".fg(t.key), body);
-            " Дождитесь ответа"
+            frame.render_widget(L::Busy.get().fg(t.key), body);
+            L::Wait.get()
         }
         Result if op == "blame" => {
             let lines = cmd
@@ -1413,9 +1701,9 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
                 .map(|s| Line::from(clean(&s.replace('\t', "    "))))
                 .collect::<Vec<_>>();
             frame.render_widget(Paragraph::new(lines).fg(t.fg).scroll((0, cmd.left)), body);
-            " ↑↓ строки - ← -> код - Enter к командам - Esc назад"
+            L::Lines.get()
         }
-        Result => {
+        Result | Preview => {
             let lines = cmd
                 .output
                 .lines()
@@ -1423,12 +1711,18 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
                 .collect::<Vec<_>>();
             frame.render_widget(
                 Paragraph::new(lines)
-                    .fg(t.fg)
+                    .fg(if cmd.warning { t.warn } else { t.fg })
                     .wrap(Default::default())
                     .scroll((cmd.scroll, 0)),
                 body,
             );
-            " ↑↓ прокрутка - Enter к командам - Esc назад"
+            if cmd.step == Preview && cmd.warning {
+                L::RiskHint.get()
+            } else if cmd.step == Preview {
+                L::NextHint.get()
+            } else {
+                L::Scroll.get()
+            }
         }
         Closed => return,
     };
@@ -1440,25 +1734,31 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
     );
     let [help, mut actions] = Layout::horizontal([Min(1), Length(27)]).areas(hint);
     frame.render_widget(footer.fg(t.alt), help);
-    if cmd.step != Busy || (op == "login" && !cmd.cancelling) {
+    if !cmd.busy() || (op == "login" && !cmd.cancelling) {
         button(
             frame,
             &mut app.targets,
             &mut actions,
             t,
             if cmd.step == Busy {
-                " Esc Отменить "
+                L::CancelButton.get()
             } else {
-                " Esc Назад "
+                L::Back.get()
             },
             '\x1b',
             false,
         );
-        if matches!(cmd.step, Form | Confirm | Result | Comment | Choose) {
+        if matches!(
+            cmd.step,
+            Form | Preview | Confirm | Result | Comment | Choose
+        ) {
             let label = match cmd.step {
-                Form | Comment | Choose => " Далее ",
-                Confirm => " Подтвердить ",
-                _ => " К командам ",
+                Form if op == "git-path" => L::Check.get(),
+                Confirm if op == "git-path" => L::Save.get(),
+                Preview if cmd.warning => L::Risk.get(),
+                Form | Comment | Choose | Preview => L::Next.get(),
+                Confirm => L::Confirm.get(),
+                _ => L::Commands.get(),
             };
             let w = Span::raw(label).width() as u16;
             if w <= actions.width {
@@ -1471,10 +1771,20 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
 }
 
 fn conflict(frame: &mut Frame, editor: &crate::conflict::Editor, notice: &str, t: Palette) {
-    let [title, top, bottom, hint] =
-        Layout::vertical([Length(1), Percentage(40), Min(3), Length(2)]).areas(frame.area());
+    let [title, top, bottom, hint] = Layout::vertical([
+        Length(1),
+        Percentage(40),
+        Min(3),
+        Length(if frame.area().width < 74 { 4 } else { 2 }),
+    ])
+    .areas(frame.area());
     frame.render_widget(
-        format!(" EGit - Конфликт - {}", clean(&editor.file)).fg(t.key),
+        format!(
+            " EGit  {}: {}",
+            L::Conflict.get().trim(),
+            clean(&editor.file)
+        )
+        .fg(t.key),
         title,
     );
     let row = editor.content[..editor.cursor]
@@ -1490,7 +1800,7 @@ fn conflict(frame: &mut Frame, editor: &crate::conflict::Editor, notice: &str, t
     for (i, text) in editor.sources.iter().enumerate() {
         let block = Block::bordered()
             .border_style(t.line)
-            .title([" F2 База ", " F3 Наши ", " F4 Их "][i].fg(t.fg));
+            .title([L::Base.get(), L::Ours.get(), L::Theirs.get()][i].fg(t.fg));
         let area = sections[i];
         let lines = text
             .lines()
@@ -1501,7 +1811,8 @@ fn conflict(frame: &mut Frame, editor: &crate::conflict::Editor, notice: &str, t
         frame.render_widget(Paragraph::new(lines).block(block), area);
     }
     let block = Block::bordered().border_style(t.key).title(format!(
-        " Результат - {}:{} ",
+        "{} {}:{} ",
+        L::Result,
         row + 1,
         col + 1
     ));
@@ -1543,9 +1854,9 @@ fn conflict(frame: &mut Frame, editor: &crate::conflict::Editor, notice: &str, t
         }
     }
     let label = match editor.confirm {
-        Some(true) => "Сохранить результат и добавить в индекс? Enter да - Esc назад",
-        Some(false) => "Отбросить правки? Enter да - Esc назад",
-        None => "F2/F3/F4 заменить весь текст - F5 исходный - F10 сохранить - Esc назад",
+        Some(true) => L::SaveResult.get(),
+        Some(false) => L::Discard.get(),
+        None => L::EditorHelp.get(),
     };
     let text = if notice.is_empty() {
         label.to_owned()

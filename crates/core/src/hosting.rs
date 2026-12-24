@@ -1,3 +1,4 @@
+use crate::i18n::{format_message, hosting::*, text};
 use reqwest::{blocking::Client, redirect::Policy};
 use serde_json::{json, Value};
 use std::{env, io::Read, time::Duration};
@@ -26,21 +27,19 @@ fn request(
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
     }) {
-        return Err("Проверьте имя проекта и владельца".into());
+        return Err(text(PROJECT_NAME).into());
     }
     if matches!(op, "repo" | "public-repo") {
         let private = op == "repo";
         if parts.len() > 2 {
-            return Err("Укажите имя или владельца и имя".into());
+            return Err(text(NAME_REQUIRED).into());
         }
         let name = parts.last().unwrap();
         let org = (parts.len() == 2).then_some(parts[0]);
         let (route, body) = if gl {
             let mut data = json!({"name":name,"visibility":if private{"private"}else{"public"},"initialize_with_readme":false});
             if let Some(id) = org {
-                data["namespace_id"] = json!(id
-                    .parse::<u64>()
-                    .map_err(|_| "Для группы GitLab укажите числовой namespace_id")?);
+                data["namespace_id"] = json!(id.parse::<u64>().map_err(|_| text(NAMESPACE))?);
             }
             ("projects".into(), data)
         } else {
@@ -55,7 +54,7 @@ fn request(
         });
     }
     if parts.len() < 2 || (!gl && parts.len() != 2) {
-        return Err("Укажите владельца и проект через /".into());
+        return Err(text(OWNER_REQUIRED).into());
     }
     let path = if gl {
         format!("projects/{}", project.replace('/', "%2F"))
@@ -69,7 +68,7 @@ fn request(
         "detail" | "comment" | "merge" | "review-diff" | "approve" | "comments"
     ) && !head.parse::<u64>().is_ok_and(|n| n > 0)
     {
-        return Err("Укажите номер PR или MR".into());
+        return Err(text(REQUEST_NUMBER).into());
     }
     let (route, body) = match op {
         "review-diff" => (
@@ -170,7 +169,7 @@ fn request(
                 json!({"tag_name":head,"name":value,"body":value})
             }),
         ),
-        _ => return Err("Проверьте операцию, заголовок и ветки или тег".into()),
+        _ => return Err(text(INVALID_REQUEST).into()),
     };
     Ok(Request { route, body })
 }
@@ -208,7 +207,7 @@ pub fn hosting(
         "github" => "api/v3",
         "gitlab" => "api/v4",
         "forgejo" => "api/v1",
-        _ => return Err("Неизвестный сервер".into()),
+        _ => return Err(text(UNKNOWN_HOST).into()),
     };
     let prefix = format!("EGIT_{}", provider.to_uppercase());
     let profile = crate::oauth::Profile::load(provider, &prefix)?;
@@ -227,13 +226,13 @@ pub fn hosting(
         return crate::oauth::change_profile(&key, || {
             let current = crate::oauth::Profile::load(provider, &prefix)?;
             if current.host != profile.host || current.id != profile.id {
-                return Err("Настройки изменились. Откройте профиль заново".into());
+                return Err(text(PROFILE_CHANGED).into());
             }
             current.change(provider, op, value, base)
         });
     }
     if host.is_empty() {
-        return Err("Откройте «Аккаунты» и укажите адрес сервера и Client ID".into());
+        return Err(text(SET_CLIENT).into());
     }
     let api = if provider == "github" && host == "https://github.com" {
         "https://api.github.com".to_owned()
@@ -251,22 +250,22 @@ pub fn hosting(
         "login" | "oauth" | "logout" | "oauth-confirm" | "oauth-wait" | "oauth-cancel"
     ) {
         if !matches!(op, "logout" | "oauth-cancel") && !fallback.is_empty() {
-            return Err("Задан токен окружения. Уберите его для входа через браузер".into());
+            return Err(text(UNSET_TOKEN).into());
         }
         if provider != "github" && matches!(op, "oauth-confirm" | "oauth-wait") {
-            return Err("Device Flow доступен только на GitHub".into());
+            return Err(text(DEVICE_ONLY).into());
         }
         return crate::oauth::auth(&client, host, &prefix, op, &key, &profile.id);
     }
     if op == "server" {
         let mode = if !fallback.is_empty() {
-            "токен окружения"
+            text(ENV_TOKEN)
         } else if crate::oauth::connected(&key) {
             "OAuth"
         } else {
-            "без токена"
+            text(NO_TOKEN)
         };
-        return Ok(format!("{host} - {mode}"));
+        return Ok(format!("{host}  {mode}"));
     }
     let session = if fallback.is_empty() {
         crate::oauth::session(&client, &key, host, &prefix, &profile.id)?
@@ -277,16 +276,16 @@ pub fn hosting(
     let token = session.unwrap_or(fallback);
     if op == "whoami" {
         if token.is_empty() {
-            return Err("Войдите на сервер".into());
+            return Err(text(SIGN_IN).into());
         }
         let response = authorize(client.get(format!("{api}/user")), provider, oauth, &token)
             .send()
             .map_err(|e| e.without_url().to_string())?;
         if !response.status().is_success() {
-            return Err(format!("Проверка входа - HTTP {}", response.status()));
+            return Err(format_message(LOGIN_HTTP, &[&response.status()]));
         }
-        let user: Value = serde_json::from_reader(response.take(1024 * 1024))
-            .map_err(|_| "Не удалось прочитать профиль")?;
+        let user: Value =
+            serde_json::from_reader(response.take(1024 * 1024)).map_err(|_| text(READ_PROFILE))?;
         let name = if provider == "gitlab" {
             "username"
         } else {
@@ -296,7 +295,7 @@ pub fn hosting(
             .as_str()
             .filter(|v| !v.is_empty())
             .map(str::to_owned)
-            .ok_or("Сервер не вернул имя".into());
+            .ok_or(text(MISSING_NAME).into());
     }
     #[cfg(feature = "acceptance")]
     if op == "test-fixture" && provider == "github" && host == "https://github.com" && oauth {
@@ -313,10 +312,10 @@ pub fn hosting(
             );
             let response = call.send().map_err(|e| e.without_url().to_string())?;
             if !response.status().is_success() {
-                return Err(format!("Ошибка чтения ревью - {}", response.status()));
+                return Err(format_message(READ_REVIEW_STATUS, &[&response.status()]));
             }
             serde_json::from_reader(response.take(4 * 1024 * 1024))
-                .map_err(|_| "Невозможно прочитать данные ревью".to_string())
+                .map_err(|_| text(READ_REVIEW).to_string())
         };
         if op == "line-comments" {
             return review::comments(provider, &detail.route, read);
@@ -334,7 +333,7 @@ pub fn hosting(
     let endpoint = format!("{api}/{}", req.route);
     let mut call = if let Some(body) = req.body {
         if token.is_empty() {
-            return Err(format!("Для записи задайте {prefix}_TOKEN"));
+            return Err(format_message(TOKEN_REQUIRED, &[&prefix]));
         }
         if op == "merge" && provider != "forgejo" {
             client.put(endpoint)
@@ -354,36 +353,33 @@ pub fn hosting(
     }
     let response = call.send().map_err(|e| e.without_url().to_string())?;
     if !response.status().is_success() {
-        return Err(format!(
-            "Ответ сервера {}. Проверьте проект, права и состояние на сервере перед повтором.",
-            response.status()
-        ));
+        return Err(format_message(SERVER_ERROR, &[&response.status()]));
     }
     if op == "merge" && provider == "forgejo" {
-        return Ok("Запрос принят. Обновите состояние PR.".into());
+        return Ok(text(ACCEPTED).into());
     }
     if op == "approve" {
-        return Ok("Одобрение отправлено".into());
+        return Ok(text(APPROVED).into());
     }
     if op == "review-diff" && provider != "gitlab" {
         let mut patch = String::new();
         response
             .take(16 * 1024 * 1024 + 1)
             .read_to_string(&mut patch)
-            .map_err(|_| "Патч не в UTF-8")?;
+            .map_err(|_| text(PATCH_UTF8))?;
         if patch.len() > 16 * 1024 * 1024 || (!patch.is_empty() && !patch.starts_with("diff --")) {
-            return Err("Патч слишком большой или имеет неизвестный формат".into());
+            return Err(text(PATCH_FORMAT).into());
         }
         return Ok(patch);
     }
-    let v: Value = serde_json::from_reader(response.take(4 * 1024 * 1024))
-        .map_err(|_| "Невозможно прочитать ответ API. Проверьте результат на сервере.")?;
+    let v: Value =
+        serde_json::from_reader(response.take(4 * 1024 * 1024)).map_err(|_| text(API_RESPONSE))?;
     if matches!(op, "repo" | "public-repo") {
         let private = op == "repo";
         if !(v["private"] == private
             || v["visibility"] == if private { "private" } else { "public" })
         {
-            return Err("Сервер не подтвердил видимость. Проверьте настройки проекта.".into());
+            return Err(text(VISIBILITY).into());
         }
         return v[if provider == "gitlab" {
             "http_url_to_repo"
@@ -392,10 +388,10 @@ pub fn hosting(
         }]
         .as_str()
         .map(str::to_owned)
-        .ok_or("Сервер не вернул URL".into());
+        .ok_or(text(MISSING_URL).into());
     }
     if matches!(op, "comments" | "reviews") {
-        let rows = v.as_array().ok_or("Неверный ответ сервера")?;
+        let rows = v.as_array().ok_or(text(INVALID_RESPONSE))?;
         let field = |item: &Value, key: &str| {
             item.pointer(key)
                 .and_then(Value::as_str)
@@ -407,7 +403,7 @@ pub fn hosting(
                 .iter()
                 .map(|r| {
                     format!(
-                        "{}{} - {}",
+                        "{}{}: {}",
                         field(r, "/author/username"),
                         field(r, "/user/login"),
                         field(r, "/body")
@@ -428,7 +424,7 @@ pub fn hosting(
         let field = |key: &str| v[key].as_str().unwrap_or_default();
         let sha = v["head"]["sha"].as_str().unwrap_or_else(|| field("sha"));
         return Ok(format!(
-            "{}\n{} - {}\n{}",
+            "{}\n{}  {}\n{}",
             describe(&v),
             field("state"),
             sha,
@@ -444,29 +440,32 @@ pub fn hosting(
     }
     if op == "merge" {
         return if v["merged"] == true || v["state"] == "merged" {
-            Ok("Изменения объединены".into())
+            Ok(text(MERGED).into())
         } else {
-            Err("Сервер не подтвердил слияние. Обновите PR/MR.".into())
+            Err(text(UNCONFIRMED).into())
         };
     }
     if matches!(op, "comment" | "line-comment") {
-        return Ok("Комментарий отправлен".into());
+        return Ok(text(COMMENT_SENT).into());
     }
     if op == "checks" {
         let checks = v
             .as_array()
             .or_else(|| v["check_runs"].as_array())
-            .ok_or("Недоступны проверки")?;
+            .ok_or(text(CHECKS_UNAVAILABLE))?;
         if checks.is_empty() {
-            return Ok("Нет проверок".into());
+            return Ok(text(NO_CHECKS).into());
         }
         return Ok(checks
             .iter()
             .map(|item| {
-                let first =
-                    |keys: &[&str]| keys.iter().find_map(|k| item[*k].as_str()).unwrap_or("—");
+                let first = |keys: &[&str]| {
+                    keys.iter()
+                        .find_map(|k| item[*k].as_str())
+                        .unwrap_or_default()
+                };
                 format!(
-                    "{} - {}  {}",
+                    "{}: {}  {}",
                     first(&["name", "context"]),
                     first(&["conclusion", "status", "state"]),
                     first(&["html_url", "target_url"])
@@ -480,7 +479,7 @@ pub fn hosting(
     }
     if let Some(items) = v.as_array() {
         if items.is_empty() {
-            return Ok("Список пуст".into());
+            return Ok(text(EMPTY_LIST).into());
         }
         return Ok(items.iter().map(describe).collect::<Vec<_>>().join("\n"));
     }
@@ -496,14 +495,14 @@ fn github_fixture(
     base: &str,
 ) -> Result<String, String> {
     use base64::{engine::general_purpose::STANDARD, Engine};
-    let (owner, name) = project.split_once('/').ok_or("Нужен тестовый проект")?;
+    let (owner, name) = project.split_once('/').ok_or(text(TEST_PROJECT))?;
     if !name.starts_with("egit-test-")
         || owner.is_empty()
         || ![name, owner]
             .iter()
             .all(|s| s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
     {
-        return Err("Разрешены только тестовые проекты".into());
+        return Err(text(TEST_ONLY).into());
     }
     let api = format!("https://api.github.com/repos/{project}");
     let send = |call: reqwest::blocking::RequestBuilder| -> Result<Value, String> {
@@ -515,7 +514,7 @@ fn github_fixture(
     };
     let info = send(client.get(&api))?;
     if info["private"] != true || info["owner"]["type"] != "User" || info["full_name"] != project {
-        return Err("Нужен личный приватный тестовый проект".into());
+        return Err(text(PRIVATE_TEST).into());
     }
     let first = branch == "main";
     if !first {
@@ -523,7 +522,7 @@ fn github_fixture(
             || base.len() != 40
             || !base.bytes().all(|b| b.is_ascii_hexdigit())
         {
-            return Err("Проверьте тестовую ветку и SHA".into());
+            return Err(text(TEST_BRANCH).into());
         }
         send(
             client
@@ -538,12 +537,12 @@ fn github_fixture(
     }
     let result = send(client.put(format!("{api}/contents/{file}")).json(&body))?;
     if first && info["default_branch"] != "main" {
-        return Err("Основная ветка отличается от main. Проверьте проект".into());
+        return Err(text(NON_MAIN).into());
     }
     result["commit"]["sha"]
         .as_str()
         .map(str::to_owned)
-        .ok_or("Нет SHA тестового коммита".into())
+        .ok_or(text(NO_TEST_SHA).into())
 }
 
 fn authorize(
@@ -567,7 +566,7 @@ fn gitlab_diff(call: reqwest::blocking::RequestBuilder) -> Result<String, String
     for page in 1..=50 {
         let res = call
             .try_clone()
-            .ok_or("Недоступен запрос патча")?
+            .ok_or(text(PATCH_REQUEST))?
             .query(&[("page", page), ("per_page", 100)])
             .send()
             .and_then(|r| r.error_for_status())
@@ -577,19 +576,19 @@ fn gitlab_diff(call: reqwest::blocking::RequestBuilder) -> Result<String, String
             .get("x-next-page")
             .and_then(|v| v.to_str().ok())
             .map(str::to_owned);
-        let rows: Vec<Value> = serde_json::from_reader(res.take(16 * 1024 * 1024))
-            .map_err(|_| "Не удалось получить полный патч GitLab")?;
+        let rows: Vec<Value> =
+            serde_json::from_reader(res.take(16 * 1024 * 1024)).map_err(|_| text(GITLAB_PATCH))?;
         append_changes(&mut patch, &rows)?;
         match next.as_deref() {
             Some("") => return Ok(patch),
             None if rows.len() < 100 => return Ok(patch),
             Some(n) if n.parse::<u32>().ok() != Some(page + 1) => {
-                return Err("Неполная последовательность страниц diff".into())
+                return Err(text(PAGE_SEQUENCE).into())
             }
             _ => (),
         }
     }
-    Err("В MR слишком много файлов. Проверьте полный патч на сервере.".into())
+    Err(text(TOO_MANY_FILES).into())
 }
 fn append_changes(patch: &mut String, rows: &[Value]) -> Result<(), String> {
     for r in rows {
@@ -597,27 +596,25 @@ fn append_changes(patch: &mut String, rows: &[Value]) -> Result<(), String> {
             r[key]
                 .as_str()
                 .filter(|v| !v.contains(['\n', '\r']))
-                .ok_or("Неоднозначный путь в патче")
+                .ok_or(text(AMBIGUOUS_PATH))
         };
         let a = name("old_path")?;
         let b = name("new_path")?;
         if r["collapsed"] == true || r["too_large"] == true || r["diff"].as_str().is_none() {
-            return Err(format!(
-                "GitLab не отдал полный патч файла {b}. Проверьте запрос на сервере."
-            ));
+            return Err(format_message(TRUNCATED, &[&b]));
         }
-        let text = r["diff"].as_str().unwrap_or_default();
+        let diff = r["diff"].as_str().unwrap_or_default();
         patch.push_str(&format!("diff --git a/{a} b/{b}\n--- a/{a}\n+++ b/{b}\n"));
-        if text.is_empty() {
-            patch.push_str("Нет текстового патча. Проверьте файл на сервере.\n")
+        if diff.is_empty() {
+            patch.push_str(text(NO_PATCH))
         } else {
-            patch.push_str(text);
+            patch.push_str(diff);
         }
         if !patch.ends_with('\n') {
             patch.push('\n')
         }
         if patch.len() > 16 * 1024 * 1024 {
-            return Err("Патч больше 16 МиБ".into());
+            return Err(text(PATCH_LIMIT).into());
         }
     }
     Ok(())

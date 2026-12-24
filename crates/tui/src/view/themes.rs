@@ -1,4 +1,5 @@
 use super::{palette, Palette, Target};
+use crate::i18n::Label as L;
 use crossterm::event::KeyCode;
 use egit_core::shell::THEME_COUNT;
 use ratatui::{
@@ -70,7 +71,12 @@ impl ThemePicker {
         );
         frame.render_widget(Clear, rect);
         let border = Block::bordered()
-            .title(format!(" Темы {}/{} ", self.selected + 1, THEME_COUNT))
+            .title(format!(
+                "{} {}/{} ",
+                L::Themes.get().trim(),
+                self.selected + 1,
+                THEME_COUNT
+            ))
             .style(Style::new().bg(t.bg).fg(t.key));
         let body = border.inner(rect);
         frame.render_widget(border, rect);
@@ -88,7 +94,7 @@ impl ThemePicker {
             } else {
                 (swatch.fg, swatch.bg)
             };
-            let name = format!(" {:02} {:<13}", i + 1, swatch.name);
+            let name = format!(" {:02} {}", i + 1, super::fit(swatch.name, 13));
             let marker = if selected { name.bold() } else { name.fg(fg) };
             let line = Line::from(vec![
                 marker,
@@ -102,16 +108,17 @@ impl ThemePicker {
         }
         let bottom = body.bottom() - 1;
         let hint = if body.width >= 55 {
-            " Номер или стрелки. Enter выбрать"
+            L::ThemeHint.get()
         } else {
-            " Enter выбрать"
+            L::Select.get()
         };
+        let cancel_width = Line::from(L::Cancel.get()).width() as u16;
         frame.render_widget(
             hint.fg(t.dim),
-            Rect::new(body.x, bottom, body.width - 10, 1),
+            Rect::new(body.x, bottom, body.width - cancel_width, 1),
         );
-        let cancel = Rect::new(body.right() - 10, bottom, 10, 1);
-        frame.render_widget("Esc отмена".fg(t.key), cancel);
+        let cancel = Rect::new(body.right() - cancel_width, bottom, cancel_width, 1);
+        frame.render_widget(L::Cancel.get().fg(t.key), cancel);
         targets.push((cancel, Target::Escape));
     }
 }

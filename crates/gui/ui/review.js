@@ -10,12 +10,12 @@
       const bytes = [];
       const encoder = new TextEncoder();
       const escaped = {a:7, b:8, t:9, n:10, v:11, f:12, r:13, '"':34, '\\':92};
-      if (!raw.endsWith('"')) throw Error('Неполное имя файла');
+      if (!raw.endsWith('"')) throw Error(t('ops.shortFilename'));
       for (const token of raw.slice(1,-1).match(/\\[0-7]{3}|\\.|./gu) || []) {
         if (token[0] !== '\\') bytes.push(...encoder.encode(token));
         else if (token.length === 4 && token[1] <= '3') bytes.push(parseInt(token.slice(1),8));
         else if (token[1] in escaped) bytes.push(escaped[token[1]]);
-        else throw Error('Неоднозначное имя файла');
+        else throw Error(t('ops.ambiguousFilename'));
       }
       raw = new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(bytes));
     }
@@ -62,7 +62,7 @@
     const opener = document.activeElement;
     const box = document.createElement('dialog');
     box.className = 'line-review';
-    box.setAttribute('aria-label','Построчное ревью');
+    box.setAttribute('aria-label',t('ops.lineReview'));
     box.innerHTML = [
       '<style>',
       'dialog.line-review[open]{width:95vw;height:92vh;padding:14px;display:grid;grid-template-rows:auto auto 1fr auto auto auto;gap:10px;overflow:hidden;--accent:var(--hot,var(--a));--copy:var(--fg,var(--text))}',
@@ -81,18 +81,18 @@
       '.line-review textarea{width:100%;resize:none;height:clamp(62px,11vh,124px)}',
       '.line-review .lrsend{border-color:var(--accent);color:var(--accent)}',
       '</style>',
-      '<div class="lrbar"><strong class="lrname"></strong><button class="lrnotes">Обсуждения</button><button class="lrclose">Закрыть - Esc</button></div>',
-      '<div class="lrbar"><select aria-label="Файл"></select><button class="lrprev">Назад</button><span class="lrpage"></span><button class="lrnext">Далее</button></div>',
-      '<div class="lrpatch" tabindex="0" aria-label="Строки патча"></div>',
-      '<div class="lrinfo" aria-live="polite">Загрузка изменений...</div>',
-      '<textarea aria-label="Комментарий к строке" disabled placeholder="Выберите строку в патче"></textarea>',
-      '<div class="lrbar"><span class="lrname lrtarget"></span><button class="lrsend" disabled>Опубликовать</button></div>'
+      '<div class="lrbar"><strong class="lrname"></strong><button class="lrnotes">' + t('ops.discussions') + '</button><button class="lrclose">' + t('ops.close') + '</button></div>',
+      '<div class="lrbar"><select aria-label="' + t('ops.file') + '"></select><button class="lrprev">' + t('ops.back') + '</button><span class="lrpage"></span><button class="lrnext">' + t('ops.next') + '</button></div>',
+      '<div class="lrpatch" tabindex="0" aria-label="' + t('ops.patchLines') + '"></div>',
+      '<div class="lrinfo" aria-live="polite">' + t('ops.loadingChanges') + '</div>',
+      '<textarea aria-label="' + t('ops.lineComment') + '" disabled placeholder="' + t('ops.pickPatch') + '"></textarea>',
+      '<div class="lrbar"><span class="lrname lrtarget"></span><button class="lrsend" disabled>' + t('ops.publish') + '</button></div>'
     ].join('');
     const $ = sel=>box.querySelector(sel);
     const txt = $('textarea'), list = $('.lrpatch'), status = $('.lrinfo'), send = $('.lrsend');
     const notes = $('.lrnotes'), select = $('select'), close = $('.lrclose');
     const prev = $('.lrprev'), next = $('.lrnext');
-    const label = provider + ' - ' + project + ' #' + head;
+    const label = provider + ' ' + project + ' #' + head;
     $('.lrname').textContent = label;
     let pending = false;
     const info = text=>{ status.title = status.textContent = String(text); };
@@ -108,19 +108,19 @@
       if (!box.open) return;
       const ctx = JSON.parse(raw);
       const files = filesOf(ctx.patch);
-      $('.lrtarget').textContent = server + ' - ' + ctx.sha.slice(0,12);
-      if (!files.length) return info('Нет файлов с текстовым патчем');
+      $('.lrtarget').textContent = server + ' ' + ctx.sha.slice(0,12);
+      if (!files.length) return info(t('ops.noPatch'));
       files.forEach((f,i)=>select.add(new Option(f.path, String(i))));
       let rows, file, page, chosen, key, confirmed = false, reading = false, version = 0;
       const reset = ()=>{
         confirmed = false;
-        send.textContent = 'Опубликовать';
+        send.textContent = t('ops.publish');
         send.disabled = !chosen || !txt.value.trim() || reading;
       };
       txt.oninput = ()=>{
         reset();
         if (txt.value) drafts.set(key, txt.value); else drafts.delete(key);
-        info('Черновик - ' + file.path + ' - ' + chosen.line);
+        info(t('ops.draft', {file: file.path, line: chosen.line}));
       };
       const paint = ()=>{
         version++;
@@ -128,7 +128,7 @@
         const pages = Math.ceil(rows.length/pageSize);
         prev.disabled = !page;
         next.disabled = page+1>=pages;
-        $('.lrpage').textContent = pages ? (page+1)+' / '+pages : '—';
+        $('.lrpage').textContent = pages ? (page+1)+' / '+pages : '';
         rows.slice(page*pageSize,(page+1)*pageSize).forEach(row=>{
           const el = document.createElement(row.side?'button':'div');
           if (row.side) {
@@ -143,8 +143,8 @@
               key = JSON.stringify([provider,project,head,ctx.sha,ctx.base,ctx.start,file.path,row.side,row.line]);
               txt.disabled = false;
               txt.value = drafts.get(key) || '';
-              txt.placeholder = 'Комментарий к строке';
-              info(file.path+' - '+(row.side==='LEFT'?'до':'после')+' - '+row.line);
+              txt.placeholder = t('ops.lineComment');
+              info(file.path+':'+row.line+' ('+(row.side==='LEFT'?t('ops.before'):t('ops.after'))+')');
               reset();
               txt.focus();
             };
@@ -157,7 +157,7 @@
         chosen = null;
         txt.disabled = true;
         txt.value = '';
-        txt.placeholder = 'Выберите строку в патче';
+        txt.placeholder = t('ops.pickPatch');
         reset();
       }
       select.onchange = ()=>{
@@ -166,21 +166,21 @@
         page = 0;
         clearChoice();
         paint();
-        info(rows.length?'Выберите строку для комментария':'Нет доступных строк');
+        info(rows.length?t('ops.pickComment'):t('ops.noLines'));
       };
-      prev.onclick = ()=>{page--;clearChoice();paint();info('Выберите строку');};
-      next.onclick = ()=>{page++;clearChoice();paint();info('Выберите строку');};
+      prev.onclick = ()=>{page--;clearChoice();paint();info(t('ops.pickLine'));};
+      next.onclick = ()=>{page++;clearChoice();paint();info(t('ops.pickLine'));};
       notes.onclick = async ()=>{
         reading = !reading;
-        notes.textContent = reading?'К патчу':'Обсуждения';
+        notes.textContent = reading?t('ops.backPatch'):t('ops.discussions');
         select.disabled = reading;
         txt.disabled = reading || !chosen;
         reset();
-        if (!reading) {paint();return info(chosen?file.path+' - '+chosen.line:'Выберите строку');}
+        if (!reading) {paint();return info(chosen?file.path+':'+chosen.line:t('ops.pickLine'));}
         prev.disabled = next.disabled = true;
         $('.lrpage').textContent = '';
         list.replaceChildren();
-        info('Загрузка обсуждений...');
+        info(t('ops.loadingThreads'));
         const id = ++version;
         try {
           const {items,truncated} = JSON.parse(await api('line-comments'));
@@ -188,22 +188,22 @@
           items.forEach(item=>{
             const note = document.createElement('div');
             note.className = 'note';
-            note.textContent = item.author + ' - ' + item.path + (item.line?' - '+item.line:'') + '\n' + item.body;
+            note.textContent = item.author + ': ' + item.path + (item.line?':'+item.line:'') + '\n' + item.body;
             list.append(note);
           });
-          info(truncated?'Показана часть обсуждений':items.length?'Комментарии - '+items.length:'Нет комментариев');
+          info(truncated?t('ops.partial'):items.length?t('ops.commentCount', {count: items.length}):t('ops.noComments'));
         } catch(e) { if(id===version) info(e); }
       };
       send.onclick = async ()=>{
         if (!confirmed) {
-          info('Отправить в '+label+' - '+file.path+' - '+chosen.side+' '+chosen.line+'?');
-          send.textContent = 'Подтвердить отправку';
+          info(t('ops.confirmLine', {request: label, file: file.path, side: chosen.side === 'LEFT' ? t('ops.before') : t('ops.after'), line: chosen.line}));
+          send.textContent = t('ops.confirmSend');
           confirmed = true;
           return;
         }
         pending = true;
         box.inert = true;
-        info('Проверка версии и отправка...');
+        info(t('ops.sendingComment'));
         try {
           const value = {path:file.path, oldPath:file.oldPath, line:chosen.line, oldLine:chosen.oldLine,
             side:chosen.side, expectedBase:ctx.base, expectedStart:ctx.start, body:txt.value};

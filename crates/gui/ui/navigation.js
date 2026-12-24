@@ -3,7 +3,7 @@ async function scan(root, dirty = false) {
   state.root = prefs.root = root;
   await render('catalog');
   const id = revision;
-  $('#results').innerHTML = '<div class="empty">Поиск проектов...</div>';
+  $('#results').innerHTML = '<div class="empty">' + t('ui.findingProjects') + '</div>';
   let list;
   try {
     list = await invoke('scan', { root });
@@ -27,7 +27,7 @@ async function scan(root, dirty = false) {
     }
     if (id !== revision) return;
     projects = changed;
-    if (failed) message('Недоступно проектов - ' + failed);
+    if (failed) message(t('ui.unavailableProjects') + ' ' + failed);
   } else projects = uniqueProjects(list);
   catalog();
 }
@@ -35,26 +35,26 @@ function uniqueProjects(list) {
   return [...new Map([...recentProjects().reverse(), ...list].map((p) => [p.path, p])).values()];
 }
 async function branches(id) {
-  main.innerHTML = '<div class="empty">Чтение веток...</div>';
+  main.innerHTML = '<div class="empty">' + t('ui.loadingBranches') + '</div>';
   const names = (await action('branches')).split(/\r?\n/).filter(Boolean);
   if (id !== revision) return;
   const refs = [state.branch, ...names.filter((n) => n !== state.branch)];
   main.innerHTML =
-    '<section class="block"><h2>Локальные ветки</h2><div class="list">' +
+    '<section class="block"><h2>' + t('ui.localBranches') + '</h2><div class="list">' +
     refs
       .map((r, i) =>
         btn(
           'switch:' + i,
           tag(r, i) +
             (i === 0
-              ? '<span class="spacer good">Текущая</span>'
-              : '<span class="spacer dim">Перейти →</span>'),
+              ? '<span class="spacer good">' + t('ui.current') + '</span>'
+              : '<span class="spacer dim">' + t('ui.switch') + '</span>'),
         ),
       )
       .join('') +
     '</div><div class="row">' +
-    btn('new', 'Новая ветка', 'plus', 'outline') +
-    btn('operations', 'Операции', 'branch', 'outline') +
+    btn('new', t('ui.newBranch'), 'plus', 'outline') +
+    btn('operations', t('ui.operations'), 'branch', 'outline') +
     btn('rebase', 'Rebase', 'graph') +
     '</div></section>';
   state.refs = refs;
@@ -64,15 +64,15 @@ function createBranch(index) {
   const base = flow ? (index === 2 ? 'main' : 'develop') : state.branch;
   const prefix = flow ? kinds[index] + '/' : '';
   modal(
-    'Создать ветку',
+    t('ui.createBranch'),
     tag(base) +
-      '<form id="newBranch"><label>Имя ветки<input id="name" required value="' +
+      '<form id="newBranch"><label>' + t('ui.branchName') + '<input id="name" required value="' +
       prefix +
       '"></label><div class="row">' +
-      (flow ? '<button value="pr" class="outline">' + icon('pr') + 'Создать и перейти к PR</button>' : '') +
+      (flow ? '<button value="pr" class="outline">' + icon('pr') + t('ui.createAndOpenPr') + '</button>' : '') +
       '<button value="create" class="primary">' +
       icon('check') +
-      'Создать и перейти</button></div></form>',
+      t('ui.createAndSwitch') + '</button></div></form>',
   );
   $('#newBranch').onsubmit = async (e) => {
     e.preventDefault();
@@ -86,10 +86,10 @@ function createBranch(index) {
 }
 function cloneRepo() {
   modal(
-    'Клонировать',
-    '<form id="clone"><label>Репозиторий<input name="url" required placeholder="URL без пароля и токена"></label><label>Новая или пустая папка<div class="row"><input id="root" name="path" required>' +
-      btn('choose', 'Обзор', 'folder') +
-      '</div></label><button class="primary">Клонировать</button></form>',
+    t('ui.clone'),
+    '<form id="clone"><label>' + t('ui.repository') + '<input name="url" required placeholder="' + t('ui.urlWithoutPasswordOrToken') + '"></label><label>' + t('ui.newOrEmptyFolder') + '<div class="row"><input id="root" name="path" required>' +
+      btn('choose', t('ui.browse'), 'folder') +
+      '</div></label><button class="primary">' + t('ui.clone') + '</button></form>',
   );
   $('#clone').onsubmit = (e) => {
     e.preventDefault();
@@ -106,17 +106,17 @@ async function pickCommit() {
   if (id !== revision) return;
   if (!refs.includes(state.branch)) refs.unshift(state.branch);
   modal(
-    'Перенести коммит',
+    t('ui.cherryPickCommit'),
     `<code>${esc(c.hash)}</code><p>${esc(c.title)}</p>
-    <form id="pick"><label>Целевая ветка<select id="target">${refs.map((r) => '<option>' + esc(r) + '</option>').join('')}</select></label>
+    <form id="pick"><label>${t('ui.targetBranch')}<select id="target">${refs.map((r) => '<option>' + esc(r) + '</option>').join('')}</select></label>
     <small id="where"></small><button class="primary">${icon('check')}Cherry-pick</button></form>`,
   );
   const target = $('#target');
   target.onchange = () =>
     ($('#where').textContent =
       target.value === state.branch
-        ? 'В текущей рабочей копии.'
-        : 'В отдельной рабочей копии. Текущая ветка сохранится.');
+        ? t('ui.inTheCurrentWorkingCopy')
+        : t('ui.useASeparateWorkingCopy'));
   target.onchange();
   $('#pick').onsubmit = async (e) => {
     e.preventDefault();
@@ -141,10 +141,10 @@ async function builds() {
   if (id !== revision) return;
   if (
     !(await dialog(
-      'Сборка и публикация',
+      t('ui.buildAndPublish'),
       origin +
-        '\n\nОткрыть задачи сборки в браузере? Выберите проверенную ветку и параметры запуска на сервере.',
-      'Открыть сборки',
+        '\n\n' + t('ui.openBuildJobsInThe'),
+      t('ui.openBuilds'),
     ))
   )
     return;
@@ -167,9 +167,13 @@ async function route(id) {
     case 'theme':
       return chooseTheme();
     case 'refresh':
-      return state.path ? openRepo(state.path, false, { view: state.view }) : scan(state.root);
+      if (!state.path || state.view === 'catalog') return scan($('#root')?.value || state.root);
+      return openRepo(state.path, false, {
+        view: state.view,
+        file: state.view === 'head' ? state.snapshot.file : '',
+      });
     case 'search':
-      modal('Быстрый переход', searchBox.replace('id="query"','id="paletteQuery"').replace('id="results"','id="paletteResults"'));
+      modal(t('ui.quickSwitch'), searchBox.replace('id="query"','id="paletteQuery"').replace('id="results"','id="paletteResults"'));
       $('#paletteResults').innerHTML = results('', true);
       return searchable(true);
     case 'repo':
@@ -193,6 +197,7 @@ async function route(id) {
       return startSetup(false, { path: $('#root')?.value || '', paths: projects.map((p) => p.path) });
     case 'publish':
       return startSetup(true, { path: state.path, name: fileName(state.path), branch: state.branch });
+    case 'fetch':
     case 'pull':
     case 'push':
     case 'finish':
@@ -227,19 +232,14 @@ async function route(id) {
       return pin(i);
     case 'manual':
       return manualPair();
+    case 'mergePreview':
+      return inspectMerge();
     case 'compare':
       return openPair();
     case 'reverse':
+      if (state.view === 'pair') return openPair(true);
       state.pair.reverse();
-      if (state.view === 'pair') {
-        try {
-          await openPair(true);
-        } catch (e) {
-          state.pair.reverse();
-          throw e;
-        }
-      } else drawRows();
-      return;
+      return drawRows();
     case 'clearPair':
       state.pair = [];
       return drawRows();
@@ -269,6 +269,7 @@ async function route(id) {
       return commit();
     case 'ai':
       return ai();
+    case 'reloadLanguage':
     case 'externalTUI':
     case 'terminal': {
       const [a = '', b = ''] = ['pair','history'].includes(state.view) && state.pair.length===2 ? state.pair : [];
@@ -283,14 +284,15 @@ async function route(id) {
       sessionStorage.egitTransfer = JSON.stringify({...params,view,root:state.root,
         draft:state.draft,filter:state.filter,historyFile:state.historyFile,
         selectedSha:entries()[state.commit]?.hash || state.selected});
+      if (key === 'reloadLanguage') return window.location.reload();
       window.location.href = 'terminal.html';
     }
     case 'shell':
       return window.shellPreferences();
     case 'log':
       return dialog(
-        'Операции - ' + fileName(state.path),
-        state.log.join('\n\n') || 'Действий в этой сессии пока нет.',
+        t('ui.operationsLabel') + ' ' + fileName(state.path),
+        state.log.join('\n\n') || t('ui.noActionsInThisSession'),
       );
     case 'conflict':
       return advanced(key, { file: state.view === 'changes' ? patches[state.file]?.path || '' : '' });
@@ -345,6 +347,8 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     return dispatch('refresh');
   }
+  if (e.key === 'Escape' && e.target.id === 'needle' && !e.target.value)
+    return $('#rows .on')?.focus();
   if (e.target.matches('input:not([type=checkbox]),textarea,select')) return;
   if (state.view === 'history' && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (['KeyA', 'KeyB'].includes(e.code) && $('#rows .on')) {
@@ -363,24 +367,26 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && state.pair.length) return dispatch('clearPair');
   }
   if (e.key === 'Escape') {
+    e.preventDefault();
     if (main.classList.contains('expanded')) return main.classList.remove('expanded');
+    if (state.view === 'head') return dispatch('changes');
     if (state.view === 'reviewDiff') return dispatch('reviews');
     if (state.view === 'hosting') return dispatch('server');
     if (state.view !== 'history') return dispatch('history');
   }
 });
 const themes = new Map([
-  ['dark', 'Тёмная'], ['light', 'Светлая'], ['matrix', 'Матрица'],
-  ['mono', 'Чёрно-белая'], ['paper', 'Бело-чёрная'],
+  ['dark', t('ui.dark')], ['light', t('ui.light')], ['matrix', t('ui.matrix')],
+  ['mono', t('ui.whiteOnBlack')], ['paper', t('ui.blackOnWhite')],
   ...window.egitPalettes,
 ]);
 function applyTheme(name) {
   const selected = themes.has(name) ? name : 'dark';
   document.documentElement.className = selected;
-  document.querySelector('[data-do="theme"]').title = 'Текущая тема: ' + themes.get(selected);
+  document.querySelector('[data-do="theme"]').title = t('ui.currentTheme') + ' ' + themes.get(selected);
 }
 function chooseTheme() {
-  modal('Тема оформления', '<div class="themeChoices">' +
+  modal(t('ui.theme'), '<div class="themeChoices">' +
     Array.from(themes, ([id, name]) =>
       '<button data-palette="' + id + '" aria-pressed="' + (document.documentElement.className === id) +
       '"><span aria-hidden="true"></span>' + name + '</button>').join('') + '</div>');
@@ -404,6 +410,7 @@ function chooseTheme() {
   };
 }
 async function start() {
+  if (await syncLanguage()) return;
   applyTheme(prefs.theme);
   const transfer = sessionStorage.egitTransfer;
   sessionStorage.removeItem('egitTransfer');
@@ -416,7 +423,7 @@ async function start() {
   projects = uniqueProjects([]);
   if (launch.view === 'dirty') {
     state.root = path;
-    if (await dialog('Найти проекты с правками?', 'Git status будет запущен во всех найденных рабочих копиях. Проверяйте только доверенные каталоги.\n' + path,'Проверить')) return scan(path,true);
+    if (await dialog(t('ui.findProjectsWithChanges'), t('ui.gitStatusWillRunIn') + '\n' + path,t('ui.check'))) return scan(path,true);
     return render('catalog');
   }
   if (launch.view === 'projects' && !launch.command) return scan(path);

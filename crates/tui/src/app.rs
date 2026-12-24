@@ -1,3 +1,4 @@
+use crate::i18n::Label as L;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use egit_core::{
     self as git,
@@ -45,6 +46,8 @@ pub struct File {
 pub struct Repo {
     pub path: String,
     pub branch: String,
+    pub upstream: Option<String>,
+    pub upstream_gone: bool,
     pub ahead: usize,
     pub behind: usize,
     pub files: Vec<File>,
@@ -64,6 +67,9 @@ impl Comparison {
     pub fn paired(&self) -> bool {
         !self.a.is_empty() && !self.b.is_empty()
     }
+    pub fn pinned(&self) -> bool {
+        !self.a.is_empty() || !self.b.is_empty()
+    }
 }
 
 use crate::{
@@ -74,8 +80,13 @@ use crate::{
 #[derive(Clone, Copy)]
 pub enum Target {
     Key(char),
+    Sync(u8),
     Pin(usize),
     Themes,
+    Languages,
+    Language(usize),
+    GitPath,
+    GitAuto,
     Theme(usize),
     Check(usize),
     Escape,
@@ -108,10 +119,12 @@ pub struct App {
     pub indices: [Vec<usize>; 2],
     pub focus: Panel,
     pub cursor: [usize; 4],
+    working_file: usize,
     pub page: [usize; 4],
     pub zoom: bool,
     pub theme: usize,
     pub picker: Option<crate::view::ThemePicker>,
+    pub language_picker: Option<usize>,
     pub pro: bool,
     pub prompt: Option<Prompt>,
     pub input: String,
@@ -141,10 +154,12 @@ impl App {
             indices: Default::default(),
             focus: Projects,
             cursor: [0; 4],
+            working_file: 0,
             page: [1; 4],
             zoom: false,
             theme: 0,
             picker: None,
+            language_picker: None,
             pro: true,
             prompt: None,
             input: String::new(),
@@ -163,17 +178,27 @@ impl App {
             }
             app.rescan();
         }
-        if Path::new(&app.root).join(".git").exists() || Path::new(&app.root).join("HEAD").is_file()
-        {
-            app.load(app.root.clone());
-            if app.repo.is_some() {
-                app.focus = Files;
-            }
-        }
+        app.open_root();
         app
     }
     pub fn scanning(&self) -> bool {
         self.scan.is_some()
+    }
+    fn open_root(&mut self) {
+        if self.repo.is_none()
+            && (Path::new(&self.root).join(".git").exists()
+                || Path::new(&self.root).join("HEAD").is_file())
+        {
+            self.load(self.root.clone());
+            if self.repo.is_some() {
+                self.focus = Files;
+            }
+        }
+    }
+    pub(crate) fn refresh_git(&mut self) {
+        self.open_root();
+        self.scan = None;
+        self.rescan();
     }
     pub(crate) fn rescan(&mut self) {
         if self.scanning() {
@@ -191,7 +216,7 @@ impl App {
         let result = match rx.try_recv() {
             Ok(result) => result,
             Err(TryRecvError::Empty) => return,
-            Err(_) => Err("Сканирование прервано".into()),
+            Err(_) => Err(L::ScanStopped.get().into()),
         };
         self.scan = None;
         self.scanned(result)
@@ -329,6 +354,8 @@ impl App {
         self.repo = Some(Repo {
             path,
             branch: status.branch,
+            upstream: status.upstream,
+            upstream_gone: status.upstream_gone,
             ahead: status.ahead,
             behind: status.behind,
             files,
@@ -336,6 +363,18 @@ impl App {
         });
         self.queries[1].clear();
         self.filter(History);
+        // --all can list another branch or a remote ahead of the checked-out tip.
+        if let Some(head) = self.repo.as_ref().and_then(|r| {
+            r.commits.iter().position(|commit| {
+                commit
+                    .refs
+                    .split(", ")
+                    .any(|name| name == "HEAD" || name.starts_with("HEAD -> "))
+            })
+        }) {
+            self.cursor[1] = head;
+        }
+        self.working_file = 0;
         self.reset_comparison();
     }
     pub fn show_history(&mut self, file: String) {
@@ -361,8 +400,19 @@ impl App {
     }
     fn reset_comparison(&mut self) {
         self.comparison = Default::default();
-        self.cursor[2] = 0;
+        self.cursor[2] = self.working_file;
         self.update_patch();
+    }
+    // Keep an explicit A/B selection fixed while looking up the other endpoint.
+    pub(crate) fn preview_selection(&mut self) {
+        if self.comparison.pinned() {
+            return;
+        }
+        match self.selected_commit() {
+            Some(c) if c.hash != self.comparison.single => self.compare(' '),
+            None if self.comparison.active() => self.reset_comparison(),
+            _ => {}
+        }
     }
     pub fn hunk_index(&self) -> Option<usize> {
         if !self.pro || self.patch.hunks.is_empty() {
@@ -376,11 +426,11 @@ impl App {
         )
     }
     fn stage_hunk(&mut self) -> Result<(), String> {
-        let index = self.hunk_index().ok_or("Нет выбранного фрагмента")?;
-        let file = self.file().ok_or("Файл не выбран")?;
+        let index = self.hunk_index().ok_or(L::NoHunk.get())?;
+        let file = self.file().ok_or(L::NoFile.get())?;
         let name = file.name.clone();
         let mode = file.mode;
-        let path = self.repo.as_ref().ok_or("Проект не открыт")?.path.clone();
+        let path = self.repo.as_ref().ok_or(L::NoProject.get())?.path.clone();
         git::hunk(&path, &name, mode == "worktree", &self.patch.raw, index)?;
         self.load(path);
         if let Some(repo) = &self.repo {
@@ -391,6 +441,7 @@ impl App {
                 .or_else(|| repo.files.iter().position(|f| f.name == name))
             {
                 self.cursor[2] = i;
+                self.working_file = i;
                 self.request_patch(After::Hunk(index));
             }
         }
@@ -431,11 +482,11 @@ impl App {
             c.single.clear();
             match key {
                 'a' if hash == c.b => {
-                    self.notice = "Выберите другой коммит для A".into();
+                    self.notice = L::OtherA.get().into();
                     return;
                 }
                 'b' if hash == c.a => {
-                    self.notice = "Выберите другой коммит для B".into();
+                    self.notice = L::OtherB.get().into();
                     return;
                 }
                 'a' => c.a = if c.a == hash { String::new() } else { hash },
@@ -448,7 +499,11 @@ impl App {
                 }
             }
         }
-        self.cursor[2] = 0;
+        self.cursor[2] = if self.comparison.active() {
+            0
+        } else {
+            self.working_file
+        };
         self.update_patch();
     }
 
@@ -464,6 +519,9 @@ impl App {
         let panel = self.focus;
         let index = index.min(self.count(panel).saturating_sub(1));
         self.cursor[panel as usize] = index;
+        if panel == History {
+            self.preview_selection();
+        }
         if panel == Patch && self.comparison.active() {
             self.cursor[3] = index.clamp(
                 self.patch.offsets.get(self.cursor[2]).copied().unwrap_or(0),
@@ -475,6 +533,7 @@ impl App {
                 self.cursor[3] = self.patch.offsets.get(index).copied().unwrap_or(0);
                 self.patch.left = 0;
             } else {
+                self.working_file = index;
                 self.update_patch();
             }
         }
@@ -523,7 +582,7 @@ impl App {
             cmd.spawn().map(drop)
         });
         if let Err(e) = result {
-            self.notice = format!("GUI - {e}");
+            self.notice = format!("GUI: {e}");
         }
     }
     pub fn all(&self) -> (bool, Vec<String>) {
@@ -560,7 +619,7 @@ impl App {
                         }
                         self.paths = Some(index);
                     }
-                    Err(e) => self.notice = format!("Поиск без имён файлов - {e}"),
+                    Err(e) => self.notice = format!("{}: {e}", L::NoNames),
                 }
             }
         }
@@ -584,6 +643,9 @@ impl App {
         if matches!(self.prompt, Some(Project | HistorySearch)) {
             self.queries[self.focus as usize] = self.input.clone();
             self.filter(self.focus);
+            if self.focus == History {
+                self.preview_selection();
+            }
         }
     }
     fn answer(&mut self, prompt: Prompt, key: KeyCode) {
@@ -630,7 +692,7 @@ impl App {
                             .as_ref()
                             .is_some_and(|r| r.files.iter().any(|f| f.code == "U"))
                         {
-                            self.notice = "Сначала разрешите конфликты".into();
+                            self.notice = L::ResolveFirst.get().into();
                             return;
                         }
                         let (staging, files) = self.all();
@@ -638,7 +700,7 @@ impl App {
                             for (i, file) in files.iter().enumerate() {
                                 if let Err(e) = git::stage(&path, file, staging) {
                                     self.notice =
-                                        format!("Обработано {i} из {} - {e}", files.len());
+                                        format!("{}: {i}/{}  {e}", L::Processed, files.len());
                                     break;
                                 }
                             }
@@ -650,7 +712,7 @@ impl App {
                             || !Path::new(&value).is_dir()
                             || Path::new(&value).join(".git").exists()
                         {
-                            self.notice = "Нужна существующая папка без Git".into();
+                            self.notice = L::Existing.get().into();
                             return;
                         }
                         self.init_path = value;
@@ -666,7 +728,7 @@ impl App {
                     Project | HistorySearch => {
                         self.focus = if prompt == Project { Projects } else { History };
                         self.live_filter();
-                        if self.count(self.focus) > 0 {
+                        if self.focus == Projects && self.count(Projects) > 0 {
                             self.activate();
                         }
                     }
@@ -678,7 +740,7 @@ impl App {
                                     || !id.bytes().all(|b| b.is_ascii_hexdigit())
                             })
                         {
-                            self.notice = "Введите два полных SHA через пробел".into();
+                            self.notice = L::TwoHashes.get().into();
                             return;
                         }
                         self.manual_pair(Comparison {
@@ -690,7 +752,7 @@ impl App {
                     }
                     Init => {
                         if value.trim().is_empty() {
-                            self.notice = "Введите название первой ветки".into();
+                            self.notice = L::BranchRequired.get().into();
                             return;
                         }
                         if let Err(e) = git::init(&self.init_path, &value) {
@@ -704,7 +766,7 @@ impl App {
                     }
                     CommitMessage => {
                         if value.trim().is_empty() {
-                            self.notice = "Нужно сообщение коммита".into();
+                            self.notice = L::MessageRequired.get().into();
                             return;
                         }
                         if let Some(repo) = &self.repo {
@@ -735,7 +797,8 @@ impl App {
                     }
                 }
             }
-            History => self.compare(' '),
+            History if self.comparison.pinned() => self.pin(self.cursor[1]),
+            History => self.preview_selection(),
             Files => self.focus = Patch,
             Patch => self.zoom = !self.zoom,
         }
@@ -743,8 +806,7 @@ impl App {
     fn stage(&mut self) {
         if let (Some(repo), Some(file)) = (&self.repo, self.file()) {
             if file.code == "U" {
-                self.pro = true;
-                self.shortcut(false, "conflict");
+                self.edit_conflict();
                 return;
             }
             let pos = self.cursor[2];
@@ -760,10 +822,7 @@ impl App {
     fn escape(&mut self) {
         if self.zoom {
             self.zoom = false;
-        } else if self.comparison.active()
-            || !self.comparison.a.is_empty()
-            || !self.comparison.b.is_empty()
-        {
+        } else if self.comparison.active() || self.comparison.pinned() {
             self.reset_comparison();
             self.focus = History;
         } else if matches!(self.focus, Projects | History)
@@ -794,7 +853,18 @@ impl App {
                             Ok(msg) => {
                                 self.editor = None;
                                 self.load(path);
-                                self.notice = msg;
+                                self.focus = Files;
+                                self.zoom = false;
+                                if let Some(index) = self
+                                    .repo
+                                    .as_ref()
+                                    .and_then(|r| r.files.iter().position(|f| f.code == "U"))
+                                {
+                                    self.select(index);
+                                    self.notice = format!("{msg}  {}", L::NextConflict);
+                                } else {
+                                    self.notice = msg;
+                                }
                             }
                             Err(e) => {
                                 editor.confirm = None;
@@ -812,6 +882,23 @@ impl App {
         }
         if key.modifiers.contains(KeyModifiers::CONTROL) {
             return key.code == Char('c');
+        }
+        if let Some(index) = self.language_picker {
+            let languages = git::shell::LANGUAGES;
+            let last = languages.len() - 1;
+            self.language_picker = match key.code {
+                Esc | F(9) => None,
+                Enter => {
+                    crate::i18n::select(languages[index]);
+                    None
+                }
+                Home => Some(0),
+                End => Some(last),
+                Up | BackTab | Char('k') => Some(index.saturating_sub(1)),
+                Down | Tab | Char('j') => Some((index + 1).min(last)),
+                _ => Some(index),
+            };
+            return false;
         }
         if let Some(picker) = &mut self.picker {
             match key.code {
@@ -839,8 +926,11 @@ impl App {
         match code {
             Char('q') => return true,
             Char('g') => self.commands.open(false),
+            F(2) => self.shortcut(false, "fetch"),
+            F(3) => self.shortcut(false, "pull"),
             F(6) => self.shortcut(false, "default-ui"),
-            Char('p') => self.shortcut(false, "push"),
+            F(8) => self.shortcut(false, "git-path"),
+            F(4) | Char('p') => self.shortcut(false, "push"),
             Char('f') => self.git_flow(),
             Char('y') if self.pro => self.shortcut(false, "cherry-pick"),
             Char('r') => self.shortcut(true, "create"),
@@ -868,7 +958,7 @@ impl App {
             Char('m') if self.focus == History => {
                 if let Some(commit) = self.selected_commit() {
                     if commit.parents.is_empty() {
-                        self.notice = "У корневого коммита нет родителей".into();
+                        self.notice = L::RootCommit.get().into();
                         return false;
                     }
                     let index = commit
@@ -887,7 +977,12 @@ impl App {
                     self.cursor[2] = 0;
                     self.update_patch();
                     if self.notice.is_empty() {
-                        self.notice = format!("Родитель {} из {total} - M следующий", index + 1);
+                        self.notice = format!(
+                            "{}: {}/{total}  M {}",
+                            L::Parent,
+                            index + 1,
+                            L::Next.get().trim()
+                        );
                     }
                 }
             }
@@ -901,19 +996,16 @@ impl App {
                     Tab => (i + 1) % 4,
                     _ => (i + 3) % 4,
                 }];
-                if self.focus == Files && !self.comparison.single.is_empty() {
+                if code == Char('3') && !self.comparison.single.is_empty() {
                     self.reset_comparison();
                 }
-                if self.focus == History
-                    && !self.comparison.paired()
-                    && self.comparison.a.is_empty()
-                    && self.comparison.b.is_empty()
-                {
-                    self.compare(' ');
+                if self.focus == History {
+                    self.preview_selection();
                 }
             }
             Char('t') => self.theme = (self.theme + 1) % git::shell::THEME_COUNT,
             F(7) => self.picker = Some(crate::view::ThemePicker::new(self.theme)),
+            F(9) => self.language_picker = Some(crate::i18n::index()),
             Char('o') => self.pro = !self.pro,
             Char('z') => {
                 self.focus = Patch;
@@ -955,6 +1047,7 @@ impl App {
             Char(' ') if self.focus == History => self.pin(self.cursor[1]),
             Char(' ') if !self.comparison.active() => self.stage(),
             Char(c @ ('a' | 'b')) => {
+                self.zoom = false;
                 self.focus = History;
                 self.compare(c);
             }
@@ -980,6 +1073,28 @@ impl App {
             return;
         }
         let pos = Position::new(event.column, event.row);
+        if self.language_picker.is_some() {
+            match event.kind {
+                MouseEventKind::Down(MouseButton::Left) => {
+                    if let Some((_, Target::Language(index))) =
+                        self.targets.iter().find(|(rect, _)| rect.contains(pos))
+                    {
+                        self.language_picker = Some(*index);
+                        self.key(KeyCode::Enter.into());
+                    } else {
+                        self.language_picker = None;
+                    }
+                }
+                MouseEventKind::ScrollUp => {
+                    self.key(KeyCode::Up.into());
+                }
+                MouseEventKind::ScrollDown => {
+                    self.key(KeyCode::Down.into());
+                }
+                _ => {}
+            }
+            return;
+        }
         if let Some(picker) = &mut self.picker {
             match event.kind {
                 MouseEventKind::Down(MouseButton::Left) => {
@@ -1025,8 +1140,14 @@ impl App {
                         self.commands.select_provider(n);
                         return;
                     }
+                    Target::GitAuto => {
+                        self.command_key(KeyCode::F(2));
+                        return;
+                    }
                     Target::Confirm => {
-                        self.key(KeyCode::Enter.into());
+                        let risk = self.commands.step == crate::commands::Step::Preview
+                            && self.commands.warning;
+                        self.key(if risk { KeyCode::F(10) } else { KeyCode::Enter }.into());
                         return;
                     }
                     Target::Escape
@@ -1047,6 +1168,7 @@ impl App {
             self.commands.step,
             crate::commands::Step::Menu
                 | crate::commands::Step::Result
+                | crate::commands::Step::Preview
                 | crate::commands::Step::Choose
         ) {
             match event.kind {
@@ -1069,9 +1191,17 @@ impl App {
         };
         match event.kind {
             MouseEventKind::Down(MouseButton::Left) => match target {
+                Target::Languages => {
+                    self.key(KeyCode::F(9).into());
+                }
+                Target::Language(_) => {}
                 Target::Themes => {
                     self.key(KeyCode::F(7).into());
                 }
+                Target::GitPath => {
+                    self.key(KeyCode::F(8).into());
+                }
+                Target::GitAuto => {}
                 Target::Theme(_)
                 | Target::Menu(_)
                 | Target::Field(_)
@@ -1085,7 +1215,14 @@ impl App {
                     self.stage();
                 }
                 Target::Escape => self.escape(),
+                Target::Sync(key) => {
+                    self.key(KeyCode::F(key).into());
+                }
                 Target::Key(' ') if !self.comparison.active() => self.stage(),
+                Target::Key('u') => {
+                    self.focus = Patch;
+                    self.key(KeyCode::Char('u').into());
+                }
                 Target::Key(c) => {
                     self.key(KeyCode::Char(c).into());
                 }
@@ -1093,11 +1230,7 @@ impl App {
                 Target::Row(p, row) => {
                     self.focus = p;
                     self.select(row);
-                    if p == Projects
-                        || (p == History
-                            && self.comparison.a.is_empty()
-                            && self.comparison.b.is_empty())
-                    {
+                    if p == Projects {
                         self.activate();
                     }
                 }

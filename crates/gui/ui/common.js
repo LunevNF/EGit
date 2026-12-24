@@ -1,6 +1,8 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const paths = {
+  incoming: 'M12 3v17M5 13l7 7 7-7',
+  outgoing: 'M12 21V4M5 11l7-7 7 7',
   swap: 'M3 8h17l-4-4M21 16H4l4 4',
   server: 'M3 3h18v7H3zM3 14h18v7H3zM7 6.5h1M7 17.5h1',
   split: 'M3 4h18v16H3zM12 4v16',
@@ -43,6 +45,34 @@ document
   .forEach((n) => n.insertAdjacentHTML('afterbegin', icon(n.dataset.icon)));
 const btn = (id, label, i = '', cl = '') =>
   `<button data-do="${id}" class="${cl}">${icon(i)}${label}</button>`;
+function syncCount(status, incoming) {
+  const count = incoming ? status.behind : status.ahead;
+  if (!status.upstream || status.upstream_gone || !count) return '';
+  const label = incoming ? t('ui.incoming') : t('ui.outgoing');
+  const direction = incoming ? 'incoming' : 'outgoing';
+  return `<small class="syncCount ${direction}" aria-label="${label} ${count}">${icon(direction, 15)}${count}</small>`;
+}
+
+function syncBar(status, terminal = false) {
+  const attr = terminal ? 'data-action' : 'data-do';
+  const target = status.upstream || 'origin/' + status.branch;
+  const item = (op, text, glyph, hint, count = '', disabled = false) =>
+    `<button type="button" class="syncAction" ${attr}="${op}" title="${esc(hint)}" aria-label="${esc(text + '. ' + hint)}"${disabled ? ' disabled' : ''}>` +
+    (count || icon(glyph)) + '<span>' + text + '</span></button>';
+  if (!status.upstream && status.hasOrigin === false)
+    return (terminal ? '' : item('server', t('ui.connectServer'), 'server', t('ui.setUpRemoteRepository'))) +
+      item('publish', t('ui.publish'), 'up', t('ui.createARemoteRepositoryOr'));
+  const fetch = item('fetch', t('ui.fetch'), 'sync', t('ui.refreshRemoteReferencesWithoutChanging'));
+  const gone = status.upstream_gone;
+  const pull = item('pull', t('ui.pull'), 'pull', gone ? t('ui.remoteBranchRemoved') : !status.upstream
+    ? t('ui.noTrackingBranch') : t('ui.pullHint',{count:status.behind,target}),
+    syncCount(status, true), gone || !status.upstream);
+  const push = item('push', status.upstream ? t('ui.push') : t('ui.publish'), 'up',
+    gone ? t('ui.checkTrackingBranch') + ' ' + target : status.upstream ? t('ui.pushHint',{count:status.ahead,target}) : t('ui.publishHint',{target}),
+    syncCount(status, false), gone);
+  return fetch + pull + push;
+}
+
 const colors = ['a', 'blue', 'purple', 'gold', 'red'];
 const tone = (i) => 'style="--c:var(--' + colors[i % 5] + ')"';
 const avatar = (i, name = '') =>
@@ -55,7 +85,20 @@ const avatar = (i, name = '') =>
       .join(''),
   )}</span>`;
 const tag = (s, i = 0) =>
-  `<span class="tag" ${tone(i)}>${icon('branch', 12)}<span class="ell">${esc(s)}</span></span>`;
+  `<span class="tag" ${tone(i)} title="${esc(s)}">${icon('branch', 12)}<span class="ell">${esc(s)}</span></span>`;
+
+const dateFormats = new Map();
+function shortCommitDate(date) {
+  const day = new Date(date + 'T00:00:00Z');
+  if (!Number.isFinite(day.getTime())) return date;
+  const lang = uiLanguage();
+  if (!dateFormats.has(lang)) {
+    dateFormats.set(lang, new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang, {
+      timeZone:'UTC', calendar:'gregory', year:'2-digit', month:'2-digit', day:'2-digit',
+    }));
+  }
+  return dateFormats.get(lang).format(day);
+}
 
 function workingRows(files) {
   const rows = [];
@@ -84,12 +127,12 @@ function workingRows(files) {
 // Each Git command commits its own index update. Report partial success so the
 // user can review it without rolling back earlier or concurrent edits.
 async function stageFiles(path, rows, staged) {
-  if (rows.some((row) => row.conflict)) throw Error('Сначала разрешите конфликты по одному файлу');
+  if (rows.some((row) => row.conflict)) throw Error(t('ui.resolveConflictsOneFileAtLabel'));
   for (const [done, row] of rows.entries()) {
     try {
       await invoke('stage', { path, file: row.path, staged });
     } catch (error) {
-      throw Error(`Обработано ${done} из ${rows.length}. Остановка на файле ${row.path}.\n${error}`);
+      throw Error(`${t('ui.processed')} ${done} ${t('ui.of')} ${rows.length}${t('ui.stoppedAtFile')} ${row.path}.\n${error}`);
     }
   }
 }

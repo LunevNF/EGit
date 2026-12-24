@@ -1,39 +1,26 @@
 const commands = {
-  worktree: [
-    'Создать дерево',
-    'Создать отдельное рабочее дерево для просмотра HEAD без переключения текущей ветки (detached HEAD)',
-    'Абсолютный путь новой папки',
-  ],
-  branch: ['Новая ветка', 'Создать ветку от HEAD и переключиться', 'Имя ветки'],
-  switch: ['Перейти', 'Переключить рабочую копию на выбранную ветку'],
-  merge: ['Слить', 'Влить выбранную ветку в текущую'],
-  tag: ['Поставить тег', 'Пометить текущий коммит', 'Имя тега'],
-  'push-tag': ['Отправить тег', 'Отправить в origin только указанный тег', 'Имя тега'],
-  identity: ['Сохранить', 'Задать автора коммитов только для этого репозитория', 'Имя <email>'],
-  'cherry-pick': ['Cherry-pick', 'Перенести изменения коммита в текущую ветку'],
-  revert: ['Revert', 'Создать коммит, отменяющий изменения'],
-  stash: ['Отложить', 'Временно убрать локальные изменения', 'Описание (необязательно)'],
-  pop: ['Вернуть', 'Применить последний stash и удалить его при успехе'],
-  fetch: ['Fetch', 'Получить сведения о ветках сервера'],
-  pull: ['Pull', 'Обновить текущую ветку только при возможности fast-forward'],
-  push: ['Push', 'Отправить текущую ветку в origin и настроить отслеживание'],
-  remote: ['Подключить', 'Добавить адрес сервера origin', 'HTTPS или SSH URL без пароля и токена'],
-  clone: ['Клонировать', 'Скачать репозиторий в выбранную папку'],
-  feature: ['Новая задача', 'Начать feature от develop', 'Имя задачи'],
-  release: ['Релиз', 'Начать release от develop', 'Версия без v'],
-  hotfix: ['Исправление', 'Начать hotfix от main', 'Версия без v'],
-  finish: [
-    'Завершить',
-    'Влить feature в develop. Для release и hotfix выполнить слияние в main, поставить тег версии и перенести изменения в develop. Ветки останутся локально',
-  ],
-  continue: [
-    'Продолжить',
-    'Продолжить merge, cherry-pick или revert после разрешения конфликтов. Сначала добавьте исправленные файлы к коммиту',
-  ],
-  abort: [
-    'Прервать',
-    'Отменить текущий merge, cherry-pick или revert. Несохранённое разрешение конфликтов может быть потеряно',
-  ],
+  get worktree() { return [t('ops.worktree'), t('ops.worktreeHint'), t('ops.worktreePath')]; },
+  get branch() { return [t('ops.newBranch'), t('ops.newBranchHint'), t('ops.branchName')]; },
+  get switch() { return [t('ops.switch'), t('ops.switchHint')]; },
+  get merge() { return [t('ops.merge'), t('ops.mergeHint')]; },
+  get tag() { return [t('ops.tag'), t('ops.tagHint'), t('ops.tagName')]; },
+  get 'push-tag'() { return [t('ops.pushTag'), t('ops.pushTagHint'), t('ops.tagName')]; },
+  get identity() { return [t('ops.save'), t('ops.identityHint'), t('ops.identity')]; },
+  get 'cherry-pick'() { return [t('ops.cherryPick'), t('ops.cherryHint')]; },
+  get revert() { return [t('ops.revert'), t('ops.revertHint')]; },
+  get stash() { return [t('ops.stash'), t('ops.stashHint'), t('ops.stashName')]; },
+  get pop() { return [t('ops.pop'), t('ops.popHint')]; },
+  get fetch() { return [t('ops.fetch'), t('ops.fetchHint')]; },
+  get pull() { return [t('ops.pull'), t('ops.pullHint')]; },
+  get push() { return [t('ops.push'), t('ops.pushHint')]; },
+  get remote() { return [t('ops.connect'), t('ops.remoteHint'), t('ops.remoteUrl')]; },
+  get clone() { return [t('ops.clone'), t('ops.cloneHint')]; },
+  get feature() { return [t('ops.feature'), t('ops.featureHint'), t('ops.featureName')]; },
+  get release() { return [t('ops.release'), t('ops.releaseHint'), t('ops.version')]; },
+  get hotfix() { return [t('ops.hotfix'), t('ops.hotfixHint'), t('ops.version')]; },
+  get finish() { return [t('ops.finish'), t('ops.finishHint')]; },
+  get continue() { return [t('ops.continue'), t('ops.continueHint')]; },
+  get abort() { return [t('ops.abort'), t('ops.abortHint')]; },
 };
 async function perform(op, value = '', path = state.path) {
   if (pending) return;
@@ -53,16 +40,31 @@ async function perform(op, value = '', path = state.path) {
     ].includes(op) &&
       !value)
   )
-    return message('Укажите путь и значение для операции');
+    return message(t('ops.missing'));
   if (['remote', 'clone'].includes(op) && /^https?:\/\/[^/]*@/i.test(value))
-    return message('Используйте HTTPS без встроенных учётных данных');
+    return message(t('ops.credentials'));
+  if (op === 'push' || op === 'pull') {
+    if (state.status.upstream_gone) return message(t('ops.gone'));
+    if (op === 'pull' && !state.status.upstream) return message(t('ops.untracked'));
+    value = state.status.upstream || 'origin/' + state.status.branch;
+  }
   const [label, detail] = commands[op];
   const origin = { view: op === 'clone' ? 'history' : state.view, scroll: $('.operations')?.scrollTop || 0 };
-  const context = op === 'clone' ? path : path + '\nТекущая ветка - ' + state.status.branch;
-  if (!(await dialog(label + '?', detail + '\n\n' + context + (value ? '\n' + value : ''), label))) return;
-  pending = true;
-  $('#workspace').inert = $('header').inert = true;
-  message('Git - ' + label + '…');
+  const context = op === 'clone' ? path : path + '\n' + t('ops.currentBranch', {branch: state.status.branch});
+  const destination = op === 'push' ? t('ops.pushTo', {target: value}) : op === 'pull' ? t('ops.pullFrom', {target: value}) : value;
+  const prompt = detail + '\n\n' + context + (value ? '\n' + destination : '');
+  if (op === 'merge' || op === 'finish') {
+    lock(true);
+    try {
+      const checks = op === 'merge'
+        ? [previewMerge(path, 'HEAD', 'refs/heads/' + value)]
+        : (/^(release|hotfix)\//.test(state.branch) ? ['main', 'develop'] : ['develop'])
+          .map(base => previewMerge(path, 'refs/heads/' + base, 'HEAD'));
+      if (!(await confirmMerge(label + '?', prompt, label, checks))) return;
+    } finally { lock(false); }
+  } else if (op !== 'fetch' && !(await dialog(label + '?', prompt, label))) return;
+  lock(true);
+  message('Git: ' + label + '…');
   try {
     const result = await invoke('action', { path, op, value });
     if (
@@ -76,21 +78,21 @@ async function perform(op, value = '', path = state.path) {
     )
       origin.view = 'history';
     if (['cherry-pick', 'revert'].includes(op)) origin.view = 'history';
-    if (origin.view === 'history')
+    if (origin.view === 'history' && !['push','pull','fetch'].includes(op))
       Object.assign(state, { selected: '', filter: '', historyFile: '', graphScroll: 0, scope: '' });
     await openRepo(path, false, origin);
-    state.log.unshift(label + ' - ' + (op === 'remote' ? 'origin' : value));
-    if (!$('dialog').open) message(label + ' - готово');
-    if (result?.trim() && !$('dialog').open) dialog('Git - ' + label, result);
+    state.log.unshift(label + (value ? ': ' + (op === 'remote' ? 'origin' : value) : ''));
+    if (!$('dialog').open) message(t('ops.completed', {action: label}));
+    if (result?.trim() && !$('dialog').open) dialog('Git: ' + label, result);
     return true;
   } catch (e) {
+    if (op === 'pull') await openRepo(path, false, origin);
     if (['merge', 'finish', 'cherry-pick', 'revert', 'pop', 'abort'].includes(op)) {
       await openRepo(path);
     }
     failure(e);
   } finally {
-    pending = false;
-    $('#workspace').inert = $('header').inert = false;
+    lock(false);
   }
 }
 function operation(op, advanced = false) {
@@ -106,7 +108,7 @@ async function loadWorktrees() {
   list.dataset.loaded = 'true';
   try {
     const text = await invoke('action', { path: state.path, op: 'worktrees', value: '' });
-    if (list.isConnected) list.textContent = text || 'Нет рабочих деревьев';
+    if (list.isConnected) list.textContent = text || t('ops.noWorktrees');
   } catch (error) {
     if (list.isConnected) list.textContent = String(error);
     delete list.dataset.loaded;
@@ -119,34 +121,34 @@ async function operations(view, scroll = 0) {
   const path = state.path;
   const read = (op) => invoke('action', { op, path, value: '' });
   const { branch } = state.status;
-  const label = server ? 'Сервер' : 'Ветки';
-  main.innerHTML = `<div class="bar"><h1>${label}</h1><span class="branch">${icon('branch')}${esc(branch)}</span>${server ? btn('oauth', 'Аккаунты', 'server', 'spacer outline') + btn('hosting', 'PR, MR и релизы', 'branch', 'outline') : ''}</div><div class="operations">Загрузка...</div>`;
+  const label = server ? t('ops.server') : t('ops.branches');
+  main.innerHTML = `<div class="bar"><h1>${label}</h1><span class="branch">${icon('branch')}${esc(branch)}</span>${server ? btn('oauth', t('ops.accounts'), 'server', 'spacer outline') + btn('hosting', t('ops.hosting'), 'branch', 'outline') : ''}</div><div class="operations">${t('ops.loading')}</div>`;
   const body = $('.operations');
   try {
     if (server) {
       const remotes = await read('remotes');
       if (id !== revision) return;
-      body.innerHTML = `<h2>Подключения</h2><pre>${esc(remotes || 'Пока нет подключений')}</pre>
- ${remotes.split(/\r?\n/).includes('origin') ? '' : btn('publish', 'Настроить origin', 'server', 'primary') + operation('remote')}
- <h2>Синхронизация</h2>${operation('fetch')}${operation('pull')}${operation('push')}${operation('push-tag')}
- <h2>Локальные настройки</h2>${operation('identity')}`;
+      body.innerHTML = `<h2>${t('ops.connections')}</h2><pre>${esc(remotes || t('ops.noConnections'))}</pre>
+ ${remotes.split(/\r?\n/).includes('origin') ? '' : btn('publish', t('ops.configureOrigin'), 'server', 'primary') + operation('remote')}
+ <h2>${t('ops.sync')}</h2>${operation('fetch')}${operation('pull')}${operation('push')}${operation('push-tag')}
+ <h2>${t('ops.localSettings')}</h2>${operation('identity')}`;
     } else {
       const [branches, tags, stashes] = await Promise.all(['branches', 'tags', 'stashes'].map(read));
       if (id !== revision) return;
       const names = branches.split(/\r?\n/).filter(Boolean);
-      body.innerHTML = `<h2>Локальные ветки</h2>${operation('branch')}
+      body.innerHTML = `<div class="row"><h2>${t('ops.localBranches')}</h2>${btn('mergePreview', t('ops.checkMerge'), 'branch', 'outline')}</div>${operation('branch')}
  <div class="branches-list">${names
    .map(
      (name, i) => `<div class="operation"><span class="grow ell" title="${esc(name)}">${esc(name)}</span>
- ${name === branch ? '<span class="good">Текущая</span>' : `<button data-index="${i}" data-op="switch" class="outline">Перейти</button><button class="outline advanced" data-index="${i}" data-op="merge">Слить в текущую</button>`}</div>`,
+ ${name === branch ? `<span class="good">${t('ops.current')}</span>` : `<button data-index="${i}" data-op="switch" class="outline">${t('ops.switch')}</button><button class="outline advanced" data-index="${i}" data-op="merge">${t('ops.mergeInto')}</button>`}</div>`,
    )
    .join('')}</div>
  <h2>GitFlow</h2>${operation('feature')}${operation('release')}${operation('hotfix')}${operation('finish')}
- <h2>Отложенные изменения</h2>${operation('stash')}
+ <h2>${t('ops.stashes')}</h2>${operation('stash')}
  ${stashes ? `<pre>${esc(stashes)}</pre>${operation('pop')}` : ''}
- <h2>Теги</h2>${operation('tag')}<pre>${esc(tags || 'Нет тегов')}</pre>
- <h2>Разрешение конфликтов</h2>${btn('conflict', 'Редактор конфликтов', 'edit')}${operation('continue')}${operation('abort')}${btn('rebase', 'Rebase', 'branch')}
- <section class="advanced"><h2>Рабочие деревья</h2>${operation('worktree')}<pre id="worktrees">Загрузка...</pre></section>`;
+ <h2>${t('ops.tags')}</h2>${operation('tag')}<pre>${esc(tags || t('ops.noTags'))}</pre>
+ <h2>${t('ops.conflicts')}</h2>${btn('conflict', t('ops.editor'), 'edit')}${operation('continue')}${operation('abort')}${btn('rebase', t('ops.rebaseTitle'), 'branch')}
+ <section class="advanced"><h2>${t('ops.worktrees')}</h2>${operation('worktree')}<pre id="worktrees">${t('ops.loading')}</pre></section>`;
       if (state.pro) loadWorktrees();
       $('.branches-list').onclick = (e) => {
         const b = e.target.closest('button');
@@ -166,18 +168,18 @@ function hosting(initial = 'list') {
   const id = frame('hosting');
   main.classList.add('operationsScreen');
   const prefix = 'host:' + state.path;
-  main.innerHTML = `<div class="bar">${btn('server', 'Сервер', 'back')}<h1>PR, MR и релизы</h1></div>
+  main.innerHTML = `<div class="bar">${btn('server', t('ops.server'), 'back')}<h1>${t('ops.hosting')}</h1></div>
  <div class="operations">
- <form id="host"><div class="operation"><select id="provider" aria-label="Сервис"><option value="forgejo">Forgejo</option><option value="github">GitHub</option><option value="gitlab">GitLab</option></select>
- <input class="grow" id="projectName" aria-label="Проект на сервере" placeholder="Владелец/проект" required></div>
- <div class="operation"><span id="profile"></span><button type="button" id="accountSettings">Аккаунты</button></div>
- <div class="operation"><select id="operation" aria-label="Операция"><option value="list">Открытые PR / MR</option><option value="create">Создать PR / MR</option>
- <option value="detail">Подробности PR / MR</option>
- <option value="comment">Добавить комментарий</option>
- <option value="checks">Проверки коммита</option>
- <option value="merge">Слить PR / MR</option>
- <option value="releases">Релизы</option><option value="release">Опубликовать релиз</option><option value="repo">Создать приватный репозиторий</option></select>
- <div id="args" class="row grow"></div><button id="submit" class="primary">Показать</button></div>
+ <form id="host"><div class="operation"><select id="provider" aria-label="${t('ops.service')}"><option value="forgejo">Forgejo</option><option value="github">GitHub</option><option value="gitlab">GitLab</option></select>
+ <input class="grow" id="projectName" aria-label="${t('ops.remoteProject')}" placeholder="${t('ops.slug')}" required></div>
+ <div class="operation"><span id="profile"></span><button type="button" id="accountSettings">${t('ops.accounts')}</button></div>
+ <div class="operation"><select id="operation" aria-label="${t('ops.operation')}"><option value="list">${t('ops.openRequests')}</option><option value="create">${t('ops.createRequest')}</option>
+ <option value="detail">${t('ops.requestDetails')}</option>
+ <option value="comment">${t('ops.addComment')}</option>
+ <option value="checks">${t('ops.checks')}</option>
+ <option value="merge">${t('ops.mergeRequest')}</option>
+ <option value="releases">${t('ops.releases')}</option><option value="release">${t('ops.publishRelease')}</option><option value="repo">${t('ops.createPrivate')}</option></select>
+ <div id="args" class="row grow"></div><button id="submit" class="primary">${t('ops.show')}</button></div>
  <p id="hostingHint"></p></form>
  <pre id="response" role="status"></pre></div>`;
   const provider = $('#provider'),
@@ -189,9 +191,9 @@ function hosting(initial = 'list') {
   const writes = new Set(['repo', 'release', 'create', 'comment', 'merge']);
   const reviews = new Set(['detail', 'merge', 'comment']);
   const numberField =
-    '<input class="grow" name="head" required pattern="[1-9][0-9]*" inputmode="numeric" placeholder="Номер PR / MR" aria-label="Номер PR / MR">';
+    '<input class="grow" name="head" required pattern="[1-9][0-9]*" inputmode="numeric" placeholder="' + t('ops.requestNumber') + '" aria-label="' + t('ops.requestNumber') + '">';
   const shaField = (name) =>
-    `<input class="grow mono" name="${name}" required pattern="([a-fA-F0-9]{40}|[a-fA-F0-9]{64})" placeholder="Полный SHA источника" aria-label="Полный SHA источника">`;
+    `<input class="grow mono" name="${name}" required pattern="([a-fA-F0-9]{40}|[a-fA-F0-9]{64})" placeholder="${t('ops.sourceSha')}" aria-label="${t('ops.sourceSha')}">`;
   let reviewNumber = '';
   function fields() {
     generation++;
@@ -200,18 +202,18 @@ function hosting(initial = 'list') {
     const write = writes.has(op.value);
     $('#args').innerHTML =
       (create || release
-        ? `<input required class="grow" name="value" aria-label="Заголовок" placeholder="Заголовок">
- <input required class="grow" name="head" placeholder="${release ? 'Тег' : 'Источник'}" aria-label="${release ? 'Тег' : 'Источник'}" value="${release ? '' : esc(state.status.branch)}">`
+        ? `<input required class="grow" name="value" aria-label="${t('ops.title')}" placeholder="${t('ops.title')}">
+ <input required class="grow" name="head" placeholder="${release ? t('ops.tagLabel') : t('ops.source')}" aria-label="${release ? t('ops.tagLabel') : t('ops.source')}" value="${release ? '' : esc(state.status.branch)}">`
         : '') +
       (create
-        ? '<input required class="grow" name="base" placeholder="Цель" aria-label="Целевая ветка">'
+        ? '<input required class="grow" name="base" placeholder="' + t('ops.target') + '" aria-label="' + t('ops.targetBranch') + '">'
         : '');
     if (reviews.has(op.value)) {
       const extra =
         op.value === 'merge'
           ? shaField('value')
           : op.value === 'comment'
-            ? '<textarea class="grow" required name="value" aria-label="Комментарий" placeholder="Комментарий"></textarea>'
+            ? '<textarea class="grow" required name="value" aria-label="' + t('ops.comment') + '" placeholder="' + t('ops.comment') + '"></textarea>'
             : '';
       $('#args').innerHTML = numberField + extra;
       $('#args [name=head]').value = reviewNumber;
@@ -219,13 +221,12 @@ function hosting(initial = 'list') {
     if (op.value === 'checks') $('#args').innerHTML = shaField('head');
     $('#hostingHint').textContent =
       op.value === 'repo'
-        ? 'Укажите имя личного проекта или ' +
-          (provider.value === 'gitlab' ? 'числовой ID пространства/имя.' : 'организация/имя.')
-        : 'Укажите полный путь проекта на сервере, включая подгруппы.';
+        ? (provider.value === 'gitlab' ? t('ops.namespaceHint') : t('ops.ownerHint'))
+        : t('ops.projectHint');
     if (op.value === 'merge')
       $('#hostingHint').textContent =
-        'Перед слиянием проверьте номер запроса, целевую ветку и полный SHA исходного коммита в подробностях PR / MR.';
-    $('#submit').textContent = write ? 'Продолжить' : 'Показать';
+        t('ops.mergeHintSha');
+    $('#submit').textContent = write ? t('ops.continue') : t('ops.show');
     if (create) {
       $('#args [name=value]').value = state.branch;
       $('#args [name=base]').value = /^(release|hotfix)\//.test(state.branch) ? 'main' : 'develop';
@@ -241,7 +242,7 @@ function hosting(initial = 'list') {
   async function refreshProfile() {
     const service = provider.value;
     const label = $('#profile');
-    label.textContent = 'Проверяем настройки...';
+    label.textContent = t('ops.checkingProfile');
     try {
       const result = await invoke('hosting', {
         provider: service, project: '', op: 'profile', value: '', base: '', head: '',
@@ -249,8 +250,8 @@ function hosting(initial = 'list') {
       if (service !== provider.value || !label.isConnected) return;
       const profile = JSON.parse(result);
       label.textContent = profile.host
-        ? profile.host + (profile.connected ? ' (есть сеанс)' : ' (вход не выполнен)')
-        : 'Укажите адрес сервера в аккаунтах';
+        ? profile.host + ' (' + (profile.connected ? t('ops.signedIn') : t('ops.signedOut')) + ')'
+        : t('ops.configureProfile');
     } catch (e) {
       if (service === provider.value) label.textContent = String(e);
     }
@@ -290,7 +291,7 @@ function hosting(initial = 'list') {
     const active = () => id === revision && generation === token;
     let locked = false;
     const write = writes.has(args.op);
-    output.textContent = 'Загрузка...';
+    output.textContent = t('ops.loading');
     try {
       if (write) {
         const server = await invoke('hosting', { ...args, op: 'server', base: '', head: '', value: '' });
@@ -299,12 +300,15 @@ function hosting(initial = 'list') {
           args.provider,
           server,
           args.project,
-          (reviews.has(args.op) ? 'PR / MR № ' : '') + args.head + (args.base ? ' -> ' + args.base : ''),
+          (reviews.has(args.op) ? 'PR / MR #' : '') + (args.base ? t('ops.route', {from: args.head, to: args.base}) : args.head),
           args.value,
         ]
           .filter(Boolean)
           .join('\n');
-        if (!(await dialog(op.selectedOptions[0].textContent + '?', detail, 'Подтвердить'))) {
+        const title = op.selectedOptions[0].textContent + '?';
+        const reports = ['create', 'merge'].includes(args.op) ? [await previewRequest(state.path, args)] : [];
+        if (!active()) return;
+        if (!(await confirmMerge(title, detail, t('ops.confirm'), reports)) || !active()) {
           output.textContent = '';
           return;
         }
@@ -315,7 +319,7 @@ function hosting(initial = 'list') {
       prefs[prefix] = args.provider;
       if (args.op !== 'repo') prefs[prefix + ':' + args.provider] = args.project;
       const result = await invoke('hosting', args);
-      if (active()) output.textContent = result || (write ? 'Готово' : 'Список пуст');
+      if (active()) output.textContent = result || (write ? t('ops.done') : t('ops.empty'));
     } catch (e) {
       if (active()) output.textContent = String(e);
     } finally {
@@ -330,11 +334,11 @@ function hosting(initial = 'list') {
 async function reviews(id) {
   const toolbar =
     '<div class="tools">' +
-    btn('reviewNew', 'Создать PR / MR', 'plus', 'primary') +
-    btn('hosting', 'Настройки и действия', 'server') +
-    btn('oauth', 'Аккаунты', 'server') +
+    btn('reviewNew', t('ops.createRequest'), 'plus', 'primary') +
+    btn('hosting', t('ops.settings'), 'server') +
+    btn('oauth', t('ops.accounts'), 'server') +
     '</div>';
-  main.innerHTML = toolbar + '<div class="cards">Загрузка...</div>';
+  main.innerHTML = toolbar + '<div class="cards">' + t('ops.loading') + '</div>';
   const prefix = 'host:' + state.path;
   let provider = prefs[prefix],
     project = provider && prefs[prefix + ':' + provider];
@@ -370,7 +374,7 @@ async function reviews(id) {
   }
   if (id !== revision) return;
   if (!project) {
-    $('.cards').textContent = 'Укажите сервер и проект в настройках запросов.';
+    $('.cards').textContent = t('ops.missingProfile');
     return;
   }
   prefs[prefix] = provider;
@@ -386,9 +390,9 @@ async function reviews(id) {
       items
         .map(
           (r, i) =>
-            `<section class="block card"><span class="cap">${type} #${esc(r.number)}</span><h2>${esc(r.title)}</h2><div class="bar">${tag(r.from)} -> ${tag(r.to, 1)}</div><p>${esc(r.status)}</p>${btn('review:' + i, 'Посмотреть изменения', 'file', 'outline')}${btn('discussion:' + i, 'Обсуждение', 'pr')}</section>`,
+            `<section class="block card"><span class="cap">${type} #${esc(r.number)}</span><h2>${esc(r.title)}</h2><div class="bar">${t('ops.route', {from: tag(r.from), to: tag(r.to, 1)})}</div><p>${esc(r.status)}</p>${btn('review:' + i, t('ops.changes'), 'file', 'outline')}${btn('discussion:' + i, t('ops.discussion'), 'pr')}</section>`,
         )
-        .join('') || '<p>Нет открытых запросов</p>';
+        .join('') || '<p>' + t('ops.noRequests') + '</p>';
   } catch (e) {
     if (id === revision) $('.cards').textContent = String(e);
   }
@@ -417,19 +421,19 @@ async function newReview() {
   if (id !== revision) return;
   const base = /^(release|hotfix)\//.test(state.branch) ? 'main' : 'develop';
   const prefix = 'host:' + path;
-  const platforms = { forgejo: 'PR - Forgejo', gitlab: 'MR - GitLab', github: 'PR - GitHub' };
+  const platforms = { forgejo: 'PR Forgejo', gitlab: 'MR GitLab', github: 'PR GitHub' };
   modal(
-    'Новый запрос на слияние',
+    t('ops.newRequest'),
     tag(state.branch) +
       `<form id="newReview">
-      <select id="type" aria-label="Платформа">${Object.entries(platforms)
+      <select id="type" aria-label="${t('ops.platform')}">${Object.entries(platforms)
         .map(([v, k]) => '<option value="' + v + '">' + k + '</option>')
         .join('')}</select>
-      <label>Проект<input name="project" placeholder="Владелец/проект" required></label>
-      <label>Целевая ветка<input id="target" list="refs" required value="${esc(refs.includes(base) ? base : refs[0] || base)}"><datalist id="refs">${refs.map((name) => '<option>' + esc(name) + '</option>').join('')}</datalist></label>
-      <label>Заголовок<input id="subject" required value="${esc(state.branch)}"></label>
+      <label>${t('ops.project')}<input name="project" placeholder="${t('ops.slug')}" required></label>
+      <label>${t('ops.targetBranch')}<input id="target" list="refs" required value="${esc(refs.includes(base) ? base : refs[0] || base)}"><datalist id="refs">${refs.map((name) => '<option>' + esc(name) + '</option>').join('')}</datalist></label>
+      <label>${t('ops.title')}<input id="subject" required value="${esc(state.branch)}"></label>
       <small id="preview"></small>
-      <button class="primary">${icon('pr')}Создать PR / MR</button></form>`,
+      <button class="primary">${icon('pr')}${t('ops.createRequest')}</button></form>`,
   );
   const form = $('#newReview'),
     type = $('#type'),
@@ -438,7 +442,7 @@ async function newReview() {
   type.onchange = () => (form.elements.project.value = prefs[prefix + ':' + type.value] || '');
   target.oninput = () =>
     ($('#preview').textContent =
-      state.branch + ' -> ' + target.value + ' - Исходная ветка должна быть отправлена на сервер.');
+      t('ops.route', {from: state.branch, to: target.value}) + '\n' + t('ops.pushSource'));
   type.onchange();
   target.oninput();
   form.onsubmit = async (e) => {
@@ -456,19 +460,20 @@ async function newReview() {
     try {
       const server = await invoke('hosting', { ...args, op: 'server' });
       if (
-        !(await dialog(
-          'Создать запрос на слияние?',
-          [server, args.project, args.head + ' -> ' + args.base, args.value].join('\n'),
-          'Подтвердить',
+        !(await confirmMerge(
+          t('ops.confirmRequest'),
+          [server, args.project, t('ops.route', {from: args.head, to: args.base}), args.value].join('\n'),
+          t('ops.submitRequest'),
+          [previewRequest(path, args)],
         ))
       )
         return;
       const result = await invoke('hosting', args);
       prefs[prefix] = args.provider;
       prefs[prefix + ':' + args.provider] = args.project;
-      state.log.unshift('Создан запрос - ' + args.value);
+      state.log.unshift(t('ops.requestCreated') + ': ' + args.value);
       await render('reviews');
-      message(result || 'Создан запрос');
+      message(result || t('ops.requestCreated'));
     } catch (error) {
       failure(error);
     } finally {

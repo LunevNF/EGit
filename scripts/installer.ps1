@@ -26,7 +26,7 @@ if (!$MakeNSIS -or !(Test-Path -LiteralPath $MakeNSIS -PathType Leaf)) {
     throw 'Install NSIS 3 with MUI2 or specify -MakeNSIS with an absolute path to makensis.exe'
 }
 $null = New-Item -ItemType Directory -Force -Path $staging
-$inputFiles = 'egit.exe','egit-gui.exe','egit-tui.exe','context-menu.ps1','LICENSE','README.md','build.md','native.md'
+$inputFiles = 'egit.exe','egit-gui.exe','egit-tui.exe','context-menu.ps1','LICENSE','THIRD_PARTY_NOTICES.txt','README.md','build.md','native.md'
 $defines = @("/DAPP_VERSION=$version", "/DDIST_DIR=$staging", "/DOUTPUT_FILE=$staging\$official")
 $thumb = $env:EGIT_SIGN_THUMBPRINT
 if ($thumb) {

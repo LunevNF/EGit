@@ -4,6 +4,8 @@ Reference revision da14798 contains the [workspace](../prototype/index.html), [t
 
 ## Evidence
 
+Chrome checks at 950 x 768, 1366 x 768 and 1920 x 921 covered history and comparison. Esc restored focus to the selected revision. In the 1366 x 768 built-in console the lower panels start at y=401 and end at y=677. File rows are 35 px tall. The end of the project path stays visible. Filtering all commits out disables cherry-pick on the hidden selection. The two extra toolbar actions and real repository data differ from the mockup.
+
 - The initial native build included the original desktop, history, setup and terminal CSS with line endings normalized. The [desktop grid](design-system.md) now uses shared dimensions. Additional styles and actions affect final layout.
 - Chrome checks at 1920 by 921 covered the editor, A/B and Esc with captured core data. At 1366 by 768, opening the palette from the catalog, pinning two revisions, selecting src/main.rs in terminal view and returning to GUI preserved both SHAs and file 4 of 4.
 - `node tools/test_native_ui.js` covered separate catalog and palette queries, patches, blame, graph and command contracts.
@@ -23,6 +25,8 @@ Chrome fixtures cannot verify every system WebView behavior. Exercise all themes
 Эталон — [рабочая область](../prototype/index.html), [консоль](../prototype/terminal.html) и [ПКМ](../prototype/shell.html) на da14798. Сравнение учитывает реальные данные Git вместо демонстрационных значений.
 
 ## Что проверено
+
+В Chrome на размерах 950 x 768, 1366 x 768 и 1920 x 921 проверены история и сравнение. Esc вернул фокус выбранной ревизии. Во встроенной консоли на 1366 x 768 нижние панели расположены между y=401 и y=677. Высота строки файла 35 пикселей. Конец пути проекта остаётся видимым. При пустом результате поиска нельзя выполнить cherry-pick скрытого коммита. От макета отличаются две дополнительные команды и реальные данные репозитория.
 
 | Сценарий | Результат и границы проверки |
 |---|---|

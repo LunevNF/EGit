@@ -5,13 +5,15 @@ FROM rust:1.95-slim-bookworm@sha256:d7482085ff5b415f84dba5647ae71606650bdef00db7
 
 RUN apt-get update -o Acquire::Retries=3 && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        git build-essential dpkg-dev desktop-file-utils pkg-config libssl-dev libwebkit2gtk-4.1-dev \
+        git python3 build-essential dpkg-dev desktop-file-utils pkg-config libssl-dev libwebkit2gtk-4.1-dev \
         libayatana-appindicator3-dev librsvg2-dev patchelf
 WORKDIR /egit
 RUN pkg-config --exists dbus-1 || (apt-get update && apt-get install -y --no-install-recommends libdbus-1-dev)
 ARG EGIT_DEFAULT_FORGEJO_URL
 ARG EGIT_DEFAULT_FORGEJO_CLIENT_ID
 COPY Cargo.toml Cargo.lock README.md LICENSE ./
+COPY tools/third_party.py tools/
+COPY licenses/ licenses/
 COPY crates/ crates/
 COPY scripts/package.sh scripts/nautilus.sh scripts/linux-deb.sh scripts/
 COPY docs/build.md docs/native.md docs/linux.md docs/
@@ -24,3 +26,4 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 FROM scratch AS archive
 COPY --from=build /egit/dist/EGit-*.tar.gz /
 COPY --from=build /egit/dist/mysoft-egit_*.deb /
+COPY --from=build /egit/dist/THIRD_PARTY_NOTICES.txt /

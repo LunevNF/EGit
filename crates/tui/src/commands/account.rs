@@ -1,3 +1,4 @@
+use crate::i18n::Label as L;
 use std::sync::mpsc::Sender;
 
 pub const PROVIDERS: [&str; 3] = ["github", "gitlab", "forgejo"];
@@ -11,13 +12,13 @@ pub fn handles(op: &str) -> bool {
 
 pub fn notice(provider: &str, op: &str) -> &'static str {
     match (provider, op) {
-        ("github", "login") => "GitHub запросит repo - чтение и запись, включая закрытые репозитории. Введите код только на странице GitHub в браузере.",
-        ("gitlab", "login") => "GitLab запросит api - полный доступ к API в рамках ваших прав. Проверьте адрес сервера и разрешения в браузере.",
-        (_, "login") => "Forgejo может предоставить чтение и запись в рамках ваших прав. Проверьте адрес сервера и разрешения в браузере.",
-        ("github", "configure") => "Проверьте адрес сервера. Для приложения GitHub должен быть включён Device Flow.",
-        (_, "configure") => "Проверьте адрес сервера. Для публичного приложения OAuth укажите Redirect URI http://127.0.0.1:48127/callback",
-        (_, "reset-profile") => "Удалить локальные настройки подключения для этого сервиса?",
-        (_, "logout") => "Завершить сеанс в EGit? Чтобы отозвать доступ приложения, откройте настройки аккаунта на сервере.",
+        ("github", "login") => L::GithubConsent.get(),
+        ("gitlab", "login") => L::GitlabConsent.get(),
+        (_, "login") => L::ForgejoConsent.get(),
+        ("github", "configure") => L::Device.get(),
+        (_, "configure") => L::Callback.get(),
+        (_, "reset-profile") => L::DeleteLocal.get(),
+        (_, "logout") => L::EndSession.get(),
         _ => "",
     }
 }
@@ -33,46 +34,47 @@ pub fn run(
     let response = host(provider, "", op, value.trim(), base.trim(), "")?;
     match op {
         "login" if provider == "github" => {
-            progress.send(response).map_err(|_| "Окно входа закрыто")?;
+            progress.send(response).map_err(|_| L::LoginClosed.get())?;
             host(provider, "", "oauth-wait", "", "", "")
         }
-        "whoami" => Ok(format!("Подключено - {provider} - {response}")),
+        "whoami" => Ok(format!("{}: {provider}  {response}", L::Connected)),
         "profile" => profile(&response),
         _ => Ok(response),
     }
 }
 
 fn profile(response: &str) -> Result<String, String> {
-    let invalid = "Не удалось прочитать профиль сервера";
+    let invalid = L::ProfileError.get();
     let data: serde_json::Value = serde_json::from_str(response).map_err(|_| invalid)?;
     let host = data["host"].as_str().ok_or(invalid)?;
     let host = if host.is_empty() {
-        "не указан"
+        L::Unset.get()
     } else {
         host
     };
     let flag = |name: &str| data[name].as_bool().ok_or(invalid);
     let status = if flag("connected")? {
-        "Подключено - whoami для проверки"
+        L::ConnectedHint.get()
     } else {
-        "Нет подключения - login для входа"
+        L::Disconnected.get()
     };
     let config = if flag("configured")? {
-        "Настроен"
+        L::Configured.get()
     } else {
-        "Не настроен - configure для настройки"
+        L::NotConfigured.get()
     };
     let managed = if data["externalToken"] == true {
-        "Токен задан в окружении - logout не удаляет его"
+        L::ExternalToken.get()
     } else if flag("managed")? {
-        "Сервер задан в окружении"
+        L::ExternalHost.get()
     } else if data["custom"] == false {
-        "Настройки поставки"
+        L::Defaults.get()
     } else {
-        "Локальный профиль"
+        L::LocalProfile.get()
     };
     Ok(format!(
-        "Сервер - {host}\nOAuth - {config}\n{managed}\n{status}"
+        "{}: {host}\nOAuth: {config}\n{managed}\n{status}",
+        L::Server.get().trim()
     ))
 }
 
@@ -145,7 +147,7 @@ mod tests {
     #[test]
     fn profile_uses_only_public_fields() {
         let text = profile(r#"{"host":"https://git.example","configured":true,"managed":false,"connected":false,"extra":"private"}"#).unwrap();
-        assert!(text.contains("https://git.example") && text.contains("Нет подключения"));
+        assert!(text.contains("https://git.example") && text.contains("Disconnected"));
         assert!(!text.contains("private"));
         assert!(profile("{}").is_err());
     }

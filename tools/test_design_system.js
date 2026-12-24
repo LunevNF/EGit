@@ -5,14 +5,20 @@ const path = require('node:path');
 const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8').replaceAll('\r\n', '\n');
 const ui = file => read('crates/gui/ui/' + file);
 const desktop = ui('desktop.css');
-const history = ui('history.css');
+const compactRules = /:root\[data-history-density="compact"\][^{}]+\{[^{}]*\}/g;
+const portraitQuery = '@media (orientation:portrait) and (min-width:701px) and (min-height:960px)';
+const [history, portrait] = ui('history.css').replace(compactRules, '').split(portraitQuery);
+assert.ok(portrait && portrait.includes('grid-row:1/3') && portrait.includes('body:not(.focus) #body.editor'));
+assert.deepEqual(portrait.match(/font-size:[^;]+;/g), ['font-size:12px;']);
+assert.ok(ui('terminal-tools.css').includes(portraitQuery));
+assert.match(ui('terminal-tools.css'), /grid-template-areas:"projects changes" "history history" "patch patch"/);
 const native = ui('native.css');
 const template = name => read('prototype/' + name);
 
 // Keep prototype colors, typography and main layout anchors intact while
 // allowing spacing and control sizes to use responsive design tokens.
 for (const name of ['desktop.css', 'history.css']) {
-  const actual = ui(name);
+  const actual = name === 'history.css' ? history : ui(name);
   const baseline = template(name);
   const palette = css => css.match(/#[a-f\d]{3,8}\b/gi);
   const fonts = css => css.match(/\bfont(?:-size|-weight)?:[^;]+;/g);
@@ -38,13 +44,25 @@ for (const [selector, token] of [
   assert.ok(block?.includes('height: var(--' + token + ');'), selector);
 }
 assert.ok(desktop.includes('grid-template-rows: var(--toolbar) var(--subbar) minmax(0, 1fr) var(--list-row);'));
-assert.ok(history.includes('grid-template-rows: var(--toolbar) minmax(0, 1fr) var(--list-row);'));
+assert.ok(history.includes('grid-template-rows: var(--toolbar) minmax(0, 1fr) var(--control-height);'));
+assert.ok(template('desktop.css').includes('grid-template-rows: ' + px('titlebar') + 'px minmax(0, 1fr) ' + px('statusbar') + 'px;'));
+assert.ok(template('desktop.css').includes('grid-template-rows: ' + values(desktop, 'toolbar')[0] +
+  'px ' + values(desktop, 'subbar')[0] + 'px minmax(0, 1fr) ' + px('list-row') + 'px;'));
+assert.ok(template('history.css').includes('grid-template-rows: auto minmax(0, 1fr) ' + px('control-height') + 'px;'));
 assert.ok(history.includes('grid-template-columns: var(--choose-width) var(--cols);'));
 assert.ok(history.includes('grid-template-columns: var(--cols);'));
+assert.match(history, /\.commitMeta \.sha,\s*\.commitMeta small\s*\{[^}]*white-space: nowrap;[^}]*flex: none;/);
+assert.match(history, /\.commitMeta \.tag\s*\{[^}]*min-width: 0;/);
+assert.ok(ui('history.js').includes('class="row commitMeta"'));
 assert.ok(desktop.includes('--divider: var(--stroke) solid var(--line);'));
 assert.equal(px('stroke'), 1);
 assert.ok(native.includes('min-height: var(--toolbar);'));
-assert.ok(ui('history.js').includes('class="rail" width="92" height="' + px('commit-row') + '"'));
+assert.equal(px('commit-row'), 50);
+const denseCss = ui('history.css').match(compactRules).join('\n');
+assert.ok(denseCss.includes('--commit-row: 22px;'));
+assert.match(denseCss, /\.subject \{[^}]*flex-flow:row nowrap/);
+assert.match(denseCss, /\.choose \{[^}]*height:var\(--commit-row\)/);
+assert.ok(ui('history.js').includes('const height = dense ? 22 : 50;'));
 
 // Calculate the remaining title width at each transition in the compact graph.
 const widths = Array.from(history.matchAll(/--cols: ([^;]+);/g), match => {
@@ -57,13 +75,17 @@ const [rail] = values(desktop, 'side');
 const {minWidth} = JSON.parse(read('crates/gui/tauri.conf.json')).app.windows[0];
 assert.ok(desktop.includes('--details-width: clamp(335px, 25%, 420px);'));
 assert.ok(desktop.includes('--files-width: clamp(268px, 20vw, 338px);'));
-for (const w of [minWidth, 1090, 1091, 1280, 1281, 1366, 1400, 1401, 1490, 1491, 1920]) {
+// The two-column desktop grid starts above 880px. Narrow windows stack the panels.
+assert.equal(minWidth,720);
+assert.ok(minWidth - 58 - 88 - 110 - 66 - 64 - 32 - 6 * 5 - 16 >= 160);
+for (const w of [881, 900, 1090, 1091, 1280, 1281, 1366, 1400, 1401, 1490, 1491, 1920]) {
   const fixed = widths[w <= 1090 ? 3 : w <= 1280 ? 2 : w <= 1490 ? 1 : 0];
   const details = Math.min(420, Math.max(335, (w - rail) / 4));
   const gutter = w > 1400 ? wide : w > 880 ? medium : compact;
   const title = w - rail - details - gutter - px('list-row') - px('gap') * (fixed.length + 1)
     - fixed.reduce((sum, size) => sum + size, 0) - 16;
   assert.ok(title >= 160, 'Commit title at ' + w + 'px: ' + title);
-  assert.ok(w - rail - Math.min(338, Math.max(268, w / 5)) >= 550, 'Reader at ' + w + 'px');
+  const files = w < 900 ? 248 : Math.min(338, Math.max(268, w / 5));
+  assert.ok(w - rail - files >= 550, 'Reader at ' + w + 'px');
 }
 console.log('Desktop grid, prototype palette, typography and compact widths passed');

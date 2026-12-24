@@ -32,6 +32,9 @@ assert.match(sharedRule(['#tree', '#commits']), /border-top:\s*1px solid var\(--
 assert.match(sharedRule(['header #theme']), /width:\s*calc\(12ch \+/);
 assert.match(controls, /@media \(max-width:\s*540px\)\s*\{\s*#compareBar\s*\{[^}]*flex-wrap:\s*wrap/);
 assert.match(controls, /--term-control:\s*44px/);
+assert.match(controls, /,\s*\(orientation:portrait\) and \(min-width:701px\) and \(min-height:960px\)\s*\{\s*:root\[data-history-density="compact"\] main/);
+assert.match(controls, /\[data-history-density="compact"\] #commits\s*\{[^}]*--term-row:\s*22px/);
+assert.match(controls, /\[data-history-density="compact"\] :is\(#repos,#changes,#files\)\s*\{[^}]*--term-row:\s*22px/);
 assert.equal(read('terminal.js').match(/\bgui\(/g).length, 2, 'Only the explicit GUI link can navigate');
 assert.doesNotMatch(read('terminal-tools.js'), /location\.|index\.html/);
 
@@ -49,7 +52,7 @@ function create(view, conflict = false, terminalPath = '') {
   }
   const context = vm.createContext({
     TextEncoder, TextDecoder,
-    localStorage: {root:'/catalog'}, setInterval(){},
+    localStorage: {language:'ru',root:'/catalog'}, setInterval(){},
     sessionStorage:{terminalPath,egitTransfer:view && JSON.stringify({view,path:'/test',file:'a'}),removeItem(key){delete this[key];}},
     document:{
       body:element('body'),documentElement:element('html'),querySelector:element,
@@ -92,6 +95,43 @@ function create(view, conflict = false, terminalPath = '') {
 }
 
 async function verify() {
+  const sync = create('history');
+  await sync.run('launchTerminal()');
+  assert.match(sync.element('#termSync').innerHTML, /data-action="publish"/);
+  const bar = sync.run("syncBar({branch:'main', upstream:'team/stable', ahead:12, behind:3})");
+  assert.match(bar, /data-do="fetch"/);
+  assert.match(bar, /incoming".*<\/svg>3<\/small>/);
+  assert.match(bar, /outgoing".*<\/svg>12<\/small>/);
+  assert.doesNotMatch(sync.run("syncBar({branch:'main',upstream:'team/stable',ahead:0,behind:0})"), /syncCount/);
+  assert.equal(sync.run("syncBar({branch:'main',upstream:'team/stable',upstream_gone:true}).split(' disabled').length"),3);
+  sync.run("Object.assign(repo,{upstream:'team/stable',remote:'team'});dialog=async () => false");
+  await sync.run("run('push')");
+  assert.ok(!sync.calls.some(call => call.args?.op === 'push'));
+  sync.run("dialog=async () => true");
+  for (const op of ['push','pull','fetch']) {
+    sync.run("repo.upstream='team/stable'");
+    await sync.run("run('" + op + "')");
+    assert.equal(sync.calls.find(call => call.args?.op === op).args.value, op === 'fetch' ? '' : 'team/stable');
+  }
+  const search = create('history');
+  await search.run('launchTerminal()');
+  assert.match(search.run('graph(0)'), /viewBox="0 0 78 22"/);
+  search.run("localStorage.historyDensity = 'original';applyHistoryDensity()");
+  assert.match(search.run('graph(0)'), /viewBox="0 0 78 32"/);
+  search.run("delete localStorage.historyDensity;applyHistoryDensity()");
+  const filter = value => search.element('#commitQuery').oninput({target:{value}});
+  await search.run("run('pinA')");
+  filter('missing-revision');
+  assert.equal(search.run('currentCommit()'), undefined);
+  assert.match(search.element('#diff').textContent, /Нет подходящих/);
+  const count = search.calls.length;
+  await search.run('pick()');
+  assert.equal(search.calls.length, count);
+  filter('bbbbbbbb');
+  assert.equal(search.run('currentCommit().hash'), 'b'.repeat(40));
+  assert.equal(search.run('repo.a.hash'), 'a'.repeat(40));
+  await search.run("run('pinB')");
+  assert.equal(search.run('comparing()'), true);
   const partial = create('partial');
   await partial.run('launchTerminal()');
   await partial.run('repo.file = 1; load(repo.path)');
@@ -145,6 +185,10 @@ async function verify() {
   assert.equal(run('state.view'),'reviews');
   await run('run("palette")');
   assert.match(element('#actions').innerHTML,/Оболочка по умолчанию/);
+  assert.match(element('#actions').innerHTML,/Проверить слияние/);
+  await run('routeTerminal("mergePreview")');
+  assert.match(element('#confirm').innerHTML,/mergeCheck/);
+  element('#confirm').close();
   element('input').value = 'test main';
   element('input').oninput();
   assert.match(element('#actions').innerHTML,/repo-0/);
@@ -170,6 +214,7 @@ async function verify() {
     const conflict = create(view,true);
     await conflict.run('launchTerminal()');
     assert.match(conflict.element('#confirm').innerHTML,/Разрешение конфликтов/);
+    assert.match(conflict.element('#confirm').innerHTML,/Оба по порядку/);
     assert.equal(conflict.calls.some(c => c.command === 'stage'),false);
     for (const allow of [false,true]) {
       const test = create(view);

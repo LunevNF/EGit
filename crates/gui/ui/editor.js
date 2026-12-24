@@ -5,7 +5,7 @@ function parsePatch(text) {
 
 // Keep exact hunk indexes for git apply, independently of the visual layout.
 function renderPatch(patch, split) {
-  if (!patch.raw) return '<div class="empty">Изменения не найдены.</div>';
+  if (!patch.raw) return '<div class="empty">' + t('ui.noChangesFound') + '</div>';
   if (!patch.blocks) return '<pre class="plain">' + esc(patch.raw) + '</pre>';
   const lines = patch.raw.split('\n');
   const simple = lines.length > 12000 || patch.raw.length > 512000;
@@ -82,24 +82,24 @@ function editorContext() {
     patches = state.working;
     const staged = patches[state.file]?.mode === 'staged';
     return {
-      title: 'Изменения',
+      title: t('ui.changes'),
       ids: patches.map((_, i) => i),
-      left: staged ? 'HEAD' : patches[state.file]?.partial ? 'Индекс' : 'HEAD',
-      right: staged ? 'Индекс' : 'Рабочая копия',
+      left: staged ? 'HEAD' : patches[state.file]?.partial ? t('ui.index') : 'HEAD',
+      right: staged ? t('ui.index') : t('ui.workingCopy'),
     };
   }
   patches = snapshot.files;
   const ids = patches.map((_, n) => n);
-  if (state.view === 'head') return {title:'Сравнение',ids,left:'HEAD',right:'Рабочая копия',info:'Включая индекс',back:'changes',label:'К изменениям'};
+  if (state.view === 'head') return {title:t('ui.comparison'),ids,left:'HEAD',right:t('ui.workingCopy'),info:t('ui.includingStagedChanges'),back:'changes',label:t('ui.backToChanges')};
   if (state.view === 'pair')
     return {
-      title: 'Сравнение',
+      title: t('ui.comparison'),
       ids,
       left: 'A - ' + short(snapshot.a),
       right: 'B - ' + short(snapshot.b),
       info: pairInfo(snapshot.a, snapshot.b),
       back: 'history',
-      label: 'К графу',
+      label: t('ui.backToGraph'),
     };
   if (state.view === 'reviewDiff')
     return {
@@ -109,16 +109,16 @@ function editorContext() {
       right: snapshot.from,
       info: esc(snapshot.title),
       back: 'reviews',
-      label: 'К запросам',
+      label: t('ui.backToRequests'),
     };
   return {
-    title: 'Коммит',
+    title: t('ui.commit'),
     ids,
-    left: snapshot.parent ? short(snapshot.parent) : 'Пустое дерево',
+    left: snapshot.parent ? short(snapshot.parent) : t('ui.emptyTree'),
     right: short(snapshot.hash),
     info: esc(snapshot.title) + parentChoice(snapshot),
     back: 'history',
-    label: 'К графу',
+    label: t('ui.backToGraph'),
   };
 }
 function workingDiff() {
@@ -147,7 +147,7 @@ async function loadWorkingStats() {
     } catch (e) {
       // Optional counters must not prevent reading a patch or staging it.
       if (state.working !== working) return;
-      state.log.unshift('Не удалось получить статистику изменений. ' + String(e));
+      state.log.unshift(t('ui.couldNotReadChangeStatistics') + ' ' + String(e));
     }
   }
   if (state.view !== 'changes' || state.working !== working) return;
@@ -190,6 +190,8 @@ async function readFile(row) {
 const editorOptions = { layout: innerWidth < 1000 ? 'inline' : 'split', wrap: true, focus: false };
 const positions = new Map();
 function totals(ids, source = patches) {
+  const conflicts = ids.filter(id => source[id].conflict).length;
+  if (conflicts) return '<small class="modified">' + (ids.length === 1 ? t('ui.conflict') : t('ui.conflicts') + ' ' + conflicts) + '</small>';
   if (ids.some((id) => source[id].added === undefined))
     return '<small data-count="' + (ids.length === 1 ? ids[0] : 'all') + '">…</small>';
   const sum = (k) => ids.reduce((n, id) => n + source[id][k], 0);
@@ -214,9 +216,9 @@ function fileList(ids, stage = false) {
       const patch = patches[f],
         name = patch.path.split('/').pop();
       return `<div class="item ${state.file === f ? 'selected' : ''}">
- ${stage ? '<input type="checkbox" aria-label="Включить ' + esc(patch.path) + '" data-stage="' + f + '" ' + (state.staged.has(f) ? 'checked' : '') + '>' : ''}
- <button data-do="file:${f}" title="${esc(patch.path)}">${fileMark(f)}<span class="ell">${esc(name)}${patch.partial ? '<small>' + (patch.mode === 'staged' ? ' - индекс' : ' - копия') + '</small>' : ''}</span>
- <span class="spacer"></span>${totals([f])}<b class="${patch.created ? 'good' : 'modified'}">${patch.created ? 'A' : patch.deleted ? 'D' : 'M'}</b></button></div>`;
+ ${stage ? '<input type="checkbox" aria-label="' + t('ui.include') + ' ' + esc(patch.path) + '" data-stage="' + f + '" ' + (state.staged.has(f) ? 'checked' : '') + '>' : ''}
+ <button data-do="file:${f}" title="${esc(patch.path)}">${fileMark(f)}<span class="ell">${esc(name)}${patch.partial ? '<small>' + (patch.mode === 'staged' ? ' ' + t('ui.indexLabel') : ' ' + t('ui.copy')) + '</small>' : ''}</span>
+ <span class="spacer"></span>${totals([f])}<b class="${patch.created ? 'good' : 'modified'}">${patch.conflict ? 'U' : patch.created ? 'A' : patch.deleted ? 'D' : 'M'}</b></button></div>`;
     })
     .join('');
 }
@@ -244,9 +246,9 @@ function cell(number, line, style = '', second) {
 }
 function workingPanel() {
   return `<section class="compose">
- <div class="row"><h3>Коммит</h3><small id="picked">${state.pro ? 'В индексе' : 'Выбрано'} - ${state.staged.size}</small><div class="spacer"></div>${symbol('ai', 'Предложить текст', 'spark')}</div>
- <textarea rows="4" id="draft" aria-label="Сообщение коммита" placeholder="Сообщение коммита...">${esc(state.draft)}</textarea>
- ${btn('save', 'Создать коммит <kbd>Ctrl ↵</kbd>', 'check', 'primary')}
+ <div class="row"><h3>${t('ui.commit')}</h3><small id="picked">${t(state.pro ? 'ui.stagedCount' : 'ui.selectCount',{count:state.staged.size})}</small><div class="spacer"></div>${symbol('ai', t('ui.suggestMessage'), 'spark')}</div>
+ <textarea rows="4" id="draft" aria-label="${t('ui.commitMessage')}" placeholder="${t('ui.commitMessageLabel')}">${esc(state.draft)}</textarea>
+ ${btn('save', t('ui.createCommit') + ' <kbd>Ctrl ↵</kbd>', 'check', 'primary')}
  </section>`;
 }
 function fileGroups(groups, working) {
@@ -282,9 +284,9 @@ function openEditor() {
       '<div class="clean">' +
       icon('check', 42) +
       (working
-        ? '<h2>Рабочее дерево чистое</h2>'
-        : '<h2>Нет различий между снимками</h2><p>' + esc(left) + ' -> ' + esc(right) + '</p>') +
-      btn(back || 'history', label || 'Посмотреть коммиты', 'clock', 'outline') +
+        ? '<h2>' + t('ui.workingTreeClean') + '</h2>'
+        : '<h2>' + t('ui.noDifferencesBetweenRevisions') + '</h2><p>' + esc(left) + ' -> ' + esc(right) + '</p>') +
+      btn(back || 'history', label || t('ui.viewCommits'), 'clock', 'outline') +
       '</div>';
     return;
   }
@@ -323,30 +325,30 @@ function openEditor() {
  ${back ? btn(back, label, 'back', 'return') : ''}
  <div class="fileTitle"><h2>${esc(title)}</h2><span class="count">${ids.length}</span><div class="spacer"></div>${totals(ids)}</div>
  ${info ? '<div class="intro">' + info + '</div>' : ''}
- <div class="fileTools"><span class="cap">Файлы</span><div class="spacer"></div>${working ? btn('all', state.staged.size === ids.length ? 'Снять все' : 'Выбрать все') : ''}</div>
+ <div class="fileTools"><span class="cap">${t('ui.filesLabel')}</span><div class="spacer"></div>${working ? btn('all', state.staged.size === ids.length ? t('ui.clearAll') : t('ui.selectAll')) : ''}</div>
  <div class="fileTree">${fileGroups(groups, working)}</div>
- ${working ? workingPanel() : view === 'revision' ? btn('pick', pro ? 'Cherry-pick' : 'Перенести', 'branch', 'outline') : ''}
+ ${working ? workingPanel() : view === 'revision' ? btn('pick', pro ? 'Cherry-pick' : t('ui.cherryPick'), 'branch', 'outline') : ''}
  </aside>
  <section class="reader">
  <div class="editorTop">
- ${symbol('previousFile', 'Предыдущий файл - Alt ↑', 'prev')}${symbol('nextFile', 'Следующий файл - Alt ↓', 'next')}
+ ${symbol('previousFile', t('ui.previousFileAltUp'), 'prev')}${symbol('nextFile', t('ui.nextFileAltDown'), 'next')}
  ${fileMark(f)}<h2 class="ell" title="${esc(patch.path)}">${esc(patch.path)
    .split('/')
    .map((part, i, arr) => (i < arr.length - 1 ? '<span>' + part + ' / </span>' : part))
    .join('')}</h2>${totals([f])}
  <div class="spacer"></div>
- ${patch.deleted ? '<small>Удалённый файл</small>' : patch.created ? '<small>Новый файл</small>' : '<div class="switch">' + btn('split', 'Рядом', 'split', split ? 'on' : '') + btn('inline', 'В строку', 'inline', !split ? 'on' : '') + '</div>'}
- ${symbol('wrap', 'Перенос строк', 'wrap', editorOptions.wrap)}
- ${symbol('fileHistory', 'История файла', 'clock')}
- ${symbol('focus', editorOptions.focus ? 'Выйти из просмотра - Esc' : 'На всё окно - F', 'expand', editorOptions.focus)}
+ ${patch.deleted ? '<small>' + t('ui.deletedFile') + '</small>' : patch.created ? '<small>' + t('ui.newFile') + '</small>' : '<div class="switch">' + btn('split', t('ui.sideBySide'), 'split', split ? 'on' : '') + btn('inline', t('ui.inline'), 'inline', !split ? 'on' : '') + '</div>'}
+ ${symbol('wrap', t('ui.wrapLines'), 'wrap', editorOptions.wrap)}
+ ${symbol('fileHistory', t('ui.fileHistory'), 'clock')}
+ ${symbol('focus', editorOptions.focus ? t('ui.exitFocusEsc') : t('ui.focusF'), 'expand', editorOptions.focus)}
  </div>
  <div class="compare ${split ? 'two' : ''}">
  ${patch.created ? '' : '<div><span class="dot old"></span>' + esc(left) + '</div>'}
  ${patch.deleted ? '' : '<div><span class="dot"></span>' + esc(right) + '</div>'}
- <div class="jumps">${symbol('prevBlock', 'Предыдущая правка - Shift F7', 'prev')}<small id="blockNumber">${pos.block || '–'} / ${patch.blocks}</small>${symbol('nextBlock', 'Следующая правка - F7', 'next')}</div>
+ <div class="jumps">${symbol('prevBlock', t('ui.previousChangeShiftF7'), 'prev')}<small id="blockNumber">${pos.block || '–'} / ${patch.blocks}</small>${symbol('nextBlock', t('ui.nextChangeF7'), 'next')}</div>
  </div>
- <div class="canvas ${split ? 'two' : 'unified'} ${editorOptions.wrap ? 'wrap' : ''}" tabindex="0" aria-label="Изменения ${esc(patch.path)}"><div class="source">${patch.raw === undefined ? '<div class="empty" role="status">Чтение...</div>' : patch.error ? '<div class="empty">' + esc(patch.error) + '</div>' : renderPatch(patch, split)}</div></div>
- <div class="editorFoot"><span>Файл ${index + 1} из ${ids.length}</span><span>${{ ts: 'TypeScript', tsx:'TypeScript', js:'JavaScript', rs:'Rust', py:'Python', cs:'C#', go:'Go', cpp:'C++', sh:'Shell', toml:'TOML', css:'CSS', html:'HTML', yml:'YAML', yaml:'YAML', md: 'Markdown', sql: 'SQL', json: 'JSON', gitignore: 'Git' }[patch.path.split('.').pop()] || 'Текст'}</span><div class="spacer"></div><span>F7 - Следующая правка</span>${working && state.conflicts.has(patch.path) ? btn('conflict', 'Разрешить конфликт', 'edit') : ''}${canStageBlock ? btn('hunk', patch.mode === 'staged' ? 'Снять блок' : 'В индекс блок', 'check') : ''}${working ? btn('toggle', state.staged.has(f) ? 'Из индекса' : 'В индекс', state.staged.has(f) ? 'check' : 'plus') : btn(back, label, 'back')}</div>
+ <div class="canvas ${split ? 'two' : 'unified'} ${editorOptions.wrap ? 'wrap' : ''}" tabindex="0" aria-label="${t('ui.changes')} ${esc(patch.path)}"><div class="source">${patch.raw === undefined ? '<div class="empty" role="status">' + t('ui.loading') + '</div>' : patch.error ? '<div class="empty">' + esc(patch.error) + '</div>' : renderPatch(patch, split)}</div></div>
+ <div class="editorFoot"><span>${t('ui.position',{n:index+1,total:ids.length})}</span><span>${{ ts: 'TypeScript', tsx:'TypeScript', js:'JavaScript', rs:'Rust', py:'Python', cs:'C#', go:'Go', cpp:'C++', sh:'Shell', toml:'TOML', css:'CSS', html:'HTML', yml:'YAML', yaml:'YAML', md: 'Markdown', sql: 'SQL', json: 'JSON', gitignore: 'Git' }[patch.path.split('.').pop()] || t('ui.text')}</span><div class="spacer"></div><span>${t('ui.f7NextChange')}</span>${working && state.conflicts.has(patch.path) ? btn('conflict', t('ui.resolveConflict'), 'edit') : ''}${canStageBlock ? btn('hunk', patch.mode === 'staged' ? t('ui.unstageHunk') : t('ui.stageHunk'), 'check') : ''}${working ? patch.conflict ? '' : btn('toggle', state.staged.has(f) ? t('ui.unstage') : t('ui.stage'), state.staged.has(f) ? 'check' : 'plus') : btn(back, label, 'back')}</div>
  </section>`;
   document.querySelectorAll('details[data-folder]').forEach(
     (node) =>
@@ -364,7 +366,7 @@ function openEditor() {
     if (state.conflicts.size) {
       const save = $('[data-do="save"]');
       save.disabled = true;
-      save.title = 'Перед коммитом разрешите конфликты';
+      save.title = t('ui.resolveConflictsBeforeCommitting');
     }
   }
   if (working && caret) {

@@ -22,6 +22,8 @@
   --gap-lg: 12px;
   --inset: 16px;
   --toolbar: 56px;
+  --titlebar: 58px;
+  --panel-inset: 18px;
   --subbar: 42px;
   --statusbar: 28px;
   --control-height: 36px;
@@ -61,7 +63,7 @@ body {
     sans-serif;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: var(--toolbar) minmax(0, 1fr) var(--statusbar);
+  grid-template-rows: var(--titlebar) minmax(0, 1fr) var(--statusbar);
   height: 100dvh;
 }
 button,
@@ -621,7 +623,7 @@ header > [data-do='theme'] {
 }
 .fileTitle {
   gap: var(--gap);
-  padding: 0 var(--inset);
+  padding: 0 var(--panel-inset);
   flex: none;
   height: var(--toolbar);
   border-bottom: var(--divider);
@@ -631,7 +633,7 @@ header > [data-do='theme'] {
   letter-spacing: -0.4px;
 }
 .fileTools {
-  padding: 0 var(--inset);
+  padding: 0 var(--panel-inset);
   height: var(--subbar);
   flex: none;
   border-bottom: var(--divider);
@@ -642,7 +644,7 @@ header > [data-do='theme'] {
   padding: 4px 0;
 }
 .intro {
-  padding: var(--inset);
+  padding: var(--inset) var(--panel-inset);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -764,7 +766,7 @@ header > [data-do='theme'] {
   background: #755cc1;
 }
 .compose {
-  padding: var(--gap-lg) var(--inset) var(--inset);
+  padding: var(--gap-lg) 16px var(--panel-inset);
   border-top: var(--divider);
   display: grid;
   gap: var(--gap-lg);
@@ -836,7 +838,7 @@ header > [data-do='theme'] {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding-left: var(--inset);
+  padding-left: calc(var(--panel-inset) + var(--gap-sm));
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -968,8 +970,8 @@ header > [data-do='theme'] {
   box-shadow: inset var(--indicator) 0 var(--accent);
 }
 .editorFoot {
-  padding: 0 var(--inset);
-  gap: var(--inset);
+  padding: 0 var(--panel-inset);
+  gap: var(--panel-inset);
   color: var(--muted);
   font-size: 12px;
   border-top: var(--divider);
@@ -1038,7 +1040,7 @@ header > [data-do='theme'] {
   }
   header {
     gap: 6px;
-    padding: 0 var(--inset);
+    padding: 0 10px;
   }
   .brand {
     margin: 0;
@@ -1110,6 +1112,7 @@ header > [data-do='theme'] {
   :root {
     --side: 58px;
     --inset: 8px;
+    --panel-inset: 10px;
     --files-width: 220px;
   }
   nav {

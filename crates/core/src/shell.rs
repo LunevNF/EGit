@@ -1,4 +1,5 @@
 //! User-wide preferences for Tauri and Ratatui.
+use crate::i18n::{client, text};
 use crate::themes::EXTRA_THEMES;
 use std::{
     env, fs,
@@ -43,12 +44,12 @@ fn read(directory: &Path) -> &'static str {
 
 fn save(directory: &Path, shell: &str) -> Result<(), String> {
     if !matches!(shell, "gui" | "console") {
-        return Err("Неизвестная оболочка".into());
+        return Err(text(client::UNKNOWN_SHELL).into());
     }
     write_setting(directory, "default-shell", shell)
 }
 
-fn write_setting(directory: &Path, key: &str, value: &str) -> Result<(), String> {
+pub(crate) fn write_setting(directory: &Path, key: &str, value: &str) -> Result<(), String> {
     fs::create_dir_all(directory).map_err(|e| e.to_string())?;
     let mut tmp = NamedTempFile::new_in(directory).map_err(|e| e.to_string())?;
     writeln!(tmp, "{value}").map_err(|e| e.to_string())?;
@@ -61,11 +62,49 @@ pub fn default_shell() -> String {
     directory().as_deref().map(read).unwrap_or("gui").into()
 }
 
+pub const LANGUAGES: [&str; 7] = ["en", "ru", "zh", "de", "fr", "ar", "es"];
+
+fn read_language(dir: &Path) -> String {
+    setting(dir, "language")
+        .filter(|value| LANGUAGES.contains(&value.as_str()))
+        .unwrap_or_else(|| "en".into())
+}
+
+pub fn language() -> String {
+    directory()
+        .as_deref()
+        .map(read_language)
+        .unwrap_or_else(|| "en".into())
+}
+
+pub fn set_language(lang: &str) -> Result<(), String> {
+    if !LANGUAGES.contains(&lang) {
+        return Err("Unsupported language".into());
+    }
+    write_setting(
+        &directory().ok_or("User profile unavailable")?,
+        "language",
+        lang,
+    )?;
+    crate::i18n::update(lang);
+    Ok(())
+}
+
+#[test]
+fn language_defaults_to_english_and_accepts_only_supported_codes() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(read_language(dir.path()), "en");
+    for lang in LANGUAGES {
+        write_setting(dir.path(), "language", lang).unwrap();
+        assert_eq!(read_language(dir.path()), lang);
+    }
+    write_setting(dir.path(), "language", "unknown").unwrap();
+    assert_eq!(read_language(dir.path()), "en");
+    assert!(set_language("unknown").is_err());
+}
+
 pub fn set_default(shell: &str) -> Result<(), String> {
-    save(
-        &directory().ok_or("Недоступен профиль пользователя")?,
-        shell,
-    )
+    save(&directory().ok_or(text(client::PROFILE))?, shell)
 }
 
 #[test]
@@ -99,7 +138,7 @@ fn read_theme(dir: &Path) -> usize {
 }
 
 fn save_theme(dir: &Path, theme: usize) -> Result<(), String> {
-    let name = theme_id(theme).ok_or("Неизвестная тема")?;
+    let name = theme_id(theme).ok_or(text(client::UNKNOWN_THEME))?;
     write_setting(dir, "terminal-theme", name)
 }
 
@@ -108,10 +147,7 @@ pub fn terminal_theme() -> usize {
 }
 
 pub fn set_terminal_theme(theme: usize) -> Result<(), String> {
-    save_theme(
-        &directory().ok_or("Недоступен профиль пользователя")?,
-        theme,
-    )
+    save_theme(&directory().ok_or(text(client::PROFILE))?, theme)
 }
 
 #[test]
