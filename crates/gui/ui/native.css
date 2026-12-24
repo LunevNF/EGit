@@ -1,0 +1,191 @@
+/* Keep theme choices local to the dialog, without rerendering the editor. */
+.themeChoices { display:grid; gap:6px; margin-top:16px; }
+.themeChoices button { justify-content:flex-start; padding:10px 12px; gap:14px; border:1px solid var(--line); }
+.themeChoices button[aria-pressed=true] { border-color:var(--a); background:var(--active); }
+.themeChoices button[aria-pressed=true]::after { content:'Выбрана'; margin-left:auto; color:var(--a); }
+.themeChoices span {
+  width:44px; height:26px; border:1px solid #7f7f7f; border-radius:5px;
+  background:linear-gradient(110deg,var(--sample,#111218) 65%,var(--tone,#b1a3ff) 65%);
+}
+[data-palette=light] { --sample:#fff; --tone:#5940bb; }
+[data-palette=matrix] { --sample:#021008; --tone:#39ed89; }
+[data-palette=mono] { --sample:#000; --tone:white; }
+[data-palette=paper] { --sample:white; --tone:#000; }
+:root.matrix .primary { background:#65ff97; color:#021008; }
+:root.paper dialog, :root.mono dialog { filter:grayscale(1); }
+:root.matrix {
+  --bg: #021008;
+  --rail: #03160a;
+  --nav: #051f11;
+  --panel: #0a2e16;
+  --hover: #0d4422;
+  --active: #0c4928;
+  --line: #1d5232;
+  --text: #b5ffd0;
+  --accent: #65ff97;
+  --a: #39ed89;
+  --code: #cfffe1;
+  --muted: #89bf99;
+}
+:root.paper {
+  color-scheme: light;
+  --bg: white;
+  --rail: #eee;
+  --nav: #f4f4f4;
+  --panel: #eee;
+  --line: #ccc;
+  --text: black;
+  --muted: #555;
+  --active: #ddd;
+  --hover: #e6e6e6;
+  --code: #111;
+  --a: #111;
+  --accent: #111;
+  --plus: #eee;
+  --minus: #ddd;
+}
+:root.mono {
+  --bg: #000;
+  --rail: #111;
+  --nav: #161616;
+  --panel: #222;
+  --line: #444;
+  --text: white;
+  --muted: #ccc;
+  --active: #333;
+  --hover: #222;
+  --code: white;
+  --a: white;
+  --accent: white;
+  --plus: #232323;
+  --minus: #2c2c2c;
+}
+:root.paper body,
+:root.mono body {
+  filter: grayscale(1);
+}
+body:not(.pro) .advanced {
+  display: none;
+}
+#body.operationsScreen,
+#body.full:has(#editor) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.operationsScreen > .bar,
+#body.full:has(#editor) > .bar,
+#editor .bar {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.operations {
+  padding: 18px;
+  overflow: auto;
+  min-height: 0;
+}
+.operations h2 {
+  margin-block: 18px 9px;
+}
+.operation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.grow,
+.operation input {
+  flex: 1;
+  min-width: 170px;
+}
+#args {
+  flex-wrap: wrap;
+}
+dialog pre,
+.operations pre,
+.plain {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 50vh;
+  overflow: auto;
+  margin: 0;
+}
+dialog form:not(.row) {
+  display: grid;
+  gap: 15px;
+}
+#editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+#body.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  background: var(--bg);
+}
+#blame {
+  margin: 0;
+  padding: 16px;
+  flex: 1;
+  overflow: auto;
+  font-size: 14px;
+}
+#number {
+  width: 7em;
+}
+.attribution,
+.hunk {
+  color: var(--muted);
+}
+.hunk {
+  background: var(--panel);
+  padding: 4px 14px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.source .plain {
+  padding: 8px 14px;
+  max-height: none;
+  display: block;
+}
+.editorFoot {
+  overflow: auto;
+}
+.item .md {
+  max-width: 38px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#details .row .tag {
+  min-width: 0;
+}
+.parents {
+  flex-wrap: wrap;
+}
+.historyHint button {
+  padding: 0;
+  color: inherit;
+}
+#results button > span:not(.badge) {
+  min-width: 0;
+}
+#top .tools strong {
+  max-width: 60%;
+}
+#toast {
+  max-width: 80vw;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1150px) {
+  .editorFoot {
+    gap: 7px;
+  }
+  .editorFoot:has([data-do='hunk']) span:nth-child(4) {
+    display: none;
+  }
+}

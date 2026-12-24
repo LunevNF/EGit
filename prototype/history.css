@@ -1,0 +1,334 @@
+#body.timeline {
+  grid-template-columns: minmax(0, 1fr) clamp(335px, 25%, 420px);
+  grid-template-rows: minmax(0, 1fr);
+}
+.log {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) 36px;
+  min-width: 0;
+  --cols: 104px minmax(0, 1fr) 160px 88px 66px;
+}
+.historyTools,
+.logRow,
+.historyHint,
+.who,
+.pairSlots,
+.findLog,
+.subject {
+  display: flex;
+  align-items: center;
+}
+.historyTools {
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--nav);
+}
+.historyTools select {
+  font-size: 13px;
+  max-width: 29%;
+  margin-left: 10px;
+}
+.findLog {
+  margin-left: auto;
+  max-width: 380px;
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.findLog svg {
+  position: absolute;
+  left: 11px;
+  color: var(--muted);
+}
+.findLog input[type='search'] {
+  padding-left: 36px;
+  font-size: 13px;
+  background: var(--bg);
+}
+.logHead,
+.logRow .entry {
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 0 0;
+}
+.logHead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--panel);
+  grid-template-columns: 40px var(--cols);
+  height: 34px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.logHead span:first-child {
+  text-align: center;
+}
+.logHead span:last-child {
+  text-align: right;
+}
+.logRow {
+  gap: 8px;
+  box-shadow: inset 0 -1px color-mix(in srgb, var(--line) 60%, transparent);
+}
+.logRow.current {
+  background: var(--active);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.logRow:not(.current):hover {
+  background: var(--hover);
+}
+.logRow .entry,
+.logRow .entry:hover,
+.logRow .entry.on {
+  height: 50px;
+  min-width: 0;
+  flex: 1;
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--text);
+  scroll-margin-top: 35px;
+}
+.logRow .choose {
+  padding: 0;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  margin: 0;
+}
+.choose span {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
+  border-radius: 5px;
+  font-weight: 650;
+  font-size: 12px;
+}
+.choose:hover span {
+  border-color: var(--accent);
+  background: var(--active);
+}
+.from .choose span,
+.anchor.A {
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 12%, var(--nav));
+  border-color: var(--gold);
+}
+.to .choose span,
+.anchor.B {
+  color: var(--a);
+  background: color-mix(in srgb, var(--a) 12%, var(--nav));
+  border-color: var(--a);
+}
+.subject {
+  min-width: 0;
+  gap: 12px;
+  overflow: hidden;
+}
+.subject .tag {
+  max-width: 48%;
+  min-width: 0;
+  flex-shrink: 0;
+}
+.who {
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  min-width: 0;
+}
+.logRow .entry code {
+  font-size: 13px;
+}
+.logRow .entry small {
+  font-size: 12px;
+}
+.historyHint {
+  padding: 0 14px;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+}
+.historyHint kbd {
+  margin: 0;
+}
+.pair {
+  display: grid;
+  gap: 13px;
+  border-bottom: 1px solid var(--line);
+  padding: 17px 20px;
+  background: var(--nav);
+}
+.pair .row {
+  height: 27px;
+}
+.pairSlots {
+  gap: 7px;
+  justify-content: space-between;
+  color: var(--muted);
+}
+.anchor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 9px;
+  padding: 8px 6px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.anchor code {
+  font-size: 14px;
+}
+.emptySlot {
+  background: var(--bg);
+  border-style: dashed;
+  border-color: var(--muted);
+}
+.parents button {
+  padding: 3px 6px;
+  color: var(--blue);
+  background: var(--panel);
+}
+.sha {
+  color: var(--accent);
+  font-size: 14px;
+}
+.pairInfo {
+  display: grid;
+  gap: 13px;
+  font-size: 13px;
+  font-weight: 450;
+}
+.pairInfo b {
+  display: block;
+  color: var(--gold);
+  font:
+    14px/1.7 Consolas,
+    monospace;
+}
+.pairInfo p + p b {
+  color: var(--a);
+}
+.timeline .item button {
+  padding-left: 0;
+}
+.timeline .block {
+  gap: 12px;
+}
+.timeline .block .bar {
+  gap: 6px;
+}
+.timeline .block .outline {
+  font-size: 13px;
+}
+@media (max-width: 1490px) {
+  .log {
+    --cols: 94px minmax(0, 1fr) 128px 70px 58px;
+  }
+  .subject {
+    flex-direction: column;
+    align-items: start;
+    gap: 0;
+  }
+  .subject .ell,
+  .subject .tag {
+    max-width: 100%;
+  }
+  .who {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .logRow .entry {
+    font-size: 13px;
+  }
+}
+@media (max-width: 1280px) {
+  .log {
+    --cols: 90px minmax(0, 1fr) 36px 68px 58px;
+  }
+  .who .ell,
+  .logHead span:nth-child(4) {
+    font-size: 0;
+  }
+  .logRow .entry code {
+    display: block;
+  }
+  .historyTools {
+    gap: 6px;
+    padding: 12px;
+  }
+}
+@media (max-width: 1090px) {
+  .log {
+    --cols: 86px minmax(0, 1fr) 61px;
+  }
+  .who,
+  .logHead span:nth-child(4),
+  .logHead span:last-child,
+  .logRow .entry small {
+    display: none;
+  }
+  .historyHint {
+    font-size: 11px;
+  }
+  .historyTools h2,
+  .historyTools .count {
+    display: none;
+  }
+  .historyTools select {
+    margin: 0;
+    max-width: 40%;
+  }
+}
+@media (max-width: 880px) {
+  #body.timeline:not(.editor):not(.full) {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .log {
+    min-height: 44vh;
+    max-height: 53vh;
+    flex: none;
+  }
+  #details {
+    flex: none;
+  }
+  .historyHint {
+    display: none;
+  }
+  .log {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .timeline .scroll {
+    max-height: none;
+  }
+}
+@media (max-width: 570px) {
+  .log {
+    --cols: 75px minmax(0, 1fr) 56px;
+  }
+  .rail {
+    width: 75px;
+  }
+  .logRow .entry,
+  .logHead,
+  .logRow {
+    gap: 2px;
+  }
+  .logRow .entry code {
+    font-size: 11px;
+  }
+  .logHead,
+  .logRow .entry {
+    padding-right: 5px;
+  }
+}

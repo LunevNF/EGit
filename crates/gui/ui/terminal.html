@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru" data-theme="Кибер">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EGit ─ Консоль</title>
+  <link rel="icon" type="image/svg+xml" href="egit.svg" />
+  <link rel="stylesheet" href="terminal.css" />
+  <script src="bridge.js"></script>
+  <link rel="stylesheet" href="terminal-tools.css" />
+  <script defer src="common.js"></script>
+  <script defer src="preferences.js"></script>
+  <script defer src="setup.js"></script>
+  <script defer src="operations.js"></script>
+  <script defer src="review.js"></script>
+    <link rel="stylesheet" href="accounts.css">
+  <script defer src="accounts.js"></script>
+  <script defer src="advanced.js"></script>
+  <script defer src="terminal-tools.js"></script>
+  <script defer src="terminal.js"></script>
+  <header>
+    <h1 aria-label="EGit">
+      <svg viewBox="0 0 124 36" aria-hidden="true">
+        <path
+          fill="currentColor"
+          fill-rule="evenodd"
+          d="M0 0h32v7H9v7h19v7H9v8h23v7H0zM43 0h26v7H45v22h15v-8H51v-7h18v22H43l-7-7V7zM75 0h9v7h-9zM75 11h9v25h-9zM98 2h9v9h15v7h-15v11h15v7h-18l-6-6V18h-9v-7h9z"
+        />
+      </svg>
+    </h1>
+    <div id="location"></div>
+    <div class="activity"></div>
+    <div class="tools">
+      <button data-action="init">+ Создать Git</button>
+      <button data-action="server">Сервер</button>
+      <button id="mode"></button>
+      <select aria-label="Тема" id="theme">
+        <option>Кибер</option>
+        <option>Матрица</option>
+        <option>Чёрно-белая</option>
+        <option>Бело-чёрная</option>
+      </select>
+      <button data-action="palette" title="Все команды - Ctrl+K" aria-label="Все команды">⌘</button>
+      <button data-action="settings" title="Оболочка по умолчанию" aria-label="Оболочка по умолчанию">⚙</button>
+      <a href="index.html">GUI</a>
+    </div>
+  </header>
+  <main>
+    <section id="repos">
+      <h2><kbd>1</kbd> Проекты <span id="count"></span></h2>
+      <label id="searchBox"
+        >/
+        <input type="search" id="search" placeholder="Проект, путь, ветка" aria-label="Проект, путь, ветка"
+      /></label>
+      <div class="rows" id="tree"></div>
+    </section>
+    <section id="history">
+      <h2><kbd>2</kbd> Граф <span id="remote"></span></h2>
+      <div id="compareBar">
+        <input
+          type="search"
+          id="commitQuery"
+          placeholder="H - Коммит, ветка, автор"
+          aria-label="Поиск по истории"
+        />
+        <div id="pair"></div>
+      </div>
+      <div class="rows" id="commits"></div>
+    </section>
+    <section id="changes">
+      <h2><kbd>3</kbd> <strong id="fileMode">Изменения</strong> <span id="summary"></span></h2>
+      <div class="rows" id="files"></div>
+      <div id="stage"></div>
+    </section>
+    <section id="patch">
+      <h2><kbd>4</kbd> Diff <span id="path"></span></h2>
+      <div id="diff" class="rows" tabindex="0"></div>
+      <div id="hint"></div>
+    </section>
+  </main>
+  <footer>
+    <div>
+      <b>● GIT</b><span role="status" id="message">Открытие репозитория...</span><time></time>
+    </div>
+    <nav></nav>
+  </footer>
+  <dialog id="confirm" aria-labelledby="modalTitle"></dialog>
+  <dialog id="workspace" aria-label="Команды EGit">
+    <div class="topline">
+      <b id="context"></b>
+      <button type="button" data-do="back">Назад - Esc</button>
+    </div>
+    <div id="body"></div>
+  </dialog>
+  <dialog id="task"><form></form></dialog>
+</html>

@@ -1,0 +1,33 @@
+[package]
+name = "egit-core"
+build = "../windows-icon.rs"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+reqwest = {version = "0.13", default-features = false, features = ["blocking", "json", "native-tls", "form", "query"]}
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.40", features = ["bundled"] }
+tempfile = "3"
+getrandom = "0.3"
+sha2 = "0.11"
+base64 = "0.22"
+webbrowser = "1"
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3.6.3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust"] }
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"
+
+[features]
+acceptance = []
+
+[[example]]
+name = "acceptance"
+required-features = ["acceptance"]

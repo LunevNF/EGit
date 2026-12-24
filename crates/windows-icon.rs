@@ -1,0 +1,16 @@
+fn main() {
+    #[cfg(windows)]
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        let package = std::env::var("CARGO_PKG_NAME").unwrap();
+        let bin = if package == "egit-core" {
+            "egit"
+        } else {
+            "egit-tui"
+        };
+        println!("cargo:rerun-if-changed=../gui/icons/icon.ico");
+        println!("cargo:rerun-if-changed=../egit.rc");
+        embed_resource::compile_for("../egit.rc", [bin], embed_resource::NONE)
+            .manifest_required()
+            .expect("Не удалось встроить значок EGit");
+    }
+}

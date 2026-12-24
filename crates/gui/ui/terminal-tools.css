@@ -1,0 +1,138 @@
+/* Terminal command windows inherit the four palettes and the native monospace grid. */
+#workspace, #confirm, #task {
+  padding: clamp(.85rem,2vw,1.5rem);
+  max-height: 94dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#workspace { width: min(94vw, 72rem); }
+#confirm { width: min(92vw, 48rem); }
+#task:has(#piece), #workspace:has(#reviewBody,#fileData) { width: 95vw; }
+#workspace .topline, #workspace .bar, #workspace .operation, #workspace .tag,
+#workspace .branch, #workspace .row, #confirm .row {
+  display:flex;
+  align-items:center;
+  gap:.65rem;
+  flex-wrap:wrap;
+  margin:.35rem 0;
+}
+#workspace .topline {
+  margin: 0 0 1.2rem;
+  padding-bottom:.6rem;
+  justify-content:space-between;
+  border-bottom:1px solid var(--line);
+}
+#workspace .topline b { overflow-wrap:anywhere; }
+#workspace .bar, #workspace .tools { margin-bottom:.75rem; }
+#workspace .operation {
+  padding:.55rem 0;
+  border-bottom:1px solid var(--line);
+}
+#workspace .operation input, #workspace .operation select { width:auto; flex:1 1 12rem; }
+#workspace .grow { flex: 1 1 14rem; }
+#workspace h1, dialog h2, #confirm h3 {
+  position:static;
+  margin:.4rem 0;
+  padding:0;
+  max-width:100%;
+  color:var(--hot);
+  font-size:1.04rem;
+  letter-spacing:normal;
+  line-height:1.5;
+  text-transform:none;
+  transform:none;
+}
+#workspace h2 { margin-top:1.2rem; }
+#workspace section, dialog.shell-options section {
+  border:none;
+  display:block;
+  padding:0;
+}
+dialog.shell-options section { flex-direction:row; }
+dialog.shell-options label, dialog.shell-options button, dialog.shell-options { border-radius:0; }
+#workspace .card { padding:.85rem 0; border-top:1px solid var(--line); }
+#workspace .card h2 { margin:.3rem 0; }
+#workspace .card button { margin-right:.6rem; }
+#workspace .tools { flex-wrap:wrap; }
+#workspace :not(.pro) > .operations .advanced { display:none; }
+#workspace .good { color:var(--ok); }
+#workspace .tag { color:var(--alt); }
+#workspace button, #confirm button, #task button {
+  display:inline-flex;
+  align-items:center;
+  gap:.5rem;
+  border:1px solid var(--line);
+  min-height:2.2rem;
+}
+dialog button:disabled { opacity:.45;cursor:default; }
+#confirm .spacer, #workspace .spacer { margin-left:auto; }
+#workspace pre, #confirm pre, #task pre {
+  font:inherit;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  max-height:50vh;
+  overflow:auto;
+}
+#workspace #fileData, #workspace #reviewBody, #task #piece {
+  white-space:pre;
+  height:62dvh;
+  max-height:62dvh;
+  padding:.5rem;
+  border:1px solid var(--line);
+}
+#fileData small, #reviewBody small { display:inline-block; width:6ch; text-align:right; margin-right:1ch; color:var(--muted); }
+#workspace textarea, #task textarea, #confirm textarea {
+  color:var(--fg);
+  background:var(--bg);
+  border:1px solid var(--line);
+  padding:.55rem;
+  font:inherit;
+  resize:vertical;
+  width:100%;
+  min-width:0;
+  margin:.45rem 0;
+}
+#actions { display:grid;max-height:58dvh;overflow:auto; }
+#actions button { border:none; text-align:left; }
+#actions button:focus-visible { background:var(--hot);color:var(--ink); }
+#remote button { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+#confirm [role=alert], #error { color:var(--warn); }
+#confirm .row { padding:0; }
+#confirm .row span { overflow-wrap:anywhere; }
+#confirm select { max-width:100%; }
+#workspace #line { width:9ch; }
+#workspace #reviewFile { max-width:100%; }
+@media (max-width: 760px) {
+  #workspace .operation { align-items:stretch; }
+  #workspace .operation input, #workspace .operation select { flex-basis:100%; }
+  #confirm .block > div[style*="grid"] { grid-template-columns:1fr !important; }
+  #confirm textarea[readonly] { height:12vh !important; }
+}
+
+header > .tools, header > .activity { flex-shrink:0; white-space:nowrap; }
+header > .tools > * { white-space:nowrap; }
+header > .tools > [data-action="settings"], header > .tools > [data-action="palette"] {
+  width:2.35rem;
+  padding-inline:0;
+}
+#location b { display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
+@media (min-width:951px) and (max-width:1399px) {
+  header > .tools { gap:.36rem; }
+  header > .tools > * { padding-inline:.48rem; }
+}
+@media (max-width:1030px) {
+  header > .tools { flex-wrap:wrap; max-width:100%; }
+}
+
+body { grid-template-columns:minmax(0,1fr); min-width:0; }
+body > header, body > main, body > footer, #location, #compareBar, #pair, #hint {
+  min-width:0;
+  max-width:100%;
+}
+header > .tools { min-width:0; }
+#location { flex:1 1 auto; }
+@media (min-width:1031px) and (max-width:1399px) {
+  header > .tools { max-width:65%; }
+  header > .tools > * { flex:0 0 auto; }
+  header > .tools > select { max-width:12rem; }
+}

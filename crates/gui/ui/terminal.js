@@ -1,0 +1,886 @@
+'use strict';
+
+const escapeText = (text) =>
+  String(text)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+const button = (action, label, cls = '') =>
+  `<button class="${cls}" data-action="${action}" type="button">${label}</button>`;
+
+const session = JSON.parse(sessionStorage.egitTransfer || '{}');
+sessionStorage.removeItem('egitTransfer');
+let root = session.root || localStorage.root || session.path;
+const memory = new Map();
+const empty = (path) => ({
+  path,
+  name: path.split(/[\\/]/).at(-1),
+  branch: '',
+  ahead: 0,
+  behind: 0,
+  remote: '',
+  files: [],
+  staged: new Set(),
+  log: [],
+  file: 0,
+  patch: 0,
+  commit: 0,
+  query: '',
+  source: 'files',
+  draft: '',
+  comparison: [],
+});
+// A catalog root can have hundreds of children. Only restore the selected path,
+// never a launch operation such as --stage, after a WebView reload.
+let repo = empty(session.path || sessionStorage.terminalPath || ''),
+  repos = [],
+  dirtyOnly = false,
+  busy = false,
+  request = 0,
+  diffRequest = 0;
+let pro = localStorage.mode !== 'easy',
+  panel = 3;
+const taskBox = $('#task');
+const message = (text) => ($('#message').textContent = text);
+
+const displayPath = (r) => r.path.replaceAll('\\', '/');
+const visibleRepos = () => {
+  const tokens = $('#search').value.toLowerCase().replaceAll('\\', '/').trim().split(/\s+/);
+  return repos.filter((r) =>
+    tokens.every((t) => (displayPath(r) + ' ' + r.branch).toLowerCase().includes(t)),
+  );
+};
+function renderTree() {
+  const filtered = visibleRepos();
+  $('#count').textContent = filtered.length + ' / ' + repos.length;
+  let previous = '';
+  $('#tree').innerHTML =
+    filtered
+      .map((r) => {
+        const dir = displayPath(r).slice(0, displayPath(r).lastIndexOf('/'));
+        const heading = dir === previous ? '' : `<div class="group" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escapeText(dir)}">▾ ${escapeText(dir)}/</div>`;
+        previous = dir;
+        return (
+          heading +
+          button(
+            'repo-' + repos.indexOf(r),
+            `<b>${r === repo ? '▶' : '└'}</b><span>${escapeText(r.name)}</span><small class="${r.files?.length ? 'warn' : 'ok'}">${r.files?.length ? '± ' + r.files.length : r.files ? '✓' : '-'}</small><small>${r.ahead !== undefined ? '↑' + r.ahead : ''}</small>`,
+            'row' + (r === repo ? ' selected' : ''),
+          )
+        );
+      })
+      .join('') || '<p class="empty">Нет совпадений. Esc — очистить.</p>';
+}
+
+const laneColors = ['hot', 'alt', 'ok', 'warn'];
+const currentCommit = () => repo.log[repo.commit];
+const comparing = () => Boolean(repo.a && repo.b);
+
+const selectedCommits = () =>
+  repo.log.filter((c) =>
+    repo.query
+      .toLowerCase()
+      .trim()
+      .split(/\s+/)
+      .every((t) => [c.title, c.hash, c.ref, c.author, c.date].join(' ').toLowerCase().includes(t)),
+  );
+function graph(row) {
+  const x = (lane) => 10 + lane * repo.laneWidth;
+  const c = repo.log[row];
+  let svg = '';
+  if (!repo.query.trim()) {
+    for (const [index, source] of repo.log.entries()) {
+      if (index > row) break;
+      for (const [parentIndex, hash] of source.parents.entries()) {
+        const target = repo.indices.get(hash) ?? -1;
+        if (target < row) continue;
+        const a = source.lane,
+          b = repo.log[target].lane;
+        // A first-parent edge stays on the child rail until its parent.
+        // A merge's additional edge opens the incoming rail immediately.
+        const lane = parentIndex === 0 ? a : b;
+        const start = index === row,
+          end = target === row;
+        const x1 = x(start ? a : lane),
+          x2 = x(end ? b : lane),
+          y1 = start ? 16 : 0,
+          y2 = end ? 16 : 32;
+        svg +=
+          '<path d="M' +
+          x1 +
+          ' ' +
+          y1 +
+          ' C' +
+          x1 +
+          ' ' +
+          (y1 + 9) +
+          ' ' +
+          x2 +
+          ' ' +
+          (y2 - 9) +
+          ' ' +
+          x2 +
+          ' ' +
+          y2 +
+          '" stroke="var(--' +
+          laneColors[lane % 4] +
+          ')" stroke-width="2.3" fill="none"/>';
+      }
+    }
+  }
+  const color = 'var(--' + laneColors[c.lane % 4] + ')';
+  return `<svg viewBox="0 0 78 32" preserveAspectRatio="none" aria-hidden="true">${svg}<circle cx="${x(c.lane)}" cy="16" r="${c.parents.length > 1 ? 6 : 5}" fill="${c.parents.length > 1 ? 'var(--bg)' : color}" stroke="${color}" stroke-width="2"/></svg>`;
+}
+function renderHistory() {
+  const filtered = selectedCommits();
+  $('#commitQuery').value = repo.query;
+  $('#remote').textContent =
+    (repo.remote === '' ? 'локально' : 'origin ↑' + repo.ahead + ' ↓' + repo.behind) +
+    ' - ' +
+    filtered.length +
+    '/' +
+    repo.log.length;
+  $('#remote').title = repo.historyFile || repo.remote || '';
+  if (repo.historyFile) $('#remote').innerHTML = button('fullHistory', '× ' + escapeText(repo.historyFile));
+  $('#pair').innerHTML =
+    button('pinA', 'A ' + escapeText(repo.a?.hash.slice(0, 7) ?? 'начало'), repo.a ? 'from' : '') +
+    button('swap', '⇄', 'swap') +
+    button('pinB', 'B ' + escapeText(repo.b?.hash.slice(0, 7) ?? 'конец'), repo.b ? 'to' : '') +
+    button('clear', '× Сброс', 'clear');
+  $('#pair .swap').disabled = !comparing();
+  $('#pair .swap').title = 'Поменять местами - X';
+  $('#pair .clear').disabled = !repo.a && !repo.b;
+  $('#pair [data-action=pinA]').title = 'Назначить выбранный коммит началом - A';
+  $('#pair [data-action=pinB]').title = 'Назначить выбранный коммит концом - B';
+  $('#commits').innerHTML =
+    filtered
+      .map((c) => {
+        const i = repo.log.indexOf(c);
+        const label = c.ref;
+        const tag = label
+          ? `<span class="ref" style="color:var(--${laneColors[c.lane % 4]})">${escapeText(label)}</span>`
+          : '';
+        const marker = repo.a === c ? 'A' : repo.b === c ? 'B' : ' ';
+        const hash = escapeText(c.hash.slice(0, 7));
+        const name = escapeText(c.title);
+        return `<div class="historyRow${i === repo.commit ? ' selected' : ''}">
+ <button type="button" class="marker ${marker === 'A' ? 'from' : marker === 'B' ? 'to' : ''}" aria-label="Сравнить ${hash}" aria-pressed="${marker !== ' '}" title="Выбрать для сравнения - A / B" data-action="pin-${i}">[${marker}]</button>
+ <button class="commit" data-action="commit-${i}" title="${name} - ${escapeText(c.author)} - ${escapeText(c.date.slice(2))}">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip">${name}</span><small class="author">${escapeText(c.author)}</small><small class="age">${escapeText(c.date.slice(2))}</small></button></div>`;
+      })
+      .join('') ||
+    '<p class="empty">Нет коммитов ' + (repo.query ? button('resetQuery', 'Очистить фильтр') : '') + '</p>';
+}
+function selectPair(slot, index = repo.commit) {
+  const candidate = repo.log[index];
+  if (!candidate || !selectedCommits().includes(candidate)) return message('Выберите коммит из списка');
+  if (slot === 'pin') {
+    slot = repo.a === candidate ? 'pinA' : repo.b === candidate ? 'pinB' : !repo.a ? 'pinA' : 'pinB';
+  }
+  const key = slot === 'pinA' ? 'a' : 'b';
+  if (repo[key === 'a' ? 'b' : 'a'] === candidate)
+    return message('Выберите другой коммит. A и B должны отличаться.');
+  repo[key] = repo[key] === candidate ? null : candidate;
+  repo.commit = index;
+  repo.patch = 0;
+  repo.source = 'log';
+  panel = 2;
+  message(
+    comparing()
+      ? 'A -> B - 3 файлы - X поменять местами - Z развернуть - Esc выйти'
+      : repo.a || repo.b
+        ? 'Выберите второй коммит в графе кнопкой [ ] или клавишей ' + (repo.a ? 'B' : 'A')
+        : 'Пара сброшена',
+  );
+}
+function clearPair() {
+  repo.a = null;
+  repo.b = null;
+  repo.patch = 0;
+  repo.source = repo.log.length ? 'log' : 'files';
+  panel = 2;
+  message('Сравнение закрыто - 3 рабочая копия');
+}
+function renderPairFiles() {
+  $('#fileMode').textContent = 'Сравнение';
+  const patches = repo.comparison;
+  $('#summary').textContent = 'A -> B - ' + patches.length;
+  $('#files').innerHTML =
+    patches
+      .map((p, i) =>
+        button(
+          'patch-' + i,
+          `<b class="${p.created ? 'ok' : p.deleted ? 'del' : 'warn'}">${p.created ? 'A' : p.deleted ? 'D' : 'M'}</b><span>${escapeText(p.path)}</span><small class="ok">+${p.added}</small><small class="del">−${p.removed}</small>`,
+          'row' + (repo.patch === i ? ' selected' : ''),
+        ),
+      )
+      .join('') || '<p class="empty">Содержимое совпадает</p>';
+  $('#stage').innerHTML = button('swap', 'X ⇄ Сменить') + button('clear', 'Esc Выйти', 'primary');
+}
+function renderFiles() {
+  if (comparing()) return renderPairFiles();
+  $('#fileMode').textContent = 'Изменения';
+  $('#summary').textContent = repo.files.length + (pro ? ' - в индексе ' : ' - выбрано ') + repo.staged.size;
+  $('#files').innerHTML =
+    repo.files
+      .map((id, i) => {
+        const staged = repo.staged.has(id);
+        return `<div class="row${i === repo.file ? ' selected' : ''}">${button('stage-' + i, staged ? '[x]' : '[ ]', staged ? 'ok' : 'muted')}<b class="${id.created ? 'ok' : 'warn'}">${id.created ? 'A' : id.deleted ? 'D' : 'M'}</b>${button('file-' + i, escapeText(id.path) + (id.partial ? (staged ? ' - индекс' : ' - копия') : ''), 'clip')}</div>`;
+      })
+      .join('') || '<p class="empty">✓ Рабочая копия чистая</p>';
+  $('#stage').innerHTML =
+    button('all', repo.files.length && repo.files.length === repo.staged.size ? 'Снять все' : 'Выбрать все') +
+    button('save', 'Коммит - ' + repo.staged.size, 'primary');
+}
+const shortcuts = [
+  ['/', 'find', 'Найти'],
+  ['Space', 'stage', 'Индекс'],
+  ['C', 'save', 'Коммит'],
+  ['P', 'push', 'Push'],
+  ['F', 'flow', 'Git Flow'],
+  ['R', 'review', 'PR / MR'],
+  ['Y', 'pick', 'Cherry-pick'],
+  ['?', 'help', 'Клавиши'],
+];
+function paint() {
+  $('button[data-action=server]').title = repo.remote || 'Настроить публикацию';
+
+  $('#location').title = displayPath(repo);
+  $('#location').innerHTML =
+    `<b>${escapeText(displayPath(repo))}</b><br>└─ <span class="ok">${escapeText(repo.branch)}</span>`;
+  $('#mode').textContent = pro ? 'Профи ⇄' : 'Лёгкий ⇄';
+
+  const counts = Array(21).fill(0);
+  const day = Math.floor(Date.now() / 86400000);
+  for (const entry of repo.log) {
+    const n = 20 - day + Math.floor(Date.parse(entry.date) / 86400000);
+    if (n >= 0 && n <= 20) counts[n]++;
+  }
+  $('.activity').innerHTML =
+    'Коммиты - 21 день<b>' +
+    counts.map((n) => '▁▂▃▄▅▆▇█'[Math.round((n * 7) / Math.max(1, ...counts))]).join('') +
+    '</b>';
+  $('.activity').title = 'По загруженной истории - ' + counts.reduce((n, x) => n + x, 0);
+  $('nav').innerHTML = (
+    comparing()
+      ? [
+          ['H', 'query', 'История'],
+          ['A', 'pinA', 'Начало'],
+          ['B', 'pinB', 'Конец'],
+          ['X', 'swap', 'Поменять'],
+          ['Z', 'zoom', 'Развернуть'],
+          ['Esc', 'clear', 'Выйти'],
+        ]
+      : shortcuts
+  )
+    .filter(([key]) => pro || !['Space', 'Y'].includes(key))
+    .map(([key, id, label]) => button(id, `<kbd>${key}</kbd> ${label}`))
+    .join('');
+  renderTree();
+  renderHistory();
+  renderFiles();
+  renderDiff();
+  mark(panel);
+  document
+    .querySelectorAll('#files button[data-action^="stage"]')
+    .forEach((el, i) => el.setAttribute('aria-label', 'Переключить индекс ' + repo.files[i].path));
+}
+function mark(n) {
+  panel = n;
+  document.querySelectorAll('main>section').forEach((el, i) => el.classList.toggle('active', i + 1 === n));
+}
+function focusPanel(n) {
+  mark(n);
+  if ((n === 2 || n === 3) && !comparing()) {
+    repo.source = n === 2 ? 'log' : 'files';
+    renderDiff();
+  }
+  const el = document.querySelector('section.active');
+  const target =
+    el.querySelector('.selected button.commit, .selected button.clip, button.selected, #diff') ||
+    el.querySelector('input, button');
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'nearest' });
+}
+
+function promptTask(title, content, accept, callback) {
+  const form = taskBox.querySelector('form');
+  form.innerHTML = `<h3>${title}</h3>${content}<div id="error" role="alert" class="del"></div><div class="bottom">${button('cancel', 'Закрыть - Esc')}${accept ? `<button class="primary">${accept}</button>` : ''}</div>`;
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (busy || !callback) return;
+    try {
+      busy = true;
+      form.inert = true;
+      await callback(new FormData(form));
+      taskBox.close();
+    } catch (error) {
+      $('#error').textContent = String(error);
+    } finally {
+      busy = false;
+      form.inert = false;
+    }
+  };
+  if (!taskBox.open) taskBox.showModal();
+  form.querySelector('input,textarea,select,button')?.focus();
+}
+
+function synchronize(list = []) {
+  let recent = [];
+  try {
+    const stored = JSON.parse(localStorage.recent || '[]');
+    if (Array.isArray(stored)) recent = stored.reverse().filter(item => item && typeof item.path === 'string');
+  } catch {
+    message('Не удалось прочитать недавние проекты');
+  }
+  repos = [
+    ...new Map(
+      [
+        ...list,
+        ...(dirtyOnly ? [] : recent),
+        ...(memory.has(repo.path) ? [repo] : []),
+      ]
+        .filter((r) => r.path)
+        .map((r) => [r.path, memory.get(r.path) || r])
+        .filter(([,r]) => !dirtyOnly || r.files?.length),
+    ).values(),
+  ];
+  renderTree();
+}
+async function load(path, options = {}) {
+  const token = ++request;
+  const historyFile = options.historyFile ?? (options.view === 'history' && options.file ? options.file : memory.get(path)?.historyFile || '');
+  const [status, log, remote] = await Promise.all([
+    invoke('status', { path }),
+    historyFile ? invoke('file_history', { path, file: historyFile }) : invoke('history', { path }),
+    invoke('action', { path, op: 'remotes', value: '' }).catch(() => ''),
+  ]);
+  if (token !== request) return;
+  repo = memory.get(path) || empty(path);
+  const old = repo.log[repo.commit]?.hash;
+  const previous = repo.files[repo.file];
+  const previousFile = options.file || previous?.path;
+  const rows = workingRows(status.files);
+  const sameMode = rows.findIndex((r) => r.path === previousFile && r.mode === previous?.mode);
+  Object.assign(repo, {
+    ...status,
+    cache: null,
+    historyFile,
+    files: rows,
+    log,
+    staged: new Set(rows.filter((r) => r.mode === 'staged')),
+    remote: remote.split(/\r?\n/).includes('origin') ? 'origin' : '',
+    indices: new Map(log.map((c, i) => [c.hash, i])),
+    laneWidth: Math.min(19, 63 / Math.max(1, ...log.map((c) => c.lane))),
+    file: sameMode >= 0 ? sameMode : Math.max(0, rows.findIndex((r) => r.path === previousFile)),
+  });
+  log.forEach((c) => (c.ref = c.refs));
+  repo.commit = repo.indices.get(options.selectedSha || old) ?? 0;
+  if (typeof options.draft === 'string') repo.draft = options.draft;
+  if (typeof options.filter === 'string') repo.query = options.filter;
+  if (options.a && options.b && options.view === 'compare') {
+    const resolve = (hash) => log.find((c) => c.hash === hash) || { hash };
+    repo.a = resolve(options.a);
+    repo.b = resolve(options.b);
+    repo.requested = options.file;
+    repo.commit = repo.indices.get(options.selectedSha) ?? repo.indices.get(options.b) ?? 0;
+  }
+  if (options.view === 'history' || !rows.length) repo.source = 'log';
+  if (options.view === 'changes' || options.working) repo.source = 'files';
+  for (const key of ['a', 'b'])
+    if (repo[key]) repo[key] = repo.log.find((c) => c.hash === repo[key].hash) || repo[key];
+  memory.set(path, repo);
+  rememberProject();
+  synchronize(repos);
+  message(displayPath(repo));
+  paint();
+}
+function parse(raw) {
+  return parseGitPatch(raw, true);
+}
+function patchText(patch, label) {
+  let left = 0,
+    right = 0,
+    active = false;
+  if (patch.lines.length > 12000) return '<pre>' + escapeText(patch.lines.join('\n')) + '</pre>';
+  const content = patch.lines
+    .map((line) => {
+      const match = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+      if (match) {
+        active = true;
+        left = Number(match[1]);
+        right = Number(match[2]);
+        return '<div class="alt">' + escapeText(line) + '   ' + label + '</div>';
+      }
+      if (!active) return '';
+      const cls = line[0] === '+' ? 'ok' : line[0] === '-' ? 'del' : '';
+      if (line.startsWith('\\')) return '<div>' + escapeText(line) + '</div>';
+      return `<div class="${cls}"><small>${cls === 'ok' ? '' : left++}</small><small>${cls === 'del' ? '' : right++}</small>${escapeText(line)}</div>`;
+    })
+    .join('');
+  return content || '<pre>' + escapeText(patch.lines.join('\n')) + '</pre>';
+}
+async function renderDiff() {
+  const token = ++diffRequest;
+  const pair = comparing(),
+    single = !pair && repo.source === 'log';
+  const c = currentCommit(),
+    row = repo.files[repo.file];
+  const diff = $('#diff'),
+    hint = $('#hint');
+  diff.scrollTop = diff.scrollLeft = 0;
+  hint.innerHTML = '';
+  $('#path').textContent = '';
+  if (!pair && (single ? !c : !row)) {
+    diff.textContent = '  Нет изменений';
+    hint.innerHTML = button(single ? 'focus-3' : 'focus-2', single ? 'К рабочей копии' : 'Перейти к истории');
+    return;
+  }
+  const args = {
+    path: repo.path,
+    mode: pair ? 'pair' : single ? 'commit' : row.mode,
+    a: pair ? repo.a.hash : single ? c.hash : '',
+    b: pair ? repo.b.hash : '',
+    file: pair || single ? repo.historyFile || '' : row.path,
+  };
+  const key = JSON.stringify(args);
+  diff.textContent = '  Чтение...';
+  try {
+    const patches = repo.cache?.key === key ? repo.cache.patches : parse(await invoke('diff', args));
+    if (token !== diffRequest) return;
+    repo.cache = { key, patches };
+    if (pair) {
+      repo.comparison = patches;
+      if (repo.requested) {
+        repo.patch = Math.max(
+          0,
+          patches.findIndex((p) => p.path === repo.requested),
+        );
+        repo.requested = '';
+      }
+      if (repo.patch >= patches.length) repo.patch = 0;
+      renderPairFiles();
+    }
+    if (single && repo.patch >= patches.length) repo.patch = 0;
+    const patch = patches[pair || single ? repo.patch : 0];
+    if (!patch) {
+      diff.textContent = 'Нет различий';
+      hint.innerHTML = button(pair ? 'clear' : 'focus-3', pair ? 'Esc Выйти' : 'К рабочей копии');
+      return;
+    }
+    $('#path').textContent = pair || single ? patch.path : row.path;
+    const caption = pair
+      ? repo.a.hash.slice(0, 7) + ' -> ' + repo.b.hash.slice(0, 7)
+      : single
+        ? c.hash.slice(0, 7)
+        : '';
+    diff.innerHTML =
+      (caption ? '<div class="alt">' + escapeText(caption) + '</div>' : '') +
+      patchText(patch, caption ? '' : row.mode.toUpperCase());
+    const staged = row?.mode === 'staged';
+    const status = pair ? caption : single ? c.title : staged ? 'В индексе' : 'В рабочей копии';
+    hint.innerHTML =
+      `<span><b class="ok">+${patch.added}</b> <b class="del">−${patch.removed}</b></span><span class="clip muted">${escapeText(status)}</span>` +
+      (patches.length > 1
+        ? button('nextPatch', 'Файл ' + (repo.patch + 1) + '/' + patches.length + ' →')
+        : '') +
+      (single && c.parents.length > 1 ? button('parent','M - Родитель') : '') +
+      (single && pro ? button('pick', 'Cherry-pick') : '') +
+      (!caption && pro && !row.conflict && canStageHunk(patch) ? button('hunk','U - Блок') : '') +
+      (!caption
+        ? button(
+            'stage-' + repo.file,
+            row.conflict ? 'Разрешить' : staged ? 'Снять из индекса' : 'В индекс',
+            'ok',
+          )
+        : '') +
+      button('zoom', document.body.classList.contains('zoom') ? 'Esc Назад' : 'Z Развернуть');
+  } catch (e) {
+    if (token === diffRequest) {
+      diff.textContent = String(e);
+      repo.comparison = [];
+      if (pair) renderPairFiles();
+    }
+  }
+}
+function gui() {
+  const pair = comparing();
+  sessionStorage.egitTransfer = JSON.stringify({
+    root,
+    path: repo.path,
+    view: !memory.has(repo.path)
+      ? 'projects'
+      : pair
+        ? 'compare'
+        : repo.source === 'log'
+          ? 'history'
+          : 'changes',
+    draft: repo.draft,
+    filter: repo.query,
+    historyFile: repo.historyFile || '',
+    selectedSha: currentCommit()?.hash,
+    a: repo.a?.hash,
+    b: repo.b?.hash,
+    file: pair
+      ? repo.comparison[repo.patch]?.path
+      : repo.source === 'files'
+        ? repo.files[repo.file]?.path
+        : repo.historyFile || '',
+  });
+  window.location.href = 'index.html';
+}
+$('header a').onclick = (e) => {
+  e.preventDefault();
+  if (!busy && !pending) gui();
+};
+function change(op, value, title, description) {
+  promptTask(
+    title,
+    '<p>' +
+      escapeText(repo.path) +
+      ' - ' +
+      escapeText(repo.branch) +
+      '</p><p>' +
+      escapeText(description) +
+      '</p>',
+    'Подтвердить',
+    async () => {
+      const result = await invoke('action', { path: repo.path, op, value });
+      repo.cache = null;
+      await load(repo.path);
+      message(result || title + ' - готово');
+    },
+  );
+}
+async function stage(rows, staged) {
+  const path = repo.path;
+  try {
+    await stageFiles(path, rows, staged);
+  } finally {
+    if (repo.path === path) {
+      repo.cache = null;
+      await load(path, { working: true });
+    }
+  }
+}
+function save() {
+  if (repo.files.some((row) => row.conflict)) return message('Перед коммитом разрешите конфликты');
+  if (!repo.staged.size) return message('Выберите файлы для коммита');
+  promptTask(
+    'Коммит',
+    '<p>' +
+      escapeText(repo.path) +
+      ' - ' +
+      escapeText(repo.branch) +
+      '</p><pre>' +
+      escapeText([...repo.staged].map((f) => f.path).join('\n')) +
+      '</pre><label>Сообщение коммита<textarea name="title" rows="4" required>' +
+      escapeText(repo.draft) +
+      '</textarea></label>' + button('ai','Предложить текст - ИИ'),
+    'Создать коммит',
+    async (data) => {
+      await invoke('commit', { path: repo.path, message: data.get('title') });
+      repo.cache = null;
+      repo.draft = '';
+      repo.query = '';
+      repo.commit = 0;
+      await load(repo.path, { view: 'history' });
+      message('Коммит создан');
+    },
+  );
+  taskBox.querySelector('textarea').oninput = (e) => (repo.draft = e.target.value);
+}
+
+function trigger(key) {
+  if (busy || pending) return;
+  run(key).catch(failure);
+}
+async function run(key) {
+  const [op, index] = key.split('-');
+  if (op === 'palette' && taskBox.open) taskBox.close();
+  const i = Number(index);
+  if (op === 'cancel') return taskBox.close();
+  if (!memory.has(repo.path) && !['repo', 'find', 'help', 'init', 'server', 'focus', 'settings', 'palette'].includes(op))
+    return message('Выберите проект');
+  if (comparing() && ['save', 'stage', 'all', 'file', 'pick', 'push', 'flow', 'review'].includes(op))
+    return message('Esc - Закройте сравнение перед изменением рабочей копии');
+  switch (op) {
+    case 'init':
+      return createRepository();
+    case 'server':
+      return memory.has(repo.path) ? operations('server') : advanced('oauth');
+    case 'flow':
+      return flow();
+    case 'review':
+      return render('reviews');
+    case 'pick':
+      return pick();
+    case 'parent':
+      return compareParent();
+    case 'settings':
+      return window.shellPreferences();
+    case 'palette':
+      return palette();
+    case 'hunk':
+      return selectHunk();
+    case 'ai':
+      return suggest();
+    case 'push':
+      if (!repo.remote) return publish();
+      return change('push', '', 'Push', repo.branch + ' -> origin - ↑' + repo.ahead);
+    case 'save':
+      return save();
+    case 'all': {
+      const add = repo.files.length !== repo.staged.size;
+      const rows = repo.files.filter((r) => repo.staged.has(r) !== add);
+      if (!rows.length) return;
+      return promptTask(
+        add ? 'Выбрать все' : 'Снять все',
+        '<pre>' + escapeText(rows.map((r) => r.path).join('\n')) + '</pre>',
+        'Подтвердить',
+        () => stage(rows, add),
+      );
+    }
+    case 'stage': {
+      if (index !== undefined) repo.file = i;
+      const row = repo.files[repo.file];
+      if (!row) return message('Нет изменений');
+      if (row.conflict) {
+        repo.source = 'files';
+        return advanced('conflict', { file: row.path });
+      }
+      busy = true;
+      try {
+        await stage([row], !repo.staged.has(row));
+      } finally {
+        busy = false;
+      }
+      panel = 3;
+      break;
+    }
+    case 'repo': {
+      panel = 1;
+      await load(repos[i].path);
+      return focusPanel(1);
+    }
+    case 'swap':
+      if (!comparing()) return;
+      repo.requested = repo.comparison[repo.patch]?.path;
+      [repo.a, repo.b] = [repo.b, repo.a];
+      repo.patch = 0;
+      break;
+    case 'fullHistory':
+      return load(repo.path, { historyFile: '', view: 'history' });
+    case 'query':
+      mark(2);
+      $('#commitQuery').focus();
+      return $('#commitQuery').select();
+    case 'resetQuery':
+      repo.query = '';
+      panel = 2;
+      break;
+    case 'pin':
+    case 'pinA':
+    case 'pinB':
+      selectPair(op, index === undefined ? repo.commit : i);
+      break;
+    case 'clear':
+      document.body.classList.remove('zoom');
+      clearPair();
+      break;
+    case 'zoom': {
+      const zoomed = document.body.classList.toggle('zoom');
+      const toggle = $('#hint [data-action="zoom"]');
+      if (toggle) toggle.textContent = zoomed ? 'Esc Назад' : 'Z Развернуть';
+      return focusPanel(4);
+    }
+    case 'nextPatch': {
+      const count = comparing() ? repo.comparison.length : repo.cache?.patches.length;
+      if (!count) return;
+      repo.patch = (repo.patch + 1) % count;
+      panel = 4;
+      break;
+    }
+    case 'focus':
+      return focusPanel(i);
+    case 'find':
+      mark(1);
+      $('#search').focus();
+      return $('#search').select();
+    case 'commit':
+      repo.commit = i;
+      if (!comparing()) repo.patch = 0;
+      repo.source = 'log';
+      panel = 2;
+      break;
+    case 'patch':
+      repo.patch = i;
+      panel = 3;
+      break;
+    case 'file':
+      repo.file = i;
+      repo.source = 'files';
+      panel = 3;
+      break;
+    case 'help':
+      return promptTask(
+        'Клавиши',
+        button('palette','Ctrl+K - Все команды') + '<p>1–4 - выбрать панель<br>↑ ↓ - перейти по списку<br>/ - поиск по всем папкам<br>Enter - первый результат поиска<br>H - поиск по истории<br>A и B - установить границы сравнения<br>X - сменить направление - Z - развернуть diff<br>→ - следующий файл сравнения<br>Space - добавить файл в индекс или снять<br>C - коммит - P - push<br>F - Git Flow - R - PR / MR<br>Y - cherry-pick выбранного коммита<br>Esc - закрыть диалог или сбросить поиск</p><small>Ctrl+K - команды и настройки<br>G - ветки и теги - S - сервер<br>L - история файла - V - авторы - D - два SHA<br>U - блок в индекс - F5 - обновить</small>',
+      );
+  }
+  paint();
+  focusPanel(panel);
+}
+document.addEventListener('click', (e) => {
+  const target = e.target.closest('[data-action]');
+  if (target) {
+    const key = target.dataset.action;
+    if ((e.ctrlKey || e.metaKey) && key.startsWith('commit-')) return trigger(key.replace('commit-', 'pin-'));
+    trigger(key);
+  }
+});
+$('#search').oninput = renderTree;
+$('#search').onfocus = () => mark(1);
+$('#diff').onfocus = () => mark(4);
+$('#theme').onchange = (e) =>
+  (localStorage.terminalTheme = document.documentElement.dataset.theme = e.target.value);
+$('#mode').onclick = () => {
+  pro = !pro;
+  localStorage.mode = pro ? 'pro' : 'easy';
+  paint();
+  message(
+    pro ? 'Профи - Расширенные команды' : 'Лёгкий - Выберите файлы, сделайте коммит и откройте PR / MR',
+  );
+};
+$('#commitQuery').onfocus = () => mark(2);
+$('#commitQuery').oninput = (e) => {
+  repo.query = e.target.value;
+  const found = selectedCommits();
+  if (found.length && !found.includes(currentCommit())) {
+    repo.commit = repo.log.indexOf(found[0]);
+    if (!comparing()) {
+      repo.patch = 0;
+      repo.source = 'log';
+      renderDiff();
+    }
+  }
+  renderHistory();
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'F5') {
+    e.preventDefault();
+    if (!pending && !busy && memory.has(repo.path) && !document.getElementById('egit-setup') &&
+        !document.querySelector('dialog[open]')) load(repo.path).catch((e) => message(String(e)));
+    return;
+  }
+  if (
+    document.getElementById('egit-setup') ||
+    document.querySelector('dialog[open]') ||
+    pending || busy || e.altKey ||
+    e.target.matches('select,textarea')
+  )
+    return;
+  if (e.ctrlKey || e.metaKey) {
+    if (e.code === 'KeyK') {
+      e.preventDefault();
+      trigger('palette');
+    }
+    return;
+  }
+  const zoom = document.body.classList.contains('zoom');
+  if (e.key === 'Escape') {
+    if (zoom) return trigger('zoom');
+    if (e.target.id === 'commitQuery') {
+      e.preventDefault();
+      return trigger('resetQuery');
+    }
+    if (e.target.id === 'search') {
+      $('#search').value = '';
+      renderTree();
+      return focusPanel(1);
+    }
+    if (comparing() || repo.a || repo.b) return trigger('clear');
+    if (repo.query) return trigger('resetQuery');
+    $('#search').value = '';
+    renderTree();
+    return focusPanel(1);
+  }
+  if (e.target.matches('input')) {
+    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (e.target.id === 'commitQuery') {
+        const first = selectedCommits()[0];
+        if (first) trigger('commit-' + repo.log.indexOf(first));
+      } else {
+        const first = visibleRepos()[0];
+        if (first) trigger('repo-' + repos.indexOf(first));
+      }
+    }
+    return;
+  }
+  const commandKey = {KeyG:'operations',KeyD:'manual',KeyL:'fileHistory',KeyV:'blame',KeyS:'server',KeyU:'hunk',KeyM:'parent'}[e.code];
+  if (commandKey && memory.has(repo.path)) {
+    e.preventDefault();
+    routeTerminal(commandKey).catch(failure);
+    return;
+  }
+  if (e.code === 'KeyZ') {
+    e.preventDefault();
+    return trigger('zoom');
+  }
+  if (e.key === 'ArrowRight' && (comparing() || repo.source === 'log')) {
+    e.preventDefault();
+    return trigger('nextPatch');
+  }
+  if (e.code === 'KeyX' && comparing()) {
+    e.preventDefault();
+    return trigger('swap');
+  }
+  if (zoom) return;
+  if (e.code === 'KeyH') {
+    e.preventDefault();
+    return trigger('query');
+  }
+  if (['KeyA', 'KeyB'].includes(e.code)) {
+    e.preventDefault();
+    return trigger('pin' + e.code.at(-1));
+  }
+  if (/^[1-4]$/.test(e.key)) return focusPanel(Number(e.key));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (panel === 4) return;
+    e.preventDefault();
+    const rows = [visibleRepos(), selectedCommits(), comparing() ? repo.comparison : repo.files][panel - 1];
+    if (!rows.length) return;
+    const current = [rows.indexOf(repo), rows.indexOf(currentCommit()), comparing() ? repo.patch : repo.file][
+      panel - 1
+    ];
+    const next = Math.max(0, Math.min(rows.length - 1, current + (e.key === 'ArrowDown' ? 1 : -1)));
+    if (panel === 1) return trigger('repo-' + repos.indexOf(rows[next]));
+    if (panel === 2) return trigger('commit-' + repo.log.indexOf(rows[next]));
+    return trigger((comparing() ? 'patch-' : 'file-') + next);
+  }
+  if (e.key === ' ' && panel === 2 && e.target.matches('button.commit')) {
+    e.preventDefault();
+    return trigger('pin');
+  }
+  if (e.key === ' ' && e.target.matches('button') && !e.target.matches('#files button')) return;
+  const key = e.key === '?' ? '?' : e.code === 'Slash' ? '/' : e.code.replace('Key', '');
+  const command = shortcuts.find((c) => c[0] === key);
+  if (command) {
+    e.preventDefault();
+    trigger(command[1]);
+  }
+});
+
+const clock = () => ($('time').textContent = new Date().toLocaleTimeString('ru-RU'));
+clock();
+setInterval(clock, 1000);
+async function start() {
+  $('#theme').value = document.documentElement.dataset.theme = localStorage.terminalTheme || 'Кибер';
+  taskBox.oncancel = (e) => {
+    if (busy || pending) e.preventDefault();
+  };
+  await launchTerminal();
+}
+start().catch(failure);

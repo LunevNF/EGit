@@ -1,0 +1,1082 @@
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use egit_core::{
+    self as git,
+    catalog::{self, Project},
+    Commit,
+};
+use ratatui::layout::{Position, Rect};
+use std::{
+    collections::HashMap,
+    path::Path,
+    sync::mpsc::{self, Receiver, TryRecvError},
+    thread,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Panel {
+    Projects,
+    History,
+    Files,
+    Patch,
+}
+use Panel::*;
+pub const PANELS: [Panel; 4] = [Projects, History, Files, Patch];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Prompt {
+    Project,
+    HistorySearch,
+    ShaPair,
+    Hunk,
+    All,
+    InitPath,
+    Init,
+    CommitMessage,
+    Help,
+}
+use Prompt::*;
+
+pub struct File {
+    pub name: String,
+    pub mode: &'static str,
+    pub code: String,
+}
+
+pub struct Repo {
+    pub path: String,
+    pub branch: String,
+    pub ahead: usize,
+    pub behind: usize,
+    pub files: Vec<File>,
+    pub commits: Vec<Commit>,
+}
+
+#[derive(Default)]
+pub struct Comparison {
+    pub a: String,
+    pub b: String,
+    pub single: String,
+}
+impl Comparison {
+    pub fn active(&self) -> bool {
+        !self.single.is_empty() || self.paired()
+    }
+    pub fn paired(&self) -> bool {
+        !self.a.is_empty() && !self.b.is_empty()
+    }
+}
+
+use crate::{
+    diff::{After, Loader},
+    patch::PatchData,
+};
+
+#[derive(Clone, Copy)]
+pub enum Target {
+    Key(char),
+    Pin(usize),
+    Check(usize),
+    Escape,
+    Menu(usize),
+    SelectLine(usize),
+    Field(usize),
+    Provider(usize),
+    Confirm,
+    Row(Panel, usize),
+    Focus(Panel),
+}
+
+pub struct App {
+    pub root: String,
+    pub init_path: String,
+    drafts: HashMap<String, String>,
+    paths: Option<HashMap<String, String>>,
+    pub editor: Option<crate::conflict::Editor>,
+    pub origin: bool,
+    pub activity: String,
+    pub commands: crate::commands::Commands,
+    pub projects: Vec<Project>,
+    scan: Option<Receiver<Result<Vec<Project>, String>>>,
+    pub repo: Option<Repo>,
+    pub comparison: Comparison,
+    pub history_file: String,
+    pub patch: PatchData,
+    pub(crate) diff: Loader,
+    pub queries: [String; 2],
+    pub indices: [Vec<usize>; 2],
+    pub focus: Panel,
+    pub cursor: [usize; 4],
+    pub page: [usize; 4],
+    pub zoom: bool,
+    pub theme: usize,
+    pub pro: bool,
+    pub prompt: Option<Prompt>,
+    pub input: String,
+    pub notice: String,
+    pub targets: Vec<(Rect, Target)>,
+}
+
+impl App {
+    pub fn new(root: String) -> Self {
+        Self {
+            init_path: root.clone(),
+            drafts: Default::default(),
+            paths: None,
+            root,
+            editor: None,
+            origin: false,
+            activity: String::new(),
+            commands: Default::default(),
+            projects: vec![],
+            scan: None,
+            repo: None,
+            comparison: Comparison::default(),
+            history_file: String::new(),
+            patch: PatchData::default(),
+            diff: Loader::default(),
+            queries: Default::default(),
+            indices: Default::default(),
+            focus: Projects,
+            cursor: [0; 4],
+            page: [1; 4],
+            zoom: false,
+            theme: 0,
+            pro: true,
+            prompt: None,
+            input: String::new(),
+            notice: String::new(),
+            targets: vec![],
+        }
+    }
+
+    pub fn start(root: String, dump: bool) -> Self {
+        let mut app = Self::new(root);
+        if dump {
+            app.scanned(catalog::indexed_scan(&app.root));
+        } else {
+            if let Ok(items) = catalog::cached(&app.root) {
+                app.scanned(Ok(items));
+            }
+            app.rescan();
+        }
+        if Path::new(&app.root).join(".git").exists() || Path::new(&app.root).join("HEAD").is_file()
+        {
+            app.load(app.root.clone());
+            if app.repo.is_some() {
+                app.focus = Files;
+            }
+        }
+        app
+    }
+    pub fn scanning(&self) -> bool {
+        self.scan.is_some()
+    }
+    pub(crate) fn rescan(&mut self) {
+        if self.scanning() {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        let root = self.root.clone();
+        thread::spawn(move || {
+            let _ = tx.send(catalog::indexed_scan(&root));
+        });
+        self.scan = Some(rx);
+    }
+    pub fn poll_scan(&mut self) {
+        let Some(rx) = &self.scan else { return };
+        let result = match rx.try_recv() {
+            Ok(result) => result,
+            Err(TryRecvError::Empty) => return,
+            Err(_) => Err("Сканирование прервано".into()),
+        };
+        self.scan = None;
+        self.scanned(result)
+    }
+    fn scanned(&mut self, result: Result<Vec<Project>, String>) {
+        match result {
+            Ok(items) => {
+                let old = self.selected_project().map(|p| p.path.clone());
+                self.projects = items;
+                self.filter(Projects);
+                if let Some(path) = old {
+                    self.cursor[0] = self.indices[0]
+                        .iter()
+                        .position(|&i| self.projects[i].path == path)
+                        .unwrap_or(0)
+                }
+            }
+            Err(e) => self.notice = e,
+        }
+    }
+
+    pub fn selected_project(&self) -> Option<&Project> {
+        self.projects.get(*self.indices[0].get(self.cursor[0])?)
+    }
+    pub(crate) fn selected_commit(&self) -> Option<&Commit> {
+        self.repo
+            .as_ref()?
+            .commits
+            .get(*self.indices[1].get(self.cursor[1])?)
+    }
+    pub fn file(&self) -> Option<&File> {
+        if self.comparison.active() {
+            return None;
+        }
+        self.repo.as_ref()?.files.get(self.cursor[2])
+    }
+    pub fn filter(&mut self, panel: Panel) {
+        let idx = panel as usize;
+        let query = self.queries[idx].to_lowercase().replace('\\', "/");
+        let terms: Vec<_> = query.split_whitespace().collect();
+        let matches = |parts: &[&str]| {
+            if terms.is_empty() {
+                return true;
+            }
+            let fields: Vec<_> = parts
+                .iter()
+                .map(|s| s.to_lowercase().replace('\\', "/"))
+                .collect();
+            terms
+                .iter()
+                .all(|term| fields.iter().any(|s| s.contains(term)))
+        };
+        self.indices[idx] = if panel == Projects {
+            self.projects
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| matches(&[&p.name, &p.path, &p.branch]))
+                .map(|(i, _)| i)
+                .collect()
+        } else {
+            self.repo
+                .iter()
+                .flat_map(|r| &r.commits)
+                .enumerate()
+                .filter(|(_, c)| {
+                    let paths = self
+                        .paths
+                        .as_ref()
+                        .and_then(|index| index.get(&c.hash))
+                        .map_or("", String::as_str);
+                    matches(&[
+                        &c.hash,
+                        &c.author,
+                        &c.title,
+                        &c.refs,
+                        paths,
+                        &self.history_file,
+                    ])
+                })
+                .map(|(i, _)| i)
+                .collect()
+        };
+        self.cursor[idx] = 0;
+    }
+
+    pub(crate) fn load(&mut self, path: String) {
+        let status = match git::status(&path) {
+            Ok(s) => s,
+            Err(e) => {
+                self.notice = e;
+                return;
+            }
+        };
+        let mut files = vec![];
+        for change in status.files {
+            if matches!(
+                (change.index.as_str(), change.worktree.as_str()),
+                ("U", _) | (_, "U") | ("A", "A") | ("D", "D")
+            ) {
+                files.push(File {
+                    name: change.path,
+                    mode: "worktree",
+                    code: "U".into(),
+                });
+                continue;
+            }
+            if !matches!(change.index.as_str(), " " | "?" | "") {
+                files.push(File {
+                    name: change.path.clone(),
+                    mode: "staged",
+                    code: change.index,
+                });
+            }
+            if !change.worktree.trim().is_empty() {
+                files.push(File {
+                    name: change.path,
+                    mode: if change.worktree == "?" {
+                        "untracked"
+                    } else {
+                        "worktree"
+                    },
+                    code: change.worktree,
+                });
+            }
+        }
+        self.history_file.clear();
+        self.paths = None;
+        let commits = git::history(&path).unwrap_or_else(|e| {
+            self.notice = e;
+            vec![]
+        });
+        self.origin =
+            git::action(&path, "remotes", "").is_ok_and(|s| s.lines().any(|r| r == "origin"));
+        self.activity = crate::view::activity(&commits);
+        self.repo = Some(Repo {
+            path,
+            branch: status.branch,
+            ahead: status.ahead,
+            behind: status.behind,
+            files,
+            commits,
+        });
+        self.queries[1].clear();
+        self.filter(History);
+        self.reset_comparison();
+    }
+    pub fn show_history(&mut self, file: String) {
+        let Some(repo) = &mut self.repo else { return };
+        let result = if file.is_empty() {
+            git::history(&repo.path)
+        } else {
+            git::file_history(&repo.path, &file)
+        };
+        match result {
+            Ok(commits) => {
+                repo.commits = commits;
+                self.history_file = file;
+                self.queries[1].clear();
+                self.filter(History);
+                self.focus = History;
+                if !self.history_file.is_empty() && self.count(History) > 0 {
+                    self.compare(' ');
+                }
+            }
+            Err(e) => self.notice = e,
+        }
+    }
+    fn reset_comparison(&mut self) {
+        self.comparison = Default::default();
+        self.cursor[2] = 0;
+        self.update_patch();
+    }
+    pub fn hunk_index(&self) -> Option<usize> {
+        if !self.pro || self.patch.hunks.is_empty() {
+            return None;
+        }
+        Some(
+            self.patch
+                .hunks
+                .partition_point(|&row| row <= self.cursor[3])
+                .saturating_sub(1),
+        )
+    }
+    fn stage_hunk(&mut self) -> Result<(), String> {
+        let index = self.hunk_index().ok_or("Нет выбранного фрагмента")?;
+        let file = self.file().ok_or("Файл не выбран")?;
+        let name = file.name.clone();
+        let mode = file.mode;
+        let path = self.repo.as_ref().ok_or("Проект не открыт")?.path.clone();
+        git::hunk(&path, &name, mode == "worktree", &self.patch.raw, index)?;
+        self.load(path);
+        if let Some(repo) = &self.repo {
+            if let Some(i) = repo
+                .files
+                .iter()
+                .position(|f| f.name == name && f.mode == mode)
+                .or_else(|| repo.files.iter().position(|f| f.name == name))
+            {
+                self.cursor[2] = i;
+                self.request_patch(After::Hunk(index));
+            }
+        }
+        Ok(())
+    }
+    pub fn pair(&mut self, a: String, b: String, file: &str) {
+        self.comparison = Comparison {
+            a,
+            b,
+            single: String::new(),
+        };
+        self.cursor[2] = 0;
+        if file.is_empty() {
+            self.focus = History;
+            self.update_patch();
+        } else {
+            self.focus = Files;
+            self.request_patch(After::File(file.into()));
+        }
+    }
+    pub(crate) fn compare_args(&self) -> [&str; 4] {
+        let file = self
+            .patch
+            .files
+            .get(self.cursor[2])
+            .map_or("", |f| f.name.as_str());
+        ["--compare", &self.comparison.a, &self.comparison.b, file]
+    }
+    fn compare(&mut self, key: char) {
+        if key == 'x' {
+            let c = &mut self.comparison;
+            std::mem::swap(&mut c.a, &mut c.b);
+        } else {
+            let Some(hash) = self.selected_commit().map(|c| c.hash.clone()) else {
+                return;
+            };
+            let c = &mut self.comparison;
+            c.single.clear();
+            match key {
+                'a' if hash == c.b => {
+                    self.notice = "Выберите другой коммит для A".into();
+                    return;
+                }
+                'b' if hash == c.a => {
+                    self.notice = "Выберите другой коммит для B".into();
+                    return;
+                }
+                'a' => c.a = if c.a == hash { String::new() } else { hash },
+                'b' => c.b = if c.b == hash { String::new() } else { hash },
+                _ => {
+                    *c = Comparison {
+                        single: hash,
+                        ..Default::default()
+                    }
+                }
+            }
+        }
+        self.cursor[2] = 0;
+        self.update_patch();
+    }
+
+    pub fn count(&self, panel: Panel) -> usize {
+        match panel {
+            Projects | History => self.indices[panel as usize].len(),
+            Files if self.comparison.active() => self.patch.offsets.len(),
+            Files => self.repo.as_ref().map_or(0, |r| r.files.len()),
+            Patch => self.patch.lines.len(),
+        }
+    }
+    pub(crate) fn select(&mut self, index: usize) {
+        let panel = self.focus;
+        let index = index.min(self.count(panel).saturating_sub(1));
+        self.cursor[panel as usize] = index;
+        if panel == Patch && self.comparison.active() {
+            self.cursor[3] = index.clamp(
+                self.patch.offsets.get(self.cursor[2]).copied().unwrap_or(0),
+                self.patch.end(self.cursor[2]).saturating_sub(1),
+            );
+        }
+        if panel == Files {
+            if self.comparison.active() {
+                self.cursor[3] = self.patch.offsets.get(index).copied().unwrap_or(0);
+                self.patch.left = 0;
+            } else {
+                self.update_patch();
+            }
+        }
+    }
+
+    fn pin(&mut self, n: usize) {
+        self.focus = History;
+        self.select(n);
+        if let Some(c) = self.selected_commit() {
+            let slot = if c.hash == self.comparison.a
+                || (self.comparison.a.is_empty() && c.hash != self.comparison.b)
+            {
+                'a'
+            } else {
+                'b'
+            };
+            self.compare(slot);
+        }
+    }
+    fn next_patch(&mut self) {
+        if self.comparison.active() && !self.patch.offsets.is_empty() {
+            self.cursor[2] = (self.cursor[2] + 1) % self.patch.offsets.len();
+            self.cursor[3] = self.patch.offsets[self.cursor[2]];
+            self.patch.left = 0;
+        }
+    }
+    fn open_gui(&mut self) {
+        let result = std::env::current_exe().and_then(|mut bin| {
+            bin.set_file_name(if cfg!(windows) {
+                "egit-gui.exe"
+            } else {
+                "egit-gui"
+            });
+            let mut cmd = std::process::Command::new(bin);
+            cmd.env("EGIT_OPEN_SHELL", "gui");
+            if let Some(r) = &self.repo {
+                cmd.arg(&r.path);
+                if self.comparison.paired() {
+                    cmd.args(self.compare_args());
+                } else if self.focus == History || self.comparison.active() {
+                    cmd.arg("--history");
+                }
+            } else {
+                cmd.args([self.root.as_str(), "--projects"]);
+            }
+            cmd.spawn().map(drop)
+        });
+        if let Err(e) = result {
+            self.notice = format!("GUI - {e}");
+        }
+    }
+    pub fn all(&self) -> (bool, Vec<String>) {
+        let Some(repo) = &self.repo else {
+            return (false, vec![]);
+        };
+        let staging = repo.files.iter().any(|f| f.mode != "staged");
+        let files = repo
+            .files
+            .iter()
+            .filter(|f| (f.mode != "staged") == staging)
+            .map(|f| f.name.clone())
+            .collect();
+        (staging, files)
+    }
+    fn ask(&mut self, prompt: Prompt) {
+        self.prompt = Some(prompt);
+        if prompt == HistorySearch && self.paths.is_none() {
+            if let Some(repo) = &self.repo {
+                match git::action(&repo.path, "paths", "") {
+                    Ok(output) => {
+                        let mut index: HashMap<String, String> = HashMap::new();
+                        let mut hash = None;
+                        for item in output.lines().filter(|s| !s.is_empty()) {
+                            if matches!(item.len(), 40 | 64)
+                                && item.bytes().all(|c| c.is_ascii_hexdigit())
+                            {
+                                hash = Some(item);
+                            } else if let Some(commit) = hash {
+                                let files = index.entry(commit.into()).or_default();
+                                files.push_str(item);
+                                files.push('\n');
+                            }
+                        }
+                        self.paths = Some(index);
+                    }
+                    Err(e) => self.notice = format!("Поиск без имён файлов - {e}"),
+                }
+            }
+        }
+        if matches!(prompt, Project | HistorySearch) {
+            self.focus = if prompt == Project { Projects } else { History };
+        }
+        self.input = match prompt {
+            InitPath => String::new(),
+            CommitMessage => self
+                .repo
+                .as_ref()
+                .and_then(|r| self.drafts.get(&r.path))
+                .cloned()
+                .unwrap_or_default(),
+            Project => self.queries[0].clone(),
+            HistorySearch => self.queries[1].clone(),
+            _ => String::new(),
+        }
+    }
+    pub fn live_filter(&mut self) {
+        if matches!(self.prompt, Some(Project | HistorySearch)) {
+            self.queries[self.focus as usize] = self.input.clone();
+            self.filter(self.focus);
+        }
+    }
+    fn answer(&mut self, prompt: Prompt, key: KeyCode) {
+        use KeyCode::*;
+        if self.diff.manual() {
+            if key == Esc {
+                self.cancel_manual();
+                self.prompt = None;
+            }
+            return;
+        }
+        match key {
+            Esc => {
+                if matches!(prompt, Project | HistorySearch) {
+                    self.input.clear();
+                    self.live_filter();
+                }
+                if prompt == CommitMessage {
+                    if let Some(repo) = &self.repo {
+                        self.drafts.insert(repo.path.clone(), self.input.clone());
+                    }
+                }
+                self.prompt = None;
+            }
+            Down if matches!(prompt, Project | HistorySearch) => {
+                self.prompt = None;
+            }
+            _ if matches!(prompt, Hunk | All) && key != Enter => {}
+            _ if prompt == Help => self.prompt = None,
+            Backspace => {
+                self.input.pop();
+                self.live_filter();
+            }
+            Char(ch) => {
+                self.input.push(ch);
+                self.live_filter();
+            }
+            Enter => {
+                let value = self.input.clone();
+                match prompt {
+                    All => {
+                        if self
+                            .repo
+                            .as_ref()
+                            .is_some_and(|r| r.files.iter().any(|f| f.code == "U"))
+                        {
+                            self.notice = "Сначала разрешите конфликты".into();
+                            return;
+                        }
+                        let (staging, files) = self.all();
+                        if let Some(path) = self.repo.as_ref().map(|r| r.path.clone()) {
+                            for (i, file) in files.iter().enumerate() {
+                                if let Err(e) = git::stage(&path, file, staging) {
+                                    self.notice =
+                                        format!("Обработано {i} из {} - {e}", files.len());
+                                    break;
+                                }
+                            }
+                            self.load(path);
+                        }
+                    }
+                    InitPath => {
+                        if !Path::new(&value).is_absolute()
+                            || !Path::new(&value).is_dir()
+                            || Path::new(&value).join(".git").exists()
+                        {
+                            self.notice = "Нужна существующая папка без Git".into();
+                            return;
+                        }
+                        self.init_path = value;
+                        self.ask(Init);
+                        return;
+                    }
+                    Hunk => {
+                        if let Err(e) = self.stage_hunk() {
+                            self.notice = e;
+                            return;
+                        }
+                    }
+                    Project | HistorySearch => {
+                        self.focus = if prompt == Project { Projects } else { History };
+                        self.live_filter();
+                        if self.count(self.focus) > 0 {
+                            self.activate();
+                        }
+                    }
+                    ShaPair => {
+                        let refs: Vec<_> = value.split_whitespace().collect();
+                        if refs.len() != 2
+                            || refs.iter().any(|id| {
+                                !matches!(id.len(), 40 | 64)
+                                    || !id.bytes().all(|b| b.is_ascii_hexdigit())
+                            })
+                        {
+                            self.notice = "Введите два полных SHA через пробел".into();
+                            return;
+                        }
+                        self.manual_pair(Comparison {
+                            a: refs[0].into(),
+                            b: refs[1].into(),
+                            single: String::new(),
+                        });
+                        return;
+                    }
+                    Init => {
+                        if value.trim().is_empty() {
+                            self.notice = "Введите название первой ветки".into();
+                            return;
+                        }
+                        if let Err(e) = git::init(&self.init_path, &value) {
+                            self.notice = e;
+                            return;
+                        }
+                        self.root = self.init_path.clone();
+                        self.scan = None;
+                        self.load(self.root.clone());
+                        self.rescan();
+                    }
+                    CommitMessage => {
+                        if value.trim().is_empty() {
+                            self.notice = "Нужно сообщение коммита".into();
+                            return;
+                        }
+                        if let Some(repo) = &self.repo {
+                            let path = repo.path.clone();
+                            if let Err(e) = git::commit(&path, &value) {
+                                self.notice = e;
+                                return;
+                            }
+                            self.drafts.remove(&path);
+                            self.load(path);
+                        }
+                    }
+                    Help => {}
+                }
+                self.prompt = None;
+            }
+            _ => {}
+        }
+    }
+    fn activate(&mut self) {
+        match self.focus {
+            Projects => {
+                if let Some(project) = self.selected_project() {
+                    let path = project.path.clone();
+                    self.load(path.clone());
+                    if self.repo.as_ref().is_some_and(|r| r.path == path) {
+                        self.focus = History;
+                    }
+                }
+            }
+            History => self.compare(' '),
+            Files => self.focus = Patch,
+            Patch => self.zoom = !self.zoom,
+        }
+    }
+    fn stage(&mut self) {
+        if let (Some(repo), Some(file)) = (&self.repo, self.file()) {
+            if file.code == "U" {
+                self.pro = true;
+                self.shortcut(false, "conflict");
+                return;
+            }
+            let pos = self.cursor[2];
+            if let Err(e) = git::stage(&repo.path, &file.name, file.mode != "staged") {
+                self.notice = e;
+                return;
+            }
+            self.load(repo.path.clone());
+            self.focus = Files;
+            self.select(pos);
+        }
+    }
+    fn escape(&mut self) {
+        if self.zoom {
+            self.zoom = false;
+        } else if self.comparison.active()
+            || !self.comparison.a.is_empty()
+            || !self.comparison.b.is_empty()
+        {
+            self.reset_comparison();
+            self.focus = History;
+        } else if matches!(self.focus, Projects | History)
+            && !self.queries[self.focus as usize].is_empty()
+        {
+            self.queries[self.focus as usize].clear();
+            self.filter(self.focus);
+        } else if self.focus == History && !self.history_file.is_empty() {
+            self.show_history(String::new());
+        } else if self.focus == Patch {
+            self.focus = Files;
+        } else {
+            self.focus = Projects;
+        }
+    }
+
+    pub fn key(&mut self, key: KeyEvent) -> bool {
+        use KeyCode::*;
+        if let Some(editor) = &mut self.editor {
+            use crate::conflict::Decision;
+            self.notice.clear();
+            match editor.key(key) {
+                Decision::Stay => {}
+                Decision::Close => self.editor = None,
+                Decision::Save => {
+                    if let Some(path) = self.repo.as_ref().map(|r| r.path.clone()) {
+                        match git::action(&path, "resolve", &editor.request()) {
+                            Ok(msg) => {
+                                self.editor = None;
+                                self.load(path);
+                                self.notice = msg;
+                            }
+                            Err(e) => {
+                                editor.confirm = None;
+                                self.notice = e;
+                            }
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+        if self.commands.step != crate::commands::Step::Closed {
+            self.command_key(key.code);
+            return false;
+        }
+        if key.modifiers.contains(KeyModifiers::CONTROL) {
+            return key.code == Char('c');
+        }
+        self.notice.clear();
+        if let Some(prompt) = self.prompt {
+            self.answer(prompt, key.code);
+            return false;
+        }
+        let i = self.focus as usize;
+        let current = self.cursor[i];
+        let page = self.page[i];
+        let code = match key.code {
+            Char(c) => Char(c.to_ascii_lowercase()),
+            code => code,
+        };
+        match code {
+            Char('q') => return true,
+            Char('g') => self.commands.open(false),
+            F(6) => self.shortcut(false, "default-ui"),
+            Char('p') => self.shortcut(false, "push"),
+            Char('f') => self.git_flow(),
+            Char('y') if self.pro => self.shortcut(false, "cherry-pick"),
+            Char('r') => self.shortcut(true, "create"),
+            Char('w') => self.open_gui(),
+            Char('*') if !self.comparison.active() && self.count(Files) > 0 => self.ask(All),
+            Char('n') => self.next_patch(),
+            Char('v') if self.pro && self.focus == Files => self.blame(),
+            Char('[' | ']' | 'u') if self.focus == Patch => {
+                if let Some(index) = self.hunk_index() {
+                    let hunks = &self.patch.hunks;
+                    let next = match code {
+                        Char(']') if self.cursor[3] < hunks[index] => index,
+                        Char(']') => (index + 1).min(hunks.len() - 1),
+                        Char('[') => index.saturating_sub(1),
+                        _ => index,
+                    };
+                    self.cursor[3] = hunks[next];
+                    self.patch.left = 0;
+                    if code == Char('u') {
+                        self.ask(Hunk);
+                    }
+                }
+            }
+            Char('d') if self.repo.is_some() => self.ask(ShaPair),
+            Char('m') if self.focus == History => {
+                if let Some(commit) = self.selected_commit() {
+                    if commit.parents.is_empty() {
+                        self.notice = "У корневого коммита нет родителей".into();
+                        return false;
+                    }
+                    let index = commit
+                        .parents
+                        .iter()
+                        .position(|hash| {
+                            *hash == self.comparison.a && self.comparison.b == commit.hash
+                        })
+                        .map_or(0, |i| (i + 1) % commit.parents.len());
+                    let total = commit.parents.len();
+                    self.comparison = Comparison {
+                        a: commit.parents[index].clone(),
+                        b: commit.hash.clone(),
+                        single: String::new(),
+                    };
+                    self.cursor[2] = 0;
+                    self.update_patch();
+                    if self.notice.is_empty() {
+                        self.notice = format!("Родитель {} из {total} - M следующий", index + 1);
+                    }
+                }
+            }
+            Char('s') => self.commands.open(true),
+            Esc => self.escape(),
+            Char('?') | F(1) => self.ask(Help),
+            Char('1'..='4') | Tab | BackTab => {
+                self.zoom = false;
+                self.focus = PANELS[match code {
+                    Char(c) => c as usize - '1' as usize,
+                    Tab => (i + 1) % 4,
+                    _ => (i + 3) % 4,
+                }];
+                if self.focus == Files && !self.comparison.single.is_empty() {
+                    self.reset_comparison();
+                }
+                if self.focus == History
+                    && !self.comparison.paired()
+                    && self.comparison.a.is_empty()
+                    && self.comparison.b.is_empty()
+                {
+                    self.compare(' ');
+                }
+            }
+            Char('t') => self.theme = (self.theme + 1) % git::shell::TERMINAL_THEMES.len(),
+            Char('o') => self.pro = !self.pro,
+            Char('z') => {
+                self.focus = Patch;
+                self.zoom = !self.zoom;
+            }
+            Char('/') | Char('h') => {
+                self.zoom = false;
+                self.ask(if code == Char('/') {
+                    Project
+                } else {
+                    HistorySearch
+                });
+            }
+            Char('i') if !Path::new(&self.root).join(".git").exists() => {
+                self.init_path = self.root.clone();
+                self.ask(Init);
+            }
+            Char('i') => self.ask(InitPath),
+            F(5) => {
+                if let Some(repo) = &self.repo {
+                    self.load(repo.path.clone())
+                }
+                self.rescan();
+            }
+            Char('c')
+                if !self.comparison.active()
+                    && self
+                        .repo
+                        .as_ref()
+                        .is_some_and(|r| r.files.iter().any(|f| f.mode == "staged")) =>
+            {
+                self.ask(CommitMessage)
+            }
+            Char('l') if self.focus == Files => {
+                if let Some(file) = self.file() {
+                    self.show_history(file.name.clone());
+                }
+            }
+            Char(' ') if self.focus == History => self.pin(self.cursor[1]),
+            Char(' ') if !self.comparison.active() => self.stage(),
+            Char(c @ ('a' | 'b')) => {
+                self.focus = History;
+                self.compare(c);
+            }
+            Char('x') if self.comparison.paired() => self.compare('x'),
+            Enter => self.activate(),
+            Home => self.select(0),
+            End => self.select(usize::MAX),
+            Up | Char('k') => self.select(current.saturating_sub(1)),
+            Down | Char('j') => self.select(current + 1),
+            PageUp => self.select(current.saturating_sub(page)),
+            PageDown => self.select(current + page),
+            Left if self.focus == Patch => self.patch.left = self.patch.left.saturating_sub(8),
+            Right if self.comparison.active() && self.focus != Patch => self.next_patch(),
+            Right if self.focus == Patch => {
+                self.patch.left = (self.patch.left + 8).min(u16::MAX as usize)
+            }
+            _ => {}
+        }
+        false
+    }
+    pub fn mouse(&mut self, event: MouseEvent) {
+        if self.editor.is_some() {
+            return;
+        }
+        let pos = Position::new(event.column, event.row);
+        if event.kind == MouseEventKind::Down(MouseButton::Left) {
+            if let Some((_, target)) = self
+                .targets
+                .iter()
+                .rev()
+                .find(|(rect, _)| rect.contains(pos))
+                .copied()
+            {
+                match target {
+                    Target::SelectLine(i) => {
+                        if let Some(session) = self.commands.session.as_mut() {
+                            session.select(i);
+                        }
+                        return;
+                    }
+                    Target::Menu(n) => {
+                        self.commands.cursor = n;
+                        self.command_key(KeyCode::Enter);
+                        return;
+                    }
+                    Target::Field(n) => {
+                        self.commands.field = n;
+                        return;
+                    }
+                    Target::Provider(n) => {
+                        self.commands.select_provider(n);
+                        return;
+                    }
+                    Target::Confirm => {
+                        self.key(KeyCode::Enter.into());
+                        return;
+                    }
+                    Target::Escape
+                        if self.prompt.is_some()
+                            || self.commands.step != crate::commands::Step::Closed =>
+                    {
+                        self.key(KeyCode::Esc.into());
+                        return;
+                    }
+                    _ => {}
+                }
+            }
+            if matches!(self.prompt, Some(Project | HistorySearch)) {
+                self.prompt = None;
+            }
+        }
+        if matches!(
+            self.commands.step,
+            crate::commands::Step::Menu
+                | crate::commands::Step::Result
+                | crate::commands::Step::Choose
+        ) {
+            match event.kind {
+                MouseEventKind::ScrollUp => self.command_key(KeyCode::Up),
+                MouseEventKind::ScrollDown => self.command_key(KeyCode::Down),
+                _ => {}
+            }
+            return;
+        }
+        if self.prompt.is_some() || self.commands.step != crate::commands::Step::Closed {
+            return;
+        }
+        let Some(&(_, target)) = self
+            .targets
+            .iter()
+            .rev()
+            .find(|(rect, _)| rect.contains(pos))
+        else {
+            return;
+        };
+        match event.kind {
+            MouseEventKind::Down(MouseButton::Left) => match target {
+                Target::Menu(_)
+                | Target::Field(_)
+                | Target::Provider(_)
+                | Target::Confirm
+                | Target::SelectLine(_) => {}
+                Target::Pin(n) => self.pin(n),
+                Target::Check(n) => {
+                    self.focus = Files;
+                    self.select(n);
+                    self.stage();
+                }
+                Target::Escape => self.escape(),
+                Target::Key(' ') if !self.comparison.active() => self.stage(),
+                Target::Key(c) => {
+                    self.key(KeyCode::Char(c).into());
+                }
+                Target::Focus(p) => self.focus = p,
+                Target::Row(p, row) => {
+                    self.focus = p;
+                    self.select(row);
+                    if p == Projects
+                        || (p == History
+                            && self.comparison.a.is_empty()
+                            && self.comparison.b.is_empty())
+                    {
+                        self.activate();
+                    }
+                }
+            },
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                if let Target::Focus(panel) | Target::Row(panel, _) = target {
+                    self.focus = panel;
+                    let delta = if event.kind == MouseEventKind::ScrollUp {
+                        -3
+                    } else {
+                        3
+                    };
+                    self.select(self.cursor[panel as usize].saturating_add_signed(delta));
+                }
+            }
+            _ => {}
+        }
+    }
+}

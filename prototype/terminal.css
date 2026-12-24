@@ -1,0 +1,663 @@
+:root {
+  color-scheme: dark;
+  --bg: #080f1c;
+  --fg: #d7e4f6;
+  --ink: #09111c;
+  --muted: #91a7c3;
+  --line: #354865;
+  --hot: #55e9f9;
+  --alt: #c39bff;
+  --ok: #70f5ba;
+  --del: #ff879d;
+  --warn: #ffd284;
+  font:
+    clamp(14px, 1vw, 18px) / 1.45 'Cascadia Mono',
+    Consolas,
+    monospace;
+}
+[data-theme='Матрица'] {
+  --bg: #030d08;
+  --ink: #031108;
+  --fg: #c3ffcf;
+  --muted: #82bf94;
+  --line: #286d41;
+  --hot: #42ff82;
+  --alt: #d3fc83;
+  --ok: #6affad;
+  --del: #ffac80;
+  --warn: #f5f6a0;
+}
+[data-theme='Чёрно-белая'] {
+  --bg: black;
+  --fg: white;
+  --ink: black;
+  --muted: #bbb;
+  --line: #666;
+}
+[data-theme='Бело-чёрная'] {
+  color-scheme: light;
+  --bg: white;
+  --fg: black;
+  --ink: white;
+  --muted: #555;
+  --line: #888;
+}
+[data-theme='Чёрно-белая'],
+[data-theme='Бело-чёрная'] {
+  --hot: var(--fg);
+  --ok: var(--fg);
+  --del: var(--fg);
+  --alt: var(--fg);
+  --warn: var(--fg);
+}
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+body {
+  margin: 0;
+  height: 100dvh;
+  padding: 1rem;
+  background: var(--bg);
+  color: var(--fg);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 1rem;
+}
+button,
+select,
+input,
+a {
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0.35rem 0.65rem;
+  font: inherit;
+  min-width: 0;
+  text-decoration: none;
+}
+button,
+select,
+a {
+  cursor: pointer;
+}
+button:hover,
+a:hover,
+select:hover {
+  color: var(--hot);
+  background: color-mix(in srgb, var(--hot) 10%, var(--bg));
+}
+:focus-visible {
+  outline: 2px solid var(--hot);
+  outline-offset: -2px;
+}
+header,
+.tools,
+footer > div,
+nav,
+#stage,
+#hint,
+h2,
+#searchBox,
+.row,
+.commit,
+.bottom {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+h1 {
+  color: var(--hot);
+  margin: 0 0.7rem 0 0;
+  line-height: 0;
+  transform: skewX(-9deg);
+}
+h1 svg {
+  width: 6.4rem;
+}
+#location,
+.clip,
+#path,
+#remote,
+.row span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+#location {
+  font-size: 1.04rem;
+}
+b,
+a,
+#searchBox,
+kbd,
+.hash {
+  color: var(--hot);
+}
+.activity,
+.tools {
+  margin-left: auto;
+}
+.activity {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.activity b {
+  display: block;
+  letter-spacing: 1px;
+  color: var(--ok);
+  font-size: 1.18rem;
+  line-height: 1;
+}
+.tools > *,
+input,
+select {
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+main {
+  display: grid;
+  grid-template-columns: clamp(21rem, 28%, 32rem) minmax(0, 1fr);
+  grid-template-rows: 1.1fr 1fr;
+  gap: 1.5rem 0.85rem;
+  padding-top: 0.45rem;
+}
+section {
+  padding: 0.95rem 0 0.25rem;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--fg) 2%, var(--bg));
+}
+section.active,
+section:focus-within {
+  border-color: var(--hot);
+}
+h2 {
+  position: absolute;
+  top: -0.83rem;
+  left: 0.75rem;
+  max-width: calc(100% - 1.5rem);
+  margin: 0;
+  padding: 0 0.55rem 0 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+kbd {
+  font: inherit;
+  background: color-mix(in srgb, var(--hot) 14%, var(--bg));
+  padding: 0 0.43em;
+}
+.active kbd,
+.primary,
+.primary:hover {
+  background: var(--hot);
+  color: var(--ink);
+  font-weight: bold;
+}
+h2 span {
+  font-weight: 400;
+  font-size: 0.93rem;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--muted);
+}
+.rows {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+#searchBox {
+  margin: 0 0.8rem 0.35rem;
+  padding-left: 0.5rem;
+  border: 1px solid var(--line);
+}
+#search {
+  border: none;
+  width: 100%;
+  color: var(--fg);
+  padding-left: 0.2rem;
+  background: none;
+}
+input::placeholder {
+  color: var(--muted);
+}
+.row,
+.commit {
+  width: 100%;
+  text-align: left;
+  padding: 0.3rem 0.9rem;
+  white-space: nowrap;
+}
+#files .row {
+  padding: 0.18rem 0.55rem;
+  gap: 0.45rem;
+}
+#files button {
+  text-align: left;
+  padding-inline: 0.35rem;
+}
+.group,
+.empty {
+  padding: 0.32rem 0.85rem;
+  color: var(--muted);
+}
+.row span,
+.clip {
+  flex: 1;
+}
+small,
+#message,
+time,
+.muted {
+  font-size: 0.94rem;
+  color: var(--muted);
+}
+.ok {
+  color: var(--ok);
+}
+.del {
+  color: var(--del);
+}
+.warn {
+  color: var(--warn);
+}
+.alt {
+  color: var(--alt);
+}
+.selected {
+  background: color-mix(in srgb, var(--hot) 13%, var(--bg));
+  box-shadow: inset 3px 0 var(--hot);
+}
+.commit {
+  height: 2.16rem;
+  padding-block: 0;
+  gap: 1rem;
+}
+.commit svg {
+  width: 4.7rem;
+  height: 100%;
+  flex-shrink: 0;
+}
+.ref {
+  background: color-mix(in srgb, currentColor 14%, var(--bg));
+  padding: 0 0.45rem;
+  max-width: 25%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.author {
+  width: 11ch;
+}
+.age {
+  width: 7ch;
+  text-align: right;
+}
+#stage,
+#hint {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  margin-top: 0.25rem;
+  padding: 0.3rem 0.75rem 0;
+}
+#diff {
+  white-space: pre;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+#diff > div {
+  width: max-content;
+  min-width: 100%;
+}
+#diff small {
+  display: inline-block;
+  width: 5ch;
+  text-align: right;
+  margin-right: 2ch;
+  user-select: none;
+}
+#diff .ok,
+#diff .del,
+#diff .alt {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+#diff .alt {
+  padding-left: 2ch;
+}
+footer > div {
+  margin-bottom: 0.55rem;
+  gap: 1.2rem;
+}
+#message {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+footer b {
+  white-space: nowrap;
+}
+time {
+  margin-left: auto;
+}
+nav {
+  border-top: 1px solid var(--line);
+  padding-top: 0.55rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+nav button {
+  padding: 0.23rem;
+}
+dialog {
+  width: min(36rem, 95%);
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--hot);
+  padding: 1.5rem;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: #040713b8;
+}
+h3 {
+  color: var(--hot);
+  margin: 0 0 1rem;
+}
+form input,
+form select {
+  width: 100%;
+  margin: 0.5rem 0;
+}
+.bottom {
+  justify-content: flex-end;
+  margin-top: 1.25rem;
+}
+@media (max-width: 1150px) {
+  .activity,
+  .author {
+    display: none;
+  }
+  .commit {
+    gap: 0.6rem;
+  }
+}
+@media (max-width: 950px) {
+  .ref,
+  .age {
+    display: none;
+  }
+  header {
+    flex-wrap: wrap;
+  }
+  main {
+    grid-template-columns: 19rem minmax(0, 1fr);
+  }
+}
+@media (max-width: 950px) {
+  h2 {
+    letter-spacing: normal;
+    gap: 0.4rem;
+  }
+  #summary {
+    font-size: 0.84rem;
+  }
+}
+@media (max-width: 780px), (max-height: 590px) {
+  body {
+    height: auto;
+    display: block;
+    padding: 0.75rem;
+  }
+  header {
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+  }
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(4, 22rem);
+    margin-bottom: 1rem;
+  }
+  .tools {
+    margin: 0;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+  button,
+  a,
+  select,
+  input,
+  .commit {
+    min-height: 44px;
+  }
+  #location {
+    flex: 1;
+  }
+  time {
+    display: none;
+  }
+  .commit svg {
+    width: 3.3rem;
+  }
+  #hint,
+  #stage {
+    flex-wrap: wrap;
+  }
+}
+#compareBar,
+#pair,
+.historyRow {
+  display: flex;
+  align-items: center;
+}
+#compareBar {
+  padding: 0 0.7rem 0.45rem;
+  gap: 0.8rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.92rem;
+}
+#commitQuery {
+  flex: 1;
+}
+#pair {
+  gap: 0.22rem;
+}
+#pair button {
+  border: 1px solid var(--line);
+  white-space: nowrap;
+  min-width: fit-content;
+}
+#pair button:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: default;
+}
+#pair .swap {
+  color: var(--hot);
+  font-size: 1.2em;
+  line-height: 1.2;
+}
+.historyRow {
+  height: 2.16rem;
+  padding-left: 0.5rem;
+}
+.historyRow:hover {
+  background: color-mix(in srgb, var(--hot) 8%, var(--bg));
+}
+.historyRow .commit {
+  flex: 1;
+  min-width: 0;
+  padding-left: 0.38rem;
+  height: 100%;
+}
+.historyRow .marker {
+  color: var(--muted);
+  padding-inline: 0.25rem;
+  white-space: pre;
+}
+.marker.from,
+#pair .from {
+  color: var(--alt);
+  background: color-mix(in srgb, var(--alt) 14%, var(--bg));
+}
+.marker.to,
+#pair .to {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, var(--bg));
+}
+.historyRow .marker:hover {
+  outline: 1px solid var(--hot);
+  color: var(--hot);
+}
+#files button.row {
+  padding: 0.4rem 0.8rem;
+}
+#hint button,
+#stage button {
+  white-space: nowrap;
+}
+#hint > span:first-child {
+  white-space: nowrap;
+}
+#fileMode {
+  font-weight: inherit;
+}
+#commits svg {
+  width: 5.25rem;
+}
+#diff {
+  overflow-anchor: none;
+}
+body.zoom #patch {
+  display: flex;
+  position: fixed;
+  inset: 1.2rem 0.8rem 0.8rem;
+  z-index: 5;
+  background: var(--bg);
+}
+body.zoom main > section:not(#patch),
+body.zoom header,
+body.zoom footer {
+  visibility: hidden;
+}
+body.zoom {
+  overflow: hidden;
+}
+@media (max-width: 1300px) {
+  .activity {
+    display: none;
+  }
+  .tools {
+    gap: 0.4rem;
+  }
+  .tools > * {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 1080px) {
+  .historyRow .age {
+    display: none;
+  }
+  .commit .ref {
+    display: inline-block;
+  }
+  #compareBar {
+    gap: 0.35rem;
+  }
+  #pair button {
+    padding-inline: 0.32rem;
+  }
+  #hint {
+    gap: 0.35rem;
+  }
+  #hint button {
+    padding-inline: 0.25rem;
+  }
+  #commits svg {
+    width: 4.2rem;
+  }
+}
+@media (max-width: 950px) {
+  #compareBar {
+    flex-wrap: wrap;
+  }
+  #commitQuery {
+    flex: 1 0 100%;
+  }
+  #pair {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #stage {
+    padding-inline: 0.25rem;
+  }
+  #stage button {
+    padding-inline: 0.3rem;
+  }
+  .historyRow {
+    padding-left: 0.2rem;
+  }
+  .historyRow .commit {
+    gap: 0.4rem;
+  }
+}
+@media (max-width: 780px), (max-height: 590px) {
+  .historyRow {
+    height: 44px;
+  }
+  .historyRow button {
+    min-height: 0;
+  }
+  #compareBar {
+    flex-wrap: wrap;
+  }
+  #hint,
+  #stage {
+    gap: 0.25rem;
+    font-size: 0.88rem;
+  }
+  #pair {
+    font-size: 0.85rem;
+    flex-wrap: wrap;
+  }
+  #hint button {
+    min-height: 32px;
+  }
+  .tools > * {
+    min-height: 36px;
+  }
+  main {
+    grid-template-rows: 20rem 25rem 18rem 26rem;
+  }
+}
+@media (max-width: 550px) {
+  #pair button {
+    font-size: 0.8rem;
+    padding: 0.2rem;
+  }
+  #commits svg {
+    width: 3.3rem;
+  }
+  .historyRow {
+    font-size: 0.86rem;
+  }
+  .commit .ref {
+    max-width: 16%;
+  }
+  .commit .clip {
+    min-width: 4ch;
+  }
+  #location {
+    font-size: 0.9rem;
+  }
+  .tools {
+    font-size: 0.9rem;
+  }
+}

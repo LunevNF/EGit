@@ -1,0 +1,567 @@
+use super::*;
+use crate::app::{Panel, Prompt};
+use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use egit_core::catalog::Project;
+use std::fs;
+
+fn press(app: &mut App, key: KeyCode) {
+    assert!(!app.key(key.into()));
+}
+fn type_keys(app: &mut App, keys: &str) {
+    for c in keys.chars() {
+        press(app, KeyCode::Char(c));
+    }
+}
+
+#[test]
+fn keyboard_search_and_layout() {
+    let mut app = App::new("workspace".into());
+    for name in ["Бета", "Альфа"] {
+        app.projects.push(Project {
+            name: name.into(),
+            path: format!("workspace/{name}"),
+            branch: "main".into(),
+            kind: "worktree".into(),
+        });
+    }
+    app.filter(Panel::Projects);
+    let text = snapshot(&mut app, 128, 36).unwrap();
+    for label in [
+        "ПРОЕКТЫ 2 / 2",
+        "ГРАФ",
+        "ИЗМЕНЕНИЯ",
+        "DIFF",
+        "Профи",
+        "Кибер",
+        "Альфа",
+    ] {
+        assert!(text.contains(label), "{label}");
+    }
+    type_keys(&mut app, "/АЛЬФ main workspace");
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.selected_project().unwrap().name, "Альфа");
+    assert_eq!(app.count(Panel::Projects), 1);
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.count(Panel::Projects), 2);
+    type_keys(&mut app, "to2");
+    let text = snapshot(&mut app, 96, 23).unwrap();
+    assert!(text.contains("Матрица") && text.contains("Лёгкий"));
+    let text = snapshot(&mut app, 52, 15).unwrap();
+    assert!(text.contains("ГРАФ") && !text.contains("ПРОЕКТЫ"));
+    type_keys(&mut app, "?");
+    assert_eq!(app.prompt, Some(Prompt::Help));
+    for (w, h) in [(12, 5), (26, 8), (80, 20), (180, 50)] {
+        snapshot(&mut app, w, h).unwrap();
+    }
+}
+
+#[test]
+fn mouse_switches_theme_and_focus() {
+    let mut app = App::new("workspace".into());
+    let text = snapshot(&mut app, 128, 36).unwrap();
+    let x = text
+        .lines()
+        .next()
+        .unwrap()
+        .split("Кибер")
+        .next()
+        .unwrap()
+        .chars()
+        .count();
+    let click = |column, row| MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::empty(),
+    };
+    app.mouse(click(x as u16, 0));
+    assert_eq!(app.theme, 1);
+    app.mouse(click(62, 23));
+    assert!(app.focus == Panel::Patch);
+}
+
+#[test]
+fn comparison_swaps_and_returns() {
+    use egit_core::Commit;
+    let mut app = App::new("workspace".into());
+    let commits = ["aaaaaaa1", "bbbbbbb2", "ccccccc3"]
+        .into_iter()
+        .map(|hash| Commit {
+            hash: hash.repeat(5),
+            parents: vec!["a".repeat(40), "b".repeat(40)],
+            title: "Правка".into(),
+            author: "Автор".into(),
+            date: "2026-01-15".into(),
+            refs: String::new(),
+            lane: 0,
+            edges: vec![[0, 0]],
+        })
+        .collect();
+    app.repo = Some(app::Repo {
+        path: "".into(),
+        branch: "main".into(),
+        ahead: 0,
+        behind: 0,
+        files: vec![],
+        commits,
+    });
+    app.filter(Panel::History);
+    type_keys(&mut app, "2ajjbxz");
+    let text = snapshot(&mut app, 128, 36).unwrap();
+    assert!(text.contains("ccccccc3 -> aaaaaaa1") && !text.contains("ПРОЕКТЫ"));
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Esc);
+    assert!(!app.comparison.active() && app.focus == Panel::History);
+    assert_eq!(app.cursor[1], 2);
+    type_keys(&mut app, "m");
+    assert_eq!(app.comparison.a, "a".repeat(40));
+    type_keys(&mut app, "m");
+    assert_eq!(app.comparison.a, "b".repeat(40));
+    type_keys(&mut app, "dневерный ввод");
+    press(&mut app, KeyCode::Enter);
+    assert!(app.notice.contains("SHA"));
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.comparison.a, "b".repeat(40));
+    press(&mut app, KeyCode::Esc);
+    type_keys(&mut app, "k");
+    assert_eq!(app.cursor[1], 1);
+}
+
+#[test]
+fn explicit_init_stage_and_unstage_in_scratch_directory() {
+    let dir = env::temp_dir().join(format!(
+        "egit-tui-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let mut app = App::new(dir.to_str().unwrap().into());
+    fs::write(dir.join("файл.txt"), "пример").unwrap();
+    type_keys(&mut app, "imain");
+    assert!(!dir.join(".git").exists());
+    press(&mut app, KeyCode::Enter);
+    while app.scanning() {
+        app.poll_scan();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(dir.join(".git").exists(), "{}", app.notice);
+    assert_eq!(app.file().unwrap().mode, "untracked");
+    type_keys(&mut app, "3 ");
+    assert_eq!(app.file().unwrap().mode, "staged");
+    type_keys(&mut app, "c");
+    assert!(app.prompt == Some(Prompt::CommitMessage));
+    press(&mut app, KeyCode::Esc);
+    type_keys(&mut app, " ");
+    assert_eq!(app.file().unwrap().mode, "untracked");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn command_palette_guards_writes_and_returns_to_context() {
+    use crate::commands::Step;
+    let mut app = App::new("workspace".into());
+    app.repo = Some(app::Repo {
+        path: "workspace/project".into(),
+        branch: "main".into(),
+        ahead: 0,
+        behind: 0,
+        files: vec![],
+        commits: vec![],
+    });
+    type_keys(&mut app, "3gj");
+    press(&mut app, KeyCode::Enter);
+    type_keys(&mut app, "develop");
+    press(&mut app, KeyCode::Enter);
+    assert!(app.commands.step == Step::Confirm);
+    let text = snapshot(&mut app, 128, 36).unwrap();
+    for label in ["develop", "workspace/project", "подтвердить"] {
+        assert!(text.contains(label));
+    }
+    for _ in 0..3 {
+        press(&mut app, KeyCode::Esc);
+    }
+    assert!(app.commands.step == Step::Closed);
+    assert_eq!(app.focus, Panel::Files);
+    type_keys(&mut app, "sj");
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.commands.fields[0], "gitlab");
+    for (w, h) in [(26, 8), (80, 20), (128, 36)] {
+        snapshot(&mut app, w, h).unwrap();
+    }
+}
+
+#[test]
+fn hunk_navigation_and_confirmation() {
+    let mut app = App::new("workspace".into());
+    app.repo = Some(app::Repo {
+        path: "workspace/project".into(),
+        branch: "main".into(),
+        ahead: 0,
+        behind: 0,
+        files: vec![app::File {
+            name: "demo".into(),
+            mode: "worktree",
+            code: "M".into(),
+        }],
+        commits: vec![],
+    });
+    app.patch.hunks = vec![1, 3];
+    app.patch.lines = [
+        "diff --git a/demo b/demo",
+        "@@ -1 +1 @@",
+        "+один",
+        "@@ -33 +33 @@",
+        "+два",
+    ]
+    .map(str::to_owned)
+    .into();
+    type_keys(&mut app, "4]]u");
+    assert_eq!(app.prompt, Some(Prompt::Hunk));
+    let text = snapshot(&mut app, 128, 36).unwrap();
+    assert!(text.contains("Блок 2 - demo - @@ -33"));
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.hunk_index(), Some(1));
+    type_keys(&mut app, "[");
+    assert_eq!(app.hunk_index(), Some(0));
+}
+
+#[test]
+fn blame_scroll_and_worktree_commands() {
+    use crate::commands::Step;
+    let mut app = App::new("workspace".into());
+    type_keys(&mut app, "3g");
+    let cmd = &mut app.commands;
+    let items = cmd.items(true);
+    for op in ["worktree", "worktrees", "blame"] {
+        assert!(items.iter().any(|item| item.0 == op));
+    }
+    cmd.cursor = items.iter().position(|item| item.0 == "blame").unwrap();
+    cmd.step = Step::Result;
+    cmd.output = "Старая строка\n123456789012новая строка".into();
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Right);
+    let text = snapshot(&mut app, 128, 36).unwrap();
+    assert!(text.contains("новая строка") && !text.contains("123456789012"));
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.focus, Panel::Files);
+}
+
+#[test]
+fn quoted_renames_keep_utf8_paths_and_review_position() {
+    let patch = r#"diff --git "a/\320\257.txt" "b/\320\256 \"file\".txt"
+rename from "\320\257.txt"
+rename to "\320\256 \"file\".txt"
+--- "a/\320\257.txt"
++++ "b/\320\256 \"file\".txt"
+@@ -3 +8 @@
+-было
++стало
+diff --git a/plain "b/\320\257"
+rename from plain
+rename to "\320\257"
+"#;
+    let json = serde_json::json!({"patch":patch,"sha":"hash"});
+    let mut session = commands::session::Session::parse(&json.to_string(), true).unwrap();
+    session.select(2);
+    let request: serde_json::Value = serde_json::from_str(&session.request().unwrap()).unwrap();
+    assert_eq!(request["oldPath"], "Я.txt");
+    assert_eq!(request["path"], "Ю \"file\".txt");
+    assert_eq!(request["line"], 8);
+    let files = &session.patch.as_ref().unwrap().files;
+    assert_eq!(files[1].old_name, "plain");
+    assert_eq!(files[1].name, "Я");
+    assert_eq!(files[1].code, 'R');
+}
+
+#[test]
+fn patch_alignment_and_file_navigation() {
+    let data=crate::patch::PatchData::parse("diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -8,2 +8,2 @@\n next\n-old\n+new\ndiff --git a/b b/b\nnew file mode 100644\n--- /dev/null\n+++ b/b\n@@ -0,0 +1 @@\n+привет\n".into(),false,None);
+    assert_eq!(data.numbers[2], (Some(9), None));
+    assert_eq!(data.numbers[3], (None, Some(9)));
+    assert_eq!(data.files[0].removed, 1);
+    assert_eq!(data.files[1].code, 'A');
+    assert_eq!(data.files[1].added, 1);
+    let mut app = App::new("workspace".into());
+    app.comparison.a = "aaaaaaa1".into();
+    app.comparison.b = "bbbbbbb2".into();
+    app.patch = data;
+    let first = snapshot(&mut app, 128, 36).unwrap();
+    assert!(first.contains("aaaaaaa1 -> bbbbbbb2") && !first.contains("привет"));
+    press(&mut app, KeyCode::Right);
+    let next = snapshot(&mut app, 128, 36).unwrap();
+    assert!(next.contains("привет") && !next.contains("+new"));
+    assert_eq!(
+        app.compare_args(),
+        ["--compare", "aaaaaaa1", "bbbbbbb2", "b"]
+    );
+}
+
+#[test]
+fn server_login_without_repository_keeps_provider_and_shows_consent() {
+    use app::Target;
+    use commands::Step;
+    let mut app = App::new("workspace".into());
+    assert!(app.repo.is_none());
+    app.pro = false;
+    type_keys(&mut app, "s");
+    assert!(snapshot(&mut app, 80, 20)
+        .unwrap()
+        .contains("Войти через браузер"));
+    press(&mut app, KeyCode::Enter);
+    type_keys(&mut app, "x");
+    press(&mut app, KeyCode::Backspace);
+    assert_eq!(app.commands.fields[0], "github");
+    press(&mut app, KeyCode::Enter);
+    assert!(app.commands.step == Step::Confirm);
+    let text = snapshot(&mut app, 60, 16).unwrap();
+    assert!(text.contains("repo") && text.contains("закрытые"));
+    press(&mut app, KeyCode::Esc);
+    snapshot(&mut app, 60, 16).unwrap();
+    let rect = app
+        .targets
+        .iter()
+        .find(|(_, target)| matches!(target, Target::Provider(1)))
+        .unwrap()
+        .0;
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: rect.x,
+        row: rect.y,
+        modifiers: KeyModifiers::empty(),
+    });
+    assert_eq!(app.commands.fields[0], "gitlab");
+    press(&mut app, KeyCode::Enter);
+    assert!(snapshot(&mut app, 60, 16).unwrap().contains("api"));
+    for _ in 0..3 {
+        press(&mut app, KeyCode::Esc);
+    }
+    app.shortcut(true, "configure");
+    assert_eq!(app.commands.fields[0], "gitlab");
+    press(&mut app, KeyCode::Enter);
+    type_keys(&mut app, "https://git.example");
+    press(&mut app, KeyCode::Enter);
+    type_keys(&mut app, "public-123");
+    press(&mut app, KeyCode::Enter);
+    let text = snapshot(&mut app, 80, 20).unwrap();
+    assert!(app.commands.step == Step::Confirm);
+    assert!(text.contains("https://git.example") && text.contains("public-123"));
+}
+
+#[test]
+fn github_code_and_cancellation_remain_visible_on_small_screen() {
+    let mut app = App::new("workspace".into());
+    app.shortcut(true, "login");
+    app.commands.step = commands::Step::Busy;
+    app.commands.output = "AAAA-BBBB".into();
+    let text = snapshot(&mut app, 40, 12).unwrap();
+    assert!(text.contains("AAAA-BBBB") && text.contains("Esc Отменить"));
+    app.commands.cancelling = true;
+    let text = snapshot(&mut app, 40, 12).unwrap();
+    assert!(text.contains("Отмена входа") && !text.contains("AAAA-BBBB"));
+}
+
+#[test]
+fn review_and_direct_commands() {
+    let mut app = App::new("workspace".into());
+    type_keys(&mut app, "s");
+    for op in [
+        "login",
+        "whoami",
+        "profile",
+        "configure",
+        "reset-profile",
+        "logout",
+        "approve",
+        "comments",
+        "review-diff",
+        "public-repo",
+    ] {
+        assert!(app.commands.items(true).iter().any(|entry| entry.0 == op));
+    }
+    press(&mut app, KeyCode::Esc);
+    type_keys(&mut app, "f");
+    let text = snapshot(&mut app, 128, 36).unwrap();
+    assert!(text.contains("Git Flow") && text.contains("hotfix"));
+    press(&mut app, KeyCode::Esc);
+    type_keys(&mut app, "g");
+    for op in [
+        "conflicts",
+        "conflict",
+        "rebase",
+        "rebase-autosquash",
+        "rebase-merges",
+        "rebase-skip",
+        "seed",
+    ] {
+        assert!(app.commands.items(true).iter().any(|entry| entry.0 == op));
+    }
+}
+#[test]
+fn conflict_editor_keeps_exact_source_and_guards_writes() {
+    let mut app = App::new("workspace".into());
+    let input = serde_json::json!({"base":"основа","ours":"наш\r\n","theirs":"их\r\n","result":"<<<<<<< HEAD\r\nнаш\r\n=======\r\nих\r\n>>>>>>> feature\r\n"});
+    app.editor = Some(conflict::Editor::new("пример", &input.to_string()).unwrap());
+    let text = snapshot(&mut app, 128, 36).unwrap();
+    for label in ["F2 База", "F3 Наши", "F4 Их", "Результат"] {
+        assert!(text.contains(label));
+    }
+    press(&mut app, KeyCode::F(3));
+    press(&mut app, KeyCode::End);
+    type_keys(&mut app, " вариант");
+    press(&mut app, KeyCode::F(10));
+    let editor = app.editor.as_ref().unwrap();
+    assert_eq!(editor.confirm, Some(true));
+    let value: serde_json::Value = serde_json::from_str(&editor.request()).unwrap();
+    assert_eq!(value["result"], "наш вариант\r\n");
+    assert_eq!(value["original"], input["result"]);
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.editor.as_ref().unwrap().confirm, Some(false));
+    press(&mut app, KeyCode::Enter);
+    assert!(app.editor.is_none());
+}
+
+#[test]
+fn live_filter_and_mouse_menu() {
+    let mut app = App::new("workspace".into());
+    for name in ["editor", "tools"] {
+        app.projects.push(Project {
+            name: name.into(),
+            path: format!("workspace/{name}"),
+            branch: "main".into(),
+            kind: "worktree".into(),
+        });
+    }
+    app.filter(Panel::Projects);
+    type_keys(&mut app, "/editor");
+    assert_eq!(app.count(Panel::Projects), 1);
+    let text = snapshot(&mut app, 128, 36).unwrap();
+    assert!(text.contains("editor█") && !text.contains("tools"));
+    press(&mut app, KeyCode::Esc);
+    type_keys(&mut app, "s");
+    snapshot(&mut app, 128, 36).unwrap();
+    let (rect, _) = app
+        .targets
+        .iter()
+        .find(|(_, target)| matches!(target, app::Target::Menu(1)))
+        .unwrap();
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: rect.x,
+        row: rect.y,
+        modifiers: KeyModifiers::empty(),
+    });
+    assert_eq!(app.commands.cursor, 1);
+    assert!(app.commands.step == commands::Step::Form);
+}
+
+#[test]
+fn plan_changes_order_and_requires_explicit_confirmation() {
+    use commands::{session::Session, Step};
+    let mut app = App::new("workspace".into());
+    let cmd = &mut app.commands;
+    cmd.open(false);
+    cmd.cursor = cmd
+        .items(true)
+        .iter()
+        .position(|item| item.0 == "rebase-plan")
+        .unwrap();
+    cmd.step = Step::Choose;
+    let plan = serde_json::json!({"branch":"test","base":"main","steps":[
+        {"sha":"aaa","title":"Первый","action":"pick"},
+        {"sha":"bbb","title":"Второй","action":"pick"}
+    ]});
+    cmd.session = Some(Session::parse(&plan.to_string(), false).unwrap());
+    type_keys(&mut app, "]");
+    press(&mut app, KeyCode::Left);
+    let session = app.commands.session.as_ref().unwrap();
+    assert_eq!(session.data["steps"][1]["action"], "drop");
+    assert_eq!(session.data["steps"][1]["sha"], "aaa");
+    press(&mut app, KeyCode::Enter);
+    assert!(app.commands.step == Step::Confirm);
+    assert!(snapshot(&mut app, 115, 23).unwrap().contains("drop 1"));
+    press(&mut app, KeyCode::Esc);
+    assert!(app.commands.step == Step::Choose);
+    assert!(snapshot(&mut app, 115, 23).unwrap().contains("Второй"));
+    press(&mut app, KeyCode::Esc);
+    assert!(app.commands.step == Step::Form && app.commands.session.is_none());
+}
+
+#[test]
+fn review_tracks_file_side_and_draft_without_a_write() {
+    use commands::{session::Session, Step};
+    let mut app = App::new("workspace".into());
+    let cmd = &mut app.commands;
+    cmd.open(true);
+    cmd.cursor = cmd
+        .items(true)
+        .iter()
+        .position(|item| item.0 == "review-context")
+        .unwrap();
+    cmd.step = Step::Choose;
+    let response = serde_json::json!({"sha":"test","base":"base","start":"start",
+        "patch":"diff --git a/old file b/new file\n--- a/old file\n+++ b/new file\n@@ -21 +12 @@\n-Удалено\n+Добавлено\n"});
+    cmd.session = Some(Session::parse(&response.to_string(), true).unwrap());
+    press(&mut app, KeyCode::Enter);
+    assert!(app.commands.step == Step::Choose);
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Enter);
+    type_keys(&mut app, "Проверить");
+    let request = |a: &App| {
+        serde_json::from_str::<serde_json::Value>(
+            &a.commands.session.as_ref().unwrap().request().unwrap(),
+        )
+        .unwrap()
+    };
+    let left = request(&app);
+    assert_eq!(left["line"], 21);
+    assert_eq!(left["side"], "LEFT");
+    assert_eq!(left["oldPath"], "old file");
+    assert_eq!(left["expectedBase"], "base");
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Down);
+    let right = request(&app);
+    assert_eq!(right["side"], "RIGHT");
+    assert_eq!(right["line"], 12);
+    assert_eq!(right["path"], "new file");
+    assert_eq!(right["body"], "");
+    press(&mut app, KeyCode::Up);
+    press(&mut app, KeyCode::Enter);
+    assert!(snapshot(&mut app, 96, 20).unwrap().contains("Проверить"));
+    press(&mut app, KeyCode::Enter);
+    assert!(app.commands.step == Step::Confirm);
+    press(&mut app, KeyCode::Esc);
+    assert!(app.commands.step == Step::Comment);
+}
+
+#[test]
+fn default_choice_does_not_need_repo_and_escape_skips_saving() {
+    let mut app = App::new("workspace".into());
+    press(&mut app, KeyCode::F(6));
+    let old = app.commands.fields[0].clone();
+    assert!(app.commands.step == commands::Step::Form);
+    press(&mut app, KeyCode::Right);
+    assert_ne!(old, app.commands.fields[0]);
+    press(&mut app, KeyCode::Enter);
+    assert!(app.commands.step == commands::Step::Confirm);
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(old, egit_core::shell::default_shell());
+}
+
+#[test]
+fn command_modes_keep_distinct_bindings() {
+    let mut app = App::new("workspace".into());
+    type_keys(&mut app, "og");
+    let list = app.commands.items(app.pro);
+    assert!(list.iter().any(|entry| entry.0 == "seed"));
+    assert!(!list.iter().any(|entry| entry.0 == "rebase"));
+    press(&mut app, KeyCode::Esc);
+    type_keys(&mut app, "or");
+    assert!(app.commands.host && app.commands.step == commands::Step::Form);
+    assert_eq!(app.commands.items(app.pro)[app.commands.cursor].0, "create");
+}

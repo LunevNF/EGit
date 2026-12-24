@@ -1,0 +1,163 @@
+// Load all classic scripts into one JS realm, as in terminal.html.
+// Only test renderer and IPC contracts, without a browser or a real repository.
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const read = file => fs.readFileSync(path.join(__dirname, '../crates/gui/ui', file), 'utf8');
+const scripts = [...read('terminal.html').matchAll(/<script (?:defer )?src="([^"]+)"/g)].map(m => m[1]);
+const normalize = text => text.replaceAll('\r\n','\n');
+assert.equal(normalize(read('terminal.css')), normalize(read('../../../prototype/terminal.css')));
+assert.equal(read('terminal.js').match(/\bgui\(/g).length, 2, 'Only the explicit GUI link can navigate');
+assert.doesNotMatch(read('terminal-tools.js'), /location\.|index\.html/);
+
+const patch = 'diff --git a/a b/a\nindex abc..def 100644\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-old\n+<script>\n';
+function create(view, conflict = false, terminalPath = '') {
+  const calls = [], nodes = new Map();
+  function element(selector) {
+    if (!nodes.has(selector)) nodes.set(selector, {
+      value: '', dataset: {}, style:{}, innerHTML: '', classList: { add(){}, toggle(){}, contains(){return false;} },
+      querySelector: element, querySelectorAll: () => [], focus(){}, scrollIntoView(){},
+      showModal(){ this.open = true; }, close(){ this.open = false; },
+      addEventListener(){}, removeEventListener(){},
+    });
+    return nodes.get(selector);
+  }
+  const context = vm.createContext({
+    TextEncoder, TextDecoder,
+    localStorage: {root:'/catalog'}, setInterval(){},
+    sessionStorage:{terminalPath,egitTransfer:view && JSON.stringify({view,path:'/test',file:'a'}),removeItem(key){delete this[key];}},
+    document:{
+      body:element('body'),documentElement:element('html'),querySelector:element,
+      querySelectorAll:()=>[],addEventListener(){},
+    },
+  });
+  context.window = context;
+  context.__TAURI__ = {core:{invoke:async (command,args) => {
+    calls.push({command,args});
+    switch (command) {
+      case 'root': return '/launch';
+      case 'cached': case 'scan': return [{path:'/test',name:'test',branch:'main'}];
+      case 'status': return {branch:'main',files:[{path:'a',index:conflict?'U':view === 'partial'?'M':' ',worktree:conflict?'U':'M'}],ahead:0,behind:0};
+      case 'history': case 'file_history': return ['a','b'].map((token,index) => ({
+        hash:token.repeat(40),title:'Title ' + token, refs:'', author:'test',lane:0,date:'2026-01-01',
+        parents:index === 0 ? ['b'.repeat(40),'c'.repeat(40)] : [],
+      }));
+      case 'diff': return patch;
+      case 'hosting':
+        if (args.op === 'reviews') return JSON.stringify([{number:42, title:'Fix <x>',from:'feature',to:'main',status:'open'}]);
+        if (args.op === 'review-diff') return patch;
+        if (args.op === 'detail') return 'Title\n' + 'a'.repeat(40);
+        if (args.op === 'comments') return '<script>';
+        throw Error('Unexpected hosting command ' + args.op);
+      case 'action':
+        if (args.op === 'rebase-apply') return 'Остановка для edit';
+        if (args.op === 'conflicts') return 'a';
+        if (args.op === 'conflict') return JSON.stringify({result:'<x>',ours:'ours',theirs:'theirs',base:'base'});
+        if (args.op === 'branches') return 'main\ndevelop';
+        return '';
+      case 'stage': return;
+      default: throw Error('Unexpected request ' + command);
+    }
+  }}};
+  const run = text => vm.runInContext(text,context);
+  for (const name of scripts) {
+    new vm.Script(read(name).replace(/^start\(\).catch\(failure\);/m,''),{filename:name}).runInContext(context);
+  }
+  return {calls,run,element};
+}
+
+async function verify() {
+  const partial = create('partial');
+  await partial.run('launchTerminal()');
+  await partial.run('repo.file = 1; load(repo.path)');
+  assert.equal(partial.run('repo.files[repo.file].mode'), 'staged', 'Keep the staged side after refresh');
+  for (const [view,path,expected] of [['changes','/other','/test'],['','/current','/current'],['','','/launch']]) {
+    const refresh = create(view,false,path);
+    await refresh.run('launchTerminal()');
+    assert.equal(refresh.run('sessionStorage.terminalPath'), expected);
+    assert.equal(refresh.calls.some(c=>c.command==='stage'),false);
+  }
+  const rebase = create('changes');
+  await rebase.run('launchTerminal()');
+  await rebase.run("mutate('action',{path:repo.path,op:'rebase-apply'},'Готово')");
+  assert.equal(rebase.element('#message').textContent,'Остановка для edit');
+  const {run,element} = create('changes');
+  await run('launchTerminal()');
+  assert.match(element('#diff').innerHTML,/&lt;script&gt;/);
+  assert.equal(run('canStageHunk(repo.cache.patches[0])'),true);
+  const tricky = patch + '+a\r@@ -0 +0 @@\u2028@@ -1 +1 @@\n@@ -8 +8 @@\n-b\n+c\n';
+  const choices = run('hunkChoices(parse(' + JSON.stringify(tricky) + ')[0])');
+  assert.equal(choices.length, 2);
+  assert.match(choices[1], /^@@ -8 \+8 @@/);
+  assert.equal(run('canStageHunk({...repo.cache.patches[0],editable:false})'),false);
+  const rename = patch.replace('a/a b/a', 'a/old b/new').replace('--- a/a','--- a/old').replace('+++ b/a','+++ b/new');
+  assert.equal(run('parse(' + JSON.stringify(rename) + ')[0].path'),'new');
+  const renamedOnly = 'diff --git a/old b/b/new\nsimilarity index 100%\nrename from old\nrename to b/new\n';
+  assert.equal(run('parse(' + JSON.stringify(renamedOnly) + ')[0].path'),'b/new');
+  const binary = 'diff --git "a/\\320\\260.png" "b/\\320\\260.png"\nBinary files differ\n';
+  assert.equal(run('parse(' + JSON.stringify(binary) + ')[0].path'),'а.png');
+  assert.equal(run('workingRows([{path:"a",index:"U",worktree:"D"}])[0].partial'),false);
+  await run('run("flow")');
+  assert.match(element('form').innerHTML,/Git Flow/);
+  await run('run("server")');
+  assert.match(element('.operations').innerHTML,/data-op="fetch"/);
+  await run('routeTerminal("operations")');
+  assert.match(element('.operations').innerHTML,/data-op="branch"/);
+  await run('routeTerminal("conflict")');
+  assert.match(element('#confirm').innerHTML,/Разрешение конфликтов/);
+  await run('routeTerminal("rebase")');
+  assert.match(element('#confirm').innerHTML,/Интерактивный/);
+  await run('prefs["host:/test"]="gitlab";prefs["host:/test:gitlab"]="group/project";run("review")');
+  assert.match(element('#body').innerHTML,/reviewNew/);
+  assert.match(element('.cards').innerHTML,/Fix &#60;x&#62;/);
+  await run('routeTerminal("discussion:0")');
+  assert.match(element('#confirm').innerHTML,/По строкам/);
+  assert.doesNotMatch(element('#confirm').innerHTML,/<script>/);
+  await run('routeTerminal("review:0")');
+  assert.match(element('#body').innerHTML,/reviewFile/);
+  assert.equal(run('state.snapshot.number'),42);
+  await run('routeTerminal("back")');
+  assert.equal(run('state.view'),'reviews');
+  await run('run("palette")');
+  assert.match(element('#actions').innerHTML,/Оболочка по умолчанию/);
+  element('input').value = 'test main';
+  element('input').oninput();
+  assert.match(element('#actions').innerHTML,/repo-0/);
+  const setup = create('new');
+  await setup.run('window.startSetup = (existing,options) => { window.setupState = {existing,options}; }; launchTerminal()');
+  assert.equal(setup.run('setupState.options.path'),'/test');
+  assert.equal(setup.calls.some(call => call.command === 'status'),false);
+  const transfer = create('history');
+  await transfer.run('Object.assign(session, {draft:"draft",filter:"Title",historyFile:"a",selectedSha:"b".repeat(40)});launchTerminal()');
+  assert.ok(transfer.calls.some(c => c.command === 'diff' && c.args.mode === 'commit' && c.args.file === 'a' && c.args.a === 'b'.repeat(40)));
+  const fromTerminal = transfer.run('window.location = {}; gui();JSON.parse(sessionStorage.egitTransfer)');
+  assert.equal(fromTerminal.selectedSha,'b'.repeat(40));
+  assert.equal(fromTerminal.historyFile,'a');
+  assert.equal(fromTerminal.filter,'Title');
+  assert.equal(fromTerminal.draft,'draft');
+  for (const [view,op] of [['head','diff'],['history','file_history'],['blame','action']]) {
+    const test = create(view);
+    await test.run('launchTerminal()');
+    assert.ok(test.calls.some(({command,args}) => command===op &&
+      (view==='blame' ? args.op==='blame' : view==='head' ? args.mode==='head' : args.file==='a')),view);
+  }
+  for (const view of ['stage','unstage']) {
+    const conflict = create(view,true);
+    await conflict.run('launchTerminal()');
+    assert.match(conflict.element('#confirm').innerHTML,/Разрешение конфликтов/);
+    assert.equal(conflict.calls.some(c => c.command === 'stage'),false);
+    for (const allow of [false,true]) {
+      const test = create(view);
+      await test.run('dialog = async () => ' + allow + ';launchTerminal()');
+      const writes = test.calls.filter(c => c.command === 'stage');
+      assert.equal(writes.length,Number(allow));
+      if (allow) assert.equal(writes[0].args.staged,view==='stage');
+    }
+  }
+  console.log('EGit terminal - scripts, dialogs, commands, context launch and write confirmation OK');
+}
+verify().catch(error => {console.error(error);process.exitCode=1;});

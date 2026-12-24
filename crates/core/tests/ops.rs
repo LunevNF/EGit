@@ -1,0 +1,324 @@
+use egit_core::{action, validate_remote};
+use std::fs;
+use std::process::Command;
+use tempfile::{tempdir, TempDir};
+
+fn git(root: &str, args: &[&str]) -> String {
+    let output = Command::new("git")
+        .current_dir(root)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{args:?} {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout)
+        .unwrap()
+        .trim_end()
+        .to_owned()
+}
+
+fn setup() -> (TempDir, String) {
+    let dir = tempdir().unwrap();
+    let root = dir.path().to_str().unwrap().to_string();
+    git(&root, &["init", "-b", "main"]);
+    for (key, value) in [
+        ("user.email", "tests@example.invalid"),
+        ("user.name", "EGit Tests"),
+        ("commit.gpgsign", "false"),
+        ("tag.gpgsign", "false"),
+    ] {
+        git(&root, &["config", "--local", key, value]);
+    }
+    git(
+        &root,
+        &["commit", "--allow-empty", "-m", "Начальная версия"],
+    );
+    (dir, root)
+}
+
+fn commit(root: &str, file: &str, text: &str) -> String {
+    fs::write(std::path::Path::new(root).join(file), text).unwrap();
+    git(root, &["add", "--", file]);
+    git(root, &["commit", "-m", text]);
+    git(root, &["rev-parse", "HEAD"])
+}
+
+#[test]
+fn interactive_rebase_reorders_validates_and_stops() {
+    let (_dir, path) = setup();
+    git(&path, &["switch", "-c", "topic"]);
+    let a = commit(&path, "a", "Первый");
+    commit(&path, "b", "Второй");
+    let last = commit(&path, "c", "Третий");
+    let preview = || -> serde_json::Value {
+        serde_json::from_str(&action(&path, "rebase-plan", "main").unwrap()).unwrap()
+    };
+    let apply = |p: &serde_json::Value| action(&path, "rebase-apply", &p.to_string());
+    let original = preview();
+    assert_eq!(original["steps"][0]["sha"], a);
+    for (field, value) in [
+        ("action", "exec anything"),
+        ("action", "squash"),
+        ("action", "pick\nexec bad"),
+        ("sha", last.as_str()),
+    ] {
+        let mut bad = original.clone();
+        bad["steps"][0][field] = value.into();
+        assert!(apply(&bad).is_err());
+    }
+    let mut stale = original.clone();
+    stale["onto"] = last.clone().into();
+    assert!(apply(&stale).is_err());
+    assert_eq!(git(&path, &["rev-parse", "HEAD"]), last);
+    let mut edit = original.clone();
+    edit["steps"][0]["action"] = "edit".into();
+    assert!(apply(&edit).unwrap().contains("edit"));
+    action(&path, "rebase-amend", "Обновлённый первый").unwrap();
+    assert_eq!(
+        git(&path, &["log", "-1", "--format=%s"]),
+        "Обновлённый первый"
+    );
+    assert!(action(&path, "rebase-amend", "Другое").is_err());
+    action(&path, "abort", "").unwrap();
+    assert_eq!(git(&path, &["rev-parse", "HEAD"]), last);
+    let mut valid = original.clone();
+    valid["steps"].as_array_mut().unwrap().swap(0, 1);
+    valid["steps"][1]["action"] = "fixup".into();
+    valid["steps"][2]["action"] = "drop".into();
+    apply(&valid).unwrap();
+    assert_eq!(git(&path, &["log", "-1", "--format=%s"]), "Второй");
+    assert_eq!(git(&path, &["ls-files"]), "a\nb");
+    assert_eq!(git(&path, &["rev-list", "--count", "main..HEAD"]), "1");
+    assert!(apply(&original).is_err());
+}
+
+#[test]
+fn local_switch_does_not_overwrite_ignored_files() {
+    let (dir, path) = setup();
+    git(&path, &["switch", "-c", "other"]);
+    commit(&path, "config", "Файл из другой ветки");
+    git(&path, &["switch", "main"]);
+    commit(&path, ".gitignore", "config");
+    fs::write(dir.path().join("config"), "Настройки").unwrap();
+    assert!(action(&path, "switch", "other").is_err());
+    assert!(action(&path, "merge", "other").is_err());
+    assert_eq!(git(&path, &["branch", "--show-current"]), "main");
+    assert_eq!(
+        fs::read_to_string(dir.path().join("config")).unwrap(),
+        "Настройки"
+    );
+}
+
+#[test]
+fn local_flow() {
+    let (_dir, path) = setup();
+    let run = |op, v| {
+        action(&path, op, v)
+            .unwrap_or_else(|e| panic!("{op}: {e}: {}", git(&path, &["status", "--short"])))
+    };
+    assert!(action(&path, "feature", "missing").is_err());
+    run("branch", "develop");
+    run("feature", "test");
+    let feature = commit(&path, "a", "Задача");
+    run("finish", "");
+    git(&path, &["merge-base", "--is-ancestor", &feature, "develop"]);
+    run("release", "1.0");
+    let release = commit(&path, "b", "Релиз");
+    run("finish", "");
+    for target in ["main", "develop", "v1.0"] {
+        git(&path, &["merge-base", "--is-ancestor", &release, target]);
+    }
+    assert!(action(&path, "release", "1.0").is_err());
+    run("hotfix", "v1.1");
+    assert_eq!(
+        git(&path, &["rev-parse", "HEAD"]),
+        git(&path, &["rev-parse", "main"])
+    );
+    commit(&path, "c", "Исправление");
+    run("finish", "");
+    assert_eq!(
+        run("tags", "").lines().collect::<Vec<_>>(),
+        ["v1.1", "v1.0"]
+    );
+    assert!(run("branches", "").lines().any(|b| b == "feature/test"));
+}
+
+#[test]
+fn patch_conflict_abort_and_stash() {
+    let (dir, path) = setup();
+    let run = |op, v| {
+        action(&path, op, v)
+            .unwrap_or_else(|e| panic!("{op}: {e}: {}", git(&path, &["status", "--short"])))
+    };
+    run("branch", "source");
+    let sha = commit(&path, "a", "Новый файл");
+    run("switch", "main");
+    run("cherry-pick", &sha[..12]);
+    let picked = git(&path, &["rev-parse", "HEAD"]);
+    run("revert", &picked);
+    assert!(!dir.path().join("a").exists());
+    let tip = commit(&path, "a", "Конфликт");
+    assert!(action(&path, "cherry-pick", &sha).is_err());
+    run("abort", "");
+    assert_eq!(git(&path, &["rev-parse", "HEAD"]), tip);
+    assert!(action(&path, "cherry-pick", &sha).is_err());
+    fs::write(dir.path().join("a"), "Разрешено").unwrap();
+    egit_core::stage(&path, "a", true).unwrap();
+    run("continue", "");
+    assert_ne!(git(&path, &["rev-parse", "HEAD"]), tip);
+    fs::write(dir.path().join("draft"), "черновик").unwrap();
+    assert!(action(&path, "merge", "source").is_err());
+    run("stash", "Черновик");
+    assert!(run("stashes", "").contains("Черновик"));
+    run("pop", "");
+    assert_eq!(
+        fs::read_to_string(dir.path().join("draft")).unwrap(),
+        "черновик"
+    );
+}
+
+#[test]
+fn local_clone_and_publish() {
+    let (_dir, path) = setup();
+    let store = tempdir().unwrap();
+    let remote = store.path().to_str().unwrap();
+    git(remote, &["init", "--bare", "-b", "main"]);
+    action(&path, "remote", remote).unwrap();
+    assert_eq!(action(&path, "remotes", "").unwrap().trim(), "origin");
+    action(&path, "push", "").unwrap();
+    action(&path, "identity", "Автор <test@example.invalid>").unwrap();
+    assert_eq!(git(&path, &["config", "--local", "user.name"]), "Автор");
+    action(&path, "tag", "v1").unwrap();
+    action(&path, "push-tag", "v1").unwrap();
+    assert_eq!(git(remote, &["tag", "--list"]), "v1");
+    let other = tempdir().unwrap();
+    let target = other.path().join("Копия проекта");
+    let dst = target.to_str().unwrap();
+    action(dst, "clone", remote).unwrap();
+    let tip = commit(&path, "f", "Вторая версия");
+    action(&path, "push", "").unwrap();
+    action(dst, "fetch", "").unwrap();
+    action(dst, "pull", "").unwrap();
+    assert_eq!(git(dst, &["rev-parse", "HEAD"]), tip);
+}
+
+#[test]
+fn refuse_options_credentials_and_ranges() {
+    for url in [
+        "https://example.org:3000/a/b",
+        "ssh://git@localhost:22/u/r",
+        "git@host:x/y.git",
+    ] {
+        validate_remote(url).unwrap();
+    }
+    for url in [
+        "-u",
+        "https://user:secret@example.org/x",
+        "ext::foo",
+        "ssh://-p/x",
+        "git@-o:x",
+        "https://host/foo?token=bar",
+        "git@host:a\nb",
+    ] {
+        assert!(validate_remote(url).is_err(), "{url}");
+    }
+    let (_dir, path) = setup();
+    for (op, val) in [
+        ("switch", "-"),
+        ("branch", "@{-1}"),
+        ("tag", "--delete"),
+        ("merge", "-Xours"),
+        ("cherry-pick", "HEAD..main"),
+        ("revert", "--abort"),
+        ("remote", "-f"),
+    ] {
+        assert!(action(&path, op, val).is_err(), "{op} {val}");
+    }
+    assert_eq!(git(&path, &["branch", "--show-current"]), "main");
+}
+#[test]
+fn linked_worktree_and_blame() {
+    let (_repo, path) = setup();
+    commit(&path, "test.txt", "Текст");
+    let folder = tempdir().unwrap();
+    let p = folder.path().join("Просмотр");
+    let target = p.to_str().unwrap();
+    action(&path, "worktree", target).unwrap();
+    assert!(action(&path, "worktrees", "").unwrap().contains("Просмотр"));
+    assert!(action(target, "blame", "test.txt")
+        .unwrap()
+        .contains("Текст"));
+    assert!(action(target, "blame", "../.git/config").is_err());
+    assert_eq!(git(&path, &["branch", "--show-current"]), "main");
+    assert!(git(target, &["branch", "--show-current"]).is_empty());
+}
+#[test]
+fn conflict_editor_and_rebase_continue() {
+    let (dir, path) = setup();
+    commit(&path, "value.txt", "База");
+    action(&path, "branch", "topic").unwrap();
+    commit(&path, "value.txt", "Тема");
+    action(&path, "switch", "main").unwrap();
+    commit(&path, "value.txt", "Основа");
+    action(&path, "switch", "topic").unwrap();
+    assert!(action(&path, "rebase", "main").is_err());
+    assert_eq!(action(&path, "conflicts", "").unwrap(), "value.txt");
+    let snapshot: serde_json::Value =
+        serde_json::from_str(&action(&path, "conflict", "value.txt").unwrap()).unwrap();
+    assert_eq!(snapshot["base"], "База");
+    assert_eq!(snapshot["ours"], "Основа");
+    assert_eq!(snapshot["theirs"], "Тема");
+    let payload = |original: &str| {
+        serde_json::json!({"file":"value.txt","original":original,"result":"Готово"}).to_string()
+    };
+    assert!(action(&path, "resolve", &payload("stale")).is_err());
+    action(
+        &path,
+        "resolve",
+        &payload(snapshot["result"].as_str().unwrap()),
+    )
+    .unwrap();
+    action(&path, "continue", "").unwrap();
+    assert_eq!(
+        fs::read_to_string(dir.path().join("value.txt")).unwrap(),
+        "Готово"
+    );
+    assert_eq!(git(&path, &["branch", "--show-current"]), "topic");
+    assert_eq!(
+        git(&path, &["rev-parse", "HEAD^"]),
+        git(&path, &["rev-parse", "main"])
+    );
+}
+#[test]
+fn target_branch_pick_preserves_workspace() {
+    let (dir, path) = setup();
+    action(&path, "branch", "topic").unwrap();
+    let sha = commit(&path, "file", "Контроль");
+    fs::write(dir.path().join("file"), "Черновик").unwrap();
+    let request = serde_json::json!({"branch":"main","hash":sha}).to_string();
+    action(&path, "pick-into", &request).unwrap();
+    assert_eq!(git(&path, &["show", "main:file"]), "Контроль");
+    assert_eq!(
+        fs::read_to_string(dir.path().join("file")).unwrap(),
+        "Черновик"
+    );
+    assert_eq!(git(&path, &["worktree", "list"]).lines().count(), 1);
+    assert_eq!(git(&path, &["branch", "--show-current"]), "topic");
+}
+#[test]
+fn init_template_is_additive() {
+    let (dir, path) = setup();
+    fs::write(dir.path().join("README.md"), "Сохранить").unwrap();
+    assert_eq!(egit_core::seed(&path, "Rust").unwrap(), ".gitignore");
+    assert_eq!(egit_core::seed(&path, "Python").unwrap(), "");
+    assert_eq!(
+        fs::read_to_string(dir.path().join("README.md")).unwrap(),
+        "Сохранить"
+    );
+    assert!(fs::read_to_string(dir.path().join(".gitignore"))
+        .unwrap()
+        .contains("/target/"));
+}

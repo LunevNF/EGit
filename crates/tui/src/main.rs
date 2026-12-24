@@ -1,0 +1,194 @@
+mod app;
+mod commands;
+mod conflict;
+mod diff;
+mod patch;
+mod view;
+
+use app::App;
+use crossterm::{
+    event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyEventKind},
+    execute,
+    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
+};
+use egit_core::shell;
+use ratatui::{
+    backend::{CrosstermBackend, TestBackend},
+    Terminal,
+};
+use std::{env, io, path::PathBuf, time::Duration};
+
+struct Screen;
+
+impl Drop for Screen {
+    fn drop(&mut self) {
+        let _ = execute!(
+            io::stdout(),
+            event::DisableBracketedPaste,
+            DisableMouseCapture,
+            LeaveAlternateScreen,
+            crossterm::cursor::Show
+        );
+        let _ = disable_raw_mode();
+    }
+}
+
+fn snapshot(app: &mut App, width: u16, height: u16) -> io::Result<String> {
+    let mut term = Terminal::new(TestBackend::new(width, height))?;
+    term.draw(|frame| view::draw(frame, app))?;
+    let mut out = String::new();
+    for row in term.backend().buffer().content.chunks(width as usize) {
+        for cell in row {
+            out.push_str(cell.symbol());
+        }
+        out.push('\n');
+    }
+    Ok(out)
+}
+
+fn main() -> io::Result<()> {
+    let mut root = None;
+    let mut dump = false;
+    let mut history = false;
+    let mut args = env::args_os().skip(1).peekable();
+    let mut pair = None;
+    while let Some(arg) = args.next() {
+        if arg == "--compare" {
+            let mut oid = || {
+                args.next()
+                    .and_then(|a| a.into_string().ok())
+                    .filter(|s| {
+                        matches!(s.len(), 40 | 64) && s.bytes().all(|b| b.is_ascii_hexdigit())
+                    })
+                    .ok_or_else(|| io::Error::other("Укажите два полных SHA"))
+            };
+            let (a, b) = (oid()?, oid()?);
+            let file = if root.is_some() {
+                args.next_if(|v| v != "--snapshot" && v != "--history")
+                    .unwrap_or_default()
+                    .into_string()
+                    .map_err(|_| io::Error::other("Нужен путь в UTF-8"))?
+            } else {
+                String::new()
+            };
+            pair = Some((a, b, file));
+        } else if arg == "--snapshot" {
+            dump = true;
+        } else if arg == "--history" {
+            history = true;
+        } else if arg == "--help" || arg == "-h" {
+            println!("egit-tui [--snapshot] [--history] [папка или файл] [--compare SHA_A SHA_B [файл]]\n1–4 панели - / поиск - H история - ? справка - Q выход");
+            return Ok(());
+        } else if root.replace(PathBuf::from(arg)).is_some() {
+            return Err(io::Error::other("Укажите одну папку"));
+        }
+    }
+    let root = root.unwrap_or(env::current_dir()?);
+    let is_file = root.is_file();
+    if !root.exists() {
+        return Err(io::Error::other("Папка не найдена"));
+    }
+    let root = std::path::absolute(root)?
+        .into_os_string()
+        .into_string()
+        .map_err(|_| io::Error::other("Нужен путь в UTF-8"))?;
+    let (root, relative) = if is_file || history {
+        egit_core::locate(&root).map_err(io::Error::other)?
+    } else {
+        (root, String::new())
+    };
+    let mut app = App::start(root, dump);
+    app.theme = shell::terminal_theme();
+    if !relative.is_empty() {
+        if let Some(i) = app
+            .repo
+            .as_ref()
+            .and_then(|r| r.files.iter().position(|f| f.name == relative))
+        {
+            app.focus = app::Panel::Files;
+            app.select(i);
+        } else {
+            app.notice = format!("Нет локальных изменений - {relative}");
+        }
+    }
+    if history {
+        app.focus = app::Panel::History;
+        if !relative.is_empty() {
+            app.notice.clear();
+            app.show_history(relative);
+        }
+    }
+    if let Some((a, b, file)) = pair {
+        app.pair(a, b, &file);
+    }
+    if dump {
+        app.snapshot_patch();
+        print!("{}", snapshot(&mut app, 128, 36)?);
+        return Ok(());
+    }
+
+    enable_raw_mode()?;
+    let _guard = Screen;
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if std::thread::current().name() == Some("main") {
+            drop(Screen);
+        }
+        hook(info)
+    }));
+    execute!(
+        io::stdout(),
+        EnterAlternateScreen,
+        EnableMouseCapture,
+        event::EnableBracketedPaste
+    )?;
+    let mut term = Terminal::new(CrosstermBackend::new(io::stdout()))?;
+    loop {
+        app.poll_scan();
+        app.poll_command();
+        app.poll_patch();
+        term.draw(|frame| view::draw(frame, &mut app))?;
+        let wait = if app.diff.loading() {
+            40
+        } else if app.scanning() || app.commands.busy() {
+            120
+        } else {
+            1000
+        };
+        if !event::poll(Duration::from_millis(wait))? {
+            continue;
+        }
+        let previous_theme = app.theme;
+        match event::read()? {
+            Event::Key(key) if key.kind == KeyEventKind::Press && app.key(key) => break,
+            Event::Mouse(mouse) => app.mouse(mouse),
+            Event::Paste(value) => {
+                let text: String = value.chars().filter(|c| !c.is_control()).collect();
+                if let Some(editor) = app.editor.as_mut() {
+                    editor.paste(&value);
+                } else if app.commands.step == commands::Step::Form
+                    && !(app.commands.host && app.commands.field == 0)
+                {
+                    app.commands.fields[app.commands.field].push_str(&text);
+                } else if app.commands.step == commands::Step::Comment {
+                    if let Some(session) = app.commands.session.as_mut() {
+                        session.draft.push_str(&text);
+                    }
+                } else if app.prompt.is_some() && !app.diff.manual() {
+                    app.input.push_str(&text);
+                    app.live_filter();
+                }
+            }
+            _ => {}
+        }
+        if app.theme != previous_theme {
+            if let Err(e) = shell::set_terminal_theme(app.theme) {
+                app.notice = format!("Не удалось сохранить тему. {e}");
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EGit - Рабочая область</title>
+    <link rel="icon" type="image/svg+xml" href="egit.svg" />
+    <link rel="stylesheet" href="desktop.css" />
+    <link rel="stylesheet" href="history.css" />
+    <link rel="stylesheet" href="native.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg
+          width="32"
+          height="32"
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="var(--a)"
+          stroke-width="3.6"
+          stroke-linecap="round"
+        >
+          <path d="M25 5H12Q5 5 5 12V20Q5 27 12 27H25M6 16H19" />
+          <circle cx="23" cy="16" r="3.5" /></svg
+        >EGit
+      </div>
+      <div id="context"></div>
+      <button aria-label="Быстрый поиск" data-do="search" class="search" data-icon="search">
+        Быстрый поиск <kbd>Ctrl K</kbd>
+      </button>
+      <div id="sync"></div>
+      <div class="switch"><button data-do="easy">Лёгкий</button><button data-do="pro">Профи</button></div>
+      <a href="#" data-do="terminal" data-icon="terminal">TUI</a>
+      <button data-do="theme" data-icon="sun" aria-label="Тема" aria-haspopup="dialog" title="Тема оформления"></button>
+    </header>
+    <div id="workspace">
+      <nav id="side"></nav>
+      <main>
+        <div id="top"></div>
+        <div id="body"></div>
+      </main>
+    </div>
+    <footer>
+      <span data-icon="box">Локально</span><button data-do="log" data-icon="clock">Журнал операций</button>
+      <div class="spacer"></div>
+      <a href="#" data-do="shell" data-icon="mouse">ПКМ в проводнике</a
+      ><button data-do="ai" data-icon="spark">Помощник ИИ</button>
+    </footer>
+    <dialog aria-labelledby="modalTitle"></dialog>
+    <div role="status" id="toast" hidden></div>
+    <script src="bridge.js"></script>
+    <script src="preferences.js"></script>
+    <script src="review.js"></script>
+    <script src="common.js"></script>
+    <script src="history.js"></script>
+    <script src="editor.js"></script>
+    <script src="operations.js"></script>
+    <script src="setup.js"></script>
+    <script src="app.js"></script>
+    <link rel="stylesheet" href="accounts.css">
+    <script src="accounts.js"></script>
+    <script src="advanced.js"></script>
+    <script src="navigation.js"></script>
+  </body>
+</html>

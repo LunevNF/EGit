@@ -1,0 +1,209 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+use egit_core::{
+    self as core,
+    catalog::{self, Project},
+    Commit, Status,
+};
+use std::path::PathBuf;
+
+#[tauri::command]
+fn root() -> String {
+    start().0
+}
+#[tauri::command]
+fn launch() -> serde_json::Value {
+    let (_, file, view) = start();
+    let shell = match std::env::args().nth(2).as_deref() {
+        Some("--gui") => Some("gui".to_owned()),
+        Some("--console") => Some("console".to_owned()),
+        _ => Some(
+            std::env::var("EGIT_OPEN_SHELL")
+                .ok()
+                .filter(|s| matches!(s.as_str(), "gui" | "console"))
+                .unwrap_or_else(core::shell::default_shell),
+        ),
+    };
+    serde_json::json!({"view":view,"file":file,"shell":shell,"a":std::env::args().nth(3),"b":std::env::args().nth(4)})
+}
+fn start() -> (String, String, String) {
+    let path = std::env::args_os()
+        .nth(1)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+    let mut requested = std::env::args().nth(2).unwrap_or_default();
+    if matches!(requested.as_str(), "--gui" | "--console" | "--open") {
+        requested.clear();
+    }
+    let path = std::path::absolute(&path)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .into_owned();
+    match requested.as_str() {
+        "--compare" => (
+            path,
+            std::env::args().nth(5).unwrap_or_default(),
+            "compare".into(),
+        ),
+        "--projects" | "--dirty" | "--new" => (path, String::new(), requested[2..].to_string()),
+        _ => {
+            let (dir, file) = if requested.is_empty()
+                || PathBuf::from(&path).is_file()
+                || requested == "--history"
+                || requested == "--changes"
+            {
+                core::locate(&path).unwrap_or((path.clone(), String::new()))
+            } else {
+                (path.clone(), String::new())
+            };
+            let file = if requested == "--history" && file.is_empty() {
+                PathBuf::from(&path)
+                    .strip_prefix(&dir)
+                    .ok()
+                    .and_then(|p| p.to_str())
+                    .unwrap_or_default()
+                    .replace('\\', "/")
+            } else {
+                file
+            };
+            (
+                dir,
+                file.clone(),
+                if requested.is_empty() && file.is_empty() {
+                    "auto"
+                } else if matches!(requested.as_str(), "--stage" | "--unstage" | "--head") {
+                    &requested[2..]
+                } else if requested == "--blame" {
+                    "blame"
+                } else if requested == "--history" {
+                    "history"
+                } else {
+                    "changes"
+                }
+                .into(),
+            )
+        }
+    }
+}
+
+#[tauri::command]
+async fn choose(root: String) -> Option<String> {
+    rfd::AsyncFileDialog::new()
+        .set_directory(root)
+        .pick_folder()
+        .await?
+        .path()
+        .to_str()
+        .map(str::to_owned)
+}
+
+macro_rules! command {
+    ($name:ident($($arg:ident:$ty:ty),*) -> $out:ty, $body:expr) => {
+        #[tauri::command]
+        async fn $name($($arg:$ty),*)->Result<$out,String>{
+            tauri::async_runtime::spawn_blocking(move|| $body).await.map_err(|e|e.to_string())?
+        }
+    };
+}
+command!(shell_default()->String,Ok(core::shell::default_shell()));
+command!(shell_save(shell:String)->(),core::shell::set_default(&shell));
+command!(scan(root:String)->Vec<Project>,catalog::indexed_scan(&root));
+command!(cached(root:String)->Vec<Project>,catalog::cached(&root));
+command!(status(path:String)->Status,core::status(&path));
+command!(working_stats(path:String,staged:bool)->Vec<(String, usize, usize)>,core::working_stats(&path,staged));
+command!(history(path:String)->Vec<Commit>,core::history(&path));
+command!(diff(path:String,mode:String,a:String,b:String,file:String)->String,core::diff(&path,&mode,&a,&b,&file));
+command!(init(path:String,branch:String)->(),core::init(&path,&branch));
+command!(stage(path:String,file:String,staged:bool)->(),core::stage(&path,&file,staged));
+command!(commit(path:String,message:String)->(),core::commit(&path,&message));
+command!(action(path:String,op:String,value:String)->String,core::action(&path,&op,&value));
+
+command!(hosting(provider:String,project:String,op:String,value:String,base:String,head:String)->String,core::hosting(&provider,&project,&op,&value,&base,&head));
+command!(file_history(path:String,file:String)->Vec<Commit>,core::file_history(&path,&file));
+command!(hunk(path:String,file:String,staged:bool,patch:String,index:usize)->(),core::hunk(&path,&file,staged,&patch,index));
+command!(seed(path:String,ignore:String)->String,core::seed(&path,&ignore));
+#[tauri::command]
+fn terminal(path: String, a: String, b: String, file: String) -> Result<(), String> {
+    use std::process::Command;
+    let exe = std::env::current_exe()
+        .map_err(|e| e.to_string())?
+        .with_file_name(if cfg!(windows) {
+            "egit-tui.exe"
+        } else {
+            "egit-tui"
+        });
+    if !exe.is_file() {
+        return Err("Установите egit-tui рядом с графическим клиентом".into());
+    }
+    let args = if !a.is_empty() && !b.is_empty() {
+        vec![path, "--compare".into(), a, b, file]
+    } else if file.is_empty() {
+        vec![path]
+    } else {
+        vec![PathBuf::from(path).join(file).to_string_lossy().to_string()]
+    };
+    #[cfg(windows)]
+    let mut cmd = {
+        use std::os::windows::process::CommandExt;
+        let mut c = Command::new(exe);
+        c.creation_flags(0x10).args(args);
+        c
+    };
+    #[cfg(target_os = "linux")]
+    let mut cmd = {
+        let mut c = Command::new("x-terminal-emulator");
+        c.arg("-e").arg(exe).args(args);
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = Command::new("osascript");
+        c.args([
+            "-e",
+            "on run argv",
+            "-e",
+            "set cmd to quoted form of item 1 of argv",
+            "-e",
+            "repeat with arg in rest of argv",
+            "-e",
+            "set cmd to cmd & space & quoted form of arg",
+            "-e",
+            "end repeat",
+            "-e",
+            "tell application \"Terminal\" to do script cmd",
+            "-e",
+            "end run",
+            "--",
+        ])
+        .arg(exe)
+        .args(args);
+        c
+    };
+    cmd.spawn().map(drop).map_err(|e| e.to_string())
+}
+fn main() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            root,
+            seed,
+            terminal,
+            launch,
+            shell_default,
+            shell_save,
+            file_history,
+            choose,
+            scan,
+            cached,
+            status,
+            history,
+            diff,
+            working_stats,
+            init,
+            stage,
+            hunk,
+            commit,
+            action,
+            hosting
+        ])
+        .run(tauri::generate_context!())
+        .expect("Не удалось запустить EGit");
+}

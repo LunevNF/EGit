@@ -1,0 +1,16 @@
+[package]
+name = "egit-tui"
+build = "../windows-icon.rs"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+egit-core = { path = "../core" }
+ratatui = "0.29"
+crossterm = "0.28"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"

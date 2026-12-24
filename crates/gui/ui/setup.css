@@ -1,0 +1,268 @@
+:host {
+  display: contents;
+}
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+dialog {
+  --main: var(--accent);
+  --control: var(--bg);
+  --radius: 7px;
+  --error: var(--red);
+  --action: #6757dc;
+  --action-text: white;
+  padding: 0;
+  width: min(620px, 96vw);
+  max-width: 96vw;
+  max-height: 95dvh;
+  color: var(--text);
+  background: var(--nav);
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 20px 70px #0006;
+  overflow: auto;
+}
+dialog.terminal {
+  --main: var(--hot);
+  --radius: 0;
+  --error: var(--del);
+  --action: var(--hot);
+  --action-text: var(--ink);
+  color: var(--fg);
+  background: var(--bg);
+  border-color: var(--main);
+  border-radius: 0;
+  font: inherit;
+  width: min(720px, 94vw);
+}
+dialog::backdrop {
+  background: #040710ac;
+  backdrop-filter: blur(3px);
+}
+header,
+footer,
+.pair,
+.choices,
+ol,
+li,
+.confirm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header,
+footer {
+  padding: 16px 22px;
+  justify-content: space-between;
+}
+h2 {
+  font-size: 1.32em;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: 0;
+}
+.terminal h2::before {
+  content: '> ';
+  color: var(--main);
+}
+header button {
+  color: var(--muted);
+  font-size: 0.92em;
+  padding-inline: 6px;
+}
+ol {
+  font-size: 0.92em;
+  padding: 12px 22px;
+  margin: 0;
+  background: color-mix(in srgb, var(--main) 6%, transparent);
+  gap: 20px;
+  flex-wrap: wrap;
+}
+li {
+  color: var(--muted);
+  gap: 7px;
+}
+li[aria-current] {
+  color: var(--main);
+  font-weight: 600;
+}
+li b {
+  font:
+    600 0.94em Consolas,
+    monospace;
+}
+section {
+  padding: 18px 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.95em;
+  min-width: 0;
+}
+label,
+input,
+select {
+  width: 100%;
+}
+button,
+input,
+select {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--control);
+  color: var(--text, var(--fg));
+  font: inherit;
+  min-height: 38px;
+  padding: 7px 10px;
+}
+button {
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border-color: transparent;
+  line-height: 1.25;
+}
+button:hover {
+  background: color-mix(in srgb, var(--main) 12%, transparent);
+}
+input[readonly] {
+  color: var(--muted);
+}
+:focus-visible {
+  outline: 2px solid var(--main);
+  outline-offset: 2px;
+}
+.choices {
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--control);
+  border: 1px solid var(--line);
+}
+.choices button {
+  flex: 1;
+  font-size: 0.95em;
+  min-height: 34px;
+}
+.choices button[aria-pressed='true'] {
+  color: var(--main);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--main) 13%, transparent);
+}
+.terminal .choices button[aria-pressed='true'] {
+  border-color: var(--main);
+}
+small,
+dt {
+  font-size: 0.92em;
+  color: var(--muted);
+}
+.source,
+dd {
+  font:
+    0.97em/1.5 Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.source {
+  color: var(--main);
+}
+dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 18px;
+  margin: 0;
+}
+dd {
+  margin: 0;
+}
+[role='alert'],
+.warn {
+  color: var(--error);
+}
+[role='alert']:empty {
+  display: none;
+}
+.confirm {
+  color: inherit;
+  cursor: pointer;
+}
+.confirm input {
+  margin: 0;
+  width: 18px;
+  min-height: 18px;
+  accent-color: var(--main);
+}
+footer {
+  border-top: 1px solid var(--line);
+  padding-block: 14px;
+}
+footer small {
+  margin-right: auto;
+  font-size: 0.85em;
+}
+footer button {
+  border-color: var(--line);
+}
+button[type='submit'] {
+  background: var(--action);
+  color: var(--action-text);
+  padding-inline: 16px;
+  font-weight: 600;
+}
+button[type='submit']:hover {
+  filter: brightness(0.93);
+}
+@media (max-height: 730px) {
+  section,
+  header,
+  footer,
+  ol {
+    padding-block: 10px;
+  }
+  section {
+    gap: 10px;
+  }
+}
+@media (max-width: 540px) {
+  section,
+  header,
+  footer,
+  ol {
+    padding: 12px;
+    gap: 8px;
+  }
+  .pair {
+    flex-direction: column;
+    gap: 8px;
+  }
+  footer {
+    flex-wrap: wrap;
+  }
+  footer small {
+    width: 100%;
+    order: -1;
+  }
+  dl {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  dd {
+    margin-bottom: 6px;
+  }
+  li {
+    gap: 3px;
+  }
+  button {
+    padding-inline: 6px;
+  }
+}

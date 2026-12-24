@@ -1,0 +1,16 @@
+.work/
+dist/
+.DS_Store
+Thumbs.db
+__pycache__/
+egit.json
+/target/
+/crates/gui/gen/
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+*.pem
+*.mobileprovision
