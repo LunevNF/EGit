@@ -18,7 +18,7 @@ Windows and Linux, desktop and terminal, one Rust core.</p>
 
 <p align="center"><a href="#gallery">Gallery</a> | <a href="#install-and-start">Install</a> | <a href="#explorer">File Explorer</a> | <a href="#support">Donate</a> | <a href="#russian">Русский</a></p>
 
-[![Commit graph and history with sample data](docs/media/history.jpg)](docs/gallery.md)
+[![Commit graph and history with sample data](docs/media/history-preview.webp)](docs/media/history.jpg)
 
 **[Download EGit for Debian and Ubuntu (.deb), Linux (.tar.gz) or Windows (.exe and .zip)](https://github.com/LunevNF/EGit/releases)**
 
@@ -36,9 +36,9 @@ EGit is free for personal and business use under its [own license](LICENSE). You
 
 ## Gallery
 
-[All six screenshots at original resolution](docs/gallery.md) | [Animated tour](docs/media/tour.gif) | [Compare two commits](docs/media/compare.jpg) | [Resolve conflicts](docs/media/conflicts.jpg)
+[12 full-resolution screenshots](docs/media/README.md) | [Animated tour](docs/media/tour.gif) | [Project tree](docs/media/projects.jpg) | [Server](docs/media/server.jpg) | [Compare commits](docs/media/compare.jpg)
 
-[![Built-in console with sample data](docs/media/console.jpg)](docs/gallery.md)
+[![Built-in console with sample data](docs/media/console-preview.webp)](docs/media/console.jpg)
 
 ## Install and start
 
@@ -174,7 +174,7 @@ EGit помогает работать с десятками проектов в
 
 ## Галерея
 
-[Все шесть снимков в исходном разрешении](docs/gallery-ru.md) | [Демонстрация](docs/media/tour.gif)
+[12 снимков в полном разрешении](docs/media/ru/README.md) | [Демонстрация в GIF](docs/media/ru/tour.gif) | [Дерево проектов](docs/media/ru/projects.jpg) | [Сервер](docs/media/ru/server.jpg)
 
 [История и граф](docs/media/ru/history.jpg) | [Консоль](docs/media/ru/console.jpg) | [Сравнение коммитов](docs/media/ru/compare.jpg) | [Разрешение конфликтов](docs/media/ru/conflicts.jpg)
 
