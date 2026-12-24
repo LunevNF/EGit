@@ -44,21 +44,32 @@ function rails(rows) {
 function historyView() {
   const all = entries();
   $('#body').className = 'timeline';
-  $('#body').innerHTML = `<section class="log">
+  $('#historyBar').innerHTML = `
  <div class="historyTools">
- <h2>История</h2><span class="count" id="matches"></span>
+ <h2>История</h2>
  <select aria-label="Ветка истории" id="scope"><option value="">Все ветки</option>${all
    .filter((c) => c.ref)
    .map((c) => '<option value="' + esc(c.hash) + '">' + esc(c.ref) + '</option>')
    .join('')}</select>
  <label class="findLog">${icon('search')}<input type="search" aria-label="Поиск по истории" id="needle" placeholder="Сообщение, автор, SHA, путь..." value="${esc(filter)}"></label>
- </div>
- <div class="scroll"><div class="logHead"><span>A/B</span><span>Граф</span><span>Коммит</span><span>Автор</span><span>SHA</span><span>Когда</span></div><div id="rows"></div></div>
+ </div>`;
+  $('#body').innerHTML = `<section class="log">
+ <div class="scroll"><div class="logHead"><span>A/B</span><span>Граф</span><span>Коммит <small class="count" id="matches"></small></span><span>Автор</span><span>SHA</span><span>Когда</span></div><div id="rows"></div></div>
  <div class="historyHint">A и B - выбрать коммиты - Enter -> сравнить <span class="spacer"></span><kbd>Ctrl</kbd> + клик - выбрать пару</div>
  </section><aside id="details"></aside>`;
+  const steps = $('#top .nextSteps');
+  if (steps) {
+    const hint = $('.historyHint');
+    const manual = hint.querySelector('[data-do="manual"]');
+    hint.replaceChildren(steps);
+    if (manual) hint.append(manual);
+  }
   const scope = $('#scope');
   scope.value = state.scope || '';
+  scope.title = scope.selectedOptions[0]?.textContent || '';
+  $('#needle').title = $('#needle').placeholder;
   scope.onchange = () => {
+    scope.title = scope.selectedOptions[0]?.textContent || '';
     state.scope = scope.value;
     drawRows();
   };

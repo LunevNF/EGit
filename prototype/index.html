@@ -7,12 +7,14 @@
     <title>EGit - Рабочая область</title>
     <link rel="stylesheet" href="desktop.css" />
     <link rel="stylesheet" href="history.css" />
+    <link rel="stylesheet" href="header.css" />
   </head>
   <body>
     <header>
       <div class="brand" dir="ltr"><img src="egit.svg" width="32" height="32" alt="">EGit</div>
       <div id="context"></div>
-      <button aria-label="Быстрый поиск" data-do="search" class="search" data-icon="search">
+      <div id="historyBar"></div>
+      <button aria-label="Быстрый поиск" data-do="search" class="search" title="Ctrl+K" data-icon="commands">
         Быстрый поиск <kbd>Ctrl K</kbd>
       </button>
       <div id="sync"></div>

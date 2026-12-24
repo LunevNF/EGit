@@ -29,6 +29,9 @@ for (const file of sources) {
   }
 }
 require('./test_design_system');
+sandbox.localStorage.language = 'ar';
+assert.doesNotMatch(sandbox.shortCommitDate('2026-12-24'), /[\u200e\u200f\u061c]/);
+sandbox.localStorage.language = 'ru';
 assert.equal(
   read('setup.css').replaceAll('\r\n', '\n'),
   read('../../../prototype/setup.css').replaceAll('\r\n', '\n'),

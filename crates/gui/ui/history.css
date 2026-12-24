@@ -9,7 +9,7 @@
   --commit-row: 50px;
   --column-gap: var(--gap);
   --choose-width: var(--list-row);
-  grid-template-rows: var(--toolbar) minmax(0, 1fr) var(--control-height);
+  grid-template-rows: minmax(0, 1fr) var(--control-height);
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   --cols: 104px minmax(0, 1fr) 160px 88px 66px;

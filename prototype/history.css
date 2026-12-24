@@ -4,7 +4,7 @@
 }
 .log {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) 36px;
+  grid-template-rows: minmax(0, 1fr) 36px;
   min-width: 0;
   --cols: 104px minmax(0, 1fr) 160px 88px 66px;
 }

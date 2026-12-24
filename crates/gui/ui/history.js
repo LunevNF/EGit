@@ -276,6 +276,12 @@ function rails(rows) {
     return `<svg class="rail" width="92" height="${height}" aria-hidden="true">${drawings[i]}<circle ${center} r="${radius}" fill="var(--bg)" stroke="${color}" stroke-width="${dense ? 1.8 : 2.6}"/>${dot}</svg>`;
   });
 }
+function resizeHistorySearch() {
+  const input = $('#needle');
+  if (input) input.placeholder = innerWidth <= 1100 ? t('ui.search') : input.title;
+}
+window.addEventListener?.('resize', resizeHistorySearch);
+
 function historyView() {
   const filter = state.filter;
   if (state.historyFile)
@@ -291,21 +297,33 @@ function historyView() {
     );
   const all = entries();
   $('#body').className = 'timeline';
-  $('#body').innerHTML = `<section class="log">
+  $('#historyBar').innerHTML = `
  <div class="historyTools">
- <h2>${t('ui.history')}</h2><span class="count" id="matches"></span>
+ <h2>${t('ui.history')}</h2>
  <select aria-label="${t('ui.historyBranch')}" id="scope"><option value="">${t('ui.allBranches')}</option>${all
    .filter((c) => c.ref)
    .map((c) => '<option value="' + esc(c.hash) + '">' + esc(c.ref) + '</option>')
    .join('')}</select>
  <label class="findLog">${icon('search')}<input type="search" aria-label="${t('ui.searchHistory')}" id="needle" placeholder="${t('ui.messageAuthorShaPath')}" value="${esc(filter)}"></label>
- </div>
- <div class="scroll"><div class="logHead"><span>A/B</span><span>${t('ui.graph')}</span><span>${t('ui.commit')}</span><span>${t('ui.author')}</span><span>SHA</span><span>${t('ui.date')}</span></div><div id="rows"></div></div>
+ </div>`;
+  $('#body').innerHTML = `<section class="log">
+ <div class="scroll"><div class="logHead"><span>A/B</span><span>${t('ui.graph')}</span><span>${t('ui.commit')} <small class="count" id="matches"></small></span><span>${t('ui.author')}</span><span>SHA</span><span>${t('ui.date')}</span></div><div id="rows"></div></div>
  <div class="historyHint"><button data-do="manual" title="${t('ui.enterAnyTwoShas')}">${t('ui.aAndBSelectCommits')}: ${t('ui.compare')}</button> <span class="spacer"></span><kbd>Ctrl</kbd> ${t('ui.clickSelectsAPair')}</div>
  </section><aside id="details"></aside>`;
+  const steps = $('#top .nextSteps');
+  if (steps) {
+    const hint = $('.historyHint');
+    const manual = hint.querySelector('[data-do="manual"]');
+    hint.replaceChildren(steps);
+    if (manual) hint.append(manual);
+  }
   const scope = $('#scope');
   scope.value = state.scope || '';
+  scope.title = scope.selectedOptions[0]?.textContent || '';
+  $('#needle').title = $('#needle').placeholder;
+  resizeHistorySearch();
   scope.onchange = () => {
+    scope.title = scope.selectedOptions[0]?.textContent || '';
     state.scope = scope.value;
     drawRows();
   };

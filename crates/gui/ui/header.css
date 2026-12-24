@@ -1,0 +1,111 @@
+/* A single shared row. Keep the brand boundary on the navigation rail. */
+body > header {
+  --control-height: 32px;
+  padding-inline: 0 8px;
+  gap: 6px;
+  font-size: 13px;
+}
+header .brand {
+  height: 100%;
+  flex: 0 0 var(--side);
+  width: var(--side);
+  margin: 0;
+  gap: 4px;
+  justify-content: center;
+  font-size: 16px;
+  letter-spacing: -.4px;
+  border-right: 1px solid var(--line);
+}
+header .brand img { width: 26px; height: 26px; }
+header #context {
+  border: 0;
+  padding: 0;
+  max-width: 29vw;
+}
+header #context button { padding: 0 7px; gap: 5px; }
+header #context strong { font-size: 13px; }
+header #context button:not(.symbol) { flex: 0 1 auto; }
+header > .switch { padding: 2px; height: 32px; }
+header > .switch button { height: 26px; padding: 0 8px; }
+header > a { padding-inline: 6px; }
+#historyBar:empty { display: none; }
+#historyBar {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+}
+#historyBar .historyTools {
+  flex: 1;
+  max-width: 780px;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+#historyBar h2 { font-size: 14px; }
+#historyBar .findLog { max-width: none; margin: 0; }
+#historyBar :is(select,input) {
+  height: 32px;
+  min-width: 0;
+  padding-block: 0;
+  font-size: 13px;
+}
+#historyBar select {
+  margin: 0;
+  width: clamp(114px, 10vw, 190px);
+  max-width: 36%;
+}
+#historyBar input { width: 100%; }
+#historyBar:not(:empty) + .search {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+  justify-content: center;
+  font-size: 0;
+  gap: 0;
+}
+#historyBar:not(:empty) + .search :is(kbd,span) { display: none; }
+.commitMeta small, .logRow .entry > small { direction: ltr; unicode-bidi: isolate; }
+html[dir=rtl] header .brand { border-right: 0; border-left: 1px solid var(--line); }
+html[dir=rtl] #side { border-right: 0; border-left: 1px solid var(--line); }
+html[dir=rtl] #historyBar .findLog svg { left: auto; right: 10px; }
+html[dir=rtl] #historyBar input { padding: 0 34px 0 6px; }
+.historyHint .nextSteps {
+  flex: 1;
+  min-height: 0;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+}
+#body .historyHint .nextSteps > button,
+.historyHint > button[data-do=manual] { height: 28px; min-height: 0; padding-block: 0; }
+.logHead #matches { font-size: 11px; margin-inline-start: 4px; }
+@media (max-width: 1480px) {
+  #historyBar h2 { display: none; }
+  header #context { max-width: 23vw; }
+  header #sync button { padding-inline: 5px; }
+}
+@media (max-width: 1100px) {
+  body > header { gap: 4px; padding-inline-end: 4px; }
+  header #context button { padding-inline: 4px; gap: 3px; }
+  header #context { max-width: 25vw; }
+  #historyBar .historyTools { gap: 4px; }
+  .historyHint .nextSteps b { display: none; }
+  #historyBar select { width: 105px; }
+  header > a[data-icon="terminal"] { font-size: 0; gap: 0; }
+}
+@media (max-width: 880px) {
+  header .brand { font-size: 0; gap: 0; }
+  header #context button:not(.symbol) > svg:first-child { display: none; }
+  header .switch button { font-size: 12px; padding-inline: 4px; }
+  header #sync { gap: 0; }
+  header #sync .syncAction { padding-inline: 3px; }
+  header #context { max-width: 21vw; }
+  #historyBar:not(:empty) + .search { display: none; }
+  #historyBar select { width: 98px; max-width: 48%; padding-inline: 4px; font-size: 12px; }
+  #historyBar input[type=search] { padding-inline-start: 26px; font-size: 12px; }
+  #historyBar .findLog svg { inset-inline-start: 6px; }
+}

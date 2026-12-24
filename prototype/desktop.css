@@ -43,7 +43,7 @@ body {
     system-ui,
     sans-serif;
   display: grid;
-  grid-template-rows: 58px minmax(0, 1fr) 28px;
+  grid-template-rows: 48px minmax(0, 1fr) 28px;
   height: 100dvh;
 }
 button,
@@ -1055,8 +1055,6 @@ footer span {
   nav button {
     font-size: 10px;
   }
-  .brand,
-  #sync,
   .brand { margin-right: 0; }
   header a[data-icon="terminal"] { font-size: 0; gap: 0; }
   .editorTop .ts,

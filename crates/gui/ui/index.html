@@ -9,12 +9,14 @@
     <link rel="stylesheet" href="history.css" />
     <link rel="stylesheet" href="file-layout.css" />
     <link rel="stylesheet" href="native.css" />
+    <link rel="stylesheet" href="header.css" />
   </head>
   <body>
     <header>
       <div class="brand" dir="ltr"><img src="egit.svg" width="32" height="32" alt="">EGit</div>
       <div id="context"></div>
-      <button data-i18n-aria-label="ui.quickSearch" data-do="search" class="search" data-icon="search">
+      <div id="historyBar"></div>
+      <button data-i18n-aria-label="ui.quickSearch" data-do="search" class="search" title="Ctrl+K" data-icon="commands">
         <span data-i18n="ui.quickSearch">Quick search</span> <kbd>Ctrl K</kbd>
       </button>
       <div id="sync"></div>

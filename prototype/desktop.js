@@ -12,6 +12,7 @@ const paths = {
   wrap: 'M3 6h18M3 12h14a3 3 0 0 1 0 6h-5m3-3-3 3 3 3M3 18h4',
   edit: 'M3 5h10M3 11h7M3 17h4M10 21l1-5L20 7l3 3-9 9z',
 
+  commands: 'M9 9H6a3 3 0 1 1 3-3v12a3 3 0 1 1-3-3h12a3 3 0 1 1-3 3V6a3 3 0 1 1 3 3H9',
   search: 'M18 18l4 4 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
   terminal: 'M4 5l7 7-7 7M13 19h8',
   sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
@@ -169,6 +170,7 @@ function render() {
   if (!['changes', 'revision', 'pair', 'reviewDiff'].includes(view)) editorOptions.focus = false;
   document.body.classList.toggle('focus', editorOptions.focus);
   $('#top').innerHTML = '';
+  $('#historyBar').replaceChildren();
 
   sidebar();
   for (const key of ['easy', 'pro'])
@@ -209,7 +211,7 @@ function render() {
         : ['reviewNew', 'Открыть PR / MR'];
     $('#top').insertAdjacentHTML(
       'beforeend',
-      '<div class="tools" style="padding-left:0"><b>Следующий шаг</b>' +
+      '<div class="tools nextSteps" style="padding-left:0"><b>Следующий шаг</b>' +
         btn(step[0], step[1], 'check', 'outline') +
         btn('flow', 'Задача или релиз', 'graph') +
         '</div>',
