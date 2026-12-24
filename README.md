@@ -54,6 +54,8 @@ After a pull request merges into `main`, the [GitHub workflow](.github/workflows
 
 Switch between a flat file list and a folder tree in history, changes or comparisons. The list shows the directory below the file name. The tree keeps each checkbox with its file. The standalone terminal uses F10. All three interfaces remember the same preference.
 
+EGit opens maximized on first launch. The GUI and built-in console share a window and remember its size, position and maximized state. Double-click empty space in the header to toggle maximization. On Wayland, the compositor controls window placement.
+
 Open **About EGit** from the logo or Settings, or press F12 in the standalone terminal. It shows the version, publisher, [Telegram](https://t.me/LNF777) and optional USDT donations on Ethereum (ERC-20).
 
 EGit follows the system language and falls back to English. Choose English, Russian, Simplified Chinese, German, French, Arabic or Spanish under **Settings** (`Ctrl+,`) in either desktop layout, or press F9 on the standalone terminal home screen. The choice is shared. Windows updates the registered Explorer menu when you change the language. Git output, server responses and repository data retain their original language. Arabic text shaping in the standalone terminal depends on the terminal emulator.
@@ -196,6 +198,8 @@ cargo test --workspace --locked
 ## Повседневная работа
 
 В истории, изменениях и сравнении можно переключаться между списком и деревом. В списке каталог виден под именем файла. В дереве флажок сдвигается вместе с файлом. В отдельном терминале нажмите F10. Все три интерфейса сохраняют выбор в общем профиле.
+
+При первом запуске EGit разворачивается в пределах рабочего стола. Графический интерфейс и встроенная консоль используют одно окно и запоминают его размер, положение и развёрнутое состояние. Двойной щелчок по свободному месту в шапке переключает размер окна. В Wayland положение окна выбирает оконный менеджер.
 
 Нажмите на логотип или откройте «О программе» в настройках. В отдельном терминале нажмите F12. Здесь указаны версия, издатель, [Telegram](https://t.me/LNF777) и реквизиты для добровольной поддержки в USDT через Ethereum (ERC-20).
 

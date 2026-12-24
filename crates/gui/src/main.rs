@@ -6,7 +6,7 @@ use egit_core::{
     Commit, Status,
 };
 use std::path::PathBuf;
-use tauri::Manager;
+mod window;
 
 #[tauri::command]
 fn root() -> String {
@@ -208,19 +208,10 @@ fn main() {
         return;
     }
     tauri::Builder::default()
-        .setup(|app| {
-            if let Some(window) = app.get_webview_window("main") {
-                if let Ok(Some(monitor)) = window.current_monitor() {
-                    let size = monitor.work_area().size;
-                    if size.height > size.width {
-                        // Let the window manager account for taskbars and scaling.
-                        let _ = window.maximize();
-                    }
-                }
-            }
-            Ok(())
-        })
+        .setup(window::setup)
+        .on_window_event(window::track)
         .invoke_handler(tauri::generate_handler![
+            window::window_control,
             root,
             seed,
             terminal,

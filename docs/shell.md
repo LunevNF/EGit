@@ -4,6 +4,10 @@
 
 The [interactive prototype](../prototype/shell.html) uses sample paths, states and commits. Open its menu by right-clicking, pressing Shift+F10 or using the overflow button. The folder action also opens the background menu. This Explorer-style prototype installs no OS extension. Only Copy path accesses the system clipboard.
 
+## Choosing an interface in File Explorer
+
+**Open in EGit** uses the default interface selected in Settings (Ctrl+,). **Use GUI once** and **Use EGit console once** open the selected file or folder in the graphical interface or the built-in console for this launch only. **Open in terminal** starts the standalone `egit-tui` program. None of these commands changes your saved preference.
+
 ## Three walkthroughs
 
 1. Open blame for `session.ts`, select line one, return to a nearby local change and inspect its diff. Stage it and close the window. The row stays marked until reload.
@@ -56,6 +60,10 @@ On each OS test installation, updates, removal, fresh and running clients, files
 # EGit в файловом менеджере и быстрый поиск проектов
 
 В [интерактивном макете](../prototype/shell.html) все пути, состояния и коммиты демонстрационные. Меню открывается по ПКМ, Shift+F10 или кнопкой с многоточием. Меню фона доступно также через «EGit для папки». Пример использует компоновку Проводника. Он не регистрирует расширение в ОС. Только явная команда «Копировать путь» обращается к системному буферу обмена.
+
+## Выбор интерфейса в Проводнике
+
+«Открыть в EGit» использует интерфейс, выбранный в настройках (Ctrl+,). «Разово в GUI» открывает выбранный файл или папку в графическом интерфейсе, а «Разово в консоли EGit» во встроенной консоли. Выбор действует только на этот запуск. «Открыть в терминале» запускает отдельную программу `egit-tui`. Все эти команды сохраняют настройку по умолчанию.
 
 ## Три сценария проверки
 

@@ -6,16 +6,20 @@ const vm = require('node:vm');
 
 const ui = path.join(__dirname, '../crates/gui/ui');
 const read = (file) => fs.readFileSync(path.join(ui, file), 'utf8');
+const header = {
+  dataset: {}, addEventListener() {}, setAttribute() {},
+  querySelector() { return this; },
+};
 const sandbox = vm.createContext({
   TextEncoder,
   TextDecoder,
-  window: {},
+  window: { addEventListener() {}, __TAURI__: {core: {invoke: async () => false}} },
   innerWidth: 1366,
   localStorage: {language:'ru'},
   document: {
     documentElement: {dataset:{}},
     querySelectorAll: () => [],
-    querySelector: () => null,
+    querySelector: selector => selector === 'body > header' ? header : null,
     addEventListener() {},
   },
 });

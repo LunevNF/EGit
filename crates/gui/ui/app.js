@@ -64,7 +64,8 @@ function failure(e) {
 }
 function lock(value) {
   pending = value;
-  $('#workspace').inert = $('header').inert = $('footer').inert = value;
+  $('#workspace').inert = $('footer').inert = value;
+  for (const item of document.querySelectorAll('body > header > :not(.windowControls)')) item.inert = value;
 }
 function recentProjects() {
   try {
