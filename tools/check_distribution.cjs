@@ -17,3 +17,4 @@ for (const name of ['revisions', 'native_ui', 'terminal_ui', 'review', 'accounts
   execFileSync(process.execPath, [resolve(__dirname, 'test_' + name + '.js')], { cwd, stdio: 'inherit' });
 }
 require('./test_copy.cjs');
+require('./themes.cjs');

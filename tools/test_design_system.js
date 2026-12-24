@@ -1,0 +1,69 @@
+// Static contracts for the desktop grid. Actual font metrics require visual checks.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8').replaceAll('\r\n', '\n');
+const ui = file => read('crates/gui/ui/' + file);
+const desktop = ui('desktop.css');
+const history = ui('history.css');
+const native = ui('native.css');
+const template = name => read('prototype/' + name);
+
+// Keep prototype colors, typography and main layout anchors intact while
+// allowing spacing and control sizes to use responsive design tokens.
+for (const name of ['desktop.css', 'history.css']) {
+  const actual = ui(name);
+  const baseline = template(name);
+  const palette = css => css.match(/#[a-f\d]{3,8}\b/gi);
+  const fonts = css => css.match(/\bfont(?:-size|-weight)?:[^;]+;/g);
+  assert.deepEqual(palette(actual), palette(baseline), name + ' colors');
+  assert.deepEqual(fonts(actual), fonts(baseline), name + ' typography');
+  assert.deepEqual(actual.match(/@media[^{]+/g), baseline.match(/@media[^{]+/g), name + ' breakpoints');
+}
+const css = [desktop, history, native].join('\n');
+const values = (source, token) => Array.from(
+  source.matchAll(new RegExp('--' + token + ': (\\d+)px;', 'g')), match => Number(match[1]),
+);
+const px = token => {
+  const result = values(css, token);
+  assert.equal(result.length, 1, token);
+  return result[0];
+};
+for (const [selector, token] of [
+  ['.fileTitle', 'toolbar'], ['.return', 'toolbar'], ['.pair .row', 'toolbar'],
+  ['.fileTools', 'subbar'], ['.logHead', 'subbar'], ['.return + .fileTitle', 'subbar'],
+  ['.item button', 'list-row'], ['.logRow .choose', 'list-row'],
+]) {
+  const block = css.split('\n' + selector + ' {')[1]?.split('}')[0];
+  assert.ok(block?.includes('height: var(--' + token + ');'), selector);
+}
+assert.ok(desktop.includes('grid-template-rows: var(--toolbar) var(--subbar) minmax(0, 1fr) var(--list-row);'));
+assert.ok(history.includes('grid-template-rows: var(--toolbar) minmax(0, 1fr) var(--list-row);'));
+assert.ok(history.includes('grid-template-columns: var(--choose-width) var(--cols);'));
+assert.ok(history.includes('grid-template-columns: var(--cols);'));
+assert.ok(desktop.includes('--divider: var(--stroke) solid var(--line);'));
+assert.equal(px('stroke'), 1);
+assert.ok(native.includes('min-height: var(--toolbar);'));
+assert.ok(ui('history.js').includes('class="rail" width="92" height="' + px('commit-row') + '"'));
+
+// Calculate the remaining title width at each transition in the compact graph.
+const widths = Array.from(history.matchAll(/--cols: ([^;]+);/g), match => {
+  const cols = match[1].split('minmax(0, 1fr)').join('').trim().split(/\s+/).map(Number.parseFloat);
+  assert.ok(cols[0] >= 92);
+  return cols;
+});
+const [wide, medium, compact] = values(desktop, 'inset');
+const [rail] = values(desktop, 'side');
+const {minWidth} = JSON.parse(read('crates/gui/tauri.conf.json')).app.windows[0];
+assert.ok(desktop.includes('--details-width: clamp(335px, 25%, 420px);'));
+assert.ok(desktop.includes('--files-width: clamp(268px, 20vw, 338px);'));
+for (const w of [minWidth, 1090, 1091, 1280, 1281, 1366, 1400, 1401, 1490, 1491, 1920]) {
+  const fixed = widths[w <= 1090 ? 3 : w <= 1280 ? 2 : w <= 1490 ? 1 : 0];
+  const details = Math.min(420, Math.max(335, (w - rail) / 4));
+  const gutter = w > 1400 ? wide : w > 880 ? medium : compact;
+  const title = w - rail - details - gutter - px('list-row') - px('gap') * (fixed.length + 1)
+    - fixed.reduce((sum, size) => sum + size, 0) - 16;
+  assert.ok(title >= 160, 'Commit title at ' + w + 'px: ' + title);
+  assert.ok(w - rail - Math.min(338, Math.max(268, w / 5)) >= 550, 'Reader at ' + w + 'px');
+}
+console.log('Desktop grid, prototype palette, typography and compact widths passed');

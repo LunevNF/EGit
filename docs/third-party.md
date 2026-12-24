@@ -1,12 +1,26 @@
+[English](#english) | [Русский](#russian)
+
+<a id="english"></a>
+
+# Rust dependency inventory
+
+This report covers Cargo.lock for all targets, including test and build dependencies. An individual binary may contain fewer components. EGit has its own license.
+
+Verified 553 crates.io archives against SHA-256 checksums. 36 package versions require manual review of the upstream sources. For 3 of them the notices include only source headers. Document counts include nested files and do not establish license compliance.
+
+See the [distribution audit](audit-distribution.md) to regenerate this report and the notices.
+
+<a id="russian"></a>
+
 # Состав зависимостей Rust
 
 Отчёт собран из Cargo.lock всех целевых ОС, включая тестовые и сборочные зависимости. Состав конкретного исполняемого файла может быть уже. Лицензия EGit здесь не определяется.
 
-Проверено архивов crates.io по SHA-256 — 553. Без отдельного найденного текста — 38. Для этих пакетов проверьте репозиторий автора соответствующей версии. Число документов учитывает вложенные файлы и не означает проверку всех условий.
+Проверка SHA-256 охватила все архивы crates.io (553). Для 36 версий пакетов нужно вручную проверить исходники автора. Для 3 из них в уведомлениях приведены только заголовки исходных файлов. Число документов учитывает вложенные файлы и не означает проверку всех условий.
 
 Повторная сборка отчёта и текстов уведомлений описана в [аудите](audit-distribution.md).
 
-| Декларация в Cargo.toml | Версий пакетов |
+| Cargo.toml declaration / Декларация в Cargo.toml | Package versions / Версий пакетов |
 |---|---:|
 | (MIT OR Apache-2.0) AND Unicode-3.0 | 1 |
 | 0BSD OR MIT OR Apache-2.0 | 1 |
@@ -39,13 +53,13 @@
 | Zlib | 3 |
 | Zlib OR Apache-2.0 OR MIT | 15 |
 
-| Пакет | Версия | Декларация | Документы |
+| Package / Пакет | Version / Версия | Declaration / Декларация | Documents / Документы |
 |---|---|---|---:|
 | [adler2](https://crates.io/crates/adler2/2.0.1) | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | 3 |
 | [aes](https://crates.io/crates/aes/0.8.4) | 0.8.4 | MIT OR Apache-2.0 | 2 |
 | [aho-corasick](https://crates.io/crates/aho-corasick/1.1.5) | 1.1.5 | Unlicense OR MIT | 3 |
 | [alloc-no-stdlib](https://crates.io/crates/alloc-no-stdlib/3.0.0) | 3.0.0 | BSD-3-Clause | 1 |
-| [alloc-stdlib](https://crates.io/crates/alloc-stdlib/0.3.0) | 0.3.0 | BSD-3-Clause | проверить |
+| [alloc-stdlib](https://crates.io/crates/alloc-stdlib/0.3.0) | 0.3.0 | BSD-3-Clause | Review / Проверить |
 | [allocator-api2](https://crates.io/crates/allocator-api2/0.2.22) | 0.2.22 | MIT OR Apache-2.0 | 2 |
 | [android_system_properties](https://crates.io/crates/android_system_properties/0.1.7) | 0.1.7 | MIT OR Apache-2.0 | 2 |
 | [anyhow](https://crates.io/crates/anyhow/1.0.105) | 1.0.105 | MIT OR Apache-2.0 | 2 |
@@ -75,7 +89,7 @@
 | [block-buffer](https://crates.io/crates/block-buffer/0.10.4) | 0.10.4 | MIT OR Apache-2.0 | 2 |
 | [block-buffer](https://crates.io/crates/block-buffer/0.12.3) | 0.12.3 | MIT OR Apache-2.0 | 2 |
 | [block-padding](https://crates.io/crates/block-padding/0.3.3) | 0.3.3 | MIT OR Apache-2.0 | 2 |
-| [block2](https://crates.io/crates/block2/0.6.2) | 0.6.2 | MIT | проверить |
+| [block2](https://crates.io/crates/block2/0.6.2) | 0.6.2 | MIT | Review / Проверить |
 | [blocking](https://crates.io/crates/blocking/1.7.0) | 1.7.0 | Apache-2.0 OR MIT | 2 |
 | [brotli](https://crates.io/crates/brotli/9.1.6) | 9.1.6 | BSD-3-Clause AND MIT | 2 |
 | [brotli-decompressor](https://crates.io/crates/brotli-decompressor/6.4.2) | 6.4.2 | BSD-3-Clause/MIT | 1 |
@@ -132,11 +146,11 @@
 | [digest](https://crates.io/crates/digest/0.11.3) | 0.11.3 | MIT OR Apache-2.0 | 2 |
 | [dirs](https://crates.io/crates/dirs/7.0.0) | 7.0.0 | MIT OR Apache-2.0 | 2 |
 | [dirs-sys](https://crates.io/crates/dirs-sys/0.5.0) | 0.5.0 | MIT OR Apache-2.0 | 2 |
-| [dispatch2](https://crates.io/crates/dispatch2/0.3.1) | 0.3.1 | Zlib OR Apache-2.0 OR MIT | проверить |
+| [dispatch2](https://crates.io/crates/dispatch2/0.3.1) | 0.3.1 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
 | [displaydoc](https://crates.io/crates/displaydoc/0.2.7) | 0.2.7 | MIT OR Apache-2.0 | 2 |
 | [dlib](https://crates.io/crates/dlib/0.5.3) | 0.5.3 | MIT | 1 |
-| [dlopen2](https://crates.io/crates/dlopen2/0.8.2) | 0.8.2 | MIT | проверить |
-| [dlopen2_derive](https://crates.io/crates/dlopen2_derive/0.4.3) | 0.4.3 | MIT | проверить |
+| [dlopen2](https://crates.io/crates/dlopen2/0.8.2) | 0.8.2 | MIT | Review / Проверить |
+| [dlopen2_derive](https://crates.io/crates/dlopen2_derive/0.4.3) | 0.4.3 | MIT | Review / Проверить |
 | [dom_query](https://crates.io/crates/dom_query/0.30.1) | 0.30.1 | MIT | 1 |
 | [downcast-rs](https://crates.io/crates/downcast-rs/1.2.1) | 1.2.1 | MIT/Apache-2.0 | 2 |
 | [dpi](https://crates.io/crates/dpi/0.1.2) | 0.1.2 | Apache-2.0 AND MIT | 2 |
@@ -243,18 +257,18 @@
 | [javascriptcore-rs](https://crates.io/crates/javascriptcore-rs/2.1.0) | 2.1.0 | MIT | 1 |
 | [javascriptcore-rs-sys](https://crates.io/crates/javascriptcore-rs-sys/2.1.0) | 2.1.0 | MIT | 1 |
 | [jni](https://crates.io/crates/jni/0.21.1) | 0.21.1 | MIT/Apache-2.0 | 2 |
-| [jni](https://crates.io/crates/jni/0.22.5) | 0.22.5 | MIT OR Apache-2.0 | проверить |
-| [jni-macros](https://crates.io/crates/jni-macros/0.22.5) | 0.22.5 | MIT OR Apache-2.0 | проверить |
+| [jni](https://crates.io/crates/jni/0.22.5) | 0.22.5 | MIT OR Apache-2.0 | Review / Проверить |
+| [jni-macros](https://crates.io/crates/jni-macros/0.22.5) | 0.22.5 | MIT OR Apache-2.0 | Review / Проверить |
 | [jni-sys](https://crates.io/crates/jni-sys/0.3.1) | 0.3.1 | MIT OR Apache-2.0 | 2 |
 | [jni-sys](https://crates.io/crates/jni-sys/0.4.1) | 0.4.1 | MIT OR Apache-2.0 | 2 |
-| [jni-sys-macros](https://crates.io/crates/jni-sys-macros/0.4.1) | 0.4.1 | MIT OR Apache-2.0 | проверить |
+| [jni-sys-macros](https://crates.io/crates/jni-sys-macros/0.4.1) | 0.4.1 | MIT OR Apache-2.0 | Review / Проверить |
 | [js-sys](https://crates.io/crates/js-sys/0.3.107) | 0.3.107 | MIT OR Apache-2.0 | 2 |
 | [json-patch](https://crates.io/crates/json-patch/5.0.0) | 5.0.0 | MIT/Apache-2.0 | 2 |
 | [jsonptr](https://crates.io/crates/jsonptr/0.8.2) | 0.8.2 | MIT OR Apache-2.0 | 2 |
 | [keyboard-types](https://crates.io/crates/keyboard-types/0.8.3) | 0.8.3 | MIT OR Apache-2.0 | 2 |
 | [keyring](https://crates.io/crates/keyring/3.6.3) | 3.6.3 | MIT OR Apache-2.0 | 2 |
 | [libappindicator](https://crates.io/crates/libappindicator/0.10.0) | 0.10.0 | Apache-2.0 OR MIT | 2 |
-| [libappindicator-sys](https://crates.io/crates/libappindicator-sys/0.10.0) | 0.10.0 | Apache-2.0 OR MIT | проверить |
+| [libappindicator-sys](https://crates.io/crates/libappindicator-sys/0.10.0) | 0.10.0 | Apache-2.0 OR MIT | Review / Проверить |
 | [libc](https://crates.io/crates/libc/0.2.192) | 0.2.192 | MIT OR Apache-2.0 | 2 |
 | [libdbus-sys](https://crates.io/crates/libdbus-sys/0.2.7) | 0.2.7 | Apache-2.0/MIT | 4 |
 | [libloading](https://crates.io/crates/libloading/0.8.9) | 0.8.9 | ISC | 1 |
@@ -277,9 +291,9 @@
 | [mio](https://crates.io/crates/mio/1.2.6) | 1.2.6 | MIT | 1 |
 | [muda](https://crates.io/crates/muda/0.22.3) | 0.22.3 | Apache-2.0 OR MIT | 3 |
 | [native-tls](https://crates.io/crates/native-tls/0.2.18) | 0.2.18 | MIT OR Apache-2.0 | 2 |
-| [ndk](https://crates.io/crates/ndk/0.9.0) | 0.9.0 | MIT OR Apache-2.0 | проверить |
-| [ndk-context](https://crates.io/crates/ndk-context/0.1.1) | 0.1.1 | MIT OR Apache-2.0 | проверить |
-| [ndk-sys](https://crates.io/crates/ndk-sys/0.6.0+11769913) | 0.6.0+11769913 | MIT OR Apache-2.0 | проверить |
+| [ndk](https://crates.io/crates/ndk/0.9.0) | 0.9.0 | MIT OR Apache-2.0 | Review / Проверить |
+| [ndk-context](https://crates.io/crates/ndk-context/0.1.1) | 0.1.1 | MIT OR Apache-2.0 | Review / Проверить |
+| [ndk-sys](https://crates.io/crates/ndk-sys/0.6.0+11769913) | 0.6.0+11769913 | MIT OR Apache-2.0 | Review / Проверить |
 | [new_debug_unreachable](https://crates.io/crates/new_debug_unreachable/1.0.6) | 1.0.6 | MIT | 1 |
 | [nix](https://crates.io/crates/nix/0.29.0) | 0.29.0 | MIT | 1 |
 | [num](https://crates.io/crates/num/0.4.3) | 0.4.3 | MIT OR Apache-2.0 | 2 |
@@ -292,23 +306,23 @@
 | [num-traits](https://crates.io/crates/num-traits/0.2.19) | 0.2.19 | MIT OR Apache-2.0 | 2 |
 | [num_enum](https://crates.io/crates/num_enum/0.7.6) | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 | 3 |
 | [num_enum_derive](https://crates.io/crates/num_enum_derive/0.7.6) | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 | 3 |
-| [objc2](https://crates.io/crates/objc2/0.6.5) | 0.6.5 | MIT | проверить |
-| [objc2-app-kit](https://crates.io/crates/objc2-app-kit/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | проверить |
-| [objc2-cloud-kit](https://crates.io/crates/objc2-cloud-kit/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | проверить |
-| [objc2-core-data](https://crates.io/crates/objc2-core-data/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | проверить |
-| [objc2-core-foundation](https://crates.io/crates/objc2-core-foundation/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | проверить |
-| [objc2-core-graphics](https://crates.io/crates/objc2-core-graphics/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | проверить |
-| [objc2-core-image](https://crates.io/crates/objc2-core-image/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | проверить |
-| [objc2-core-location](https://crates.io/crates/objc2-core-location/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | проверить |
-| [objc2-core-text](https://crates.io/crates/objc2-core-text/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | проверить |
-| [objc2-encode](https://crates.io/crates/objc2-encode/4.1.0) | 4.1.0 | MIT | проверить |
-| [objc2-exception-helper](https://crates.io/crates/objc2-exception-helper/0.1.1) | 0.1.1 | Zlib OR Apache-2.0 OR MIT | проверить |
-| [objc2-foundation](https://crates.io/crates/objc2-foundation/0.3.2) | 0.3.2 | MIT | проверить |
-| [objc2-io-surface](https://crates.io/crates/objc2-io-surface/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | проверить |
-| [objc2-quartz-core](https://crates.io/crates/objc2-quartz-core/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | проверить |
-| [objc2-ui-kit](https://crates.io/crates/objc2-ui-kit/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | проверить |
-| [objc2-user-notifications](https://crates.io/crates/objc2-user-notifications/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | проверить |
-| [objc2-web-kit](https://crates.io/crates/objc2-web-kit/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | проверить |
+| [objc2](https://crates.io/crates/objc2/0.6.5) | 0.6.5 | MIT | Review / Проверить |
+| [objc2-app-kit](https://crates.io/crates/objc2-app-kit/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
+| [objc2-cloud-kit](https://crates.io/crates/objc2-cloud-kit/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
+| [objc2-core-data](https://crates.io/crates/objc2-core-data/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
+| [objc2-core-foundation](https://crates.io/crates/objc2-core-foundation/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
+| [objc2-core-graphics](https://crates.io/crates/objc2-core-graphics/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
+| [objc2-core-image](https://crates.io/crates/objc2-core-image/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
+| [objc2-core-location](https://crates.io/crates/objc2-core-location/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
+| [objc2-core-text](https://crates.io/crates/objc2-core-text/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
+| [objc2-encode](https://crates.io/crates/objc2-encode/4.1.0) | 4.1.0 | MIT | Review / Проверить |
+| [objc2-exception-helper](https://crates.io/crates/objc2-exception-helper/0.1.1) | 0.1.1 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
+| [objc2-foundation](https://crates.io/crates/objc2-foundation/0.3.2) | 0.3.2 | MIT | Review / Проверить |
+| [objc2-io-surface](https://crates.io/crates/objc2-io-surface/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
+| [objc2-quartz-core](https://crates.io/crates/objc2-quartz-core/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
+| [objc2-ui-kit](https://crates.io/crates/objc2-ui-kit/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
+| [objc2-user-notifications](https://crates.io/crates/objc2-user-notifications/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
+| [objc2-web-kit](https://crates.io/crates/objc2-web-kit/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Review / Проверить |
 | [once_cell](https://crates.io/crates/once_cell/1.21.4) | 1.21.4 | MIT OR Apache-2.0 | 2 |
 | [openssl](https://crates.io/crates/openssl/0.10.83) | 0.10.83 | Apache-2.0 | 2 |
 | [openssl-macros](https://crates.io/crates/openssl-macros/0.1.2) | 0.1.2 | MIT OR Apache-2.0 | 2 |
@@ -344,8 +358,8 @@
 | [quick-xml](https://crates.io/crates/quick-xml/0.41.0) | 0.41.0 | MIT | 1 |
 | [quick-xml](https://crates.io/crates/quick-xml/0.42.0) | 0.42.0 | MIT | 1 |
 | [quote](https://crates.io/crates/quote/1.0.47) | 1.0.47 | MIT OR Apache-2.0 | 2 |
-| [r-efi](https://crates.io/crates/r-efi/5.3.0) | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | проверить |
-| [r-efi](https://crates.io/crates/r-efi/7.2.0) | 7.2.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | проверить |
+| [r-efi](https://crates.io/crates/r-efi/5.3.0) | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | 1 |
+| [r-efi](https://crates.io/crates/r-efi/7.2.0) | 7.2.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | 1 |
 | [rand](https://crates.io/crates/rand/0.8.8) | 0.8.8 | MIT OR Apache-2.0 | 3 |
 | [rand](https://crates.io/crates/rand/0.9.5) | 0.9.5 | MIT OR Apache-2.0 | 3 |
 | [rand_chacha](https://crates.io/crates/rand_chacha/0.3.1) | 0.3.1 | MIT OR Apache-2.0 | 3 |
@@ -361,7 +375,7 @@
 | [regex-syntax](https://crates.io/crates/regex-syntax/0.8.12) | 0.8.12 | MIT OR Apache-2.0 | 3 |
 | [reqwest](https://crates.io/crates/reqwest/0.13.5) | 0.13.5 | MIT OR Apache-2.0 | 2 |
 | [rfd](https://crates.io/crates/rfd/0.15.4) | 0.15.4 | MIT | 1 |
-| [rsqlite-vfs](https://crates.io/crates/rsqlite-vfs/0.1.1) | 0.1.1 | MIT | проверить |
+| [rsqlite-vfs](https://crates.io/crates/rsqlite-vfs/0.1.1) | 0.1.1 | MIT | Review / Проверить |
 | [rusqlite](https://crates.io/crates/rusqlite/0.40.2) | 0.40.2 | MIT | 1 |
 | [rustc-hash](https://crates.io/crates/rustc-hash/2.1.5) | 2.1.5 | Apache-2.0 OR MIT | 2 |
 | [rustc_version](https://crates.io/crates/rustc_version/0.4.1) | 0.4.1 | MIT OR Apache-2.0 | 2 |
@@ -379,7 +393,7 @@
 | [secret-service](https://crates.io/crates/secret-service/4.0.0) | 4.0.0 | MIT OR Apache-2.0 | 2 |
 | [security-framework](https://crates.io/crates/security-framework/3.7.0) | 3.7.0 | MIT OR Apache-2.0 | 2 |
 | [security-framework-sys](https://crates.io/crates/security-framework-sys/2.17.0) | 2.17.0 | MIT OR Apache-2.0 | 2 |
-| [selectors](https://crates.io/crates/selectors/0.41.0) | 0.41.0 | MPL-2.0 | проверить |
+| [selectors](https://crates.io/crates/selectors/0.41.0) | 0.41.0 | MPL-2.0 | Review / Проверить |
 | [semver](https://crates.io/crates/semver/1.0.28) | 1.0.28 | MIT OR Apache-2.0 | 2 |
 | [serde](https://crates.io/crates/serde/1.0.230) | 1.0.230 | MIT OR Apache-2.0 | 2 |
 | [serde-untagged](https://crates.io/crates/serde-untagged/0.1.9) | 0.1.9 | MIT OR Apache-2.0 | 2 |
@@ -506,13 +520,13 @@
 | [webbrowser](https://crates.io/crates/webbrowser/1.2.8) | 1.2.8 | MIT OR Apache-2.0 | 2 |
 | [webkit2gtk](https://crates.io/crates/webkit2gtk/3.1.0) | 3.1.0 | MIT | 1 |
 | [webkit2gtk-sys](https://crates.io/crates/webkit2gtk-sys/3.1.0) | 3.1.0 | MIT | 1 |
-| [webview2-com](https://crates.io/crates/webview2-com/0.39.1) | 0.39.1 | MIT | проверить |
-| [webview2-com-macros](https://crates.io/crates/webview2-com-macros/0.8.1) | 0.8.1 | MIT | проверить |
-| [webview2-com-sys](https://crates.io/crates/webview2-com-sys/0.39.1) | 0.39.1 | MIT | проверить |
+| [webview2-com](https://crates.io/crates/webview2-com/0.39.1) | 0.39.1 | MIT | Review / Проверить |
+| [webview2-com-macros](https://crates.io/crates/webview2-com-macros/0.8.1) | 0.8.1 | MIT | Review / Проверить |
+| [webview2-com-sys](https://crates.io/crates/webview2-com-sys/0.39.1) | 0.39.1 | MIT | Review / Проверить |
 | [winapi](https://crates.io/crates/winapi/0.3.9) | 0.3.9 | MIT/Apache-2.0 | 2 |
-| [winapi-i686-pc-windows-gnu](https://crates.io/crates/winapi-i686-pc-windows-gnu/0.4.0) | 0.4.0 | MIT/Apache-2.0 | проверить |
+| [winapi-i686-pc-windows-gnu](https://crates.io/crates/winapi-i686-pc-windows-gnu/0.4.0) | 0.4.0 | MIT/Apache-2.0 | Review / Проверить |
 | [winapi-util](https://crates.io/crates/winapi-util/0.1.11) | 0.1.11 | Unlicense OR MIT | 3 |
-| [winapi-x86_64-pc-windows-gnu](https://crates.io/crates/winapi-x86_64-pc-windows-gnu/0.4.0) | 0.4.0 | MIT/Apache-2.0 | проверить |
+| [winapi-x86_64-pc-windows-gnu](https://crates.io/crates/winapi-x86_64-pc-windows-gnu/0.4.0) | 0.4.0 | MIT/Apache-2.0 | Review / Проверить |
 | [window-vibrancy](https://crates.io/crates/window-vibrancy/0.8.1) | 0.8.1 | Apache-2.0 OR MIT | 3 |
 | [windows](https://crates.io/crates/windows/0.62.2) | 0.62.2 | MIT OR Apache-2.0 | 2 |
 | [windows-collections](https://crates.io/crates/windows-collections/0.3.2) | 0.3.2 | MIT OR Apache-2.0 | 2 |

@@ -372,6 +372,7 @@ document.addEventListener('keydown', (e) => {
 const themes = new Map([
   ['dark', 'Тёмная'], ['light', 'Светлая'], ['matrix', 'Матрица'],
   ['mono', 'Чёрно-белая'], ['paper', 'Бело-чёрная'],
+  ...window.egitPalettes,
 ]);
 function applyTheme(name) {
   const selected = themes.has(name) ? name : 'dark';
@@ -384,7 +385,16 @@ function chooseTheme() {
       '<button data-palette="' + id + '" aria-pressed="' + (document.documentElement.className === id) +
       '"><span aria-hidden="true"></span>' + name + '</button>').join('') + '</div>');
   const list = box.querySelector('.themeChoices');
-  list.querySelector('[aria-pressed=true]').focus();
+  const current = list.querySelector('[aria-pressed=true]');
+  current.focus();
+  list.onkeydown = event => {
+    const buttons = Array.from(list.children);
+    const columns = buttons.filter(el => el.offsetTop === buttons[0].offsetTop).length;
+    const delta = {ArrowDown:columns,ArrowUp:-columns,ArrowLeft:-1,ArrowRight:1}[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    buttons[buttons.indexOf(event.target) + delta]?.focus();
+  };
   list.onclick = e => {
     const button = e.target.closest('[data-palette]');
     if (!button) return;

@@ -1,3 +1,4 @@
+pub mod themes;
 pub mod catalog;
 mod git;
 pub mod shell;

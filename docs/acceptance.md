@@ -1,3 +1,31 @@
+# Preview acceptance report
+
+## Live server tests
+
+The shared Rust core used a temporary OAuth application and a separate private project on each personal account. Forgejo and GitLab used PKCE. GitHub used Device Flow.
+
+| Provider | Verified operations |
+|---|---|
+| Forgejo | Created project, pushed primary and working branches, created tag, release v0.0.1-test and PR #1, read 250-byte patch |
+| GitLab.com | Created project, wrote to two branches through the API, created release and MR !1, read 235-byte patch |
+| GitHub.com | Created private project and two branches via API, created release v0.0.1-test and PR #1, read 204-byte patch, posted and verified a README.md line comment |
+
+Temporary grants, client registrations and test projects were removed. Forgejo confirmed deletion. GitLab returned 404 for the project URL. GitHub confirmed access revocation and project deletion. Registration lists were rechecked. When repeating the test use disposable projects only, remove your temporary clients and projects, and verify revocation.
+
+A separate read-only test on [rust-lang/rust PR 168145](https://github.com/rust-lang/rust/pull/168145) covered the PR list, revision, patch, line comments and CI. Shell switching, inline review and commit reordering in Chrome used a local fixture without remote writes. Corporate GitLab writes and approvals or merges by a second participant remain untested. See the [client configuration guide](native.md).
+
+## Interfaces and packaging
+
+Chrome tests used captured core responses for history, A/B selection and a round trip to the terminal view with file selection retained. Tauri writes were outside the [visual checks](parity.md).
+
+Windows and Linux x64 builds were produced. Debian container tests covered package installation, CLI execution, TUI help and removal. Windows tests checked archive and installer contents and integrity. Clean Windows installation, macOS builds, signing, notarization and the complete three-runner workflow require separate verification.
+
+## Permanent registrations
+
+On Windows the CLI generated sign-in URLs for GitHub Device Flow and for GitLab.com and private Forgejo with PKCE. The URLs were opened manually in Chrome. For each provider two new CLI processes returned the same `whoami` result without another consent prompt. After `logout`, the profile returned `connected=false`. Browser checks confirmed each grant was revoked and each permanent registration retained. These tests made no project writes.
+
+Local Chrome checks covered the palette, three profiles, private server form and Esc. The fixture used CLI profile responses. Browser launch from packaged Tauri, Linux Secret Service and long-running refresh require separate testing.
+
 # Приёмка предварительной версии
 
 ## Серверы

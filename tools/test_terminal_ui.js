@@ -11,6 +11,27 @@ const read = file => fs.readFileSync(path.join(__dirname, '../crates/gui/ui', fi
 const scripts = [...read('terminal.html').matchAll(/<script (?:defer )?src="([^"]+)"/g)].map(m => m[1]);
 const normalize = text => text.replaceAll('\r\n','\n');
 assert.equal(normalize(read('terminal.css')), normalize(read('../../../prototype/terminal.css')));
+// Structural checks only. Browser screenshots verify the resulting pixel grid.
+const controls = normalize(read('terminal-tools.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+function sharedRule(selectors) {
+  const rules = [...controls.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  const rule = rules.find(([, group]) =>
+    selectors.every(selector => group.split(',').map(s => s.trim()).includes(selector)));
+  assert.ok(rule, 'Missing common sizing rule for ' + selectors.join(', '));
+  return rule[2];
+}
+const sharedSearch = sharedRule(['#searchBox', '#compareBar']);
+assert.match(sharedSearch, /height:\s*var\(--term-control\)/);
+assert.match(sharedSearch, /margin:\s*0 var\(--term-inset\) var\(--term-gap\)/);
+assert.match(sharedSearch, /font-size:\s*1rem/);
+assert.match(sharedRule(['#search', '#commitQuery']), /min-height:\s*0/);
+assert.match(sharedRule(['header > .tools > *', '#pair button', '#stage button', '#hint button']),
+  /height:\s*var\(--term-control\)/);
+assert.match(sharedRule(['#tree .row', '#commits .historyRow', '#files .row']), /height:\s*var\(--term-row\)/);
+assert.match(sharedRule(['#tree', '#commits']), /border-top:\s*1px solid var\(--line\)/);
+assert.match(sharedRule(['header #theme']), /width:\s*calc\(12ch \+/);
+assert.match(controls, /@media \(max-width:\s*540px\)\s*\{\s*#compareBar\s*\{[^}]*flex-wrap:\s*wrap/);
+assert.match(controls, /--term-control:\s*44px/);
 assert.equal(read('terminal.js').match(/\bgui\(/g).length, 2, 'Only the explicit GUI link can navigate');
 assert.doesNotMatch(read('terminal-tools.js'), /location\.|index\.html/);
 

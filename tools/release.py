@@ -1,0 +1,120 @@
+"""GitHub release commands. Only the publish step needs write access."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+REPO = "LunevNF/EGit"
+
+
+def merged(pulls, sha):
+    return next((pr["number"] for pr in pulls if pr["merged_at"]
+                 and pr["base"]["ref"] == "main" and pr["base"]["repo"]["full_name"] == REPO
+                 and pr["merge_commit_sha"] == sha), None)
+
+
+def version(number):
+    base = json.loads(Path("crates/gui/tauri.conf.json").read_text("utf8"))["version"]
+    if not 0 < number <= 65535:
+        raise ValueError("Invalid run number for Windows")
+    return f"{base.rsplit('.', 1)[0]}.{number}"
+
+
+def stamp(value):
+    if not re.fullmatch(r"\d+\.\d+\.\d+", value):
+        raise ValueError("Invalid version")
+    configs = {
+        "Cargo.toml": (r'(?m)^version = "[\d.]+"', f'version = "{value}"', 1),
+        "Cargo.lock": (r'(?m)^(name = "egit-(?:core|gui|tui)"\n)version = "[\d.]+"',
+                       rf'\g<1>version = "{value}"', 3),
+        "crates/gui/tauri.conf.json": (r'"version": "[\d.]+"', f'"version": "{value}"', 1),
+    }
+    for path, (pattern, replacement, expected) in configs.items():
+        updated, count = re.subn(pattern, replacement, Path(path).read_text("utf8"))
+        if count != expected:
+            raise ValueError(f"Unexpected version fields in {path}")
+        Path(path).write_bytes(updated.encode())
+
+
+def manifest(folder, value):
+    files = sorted([f"EGit-{value}-windows-x64-setup.exe", "EGit-x86_64-pc-windows-msvc.zip",
+                    f"mysoft-egit_{value}_amd64.deb", "EGit-x86_64-unknown-linux-gnu.tar.gz",
+                    "THIRD_PARTY_NOTICES.txt"])
+    if sorted(p.name for p in folder.iterdir() if p.name != "SHA256SUMS") != files:
+        raise ValueError("Incomplete or unexpected package set")
+    lines = []
+    for name in files:
+        path = folder / name
+        if path.is_symlink() or not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"Invalid file: {name}")
+        with path.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        lines.append(f"{digest}  {name}\n")
+    return "".join(lines).encode("ascii")
+
+
+def publish(value, pr):
+    sha = os.environ["GITHUB_SHA"]
+    if (os.environ["GITHUB_REPOSITORY"] != REPO or os.environ["GITHUB_REF"] != "refs/heads/main"
+            or not re.fullmatch("[a-f0-9]{40}", sha) or value != version(int(os.environ["GITHUB_RUN_NUMBER"]))):
+        raise ValueError("Unexpected release context")
+    if subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() != sha:
+        raise ValueError("Unexpected checkout")
+
+    def gh(*args):
+        return subprocess.check_output(["gh", *args, "--repo", REPO], text=True).strip()
+
+    def api(route):
+        return json.loads(subprocess.check_output(["gh", "api", f"repos/{REPO}/{route}"]))
+
+    if merged([api(f"pulls/{pr}")], sha) != pr:
+        raise ValueError("This commit is not the selected merge")
+    folder = Path("dist")
+    sums = manifest(folder, value)
+    (folder / "SHA256SUMS").write_bytes(sums)
+    tag = "v" + value
+    notes = (f"Windows and Linux preview from #{pr}. These builds are unsigned. "
+             "Check SHA256SUMS before installing. Use the setup EXE or ZIP on Windows, "
+             "and the DEB or tar.gz on Linux. See LICENSE for usage terms.\n\n"
+             f"Предварительная версия для Windows и Linux из PR #{pr}. Сборки без подписи. "
+             "Перед установкой сверьте SHA256SUMS. Для Windows выберите установщик EXE или ZIP, "
+             "для Linux скачайте DEB или tar.gz. Условия использования приведены в LICENSE.\n\n"
+             f"Commit / Коммит: {sha}")
+    releases = json.loads(gh("release", "list", "--limit", "100", "--json", "tagName,isDraft"))
+    existing = next((r for r in releases if r["tagName"] == tag), None)
+    if existing:
+        target = gh("release", "view", tag, "--json", "targetCommitish", "--jq", ".targetCommitish")
+        if target != sha:
+            raise ValueError("Release points to another commit")
+        if not existing["isDraft"]:
+            print("Already published", tag)
+            return
+    else:
+        gh("release", "create", tag, "--draft", "--prerelease", "--target", sha,
+           "--title", f"EGit {tag} | Preview / Предварительная версия", "--notes", notes)
+    gh("release", "upload", tag, "--clobber", *map(str, folder.iterdir()))
+    with tempfile.TemporaryDirectory() as temp:
+        gh("release", "download", tag, "--dir", temp)
+        if manifest(Path(temp), value) != sums or (Path(temp) / "SHA256SUMS").read_bytes() != sums:
+            raise ValueError("Release verification failed")
+    print(gh("release", "edit", tag, "--draft=false", "--prerelease"))
+
+
+if __name__ == "__main__":
+    command, arg = sys.argv[1:3]
+    if command == "version":
+        print("version=" + version(int(arg)))
+    elif command == "merged":
+        found = merged(json.load(sys.stdin), arg)
+        if found:
+            print(f"merged={int(found)}")
+    elif command == "stamp":
+        stamp(arg)
+    elif command == "publish":
+        publish(arg, int(sys.argv[3]))
+    else:
+        raise SystemExit("Unknown command")

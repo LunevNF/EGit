@@ -75,6 +75,8 @@ use crate::{
 pub enum Target {
     Key(char),
     Pin(usize),
+    Themes,
+    Theme(usize),
     Check(usize),
     Escape,
     Menu(usize),
@@ -109,6 +111,7 @@ pub struct App {
     pub page: [usize; 4],
     pub zoom: bool,
     pub theme: usize,
+    pub picker: Option<crate::view::ThemePicker>,
     pub pro: bool,
     pub prompt: Option<Prompt>,
     pub input: String,
@@ -141,6 +144,7 @@ impl App {
             page: [1; 4],
             zoom: false,
             theme: 0,
+            picker: None,
             pro: true,
             prompt: None,
             input: String::new(),
@@ -809,6 +813,17 @@ impl App {
         if key.modifiers.contains(KeyModifiers::CONTROL) {
             return key.code == Char('c');
         }
+        if let Some(picker) = &mut self.picker {
+            match key.code {
+                Esc | F(7) => self.picker = None,
+                Enter => {
+                    self.theme = picker.selected;
+                    self.picker = None;
+                }
+                code => picker.navigate(code),
+            }
+            return false;
+        }
         self.notice.clear();
         if let Some(prompt) = self.prompt {
             self.answer(prompt, key.code);
@@ -897,7 +912,8 @@ impl App {
                     self.compare(' ');
                 }
             }
-            Char('t') => self.theme = (self.theme + 1) % git::shell::TERMINAL_THEMES.len(),
+            Char('t') => self.theme = (self.theme + 1) % git::shell::THEME_COUNT,
+            F(7) => self.picker = Some(crate::view::ThemePicker::new(self.theme)),
             Char('o') => self.pro = !self.pro,
             Char('z') => {
                 self.focus = Patch;
@@ -964,6 +980,23 @@ impl App {
             return;
         }
         let pos = Position::new(event.column, event.row);
+        if let Some(picker) = &mut self.picker {
+            match event.kind {
+                MouseEventKind::Down(MouseButton::Left) => {
+                    let target = self.targets.iter().find(|(rect, _)| rect.contains(pos));
+                    if let Some((_, Target::Theme(index))) = target {
+                        self.theme = *index;
+                        self.picker = None;
+                    } else if let Some((_, Target::Escape)) = target {
+                        self.picker = None;
+                    }
+                }
+                MouseEventKind::ScrollUp => picker.navigate(KeyCode::Up),
+                MouseEventKind::ScrollDown => picker.navigate(KeyCode::Down),
+                _ => {}
+            }
+            return;
+        }
         if event.kind == MouseEventKind::Down(MouseButton::Left) {
             if let Some((_, target)) = self
                 .targets
@@ -1036,7 +1069,11 @@ impl App {
         };
         match event.kind {
             MouseEventKind::Down(MouseButton::Left) => match target {
-                Target::Menu(_)
+                Target::Themes => {
+                    self.key(KeyCode::F(7).into());
+                }
+                Target::Theme(_)
+                | Target::Menu(_)
                 | Target::Field(_)
                 | Target::Provider(_)
                 | Target::Confirm

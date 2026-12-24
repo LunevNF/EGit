@@ -1,3 +1,69 @@
+EGit Free Use and Source Code License
+Version 1.0
+
+Copyright in the original EGit project belongs to LunevNF.
+Contributors retain copyright in their respective contributions.
+
+1. Scope
+
+These terms apply to EGit's own code, documentation, prototypes and
+graphics (the Software). Third-party components remain subject to their
+respective licenses. These terms do not restrict rights granted by those
+licenses or by mandatory law.
+
+2. Permitted use
+
+Each individual and organization receives a royalty-free, nonexclusive,
+worldwide license for the term of copyright to use the Software for
+personal and professional purposes, including in commercial organizations.
+You may study, copy and modify the source code and build and run the
+Software for your own needs. Employees of the same organization may
+install, copy and use such builds internally.
+
+3. Working on GitHub
+
+The official repository is https://github.com/LunevNF/EGit.
+Viewing and forking are permitted as provided by GitHub's terms.
+You may post source changes in GitHub forks to prepare, discuss and
+submit pull requests to the official repository. Retain this license
+and all copyright notices. Do not present your fork as an official
+version. This license grants no other permission to distribute the
+source code to third parties.
+
+4. Restrictions
+
+You may not sell the Software, copies or modifications, charge for
+access, downloads, licenses or use, include it in paid bundles or
+offer it as a paid service. You may not distribute builds to third
+parties, whether built by you or anyone else, including installers,
+executables, archives or images containing compiled Software, even
+free of charge. Direct users to the official repository instead.
+
+You may separately charge for setup and support if the Software itself
+is available free of charge from the official source and purchasing
+services is not a condition of access. You may use EGit to create
+and sell your own products that do not include EGit.
+
+5. Contributions
+
+By submitting a contribution to the official repository, you confirm
+you have the necessary rights and provide your contribution under this
+license. You also grant LunevNF a royalty-free, nonexclusive, worldwide
+right for the term of copyright to reproduce, modify and incorporate the
+contribution in EGit, publish its source code and distribute official
+builds containing it free of charge under these terms. No assignment of
+exclusive rights is required. LunevNF decides which changes to accept
+and publish.
+
+6. Liability
+
+The Software is provided as is. To the extent permitted by law, the
+authors make no warranties of functionality or fitness for a particular
+purpose and are not liable for losses, including data loss. Back up
+your repositories before making changes.
+
+All rights not expressly granted remain with their respective holders.
+
 Лицензия EGit на бесплатное использование и работу с исходным кодом
 Версия 1.0
 

@@ -1,3 +1,56 @@
+[English](#english) | [Русский](#russian)
+
+<a id="english"></a>
+
+# Find Git repositories for EGit
+
+The scanner uses only the Python 3.10+ standard library. Pass one or more local root directories. Without roots, it prints usage information and exits.
+
+```powershell
+python tools/discover.py "D:\Sources" "D:\Worktrees"
+python tools/discover.py "D:\Sources" --filter "feature/"
+python tools/discover.py "D:\Sources" --json | Set-Content -Encoding ascii "$HOME\egit.json"
+```
+
+```sh
+python3 tools/discover.py ~/src ~/worktrees --json > ~/egit.json
+```
+
+The filter matches a case-insensitive substring in the name, absolute path, branch or repository type. Results are sorted by path. Overlapping roots produce one entry per path. The scanner descends into working trees to find nested repositories. It skips the contents of `.git` directories and recognized bare repositories.
+
+## Import format
+
+```json
+[
+  {"name":"client","path":"/home/dev/src/client","branch":"feature/search","kind":"repository"},
+  {"name":"release","path":"/home/dev/worktrees/release","branch":"@0123456789ab","kind":"worktree"}
+]
+```
+
+All four fields are strings. The export is ASCII-compatible JSON with Unicode escapes. Exit status 0 means the scan completed, 1 means partial results with diagnostics on stderr, and 2 means invalid arguments. JSON from a partial scan can still be imported.
+
+- `name` is the directory name. Use `path`, the absolute root path, to distinguish copies with the same name.
+- `branch` is the local name from HEAD, including before the first commit. A detached HEAD appears as `@` followed by 12 SHA characters. A question mark means the branch is unknown.
+- `kind` is `repository` for a regular checkout or `bare` for a repository without a working tree. For a `.git` pointer, the scanner infers `worktree` or `submodule` from the usual `worktrees` and `modules` paths, and uses `gitfile` otherwise. The pointer may be stale.
+
+## Scope and limitations
+
+The scanner lists names and checks file types. It reads at most 4,097 bytes per `.git` or `HEAD` marker in likely Git structures. It does not invoke Git or hooks, read source files, configuration, the index or history, verify repository integrity, count changes or contact a remote.
+
+It skips symlinks, Windows reparse points including junctions, and UNC roots. If a `.git` file points outside the supplied roots, the working tree is listed with branch `?`. Include the main checkout as another root to resolve it. Unix mounts and mapped drives can point to network storage. Choose trusted local roots. The scanner cannot prevent a concurrent process from replacing a directory with a symlink between inspection and reading.
+
+Exports include local paths and branch names. Store them outside your project and rescan before importing again.
+
+## Test in isolated directories
+
+```sh
+python -m unittest tools.test_discover -v
+```
+
+Tests create temporary Git layouts for linked working trees, a submodule, a bare repository, duplicate roots and a symlink cycle. The symlink test skips systems where link creation is unavailable.
+
+<a id="russian"></a>
+
 # Поиск репозиториев для EGit
 
 Сканер использует только стандартную библиотеку Python 3.10+. Укажите один или несколько локальных каталогов. Запуск без корней завершится с подсказкой.

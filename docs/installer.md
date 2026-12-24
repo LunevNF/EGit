@@ -1,3 +1,79 @@
+[English](#english) | [Русский](#russian)
+
+<a id="english"></a>
+
+# EGit installers for Windows x64 and macOS
+
+## Install on Windows
+
+Run `EGit-<version>-windows-x64-setup.exe`. Setup installs for the current user under `%LOCALAPPDATA%\Programs\MySoft\EGit`. Install Git and WebView2 first. Close any running EGit windows before upgrading.
+
+Setup adds EGit and EGit Terminal to the Start menu. Two components are optional and independent.
+
+- File Explorer commands add an EGit submenu for files, folders and the background of an open folder. On Windows 11 check Show more options.
+- The desktop shortcut starts the GUI.
+
+Reinstalling restores the previous component choices. Clear a checkbox and finish setup to remove that component. To uninstall, select MySoft EGit in Installed apps and choose Uninstall. Setup removes known application files, shortcuts and its own registrations. It keeps repositories, the user cache and menus you manually redirected to another copy of EGit.
+
+## Build the Windows installer
+
+Install the [build prerequisites](build.md#build-locally) and NSIS 3 with MUI2. The script searches PATH, the Tauri cache and standard NSIS directories for `makensis.exe`. Override the location with `EGIT_MAKENSIS` or the `-MakeNSIS` parameter of `installer.ps1`.
+
+~~~powershell
+# Build the portable package and installer from the repository root
+.\scripts\package.ps1 -Installer
+
+# Repackage an existing dist\EGit-x86_64-pc-windows-msvc directory
+.\scripts\installer.ps1
+~~~
+
+Setup reads the version from `crates/gui/tauri.conf.json`. Keep it in sync with `Cargo.toml` for releases. Both the installer and ZIP go in `dist`. The script prints SHA-256 checksums and leaves the build machine without an installation.
+
+## Sign Windows binaries
+
+For Authenticode signing, install SignTool from the Windows SDK and use your own valid code-signing certificate with an accessible private key in `Cert:\CurrentUser\My`. Set `EGIT_SIGN_THUMBPRINT` before building. Use the 40 hexadecimal digits of the SHA-1 thumbprint without spaces. The thumbprint identifies the certificate. Both the signature and the RFC 3161 timestamp from `timestamp.digicert.com` use SHA-256.
+
+The script signs copies of all three programs for the installer, the embedded uninstaller and the final setup executable. A signing error stops the build. Without a thumbprint the result is an unsigned preview. The portable ZIP is built separately and remains unsigned. The script never installs certificates or picks a signing identity automatically.
+
+## Check without installing
+
+~~~powershell
+$setup = '.\dist\EGit-0.1.0-windows-x64-setup.exe'
+Get-AuthenticodeSignature -LiteralPath $setup
+& 'C:\Program Files\7-Zip\7z.exe' t $setup
+~~~
+
+For acceptance testing, use a clean Windows profile. Run setup twice with different component choices. Test shortcuts, file history, folder search and uninstall. Verify that every original project is still present.
+
+## Install on macOS
+
+The `EGit-<version>-<architecture>-apple-darwin.pkg` package installs `/Applications/EGit.app`. Launch the GUI from Finder. The `egit` and `egit-tui` binaries live in `/Applications/EGit.app/Contents/MacOS`. System PATH stays unchanged. macOS may ask permission to control Terminal when switching from the GUI. For Finder Quick Actions, follow the [Automator instructions](build.md#macos-finder) using `/Applications/EGit.app/Contents/Resources/finder.sh`.
+
+### Build on a macOS runner
+
+Use macOS 12 or later, Xcode with build tools, Git and stable Rust. Each runner builds for its Rust host architecture. For both architectures, run separate jobs on Intel and Apple Silicon.
+
+~~~sh
+cargo test --workspace --locked
+sh scripts/package.sh
+sh scripts/macos-installer.sh
+~~~
+
+The last command checks binary architectures and package contents. It creates `EGit.app` and `EGit-*.pkg` in `dist`. Keep the PKG for delivery to users. Previous local builds and intermediate files are under `.work/macos.*`.
+
+### Signing and notarization
+
+Without the following variables the build stays local, unsigned by Developer ID and unsubmitted to Apple. For a [signed release](https://developer.apple.com/documentation/security/packaging-mac-software-for-distribution), set both variables in a protected macOS runner environment. Use the full certificate names from the same team in the available keychain.
+
+- `EGIT_MAC_APP_IDENTITY` selects `Developer ID Application: NAME (TEAMID)` for the app and nested binaries.
+- `EGIT_MAC_INSTALLER_IDENTITY` selects `Developer ID Installer: NAME (TEAMID)` for the package.
+
+Only setting `EGIT_MAC_NOTARY_PROFILE` explicitly submits the signed PKG to Apple using `notarytool`. Supply a previously configured keychain profile name. Never pass a password or key material here. The script waits for `Accepted`, staples the ticket to the PKG and checks it with `stapler` and `spctl`. The standalone app in `dist` is not notarized separately. See [Apple's notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow).
+
+For acceptance testing, install the package on a separate Mac, launch both interfaces, switch from GUI to Terminal and run Finder actions. A script syntax check alone cannot verify these workflows.
+
+<a id="russian"></a>
+
 # Установщики EGit для Windows x64 и macOS
 
 ## Установка в Windows
