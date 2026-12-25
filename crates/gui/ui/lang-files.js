@@ -1,4 +1,8 @@
 registerMessages({
+  'files.actions': ['Selected file actions','Действия с выбранными файлами','所选文件操作','Aktionen für Auswahl','Actions sur la sélection','إجراءات الملفات المحددة','Acciones para la selección'],
+  'files.paths': ['Copy paths','Скопировать пути','复制路径','Pfade kopieren','Copier les chemins','نسخ المسارات','Copiar rutas'],
+  'files.removeMany': ['Delete working files','Удалить рабочие файлы','删除工作文件','Arbeitsdateien löschen','Supprimer les fichiers de travail','حذف ملفات العمل','Eliminar archivos de trabajo'],
+  'files.keepIndex': ['Only the listed working files will change. EGit keeps backups and leaves the index intact.','Изменятся только перечисленные рабочие файлы. EGit сохранит резервные копии и оставит индекс без изменений.','只更改列出的工作文件。EGit 会保留备份，暂存区不变。','Nur die aufgeführten Arbeitsdateien ändern sich. EGit sichert sie und lässt den Index unverändert.','Seuls les fichiers listés seront modifiés. EGit conserve des sauvegardes et préserve l’index.','ستتغير ملفات العمل المذكورة فقط. سيحتفظ EGit بنسخ احتياطية ولن يغير الفهرس.','Solo cambiarán los archivos indicados. EGit guardará copias de seguridad y mantendrá el índice intacto.'],
   'files.copied': ['Path copied','Путь скопирован','路径已复制','Pfad kopiert','Chemin copié','تم نسخ المسار','Ruta copiada'],
   'files.edit': ['Edit in external editor','Открыть во внешнем редакторе','在外部编辑器中打开','Im externen Editor öffnen','Ouvrir dans un éditeur externe','فتح في محرر خارجي','Abrir en un editor externo'],
   'files.copy': ['Copy relative path','Копировать относительный путь','复制相对路径','Relativen Pfad kopieren','Copier le chemin relatif','نسخ المسار النسبي','Copiar ruta relativa'],

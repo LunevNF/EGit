@@ -108,6 +108,7 @@ fn merge_lanes_and_first_parent() {
     git(p, &["merge", "--no-ff", "feature", "-m", "Слияние"]);
     let rows = history(p).unwrap();
     assert_eq!(rows.len(), 4);
+    assert_eq!(rows[0].email, "test@example.invalid");
     assert_eq!(rows[0].parents.len(), 2);
     assert_eq!(rows[0].edges, vec![[0, 0], [0, 1]]);
     assert_ne!(rows[1].lane, rows[2].lane);
@@ -156,4 +157,77 @@ fn hunk_selection_and_stale_view() {
     let (root, file) = locate(f.to_str().unwrap()).unwrap();
     assert_eq!(file, "demo");
     assert_eq!(file_history(&root, &file).unwrap().len(), 1);
+}
+
+#[test]
+fn history_interleaves_parallel_branches_by_date() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().to_str().unwrap();
+    setup(path);
+    let dated = |day: u8| {
+        let stamp = format!("2026-01-{day:02}T12:00:00Z");
+        assert!(Command::new("git")
+            .current_dir(path)
+            .env("GIT_AUTHOR_DATE", &stamp)
+            .env("GIT_COMMITTER_DATE", &stamp)
+            .args(["commit", "--allow-empty", "-qm", &day.to_string()])
+            .status()
+            .unwrap()
+            .success());
+    };
+    dated(1);
+    git(path, &["branch", "side"]);
+    dated(2);
+    dated(4);
+    git(path, &["switch", "side"]);
+    dated(3);
+    let rows = history(path).unwrap();
+    assert_eq!(rows.len(), 4);
+    assert_eq!(rows[0].email, "test@example.invalid");
+    assert_eq!(rows[0].hash, git(path, &["rev-parse", "main"]));
+    assert_eq!(rows[1].hash, git(path, &["rev-parse", "side"]));
+    assert_ne!(rows[0].lane, rows[1].lane);
+}
+
+#[test]
+fn batch_index_is_literal_and_keeps_unselected_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().to_str().unwrap();
+    setup(path);
+    let mut files = vec![String::from("a [1].txt"), String::from("-test")];
+    files.extend((0..20).map(|i| format!("правки {i}")));
+    fs::write(dir.path().join("a 1.txt"), "untouched").unwrap();
+    for file in &files {
+        fs::write(dir.path().join(file), "original").unwrap();
+    }
+    stage_files(path, &files, true).unwrap();
+    assert_eq!(git(path, &["ls-files"]).lines().count(), files.len());
+    stage_files(path, &files, false).unwrap();
+    assert!(git(path, &["ls-files"]).is_empty());
+    stage_files(path, &files, true).unwrap();
+    commit(path, "База").unwrap();
+    for file in &files {
+        fs::write(dir.path().join(file), "modified").unwrap();
+    }
+    fs::remove_file(dir.path().join(&files[0])).unwrap();
+    let mut unsafe_list = files.clone();
+    unsafe_list.push("folder".into());
+    fs::create_dir(dir.path().join("folder")).unwrap();
+    fs::write(dir.path().join("folder/hidden"), "private").unwrap();
+    assert!(stage_files(path, &unsafe_list, true).is_err());
+    assert!(git(path, &["diff", "--cached", "--name-only"]).is_empty());
+    stage_files(path, &files, true).unwrap();
+    assert_eq!(
+        git(path, &["diff", "--cached", "--name-only"])
+            .lines()
+            .count(),
+        files.len()
+    );
+    stage_files(path, &files, false).unwrap();
+    assert!(git(path, &["diff", "--cached", "--name-only"]).is_empty());
+    assert!(!dir.path().join(&files[0]).exists());
+    assert_eq!(
+        fs::read_to_string(dir.path().join(&files[1])).unwrap(),
+        "modified"
+    );
 }

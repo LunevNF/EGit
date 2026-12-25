@@ -309,6 +309,10 @@ window.catalogSync = (container, model, redraw) => {
       if (!scope?.items.length || scope.path === '@outside' || model.busy) return;
       return refresh(undefined,true);
     },
+    metric: (p,field) => {
+      const status=get(p);
+      return status && !status.error && (field==='changed' || tracked(status)) ? status[field] : null;
+    },
     activity: p => Math.max(get(p)?.activity || 0,p.activity || 0),
     branch: p => get(p)?.branch || p.branch,
     filtered: () => Boolean(filter),

@@ -147,6 +147,7 @@ command!(working_stats(path:String,staged:bool)->Vec<(String, usize, usize)>,cor
 command!(history(path:String)->Vec<Commit>,core::history(&path));
 command!(diff(path:String,mode:String,a:String,b:String,file:String)->String,core::diff(&path,&mode,&a,&b,&file));
 command!(init(path:String,branch:String)->(),core::init(&path,&branch));
+command!(stage_files(path:String,files:Vec<String>,staged:bool)->(),core::stage_files(&path,&files,staged));
 command!(stage(path:String,file:String,staged:bool)->(),core::stage(&path,&file,staged));
 command!(commit(path:String,message:String)->(),core::commit(&path,&message));
 command!(action(path:String,op:String,value:String)->String,core::action(&path,&op,&value));
@@ -294,6 +295,7 @@ fn main() {
             working_stats,
             init,
             stage,
+            stage_files,
             hunk,
             commit,
             action,

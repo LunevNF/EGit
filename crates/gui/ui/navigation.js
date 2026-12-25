@@ -283,7 +283,7 @@ async function route(id) {
       return fileHistory('');
     case 'stageAll':
     case 'unstageAll':
-      return stageAll(key === 'stageAll');
+      return stageAll(key === 'stageAll', state.picked.size ? pickedFiles() : state.working);
     case 'save':
       return commit();
     case 'ai':
@@ -341,10 +341,6 @@ document.addEventListener('click', (e) => {
     return pin(index);
   }
   dispatch(b.dataset.do);
-});
-document.addEventListener('change', (e) => {
-  if (e.target.dataset.stage === undefined) return;
-  stageRow(Number(e.target.dataset.stage)).catch(failure);
 });
 document.addEventListener('keydown', (e) => {
   if (pending || document.activeElement?.id === 'egit-setup' || document.querySelector('dialog.shell-options[open],dialog.line-review[open]')) return;

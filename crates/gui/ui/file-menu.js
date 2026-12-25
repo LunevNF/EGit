@@ -1,5 +1,84 @@
 'use strict';
 
+function pickedFiles() {
+  return state.working.filter((_, i) => state.picked.has(i));
+}
+
+function pickFile(index, order, range, toggle) {
+  const {picked, pickAnchor} = state;
+  const start = order.indexOf(pickAnchor ?? state.file);
+  const end = order.indexOf(index);
+  if (!toggle) picked.clear();
+  if (range && start >= 0 && end >= 0) {
+    for (const id of order.slice(Math.min(start,end), Math.max(start,end)+1)) picked.add(id);
+    return;
+  }
+  state.pickAnchor = index;
+  if (picked.has(index)) picked.delete(index);
+  else picked.add(index);
+}
+
+function syncFileSelection() {
+  const master = main.querySelector('[data-pick-all]');
+  if (!master) return;
+  const {picked,working} = state;
+  const count = picked.size;
+  master.checked = count === working.length;
+  master.indeterminate = count > 0 && !master.checked;
+  master.setAttribute('aria-label', t(master.checked ? 'ui.clearAll' : 'ui.selectAll'));
+  master.parentElement.dataset.tip = master.getAttribute('aria-label') + ' (Ctrl+A)';
+  master.nextElementSibling.textContent = count + '/' + working.length;
+  main.querySelector('[data-batch]').disabled = !count;
+  for (const input of main.querySelectorAll('[data-pick]')) {
+    input.checked = picked.has(Number(input.dataset.pick));
+    input.closest('.item').classList.toggle('picked', input.checked);
+  }
+  const rows = count ? pickedFiles() : working;
+  for (const add of [true,false]) {
+    const op = add ? 'stageAll' : 'unstageAll';
+    const button = main.querySelector('[data-do="'+op+'"]');
+    const eligible = rows.filter(row => (row.mode !== 'staged') === add);
+    button.disabled = !eligible.length || eligible.some(row => row.conflict);
+    const label = t(count ? (add ? 'ui.stage' : 'ui.unstage') : (add ? 'ui.stageAll' : 'ui.unstageAll'));
+    button.setAttribute('aria-label', label);
+    button.dataset.tip = label + ' (' + eligible.length + ')';
+    button.querySelector('span').textContent = label;
+  }
+}
+
+function pickAllFiles(all) {
+  state.pickAnchor = null;
+  state.picked = new Set(all ? state.working.keys() : []);
+  syncFileSelection();
+}
+
+function bindFileSelection(tree) {
+  syncFileSelection();
+  const master = main.querySelector('[data-pick-all]');
+  master.onchange = () => pickAllFiles(master.checked);
+  // Shift may leave Chromium in keyboard focus mode during a mouse range.
+  tree.onmousedown = event => {
+    if (event.button === 0 && (event.shiftKey || event.ctrlKey || event.metaKey) &&
+        event.target.closest('.item')) {
+      event.preventDefault();
+      if (tree.contains(document.activeElement)) document.activeElement.blur();
+    }
+  };
+  tree.onclick = event => {
+    const input = event.target.closest('.item')?.querySelector('[data-pick]');
+    if (!input || pending) return;
+    const checkbox = event.target === input;
+    const toggle = event.ctrlKey || event.metaKey;
+    // Shift follows the displayed tree order and skips closed subtrees.
+    const order = event.shiftKey ? [...tree.querySelectorAll('[data-pick]')]
+      .filter(el => !el.closest('details:not([open])')).map(el => Number(el.dataset.pick)) : [];
+    pickFile(Number(input.dataset.pick), order, event.shiftKey, toggle || (checkbox && !event.shiftKey));
+    syncFileSelection();
+    if (checkbox || toggle || event.shiftKey) event.stopPropagation();
+  };
+}
+
+
 (() => {
   const selector = 'button[data-do^="file:"]';
   const errors = {
@@ -100,15 +179,83 @@
     restoreFocus(path,file,'worktree');
   }
 
-  function open(event, keyboard) {
-    const item = event.target.closest('.item');
-    const anchor = item?.querySelector(selector);
+  function groups(rows) {
+    const safe = rows.filter(row => !row.conflict);
+    return {
+      stage: safe.filter(row => row.mode !== 'staged'),
+      unstage: safe.filter(row => row.mode === 'staged'),
+      copy: [...new Map(rows.map(row => [row.path,row])).values()],
+      discard: safe.filter(row => row.mode === 'worktree' && ['M','D'].includes(row.code)),
+      delete: safe.filter(row => row.mode !== 'staged' && !row.deleted),
+    };
+  }
+
+  const bulkCommands = [
+    ['stage','ui.stage','list-plus'], ['unstage','ui.unstage','list-minus'],
+    ['copy','files.paths','copy'], ['discard','files.discard','undo-2'],
+    ['delete','files.removeMany','trash-2'],
+  ];
+
+  async function runGroup(command, target) {
+    const {path, version, batch, working} = target;
+    const valid = () => !pending && state.path === path && state.working === working &&
+      state.view === 'changes' && revision === version;
+    if (!valid()) return message(t('files.stale'));
+    const rows = batch[command];
+    if (!rows?.length) return;
+    const names = rows.map(row => row.path).join('\n');
+    if (command === 'copy') {
+      try {
+        await navigator.clipboard.writeText(names);
+        return message(t('files.copied'));
+      } catch { return dialog(t('files.paths'),names); }
+    }
+    if (command === 'stage' || command === 'unstage') return stageAll(command === 'stage', rows);
+    const remove = command === 'delete';
+    const title = t(remove ? 'files.removeMany' : 'files.discard') + ' (' + rows.length + ')';
+    const confirm = dialog(title, t('files.keepIndex') + '\n\n' + names, title);
+    box.querySelector('button[value=no]')?.focus();
+    if (!await confirm) return;
+    if (!valid()) return message(t('files.stale'));
+    lock(true);
+    const backups = [];
+    let done = 0, error;
+    try {
+      for (const row of rows) {
+        const backup = await action('file-' + command, row.path, path);
+        if (backup) backups.push(backup);
+        done++;
+      }
+    } catch (reason) {
+      error = String(reason);
+    } finally {
+      try { await openRepo(path, false, {view:'changes'}); }
+      finally { lock(false); }
+    }
+    const report = t('ui.processed') + ' ' + done + ' / ' + rows.length +
+      (backups.length ? '\n\n' + t('files.backup') + '\n' + backups.join('\n') : '');
+    state.log.unshift(title + '\n' + report);
+    if (error) return showError(error + '\n' + rows[done].path + '\n' + report);
+    dialog(title, report);
+  }
+
+  function open(event, keyboard, toolbar = null) {
+    const item = toolbar || event.target.closest('.item');
+    const anchor = toolbar || item?.querySelector(selector);
     if (!anchor || !main.contains(anchor) || pending || box.open) return;
-    const index = Number(anchor.dataset.do.slice(5));
+    const index = toolbar ? state.picked.values().next().value : Number(anchor.dataset.do.slice(5));
     const row = patches[index];
     if (!row?.path) return;
     const working = state.view === 'changes' && row === state.working[index];
+    if (working && state.picked && !state.picked.has(index)) {
+      pickFile(index, [], false, false);
+      syncFileSelection();
+    }
     const target = {path:state.path,index,row,version:revision};
+    if (working && state.picked?.size > 1) {
+      target.batch = groups(pickedFiles());
+      target.working = state.working;
+    }
     event.preventDefault();
     event.stopPropagation();
     dismiss?.();
@@ -116,9 +263,10 @@
     menu.className='projectMenu fileMenu';
     menu.popover='manual';
     menu.setAttribute('role','menu');
-    menu.setAttribute('aria-label',row.path);
-    menu.innerHTML=commandsFor(row,working).map(([id,label,glyph]) =>
-      `<button type="button" role="menuitem" tabindex="-1" data-file-command="${id}">${window.hubIcon(glyph)}${esc(t(label))}</button>`
+    menu.setAttribute('aria-label',target.batch ? t('files.actions') : row.path);
+    const choices = target.batch ? bulkCommands.filter(([id]) => target.batch[id].length) : commandsFor(row,working);
+    menu.innerHTML=choices.map(([id,label,glyph]) =>
+      `<button type="button" role="menuitem" tabindex="-1" data-file-command="${id}">${window.hubIcon(glyph)}${esc(t(label))}${target.batch ? ' (' + target.batch[id].length + ')' : ''}</button>`
     ).join('');
     const buttons = Array.from(menu.children);
     const origin = keyboard && item.contains(document.activeElement) ? document.activeElement : anchor;
@@ -160,8 +308,9 @@
       if (!button) return;
       e.stopPropagation();
       close(true);
-      if (!anchor.isConnected) return message(t('files.stale'));
-      execute(button.dataset.fileCommand,target).catch(showError);
+      if (!main.contains(anchor) && target.working !== state.working) return message(t('files.stale'));
+      const run = target.batch ? runGroup : execute;
+      run(button.dataset.fileCommand,target).catch(showError);
     };
     document.body.append(menu);
     menu.showPopover?.();
@@ -184,8 +333,25 @@
     window.addEventListener('blur',outside);
   }
 
+  document.addEventListener('click', e => {
+    const button = e.target.closest('[data-batch]');
+    if (button && state.view === 'changes' && state.picked.size) open(e,true,button);
+  });
   document.addEventListener('contextmenu',e=>open(e,!e.clientX&&!e.clientY));
   document.addEventListener('keydown',e=>{
+    if ((e.key === 'Escape' || e.code === 'KeyA') && state.view === 'changes' &&
+        state.picked && !box.open && !pending && !dismiss && !editorOptions.focus &&
+        !document.querySelector('dialog[open],.projectMenu,.dropdownMenu') && main.querySelector('[data-pick-all]') &&
+        !e.target.closest('.canvas,[role=textbox]') &&
+        !e.target.closest('textarea,input:not([type=checkbox]),[contenteditable]')) {
+      const all = (e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyA';
+      if (all || (e.key === 'Escape' && state.picked.size)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        pickAllFiles(all);
+        return;
+      }
+    }
     if (e.key==='ContextMenu' || (e.shiftKey && e.key==='F10')) open(e,true);
   },true);
 })();

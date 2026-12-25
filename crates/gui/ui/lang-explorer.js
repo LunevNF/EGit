@@ -1,4 +1,13 @@
 registerMessages({
+  "sort.asc": ["Ascending","По возрастанию","升序","Aufsteigend","Croissant","تصاعدي","Ascendente"],
+  "sort.desc": ["Descending","По убыванию","降序","Absteigend","Décroissant","تنازلي","Descendente"],
+  "sort.name": ["Name","Имя","名称","Name","Nom","الاسم","Nombre"],
+  "sort.type": ["Type","Тип","类型","Typ","Type","النوع","Tipo"],
+  "sort.branch": ["Branch","Ветка","分支","Branch","Branche","الفرع","Rama"],
+  "sort.changed": ["Changes","Правки","更改","Änderungen","Modifications","التغييرات","Cambios"],
+  "sort.behind": ["Incoming","Входящие","传入","Eingehend","Entrants","الوارد","Entrantes"],
+  "sort.ahead": ["Outgoing","Исходящие","传出","Ausgehend","Sortants","الصادر","Salientes"],
+
   "explorer.newFolder": ["New subfolder","Создать подпапку","新建子文件夹","Unterordner erstellen","Créer un sous-dossier","إنشاء مجلد فرعي","Crear subcarpeta"],
   "explorer.folderName": ["Folder name","Имя папки","文件夹名称","Ordnername","Nom du dossier","اسم المجلد","Nombre de carpeta"],
   "explorer.sortTip": ["Sort by the latest local edit or commit. Folders use the most recent repository.","По дате последней локальной правки или коммита. Для папки учитывается самый свежий репозиторий.","按最近的本地编辑或提交排序。文件夹采用其中最新的仓库时间。","Letzte lokale Änderung oder letzter Commit. Bei Ordnern zählt das aktuellste Repository.","Dernière modification locale ou dernier commit. Pour les dossiers, le dépôt le plus récent est retenu.","حسب آخر تعديل محلي أو إيداع. يعتمد المجلد على أحدث مستودع.","Por última edición local o commit. Para las carpetas se usa el repositorio más reciente."],

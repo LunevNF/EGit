@@ -30,6 +30,7 @@ pub struct Commit {
     pub hash: String,
     pub parents: Vec<String>,
     pub author: String,
+    pub email: String,
     pub date: String,
     pub title: String,
     pub refs: String,
@@ -153,10 +154,10 @@ fn log_rows(path: &str, file: &str) -> Result<Vec<Commit>, String> {
         "log",
         "--exclude=refs/egit/undo/*",
         "--all",
-        "--topo-order",
+        "--date-order",
         "-300",
         "-z",
-        "--format=%H%x00%P%x00%an%x00%aI%x00%s%x00%D",
+        "--format=%H%x00%P%x00%an%x00%aI%x00%s%x00%D%x00%ae",
     ];
     if !file.is_empty() {
         args.extend(["--", file]);
@@ -165,7 +166,7 @@ fn log_rows(path: &str, file: &str) -> Result<Vec<Commit>, String> {
     let mut lanes: Vec<&str> = vec![];
     let mut rows = vec![];
     let fields = log.split_terminator('\0').collect::<Vec<_>>();
-    for row in fields.chunks_exact(6) {
+    for row in fields.chunks_exact(7) {
         let hash = row[0];
         let lane = lanes
             .iter()
@@ -207,6 +208,7 @@ fn log_rows(path: &str, file: &str) -> Result<Vec<Commit>, String> {
             hash: hash.into(),
             parents: row[1].split_whitespace().map(str::to_owned).collect(),
             author: row[2].into(),
+            email: row[6].into(),
             date: row[3].into(),
             title: row[4].into(),
             refs: row[5].into(),
@@ -333,11 +335,72 @@ pub fn init(path: &str, branch: &str) -> Result<(), String> {
     run(path, &["init", "--initial-branch", branch, "--", "."]).map(drop)
 }
 pub fn stage(path: &str, file: &str, staged: bool) -> Result<(), String> {
-    check_file(file)?;
+    update_index(path, &[file], staged, true)
+}
+
+pub fn stage_files(path: &str, files: &[String], staged: bool) -> Result<(), String> {
+    let paths: Vec<_> = files.iter().map(String::as_str).collect();
+    update_index(path, &paths, staged, false)
+}
+
+fn update_index(
+    path: &str,
+    files: &[&str],
+    staged: bool,
+    allow_resolution: bool,
+) -> Result<(), String> {
+    if files.is_empty() {
+        return Ok(());
+    }
+    for file in files {
+        check_file(file)?;
+    }
     repo(path)?;
-    // A literal pathspec still matches a directory recursively. If the selected
-    // file turned into a folder, never stage its new children by accident.
     let head = !staged && run(path, &["rev-parse", "--verify", "HEAD"]).is_ok();
+    // ls-files accepts pathspecs only as arguments. Bound read-only probes for
+    // Windows, then write the index once using a NUL-delimited list on stdin.
+    let mut remaining = files;
+    while !remaining.is_empty() {
+        let mut bytes = 0;
+        let count = remaining
+            .iter()
+            .take_while(|file| {
+                bytes += file.len() + 3;
+                bytes <= 12000
+            })
+            .count()
+            .max(1);
+        let (chunk, tail) = remaining.split_at(count);
+        check_index_paths(path, chunk, staged, head, allow_resolution)?;
+        remaining = tail;
+    }
+    let mut args = if staged {
+        vec!["add"]
+    } else if head {
+        vec!["reset", "-q", "HEAD"]
+    } else {
+        vec!["rm", "-q", "--cached"]
+    };
+    if let [file] = files {
+        args.extend(["--", *file]);
+        return run(path, &args).map(drop);
+    }
+    args.extend(["--pathspec-from-file=-", "--pathspec-file-nul"]);
+    let mut input = files.join("\0");
+    input.push('\0');
+    execute(path, &args, false, Some(&input), None).map(drop)
+}
+
+fn check_index_paths(
+    path: &str,
+    files: &[&str],
+    staged: bool,
+    head: bool,
+    allow_resolution: bool,
+) -> Result<(), String> {
+    use std::collections::HashSet;
+    let selected: HashSet<_> = files.iter().copied().collect();
+    let mut gitlinks = HashSet::new();
     let mut args = vec![
         "ls-files",
         if staged { "--stage" } else { "--cached" },
@@ -346,42 +409,49 @@ pub fn stage(path: &str, file: &str, staged: bool) -> Result<(), String> {
     if head {
         args.push("--with-tree=HEAD");
     }
-    args.extend(["--", file]);
+    args.push("--");
+    args.extend_from_slice(files);
     let tracked = run(path, &args)?;
-    let directory = Path::new(path)
-        .join(file)
-        .symlink_metadata()
-        .is_ok_and(|m| m.is_dir());
-    let mut conflicted = false;
     for entry in tracked.split_terminator('\0') {
         let name = if staged {
             let (meta, name) = entry.split_once('\t').ok_or(text(client::INDEX))?;
-            conflicted |= !meta.ends_with(" 0");
+            if !meta.ends_with(" 0") {
+                if !allow_resolution || name != files[0] {
+                    return Err(text(client::CONFLICT_STAGE).into());
+                }
+                crate::workflow::check_resolution(path, name)?;
+            }
+            if meta.starts_with("160000 ") {
+                gitlinks.insert(name);
+            }
             name
         } else {
             entry
         };
-        if name != file {
+        // A literal pathspec still matches a directory recursively.
+        if !selected.contains(name) {
             return Err(text(client::MULTIPLE_FILES).into());
         }
     }
-    if staged && directory && !tracked.starts_with("160000 ") {
-        return Err(text(client::DIRECTORY).into());
-    }
-    if conflicted {
-        crate::workflow::check_resolution(path, file)?;
-    }
-    if !staged && !run(path, &["ls-files", "-u", "-z", "--", file])?.is_empty() {
-        return Err(text(client::CONFLICT_STAGE).into());
-    }
     if staged {
-        run(path, &["add", "--", file])
-    } else if head {
-        run(path, &["reset", "-q", "HEAD", "--", file])
+        for &file in files {
+            if !gitlinks.contains(file)
+                && Path::new(path)
+                    .join(file)
+                    .symlink_metadata()
+                    .is_ok_and(|m| m.is_dir())
+            {
+                return Err(text(client::DIRECTORY).into());
+            }
+        }
     } else {
-        run(path, &["rm", "--cached", "--", file])
+        let mut conflicts = vec!["ls-files", "-u", "-z", "--"];
+        conflicts.extend_from_slice(files);
+        if !run(path, &conflicts)?.is_empty() {
+            return Err(text(client::CONFLICT_STAGE).into());
+        }
     }
-    .map(drop)
+    Ok(())
 }
 pub fn commit(path: &str, message: &str) -> Result<(), String> {
     repo(path)?;

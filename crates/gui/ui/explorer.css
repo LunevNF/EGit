@@ -71,7 +71,7 @@
 .explorer svg.repoGit.host-github { color:var(--purple); }
 .explorer svg.repoGit.host-gitlab { color:var(--gold); }
 .repoTitle .catalogBranch { padding-inline-end:10px; }
-.repoLine time { text-align:end; padding-inline-end:9px; }
+.repoLine time { text-align:start; padding-inline-end:9px; }
 .repoLine:has(:checked) { background:color-mix(in srgb,var(--blue) 10%,transparent); }
 .catalogNodes,.catalogRows {
   --axis:10px;
@@ -89,7 +89,7 @@
 .childRow::after { top:50%; bottom:auto; height:1px; width:calc(var(--step) - 7px); }
 .treeLine.childRow:not(:has(.twisty))::after { width:calc(var(--step) + var(--axis) - 4px); }
 .repoLine.childRow::after { width:calc(var(--step) - 10px); }
-.explorer :is(.treeLine,.groupLine,.repoLine):hover { background-color:var(--hover); }
+.explorer :is(.treeLine,.groupLine,.repoLine:not(.repoHeader)):hover { background-color:var(--hover); }
 .explorer .treeLine.chosen:hover { background-color:color-mix(in srgb,var(--blue) 18%,var(--nav)); }
 .explorer :is(.treeLine,.groupLine,.repoLine) button:hover { background:transparent; color:var(--text); }
 .explorer .treeLine button.mini:hover { color:var(--gold); }
@@ -172,3 +172,14 @@
   .explorerTabs [data-tab] svg { display:block; }
 }
 .explorer .repoLine button[data-act=repoStar]:is(:hover,.marked) { color:var(--gold); }
+
+.explorer .repoHeader { position:sticky; top:0; z-index:2; height:27px; background:var(--panel); cursor:default; }
+.repoHeader .repoNames { display:grid; grid-template-columns:minmax(0,1fr) 42%; gap:7px; padding-inline-start:24px; }
+.repoHeader .sortColumn { font-size:12px; gap:2px; padding:0; height:23px; }
+.repoHeader > button:first-child { justify-content:center; }
+.repoHeader > button:last-child { justify-content:flex-start; }
+.repoHeader :is(.repoNames,.repoFacts) button { justify-content:flex-start; }
+@media(max-width:1140px) {
+  .repoHeader .repoNames { padding-inline-start:0; grid-template-columns:1fr 1fr; }
+  .repoHeader > button:last-child { grid-column:4 / 6; justify-content:flex-start; }
+}

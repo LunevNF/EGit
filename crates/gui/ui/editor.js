@@ -175,14 +175,14 @@ async function readFile(row) {
   if (state.view !== 'changes' || state.working?.[state.file] !== row) return;
   const scroll = $('.fileTree')?.scrollTop;
   const active = document.activeElement;
-  const controls = 'button[data-do], input[data-stage], summary.folder, .canvas';
+  const controls = 'button[data-do], input[data-pick], input[data-pick-all], button[data-batch], summary.folder, .canvas';
   const restore = active?.matches(controls) && $('#body').contains(active);
   workingDiff();
   if (scroll !== undefined) $('.fileTree').scrollTop = scroll;
   if (restore) {
     const same = [...$('#body').querySelectorAll(controls)].find(el =>
       el.tagName === active.tagName && el.dataset.do === active.dataset.do &&
-      el.dataset.stage === active.dataset.stage && el.parentElement.dataset.folder === active.parentElement?.dataset.folder);
+      el.dataset.pick === active.dataset.pick && el.parentElement.dataset.folder === active.parentElement?.dataset.folder);
     same?.focus({ preventScroll: true });
   }
 }
@@ -234,13 +234,10 @@ function zoomCode(canvas, step) {
   else canvas.scrollTop = y * next / current;
 }
 function indexActions() {
-  const action = (add, count) => {
-    const op = add ? 'stageAll' : 'unstageAll';
-    const label = t(add ? 'ui.stageAll' : 'ui.unstageAll');
-    return `<button class="outline" data-do="${op}" aria-label="${label}" ${!count || state.conflicts.size ? 'disabled' : ''}>
-      ${icon(add ? 'list-plus' : 'list-minus',15)}<span class="ell">${label}</span></button>`;
-  };
-  return action(true,state.working.length - state.staged.size) + action(false,state.staged.size);
+  return `<label class="pickAll"><input type="checkbox" data-pick-all><span aria-live="polite"></span></label>
+    <button class="outline" data-do="stageAll">${icon('list-plus',15)}<span class="ell"></span></button>
+    <button class="outline" data-do="unstageAll">${icon('list-minus',15)}<span class="ell"></span></button>
+    <button class="outline" data-batch aria-haspopup="menu" aria-label="${t('files.actions')}" title="${t('files.actions')}">${icon('more',16)}</button>`;
 }
 function indexFile(staged) {
   const label = t(staged ? 'ui.unstageFile' : 'ui.stageFile');
@@ -273,11 +270,13 @@ function fileList(ids, stage = false) {
     const patch = patches[f], path = patch.path, split = path.lastIndexOf('/');
     const name = esc(path.slice(split + 1));
     const folder = flat && split >= 0 ? '<small class="ell" dir="auto">' + esc(path.slice(0, split)) + '</small>' : '';
-    const partial = patch.partial ? '<small>' + (patch.mode === 'staged' ? ' ' + t('ui.indexLabel') : ' ' + t('ui.copy')) + '</small>' : '';
+    const side = patch.partial ? ' ' + t(patch.mode === 'staged' ? 'ui.indexLabel' : 'ui.copy') : '';
+    const partial = side ? '<small>' + esc(side) + '</small>' : '';
     return `<div data-depth="${depth}" class="item ${state.file === f ? 'selected' : ''}">
-      ${stage ? '<input type="checkbox" aria-label="' + t('ui.include') + ' ' + esc(path) + '" data-stage="' + f + '" ' + (state.staged.has(f) ? 'checked' : '') + '>' : ''}
+      ${stage ? '<input type="checkbox" aria-label="' + esc(path + side) + '" data-pick="' + f + '">' : ''}
       <button data-do="file:${f}" title="${esc(path)}">${fileMark(f)}
       <span class="fileLabel"><span class="ell" dir="auto">${name}${partial}</span>${folder}</span>
+      ${stage && patch.mode === 'staged' ? '<span class="indexed" role="img" aria-label="' + t('ui.inIndex') + '" title="' + t('ui.inIndex') + '">' + icon('check',12) + '</span>' : ''}
       <span class="spacer"></span>${totals([f])}<b class="${patch.created ? 'good' : 'modified'}">${patch.conflict ? 'U' : patch.created ? 'A' : patch.deleted ? 'D' : 'M'}</b></button></div>`;
   }, i => patches[i]?.path, state.file, state.collapsed);
 }
@@ -314,7 +313,7 @@ function cell(number, line, style = '', second) {
 }
 function workingPanel() {
   return `<section class="compose">
- <div class="row"><h3>${t('ui.commit')}</h3><small id="picked">${t(state.pro ? 'ui.stagedCount' : 'ui.selectCount',{count:state.staged.size})}</small><div class="spacer"></div>${symbol('ai', t('ui.suggestMessage'), 'spark')}</div>
+ <div class="row"><h3>${t('ui.commit')}</h3><small id="picked">${t('ui.stagedCount',{count:state.staged.size})}</small><div class="spacer"></div>${symbol('ai', t('ui.suggestMessage'), 'spark')}</div>
  <textarea rows="4" id="draft" aria-label="${t('ui.commitMessage')}" placeholder="${t('ui.commitMessageLabel')}">${esc(state.draft)}</textarea>
  ${btn('save', t('ui.createCommit') + ' <kbd>Ctrl ↵</kbd>', 'check', 'primary')}
  </section>`;
@@ -401,6 +400,7 @@ function openEditor() {
   if (chosen && chosen.offsetTop + chosen.offsetHeight > tree.clientHeight)
     tree.scrollTop = chosen.offsetTop - tree.clientHeight + chosen.offsetHeight;
   if (working) {
+    bindFileSelection(tree);
     $('#draft').oninput = (e) => (state.draft = e.target.value);
     if (state.conflicts.size) {
       const save = $('[data-do="save"]');

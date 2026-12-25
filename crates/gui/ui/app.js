@@ -218,6 +218,8 @@ async function openRepo(path, initial = false, launch = {}) {
       status,
       branch: status.branch,
       working,
+      picked: new Set(),
+      pickAnchor: null,
       staged,
       conflicts,
       reloadAfterSync: false,
@@ -306,43 +308,44 @@ async function stageRow(n) {
 }
 async function stageBlock(n, index) {
   const row = state.working[n];
+  if (!row || pending) return;
   if (row.conflict) return advanced('conflict', {file:row.path});
   const staged = row.mode !== 'staged';
-  if (
-    !(await dialog(
-      staged ? t('ui.stageThisHunk') : t('ui.unstageThisHunk'),
-      row.path + ' - ' + (index + 1) + ' / ' + row.blocks,
-      t('ui.confirm'),
-    ))
-  )
-    return;
   await mutate(
     'hunk',
     { path: state.path, file: row.path, staged, patch: row.raw, index },
     t('ui.updatedHunk') + ' ' + (index + 1),
+    'changes',
+    { notify: false },
   );
 }
-async function stageAll(add) {
-  const { path, working } = state;
-  const list = working.filter((row) => (add ? row.mode !== 'staged' : row.mode === 'staged'));
+async function stageAll(add, rows = state.working) {
+  if (pending) return;
+  const { path } = state;
+  const list = rows.filter((row) => (add ? row.mode !== 'staged' : row.mode === 'staged'));
   if (!list.length) return;
-  if (state.conflicts.size) return message(t('ui.resolveConflictsOneFileAt'));
-  if (
-    !(await dialog(
-      add ? t('ui.stageAllChanges') : t('ui.unstageAllChanges'),
-      list.map((row) => row.path).join('\n'),
-      t('ui.confirm'),
-    ))
-  )
-    return;
+  if (list.some(row => row.conflict)) return message(t('ui.resolveConflictsOneFileAt'));
+  const scroll = $('.fileTree')?.scrollTop;
+  const toolbar = $('.fileTools');
+  const busy = setTimeout(() => {
+    if (!toolbar?.isConnected) return;
+    toolbar.setAttribute('aria-busy','true');
+    toolbar.dataset.busy = t('ui.updatingIndex',{count:list.length});
+  }, 200);
   lock(true);
   try {
-    await stageFiles(path, list, add);
-    state.log.unshift((add ? t('ui.staged') + ' ' : t('ui.unstaged') + ' ') + list.length);
-  } catch (e) {
-    failure(e);
-  } finally {
+    try {
+      await stageFiles(path, list, add);
+      state.log.unshift((add ? t('ui.staged') + ' ' : t('ui.unstaged') + ' ') + list.length);
+    } catch (e) {
+      failure(e);
+    }
     await openRepo(path, false, { view: 'changes' });
+    const tree = $('.fileTree');
+    if (tree && scroll !== undefined && state.path === path) tree.scrollTop = scroll;
+  } finally {
+    clearTimeout(busy);
+    toolbar?.removeAttribute('aria-busy');
     lock(false);
   }
 }

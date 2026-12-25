@@ -75,9 +75,19 @@
 .logHead span:first-child {
   text-align: center;
 }
-.logHead span:last-child {
-  text-align: right;
+.logHead > span { min-width:0; }
+.logHead .sortColumn, .repoHeader .sortColumn {
+  display:flex; align-items:center; gap:4px; background:transparent; color:var(--muted);
+  border:0; border-radius:3px; height:24px; min-width:0; max-width:100%;
+  padding:0; white-space:nowrap; cursor:pointer;
 }
+.logHead .sortColumn i { display:flex; }
+.logHead .sortColumn[aria-pressed=true], .repoHeader .sortColumn[aria-pressed=true] { color:var(--blue); }
+.logHead .sortColumn:not(:disabled):hover,
+.explorer .repoHeader button.sortColumn:hover { color:var(--text); background:transparent; box-shadow:none; }
+.authorInfo > div { min-width:0; overflow-wrap:anywhere; user-select:text; }
+.authorInfo small { display:block; margin-top:2px; color:var(--muted); }
+
 .logRow {
   gap: var(--column-gap);
   box-shadow: inset 0 calc(-1 * var(--stroke)) color-mix(in srgb, var(--line) 60%, transparent);
@@ -155,6 +165,7 @@
   font-size: 13px;
 }
 .logRow .entry small {
+  text-align: start;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

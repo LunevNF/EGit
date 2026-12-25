@@ -110,11 +110,11 @@ async function verifyExplorer() {
     paint(){},select(){},stop(){},auto(){auto++;},
     visible:rows=>{visible=Array.from(rows,p=>p.name);},
     match:()=>true,checked:()=>false,branch:p=>p.branch,row:()=>'',
-    activity:p=>p.last || p.activity,
+    activity:p=>p.last || p.activity,metric:(p,key)=>p[key],
   })};
   const common=vm.createContext({window:{},document:{querySelectorAll:()=>[]}});
   vm.runInContext(ui('common.js'),common);
-  const sandbox=vm.createContext({window,setTimeout,clearTimeout,prefs,localStorage:prefs,$:element,message(){},failure:error=>{throw error;},
+  const sandbox=vm.createContext({window,Event,setTimeout,clearTimeout,prefs,localStorage:prefs,$:element,message(){},failure:error=>{throw error;},
     async invoke(command,args) {
       if(command==='explorer_load') return {...JSON.parse(prefs.projectExplorer),mode:'stars'};
       assert.equal(command,'explorer_save');
@@ -208,6 +208,25 @@ async function verifyExplorer() {
   tab('folders');
   // Marking an ordinary folder is independent of its own Git metadata.
   const nested={path:'D:/Sources/Team/api',name:'api',branch:'main',provider:'github'};
+  view.update({root:'D:/Sources', selected:'D:/Sources/Team',items:[
+    {...nested,changed:5},
+    {path:'D:/Sources/Team/web',name:'web',branch:'dev',provider:'forgejo',changed:1},
+    {path:'D:/Sources/Team/cli',name:'cli',branch:'test',provider:'gitlab'},
+  ]});
+  const column = id => mount.onclick({target:{closest:s=>s==='[data-column]'?{dataset:{column:id}}:null}});
+  sort.dispatchEvent=()=>sort.onchange();
+  assert.deepEqual(visible,['api','cli','web']);
+  column('name');
+  assert.deepEqual(visible,['web','cli','api']);
+  column('branch');
+  assert.deepEqual(visible,['web','api','cli']);
+  column('type');
+  assert.deepEqual(visible,['web','api','cli']);
+  column('changed');
+  assert.deepEqual(visible,['api','web','cli']);
+  column('changed');
+  assert.deepEqual(visible,['web','api','cli']);
+  column('name');
   view.update({root:'D:/Sources', selected:'D:/Sources/Team',items:[nested]});
   const crumb=()=>element('.locationBar').innerHTML.split('</div>')[0];
   assert.match(crumb(),/data-test="folder"/);
