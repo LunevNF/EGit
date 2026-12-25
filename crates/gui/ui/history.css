@@ -12,7 +12,7 @@
   grid-template-rows: minmax(0, 1fr) var(--control-height);
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  --cols: 104px minmax(0, 1fr) 160px 88px 66px;
+  --cols: 104px minmax(0, 1fr) 160px 88px 120px;
 }
 .historyTools,
 .logRow,
@@ -156,6 +156,8 @@
 }
 .logRow .entry small {
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .historyHint {
   padding: 0 var(--inset);
@@ -305,7 +307,7 @@
 }
 @media (max-width: 1490px) {
   .log {
-    --cols: 94px minmax(0, 1fr) 128px 70px 58px;
+    --cols: 94px minmax(0, 1fr) 112px 70px 116px;
   }
   .subject {
     flex-direction: column;
@@ -327,7 +329,7 @@
 @media (max-width: 1280px) {
   .log {
     --toolbar: 62px;
-    --cols: 92px minmax(0, 1fr) 36px 68px 58px;
+    --cols: 92px minmax(0, 1fr) 36px 68px 116px;
   }
   .who .ell,
   .logHead span:nth-child(4) {
@@ -429,7 +431,7 @@
     overflow:hidden;
   }
   .timeline .log, .timeline .scroll { min-height:0; max-height:none; }
-  .timeline .log { --cols:88px minmax(0,1fr) 110px 66px 64px; --column-gap:6px; }
+  .timeline .log { --cols:88px minmax(0,1fr) 100px 66px 116px; --column-gap:6px; }
   .timeline .who { display:flex; }
   .timeline .who .ell, .timeline .logHead span:nth-child(4),
   .timeline .logHead span:last-child, .timeline .entry small {

@@ -4,7 +4,7 @@ use crate::app::{
     Prompt, Target, PANELS,
 };
 use crate::i18n::Label as L;
-use chrono::{Local, NaiveDate};
+use chrono::{DateTime, Local};
 use egit_core::{shell::CLASSIC_THEMES, themes::EXTRA_THEMES, Commit};
 mod about;
 mod files;
@@ -197,8 +197,8 @@ pub fn activity(commits: &[Commit]) -> String {
     let today = Local::now().date_naive();
     let mut counts = [0usize; 21];
     for c in commits {
-        if let Ok(date) = NaiveDate::parse_from_str(&c.date, "%Y-%m-%d") {
-            let days = (today - date).num_days();
+        if let Ok(date) = DateTime::parse_from_rfc3339(&c.date) {
+            let days = (today - date.with_timezone(&Local).date_naive()).num_days();
             if (0..21).contains(&days) {
                 counts[20 - days as usize] += 1;
             }
@@ -423,9 +423,16 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
                 parts.push(" ".into());
             }
             let used = parts.iter().map(Span::width).sum::<usize>();
+            let date = DateTime::parse_from_rfc3339(&c.date)
+                .map(|d| {
+                    d.with_timezone(&Local)
+                        .format("%d.%m.%y %H:%M:%S")
+                        .to_string()
+                })
+                .unwrap_or_else(|_| c.date.clone());
             let suffix = match w {
-                75.. => format!(" {} {}", fit(&c.author, 11), c.date),
-                60.. => format!(" {}", c.date),
+                75.. => format!(" {} {}", fit(&c.author, 11), date),
+                60.. => format!(" {date}"),
                 _ => String::new(),
             };
             parts.push(

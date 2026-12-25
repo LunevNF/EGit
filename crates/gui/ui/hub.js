@@ -77,7 +77,7 @@
         const date=new Date(Number(time)*1000);
         const dir=filter===1?'behind':filter===2?'ahead':direction.get(sha)||'git-commit-horizontal';
         return `<div class="commit"><span>${svg(dir)}</span><span>${esc(title)}</span><small>${esc(user)}</small>
-        <code>${esc(sha)}</code><small data-tip="${esc(date.toLocaleString(uiLanguage()))}">${esc(date.toLocaleDateString(uiLanguage(),{day:'numeric',month:'short'}))}</small></div>`;
+        <code>${esc(sha)}</code><small dir="ltr">${esc(shortCommitDate(date.getTime()))}</small></div>`;
       }).join('') || '<p>'+t('term.emptyLog')+'</p>';
       if(combined.length===40)list.insertAdjacentHTML('beforeend','<small>'+t('hub.limit')+'</small>');
     }catch(error){list.textContent=String(error)}

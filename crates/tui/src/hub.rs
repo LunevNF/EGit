@@ -115,7 +115,7 @@ fn load(path: &str, page: Page, filter: usize, number: u32) -> Data {
                             .and_then(|n| chrono::DateTime::from_timestamp(n, 0))
                             .map(|d| {
                                 d.with_timezone(&chrono::Local)
-                                    .format("%d.%m.%y")
+                                    .format("%d.%m.%y %H:%M:%S")
                                     .to_string()
                             })
                             .unwrap_or_default();

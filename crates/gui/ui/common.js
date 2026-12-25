@@ -58,16 +58,18 @@ const tag = (s, i = 0) =>
 
 const dateFormats = new Map();
 function shortCommitDate(date) {
-  const day = new Date(date + 'T00:00:00Z');
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const day = new Date(dateOnly ? date + 'T00:00:00' : date);
   if (!Number.isFinite(day.getTime())) return date;
   const lang = uiLanguage();
   if (!dateFormats.has(lang)) {
     dateFormats.set(lang, new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang, {
-      timeZone:'UTC', calendar:'gregory', year:'2-digit', month:'2-digit', day:'2-digit',
+      calendar:'gregory', year:'2-digit', month:'2-digit', day:'2-digit',
     }));
   }
   // Keep the numeric fields in logical order inside isolated date cells.
-  return dateFormats.get(lang).format(day).replace(/[\u200e\u200f\u061c]/g, '');
+  const label = dateFormats.get(lang).format(day).replace(/[\u200e\u200f\u061c]/g, '');
+  return dateOnly ? label : label + ' ' + day.toTimeString().slice(0, 8);
 }
 
 function workingRows(files) {

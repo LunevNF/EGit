@@ -73,6 +73,9 @@ delete sandbox.document.elementFromPoint;
 sandbox.localStorage.language = 'ar';
 assert.doesNotMatch(sandbox.shortCommitDate('2026-12-24'), /[\u200e\u200f\u061c]/);
 sandbox.localStorage.language = 'ru';
+assert.equal(sandbox.shortCommitDate('2026-12-24T05:04:03'), '24.12.26 05:04:03');
+assert.equal(sandbox.shortCommitDate('2026-12-24'), '24.12.26');
+assert.equal(sandbox.shortCommitDate('2026-12-24T05:04:03+05:30'), sandbox.shortCommitDate('2026-12-23T23:34:03Z'));
 assert.equal(
   read('setup.css').replaceAll('\r\n', '\n'),
   read('../../../prototype/setup.css').replaceAll('\r\n', '\n'),

@@ -257,7 +257,7 @@ main > section > h2 {
 :root[data-history-density="compact"] #commits .historyRow { font-size:13px; line-height:18px; }
 :root[data-history-density="compact"] #commits .commit { font-size:inherit; line-height:inherit; gap:.6rem; }
 #commits .author { flex:0 1 15ch; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#commits .age { flex:0 0 8ch; width:8ch; }
+#commits .age { flex:0 0 17ch; width:17ch; white-space:nowrap; direction:ltr; unicode-bidi:isolate; }
 :root[data-history-density="compact"] #commits small { font-size:12px; }
 #fileToolbar {
   display:flex;

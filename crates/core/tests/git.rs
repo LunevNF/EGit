@@ -69,6 +69,8 @@ fn actual_index_and_comparisons() {
     assert!(commit(p, " ").is_err());
     commit(p, "Начало").unwrap();
     let first = history(p).unwrap().remove(0);
+    assert_eq!(first.date, git(p, &["log", "-1", "--format=%aI"]).trim());
+    assert_eq!(file_history(p, file).unwrap()[0].date, first.date);
     assert!(diff(p, "commit", &first.hash, "", "")
         .unwrap()
         .contains("+первая"));

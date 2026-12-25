@@ -42,6 +42,28 @@ jobs:
               python3 tools/release.py merged "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
           fi
 
+  gallery:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install capture tools
+        run: |
+          google-chrome --version
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth ffmpeg python3-websocket python3-pil fonts-liberation fonts-dejavu-core
+      - name: Capture English and Russian galleries with windowed Chrome
+        run: xvfb-run -a -s "-screen 0 2048x2048x24" /usr/bin/python3 -B tools/gallery/build.py gallery/docs/media
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gallery-${{ github.sha }}
+          path: gallery/docs/media/
+          if-no-files-found: error
+          retention-days: 7
+
   package:
     needs: plan
     env:
@@ -129,7 +151,8 @@ jobs:
 
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'LunevNF/EGit' && needs.plan.outputs.merged != ''
-    needs: [plan, package]
+    needs: [plan, package, gallery]
+    concurrency: egit-publication
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -142,6 +165,10 @@ jobs:
           path: dist
           pattern: EGit-*-${{ github.sha }}
           merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: gallery-${{ github.sha }}
+          path: gallery/docs/media
       - name: Verify files and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -149,3 +176,8 @@ jobs:
           PR: ${{ needs.plan.outputs.merged }}
         run: |
           python3 tools/release.py publish "$VERSION" "$PR"
+      - name: Update the gallery for the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: bash tools/gallery/publish.sh

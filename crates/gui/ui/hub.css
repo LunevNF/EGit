@@ -93,7 +93,7 @@ dialog#workspace #body .remoteHub{
 #body .remoteHub .branch{width:auto;display:inline-flex}
 #body .remoteHub code{overflow-wrap:anywhere;white-space:normal}
 #body .remoteHub .hubLog>p,#body .remoteHub .hubLog>small{padding:12px;display:block}
-#body .remoteHub .commit{grid-template-columns:18px minmax(0,1fr) minmax(55px,17%) 74px 68px}
+#body .remoteHub .commit{grid-template-columns:18px minmax(0,1fr) minmax(55px,17%) 74px max(120px,17ch)}
 #body .remoteHub .commit>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #body .remoteHub .hubKeys{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
 #body .remoteHub .hubKeys kbd,#body .remoteHub .tab kbd{padding:1px 5px}
