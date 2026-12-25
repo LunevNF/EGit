@@ -41,6 +41,15 @@
 |---|---|
 | [![Увеличенная высота строк графа](original-thumb.webp)](original.jpg) | [![Сравнение в теме «Матрица»](console-compare-thumb.webp)](console-compare.jpg) |
 
+| Выбор ветки | Проекты в светлой теме |
+|---|---|
+| [![Выбор ветки](branches-thumb.webp)](branches.jpg) | [![Проекты в светлой теме](light-thumb.webp)](light.jpg) |
+
 | Вертикальный экран | Консоль на вертикальном экране |
 |---|---|
 | [![Вертикальный экран](portrait-thumb.webp)](portrait.jpg) | [![Консоль на вертикальном экране](terminal-portrait-thumb.webp)](terminal-portrait.jpg) |
+
+
+## Проводник
+
+[Действия с файлами и папками](explorer.svg) | [Настройка](../../shell.md)

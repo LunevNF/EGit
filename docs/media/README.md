@@ -41,6 +41,15 @@ Explore a sample workspace in the desktop app and its built-in console. Select a
 |---|---|
 | [![Expanded graph rows](original-thumb.webp)](original.jpg) | [![Compare in the Matrix theme](console-compare-thumb.webp)](console-compare.jpg) |
 
+| Branch picker | Projects in the light theme |
+|---|---|
+| [![Branch picker](branches-thumb.webp)](branches.jpg) | [![Projects in the light theme](light-thumb.webp)](light.jpg) |
+
 | Portrait desktop | Portrait console |
 |---|---|
 | [![Portrait desktop](portrait-thumb.webp)](portrait.jpg) | [![Portrait console](terminal-portrait-thumb.webp)](terminal-portrait.jpg) |
+
+
+## File Explorer
+
+[File and folder commands](explorer.svg) | [Setup guide](../shell.md)

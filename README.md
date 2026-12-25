@@ -35,7 +35,7 @@ Open the folder that holds your projects and choose **Find nested**. If two proj
 
 ## Gallery
 
-[14 screenshots](docs/media/README.md) | [Animated tour](docs/media/tour.gif) | [Project tree](docs/media/projects.jpg) | [File menu](docs/media/menu.jpg) | [Portrait layout](docs/media/portrait.jpg)
+[16 screenshots](docs/media/README.md) | [Animated tour](docs/media/tour.gif) | [Project tree](docs/media/projects.jpg) | [Branches](docs/media/branches.jpg) | [File menu](docs/media/menu.jpg) | [Portrait layout](docs/media/portrait.jpg)
 
 [![Built-in console with sample data](docs/media/console-preview.webp)](docs/media/console.jpg)
 
@@ -150,6 +150,8 @@ Pull requests merged into `main` trigger [Windows and Linux builds](.github/work
 
 ## Prototypes
 
+[Report a bug, suggest a feature or ask a question](https://github.com/LunevNF/EGit/issues/new/choose). You can write issues, commit messages and pull requests in English or Russian.
+
 Try the [desktop](prototype/index.html), [console](prototype/terminal.html) or [shell](prototype/shell.html) mockups with sample data. They are separate from the installed client. Do not enter credentials.
 
 ---
@@ -186,7 +188,7 @@ Try the [desktop](prototype/index.html), [console](prototype/terminal.html) or [
 
 ## Галерея
 
-[14 снимков](docs/media/ru/README.md) | [Демонстрация в GIF](docs/media/ru/tour.gif) | [Дерево проектов](docs/media/ru/projects.jpg) | [Меню файла](docs/media/ru/menu.jpg) | [Вертикальный экран](docs/media/ru/portrait.jpg)
+[16 снимков](docs/media/ru/README.md) | [Демонстрация в GIF](docs/media/ru/tour.gif) | [Дерево проектов](docs/media/ru/projects.jpg) | [Выбор ветки](docs/media/ru/branches.jpg) | [Меню файла](docs/media/ru/menu.jpg) | [Вертикальный экран](docs/media/ru/portrait.jpg)
 
 [![Граф коммитов на демонстрационных данных](docs/media/ru/history-preview.webp)](docs/media/ru/history.jpg)
 
@@ -295,5 +297,7 @@ cargo test --workspace --locked
 После слияния PR в `main` запускаются [сборки Windows и Linux](.github/workflows/release.yml). Если менялись только README.md и файлы в `docs/media/`, выпуск пропускается. [Сборка](docs/build.md) | [Дизайн-система](docs/design-system.md) | [План](docs/plan.md)
 
 ## Прототипы
+
+[Сообщить об ошибке, предложить улучшение или задать вопрос](https://github.com/LunevNF/EGit/issues/new/choose). Для обращений, сообщений коммитов и описаний PR можно выбрать английский или русский язык.
 
 [Графическое окно](prototype/index.html), [консоль](prototype/terminal.html) и [контекстное меню](prototype/shell.html) можно попробовать на демонстрационных данных отдельно от клиента. Не вводите в макеты настоящие учётные данные.
