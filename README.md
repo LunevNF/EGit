@@ -56,8 +56,10 @@ The builds are unsigned. Compare the package hash with `SHA256SUMS`. Avoid versi
 
 ## Review and commit
 
+The graph shows up to 300 commits in Git date order, with children before parents. Click a column heading to sort the loaded rows. Click Graph to restore branch connections. In Projects, sort within folders by name, hosting provider, branch, changes, incoming or outgoing commits, or recent activity.
+
 1. Open **Uncommitted changes** above the graph. Choose a file to see its diff. Switch between a folder tree and a flat list with paths.
-2. **Checked means staged.** A file with both staged and newer local edits appears twice. Only the indexed version goes into the commit. Review the entire index, including changes staged outside EGit. Pro mode also supports individual hunks.
+2. **In the GUI, checkboxes select files.** Use Ctrl+A, Ctrl+click or Shift+click. Right-click the selection or open the three-dot menu. Choose **Stage** or **Unstage** to update the index immediately. A check mark beside the line counts identifies the staged version. Discard restores only the listed tracked changes from the index. A file with both staged and newer local edits appears twice. Only the indexed version goes into the commit. Review the entire index, including changes staged outside EGit. Pro mode also supports individual hunks.
 3. Right-click a file in **Changes** to open an external editor, copy the path, stage or unstage it, discard unstaged edits or delete the file. The menu depends on its status. Discard restores the indexed version. Deletion offers recovery from the Git directory under `egit-trash`.
 4. Enter a message, review the files and commit. Check the outgoing count, branch and destination before pushing.
 
@@ -79,7 +81,7 @@ The GUI, built-in console, standalone terminal and CLI share a Rust core. The **
 | Pick a theme | Top-right button or Ctrl+K and “Theme”. The GUI has 25 themes and the console has 24. | F7 opens all 24 themes. Use arrows or a number, Enter to apply and Esc to cancel. T cycles themes. |
 | Set the default for files and folders | `Ctrl+,` or “Settings” | F6 |
 | Compare any two commits | History, mark A and B, then compare. Enter two full SHAs for older revisions. | A and B, X to swap, D for two SHAs, M for a merge parent |
-| Stage and commit | Select a file or a text hunk in Pro | Space for a file, `[` and `]` to select a hunk, U to stage or unstage, C to commit |
+| Stage and commit | Select files and click Stage, or stage a text hunk in Pro | Space for a file, `[` and `]` to select a hunk, U to stage or unstage, C to commit |
 | Create a local repository | “Init Git” in a directory without Git | Open the directory, press I and enter the initial branch |
 | Cherry-pick or prepare a release | History, branches and Git Flow | G opens Git commands |
 | Open PRs, MRs, checks and releases | “Server” | S opens hosting commands |
@@ -211,8 +213,10 @@ Try the [desktop](prototype/index.html), [console](prototype/terminal.html) or [
 
 ## Проверка правок и коммит
 
+Граф показывает до 300 коммитов по дате с учётом связей между родителями и потомками. Нажмите заголовок столбца для сортировки загруженных строк. Кнопка «Граф» возвращает связи веток. В проектах доступны сортировки внутри папок по имени, типу сервера, ветке, правкам, входящим и исходящим коммитам и последней активности.
+
 1. Откройте **Незакоммиченные изменения** над графом. Выберите файл для просмотра правок. Список с путями и дерево папок переключаются над файлами.
-2. **Галочка означает, что изменения в индексе.** Если файл изменился после индексации, видны две строки. В коммит войдёт только версия из индекса. Проверьте весь индекс, включая изменения, добавленные вне EGit. В режиме «Профи» можно подготовить отдельные блоки.
+2. **В графическом клиенте флажки выделяют файлы.** Используйте Ctrl+A, Ctrl+клик или Shift+клик. Нажмите ПКМ по выделению или откройте меню с тремя точками. Кнопки «В индекс» и «Из индекса» срабатывают сразу. Галочка рядом со статистикой строк отмечает версию в индексе. Отмена правок восстановит перечисленные отслеживаемые файлы из индекса. Если файл изменился после индексации, видны две строки. В коммит войдёт только версия из индекса. Проверьте весь индекс, включая изменения, добавленные вне EGit. В режиме «Профи» можно подготовить отдельные блоки.
 3. Нажмите правой кнопкой на файл в «Правках». В зависимости от состояния можно открыть внешний редактор, скопировать путь, добавить файл в индекс, убрать из индекса, отменить правки или удалить файл. Отмена правок возвращает версию из индекса. После удаления можно восстановить копию из `egit-trash` в служебном каталоге Git.
 4. Введите сообщение, проверьте список и создайте коммит. Перед отправкой сверьте счётчик исходящих коммитов, ветку и сервер.
 

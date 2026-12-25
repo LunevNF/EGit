@@ -431,6 +431,9 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
                 })
                 .unwrap_or_else(|_| c.date.clone());
             let suffix = match w {
+                120.. if !c.email.is_empty() => {
+                    format!(" {} {} {}", fit(&c.author, 18), fit(&c.email, 28), date)
+                }
                 75.. => format!(" {} {}", fit(&c.author, 11), date),
                 60.. => format!(" {date}"),
                 _ => String::new(),
@@ -1083,35 +1086,6 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
     let (title, hint) = match prompt {
         Prompt::Help => (L::KeyHelp.get(), String::new()),
         Prompt::InitPath => (L::InitPath.get(), L::InitHint.get().into()),
-        Prompt::All => {
-            let (stage, files) = app.all();
-            (
-                if stage {
-                    L::AddAll.get()
-                } else {
-                    L::RemoveAll.get()
-                },
-                format!("{}: {}  {}", L::Files, files.len(), L::Accept),
-            )
-        }
-        Prompt::Hunk => {
-            let label = if app.file().is_some_and(|f| f.mode == "staged") {
-                L::RemoveHunk.get()
-            } else {
-                L::AddHunk.get()
-            };
-            let i = app.hunk_index().unwrap_or_default();
-            (
-                label,
-                format!(
-                    "{} {}  {}  {}",
-                    L::Block,
-                    i + 1,
-                    app.file().map_or_else(String::new, |f| clean(&f.name)),
-                    clean(&app.patch.lines[app.patch.hunks[i]])
-                ),
-            )
-        }
         Prompt::ShaPair if app.diff.manual() => (L::Pair.get(), L::LoadingPair.get().into()),
         Prompt::ShaPair => (L::Pair.get(), L::PairHint.get().into()),
         Prompt::Project => (L::FindProject.get(), L::ProjectHint.get().into()),
@@ -1185,11 +1159,7 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
             Paragraph::new(hint).wrap(Default::default()).fg(t.fg),
             hints,
         );
-        let value = if matches!(prompt, Prompt::Hunk | Prompt::All) {
-            Line::from(L::Accept.get())
-        } else {
-            Line::from(format!(" › {}█", clean(&app.input)))
-        };
+        let value = Line::from(format!(" › {}█", clean(&app.input)));
         let offset = value.width().saturating_sub(field.width as usize);
         frame.render_widget(
             Paragraph::new(value)

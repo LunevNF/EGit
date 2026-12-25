@@ -116,6 +116,7 @@ fn history_app() -> App {
             parents: vec!["a".repeat(40), "b".repeat(40)],
             title: "Правка".into(),
             author: "Автор".into(),
+            email: "author@example.invalid".into(),
             date: "2026-01-15".into(),
             refs: String::new(),
             lane: 0,
@@ -411,7 +412,7 @@ fn command_palette_guards_writes_and_returns_to_context() {
 }
 
 #[test]
-fn hunk_navigation_and_confirmation() {
+fn hunk_navigation_without_confirmation() {
     let mut app = russian_app("workspace".into());
     app.repo = Some(app::Repo {
         path: "workspace/project".into(),
@@ -438,10 +439,11 @@ fn hunk_navigation_and_confirmation() {
     .map(str::to_owned)
     .into();
     type_keys(&mut app, "4]]u");
-    assert_eq!(app.prompt, Some(Prompt::Hunk));
-    let text = snapshot(&mut app, 128, 36).unwrap();
-    assert!(text.contains("Блок 2  demo  @@ -33"));
-    press(&mut app, KeyCode::Esc);
+    assert!(app.prompt.is_none());
+    assert!(
+        !app.notice.is_empty(),
+        "Invalid demo path should report an error"
+    );
     assert_eq!(app.hunk_index(), Some(1));
     type_keys(&mut app, "[");
     assert_eq!(app.hunk_index(), Some(0));
@@ -464,7 +466,7 @@ fn hunk_navigation_and_confirmation() {
         row: rect.y,
         modifiers: KeyModifiers::empty(),
     });
-    assert_eq!(app.prompt, Some(Prompt::Hunk));
+    assert!(app.prompt.is_none());
     assert_eq!(app.focus, Panel::Patch);
 }
 

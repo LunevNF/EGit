@@ -16,6 +16,7 @@
   data.history.forEach((c,i) => {
     c.title = c[lang];
     c.author = ['Alex Kim','Maya Lee','Leon Park','Anna Fox','Alex Kim'][i%5];
+    c.email = c.author.toLowerCase().replace(' ','.') + '@example.org';
     c.date = new Date(now - 3600000 - i*42341000).toISOString();
   });
   const catalog = data.folders.map((path,i) => ({

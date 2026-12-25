@@ -37,3 +37,49 @@
 @media (prefers-reduced-motion:reduce) {
   .fileMenu.projectMenu button { transition:none; }
 }
+
+.files .fileTools:has([data-pick-all]) { padding-inline:10px 6px; gap:5px; }
+.files .fileTools > button { margin:0; justify-content:center; flex:1 1 0; }
+.files .fileTools > [data-batch] { flex:0 0 28px; padding:0; }
+.files .pickAll { display:flex; align-items:center; gap:6px; font-size:12px; font-variant-numeric:tabular-nums; cursor:pointer; }
+.files .pickAll input { margin:0; width:15px; height:15px; }
+.files .fileTree .item.picked { background:var(--active); }
+.files .fileTree .item.picked:has(+ .item.picked) {
+  border-bottom-left-radius:0;
+  border-bottom-right-radius:0;
+}
+.files .fileTree .item.picked + .item.picked {
+  border-top-left-radius:0;
+  border-top-right-radius:0;
+}
+.files .fileTree .item.selected:not(.picked):has([data-pick]) { background:transparent; }
+.files .fileTree .item.selected:not(.picked):has([data-pick]):hover { background:var(--hover); }
+.files .fileTree .indexed {
+  display:inline-flex;
+  flex:none;
+  color:var(--a);
+}
+.files .fileTree .indexed svg { stroke-width:2.5; }
+.files .fileTree:has([data-pick]) { user-select:none; }
+.files :is([data-pick],[data-pick-all]):focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+@container (max-width:310px) {
+  .files .fileTools button.outline:not([data-batch]) svg { display:none; }
+  .files .fileTools button[data-batch] svg { display:block; }
+}
+
+@container (max-width:310px) {
+  .files .fileTitle h2 { font-size:14px; }
+  .files .fileTools:has([data-pick-all]) button.outline { padding-inline:2px; font-size:11px; }
+}
+@container (max-width:265px) {
+  .files .fileTitle:has(.layoutSwitch) .stats { display:none; }
+  .files .fileTools:has([data-pick-all]) button.outline svg { display:block; }
+  .files .fileTools:has([data-pick-all]) button.outline span { display:none; }
+}
+
+.files .fileTools[aria-busy=true] { position:relative; cursor:progress; }
+.files .fileTools[aria-busy=true] > * { visibility:hidden; }
+.files .fileTools[aria-busy=true]::after {
+  content:attr(data-busy); position:absolute; inset-inline:10px; text-align:center;
+  color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}

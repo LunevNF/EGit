@@ -9,11 +9,9 @@ async function loadHistory(id, returnToGraph = false) {
     main.innerHTML = '<div class="empty">' + t('ui.loadingHistory') + '</div>';
     const commits = file ? await invoke('file_history', { path, file }) : await invoke('history', { path });
     if (id !== revision) return;
-    const authors = [...new Set(commits.map((c) => c.author))];
     state.commits = commits.map((c) => ({
       ...c,
       by: c.author,
-      author: authors.indexOf(c.author),
       ref: c.refs,
       age: shortCommitDate(c.date),
     }));
@@ -307,9 +305,18 @@ function historyView() {
  <label class="findLog">${icon('search')}<input type="search" aria-label="${t('ui.searchHistory')}" id="needle" placeholder="${t('ui.messageAuthorShaPath')}" value="${esc(filter)}"></label>
  </div>`;
   $('#body').innerHTML = `<section class="log">
- <div class="scroll"><div class="logHead"><span>A/B</span><span>${t('ui.graph')}</span><span>${t('ui.commit')} <small class="count" id="matches"></small></span><span>${t('ui.author')}</span><span>SHA</span><span>${t('ui.date')}</span></div><div id="rows"></div></div>
+ <div class="scroll"><div class="logHead"><span>A/B</span>${historyHeader('graph',t('ui.graph'))}${historyHeader('title',t('ui.commit'))}${historyHeader('by',t('ui.author'))}${historyHeader('hash','SHA')}${historyHeader('date',t('ui.date'))}</div><div id="rows"></div></div>
  <div class="historyHint"><button data-do="manual" title="${t('ui.enterAnyTwoShas')}">${t('ui.aAndBSelectCommits')}: ${t('ui.compare')}</button> <span class="spacer"></span><kbd>Ctrl</kbd> ${t('ui.clickSelectsAPair')}</div>
  </section><aside id="details"></aside>`;
+  $('.logHead').onclick = event => {
+    const key = event.target.closest('[data-history-sort]')?.dataset.historySort;
+    if (!key) return;
+    state.historySort = key === 'graph' ? null : {
+      key, desc: state.historySort?.key === key ? !state.historySort.desc : key === 'date'
+    };
+    drawRows();
+    $('.timeline .scroll').scrollTop = 0;
+  };
   const steps = $('#top .nextSteps');
   if (steps) {
     const hint = $('.historyHint');
@@ -344,6 +351,21 @@ function workingRow() {
   </button>`;
 }
 
+function historyHeader(key, label) {
+  const count = key === 'title' ? '<small class="count" id="matches"></small>' : '';
+  return `<span><button class="sortColumn" data-history-sort="${key}" data-tip="${label}">${label}${count}<i></i></button></span>`;
+}
+
+function sortCommits(rows, sort) {
+  if (!sort) return;
+  const {key,desc} = sort;
+  const collator = new Intl.Collator(uiLanguage(), {sensitivity:'base',numeric:key !== 'hash'});
+  rows.sort((a,b) => {
+    const delta = key === 'date' ? Date.parse(a.date)-Date.parse(b.date) : collator.compare(a[key],b[key]);
+    return desc ? -delta : delta;
+  });
+}
+
 function drawRows() {
   const active = document.activeElement;
   const focused = active?.matches('.entry,.choose') && active.dataset.do;
@@ -356,13 +378,22 @@ function drawRows() {
     indices.set(c, index);
     if (visible && !visible.has(c.hash)) return false;
     if (!filter) return true;
-    const text = [c.ref, c.title, c.hash, c.by, c.date, c.age, ...(state.paths?.get(c.hash) || [])]
+    const text = [c.ref, c.title, c.hash, c.by, c.email, c.date, c.age, ...(state.paths?.get(c.hash) || [])]
       .join(' ')
       .toLowerCase();
     return words.every((w) => text.includes(w));
   });
   $('#matches').textContent = rows.length;
-  const graph = rails(rows);
+  sortCommits(rows, state.historySort);
+  for (const button of document.querySelectorAll('.logHead [data-history-sort]')) {
+    const active = button.dataset.historySort === (state.historySort?.key || 'graph');
+    button.setAttribute('aria-pressed',active);
+    const desc = state.historySort?.desc;
+    button.querySelector('i').innerHTML = active && state.historySort ? icon(desc ? 'next' : 'prev',13) : '';
+    button.dataset.tip = button.textContent.trim() + (active && state.historySort ? ' (' + t(desc ? 'sort.desc' : 'sort.asc') + ')' : '');
+  }
+  // Alphabetical or strict wall-clock order cannot represent parent edges.
+  const graph = state.historySort ? rows.map(() => '<span></span>') : rails(rows);
   if (rows.length && !rows.includes(all[state.commit])) state.commit = indices.get(rows[0]);
   const commits = rows
       .map((c, index) => {
@@ -373,7 +404,7 @@ function drawRows() {
  <button class="choose" data-do="pin:${n}" aria-pressed="${slot >= 0}" aria-label="${t('ui.choose')} ${esc(c.hash)} ${t('ui.forComparison')}" title="${t('ui.selectForComparison')}"><span>${slot < 0 ? '' : slot ? 'B' : 'A'}</span></button>
  <button class="entry ${state.commit === n ? 'on' : ''}" data-do="commit:${n}">
  ${graph[index]}<span class="subject"><span class="ell" title="${esc(c.title)}">${esc(c.title)}</span>${c.ref ? tag(c.ref, c.lane) : ''}</span>
- <span class="who">${avatar(c.author, c.by)}<span class="ell">${esc(name)}</span></span><code>${short(c.hash)}</code><small>${esc(c.age)}</small></button></div>`;
+ <span class="who" data-tip="${esc(name)}" data-tip-detail="${esc(c.email || '')}">${avatar(name)}<span class="ell">${esc(name)}</span></span><code>${short(c.hash)}</code><small>${esc(c.age)}</small></button></div>`;
       })
       .join('');
   $('#rows').innerHTML = workingRow() + commits ||
@@ -394,7 +425,7 @@ function detail() {
   $('#details').innerHTML =
     `<div class="commitSummary"><div class="block">
  <div class="row commitMeta"><code class="sha" title="${esc(c.hash)}">${short(c.hash)}</code>${c.ref ? tag(c.ref, c.lane) : ''}<small class="spacer" title="${esc(c.date)}">${esc(c.age)}</small></div>
- <h2 title="${esc(c.title)}">${esc(c.title)}</h2><div class="row">${avatar(c.author, c.by)}${esc(c.by)}</div>
+ <h2 title="${esc(c.title)}">${esc(c.title)}</h2><div class="row authorInfo">${avatar(c.by)}<div><bdi>${esc(c.by)}</bdi>${c.email ? `<small dir="ltr">${esc(c.email)}</small>` : ''}</div></div>
  <div class="row parents"><small>${c.parents.length ? t('ui.parents') : t('ui.initialCommit')}</small>${c.parents.map((hash) => btn('locate:' + hash, '<code>' + short(hash) + '</code>')).join('')}</div>
  <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? t('ui.unmark') : !state.pair.length ? t('ui.selectA') : state.pair.length === 1 ? t('ui.selectB') : t('ui.replaceB'), 'split', 'outline')}${btn('pick', state.pro ? 'Cherry-pick' : t('ui.cherryPick'), 'branch', 'outline')}${symbol('rewrite',t('ops.editCommit'),'edit')}</div></div>${pairBar()}</div>
  <div class="block" id="changed">${t('ui.loading')}</div>`;

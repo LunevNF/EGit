@@ -447,8 +447,9 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
             path,
             &[
                 "log",
+                "--exclude=refs/egit/undo/*",
                 "--all",
-                "--topo-order",
+                "--date-order",
                 "-300",
                 "--pretty=%H",
                 "--name-only",

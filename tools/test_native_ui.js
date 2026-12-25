@@ -196,18 +196,15 @@ async function verifyPendingRead() {
   release(patch);
   await stale;
   assert.equal(redraws, 1, 'A stale reply must not replace the new project');
-  const changed = [];
-  sandbox.invoke = async (command, args) => {
-    assert.equal(command, 'stage');
-    assert.equal(args.path, '/first');
-    if (args.file === 'b') throw Error('index.lock');
-    changed.push(args.file);
-  };
-  const batch = [{path: 'a'}, {path: 'b'}, {path: 'c'}];
+  const calls = [];
+  sandbox.invoke = async (command, args) => calls.push({command, ...args});
+  const batch = Array.from({length:22}, (_,i) => ({path:'a ' + i}));
   await assert.rejects(sandbox.stageFiles('/first', [...batch, {conflict: true}], true), /конфликты/);
-  assert.deepEqual(changed, []);
-  await assert.rejects(sandbox.stageFiles('/first', batch, true), /1 из 3.*файле b/);
-  assert.deepEqual(changed, ['a']);
+  assert.equal(calls.length, 0);
+  await sandbox.stageFiles('/first', batch, true);
+  assert.deepEqual(calls, [{command:'stage_files', path:'/first', files:batch.map(r=>r.path), staged:true}]);
+  sandbox.invoke = async () => { throw Error('index.lock'); };
+  await assert.rejects(sandbox.stageFiles('/first', batch, false), /index.lock/);
 }
 async function verifyLazyDiff() {
   const run = text => vm.runInContext(text, sandbox);
@@ -267,6 +264,16 @@ async function verifyLazyDiff() {
   assert.equal(run('state.working[0].error'), undefined);
 }
 async function verifyHistoryNavigation() {
+  const parallel = [
+    {by:'Z', title:'Change 2', hash:'a', date:'2026-01-03T08:30:01+03:00'},
+    {by:'A', title:'Change 11', hash:'b', date:'2026-01-03T05:30:02Z'},
+  ];
+  for (const [key,desc,first] of [['by',false,'b'],['title',false,'a'],['hash',true,'b'],['date',false,'a'],['date',true,'b']]) {
+    const rows = parallel.slice();
+    sandbox.sortCommits(rows,{key,desc});
+    assert.equal(rows[0].hash,first);
+    assert.equal(parallel[0].hash,'a');
+  }
   const run = text => vm.runInContext(text, sandbox);
   const a = '1'.repeat(40);
   const b = '2'.repeat(40);
@@ -457,6 +464,7 @@ function verifyFileLayouts() {
   const render = () => run('fileList(patches.map((_, i) => i), true)');
   const flat = render();
   assert.equal(flat.order.length, 300);
+  assert.equal((flat.html.match(/class="indexed"/g) || []).length, 1, 'Mark only the staged side of a partial file');
   assert.equal(flat.order[299], 299);
   assert.match(flat.html, /<small class="ell" dir="auto">src\/deep\/&#60;folder&#62;<\/small>/);
   assert.doesNotMatch(flat.html, /<details/);
@@ -465,8 +473,8 @@ function verifyFileLayouts() {
   assert.equal(new Set(tree.order).size, 300);
   assert.equal(tree.order[1], 2);
   assert.match(tree.html, /data-folder="src" open/);
-  assert.match(tree.html, /data-depth="3" class="item selected">\s*<input [^>]+data-stage="299" checked/);
-  assert.equal(tree.html.match(/data-stage=/g).length, 300);
+  assert.match(tree.html, /data-depth="3" class="item selected">\s*<input [^>]+data-pick="299"/);
+  assert.equal(tree.html.match(/data-pick=/g).length, 300);
   assert.equal(tree.html.match(/data-folder="src\/deep"/g).length, 1);
   assert.doesNotMatch(tree.html, /<folder>|class="fileLabel"[^>]*>[^<]*<small class="ell"/);
   assert.ok(tree.html.includes('data-do="file:297"'));

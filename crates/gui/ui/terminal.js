@@ -59,7 +59,7 @@ const matchesQuery = (c) =>
       .toLowerCase()
       .trim()
       .split(/\s+/)
-      .every((t) => [c.title, c.hash, c.ref, c.author, c.date].join(' ').toLowerCase().includes(t));
+      .every((t) => [c.title, c.hash, c.ref, c.author, c.email, c.date].join(' ').toLowerCase().includes(t));
 const selectedCommits = () => repo.log.filter(matchesQuery);
 function alignHistorySelection() {
   if (currentCommit()) return;
@@ -151,7 +151,7 @@ function renderHistory() {
         const name = escapeText(c.title);
         return `<div class="historyRow${i === repo.commit ? ' selected' : ''}">
  <button type="button" class="marker ${marker === 'A' ? 'from' : marker === 'B' ? 'to' : ''}" aria-label="${escapeText(t('term.compareHash', { hash }))}" aria-pressed="${marker !== ' '}" title="${escapeText(t('term.choosePair'))}" data-action="pin-${i}">[${marker}]</button>
- <button class="commit" data-action="commit-${i}">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip" data-tip="${name}">${name}</span><small class="author" data-tip="${escapeText(c.author)}">${escapeText(c.author)}</small><small class="age">${escapeText(shortCommitDate(c.date))}</small></button></div>`;
+ <button class="commit" data-action="commit-${i}">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip" data-tip="${name}">${name}</span><small class="author" data-tip="${escapeText(c.author)}" data-tip-detail="${escapeText(c.email || '')}">${escapeText(c.author)}</small><small class="age">${escapeText(shortCommitDate(c.date))}</small></button></div>`;
       })
       .join('') ||
     '<p class="empty">' + t('term.emptyLog') + ' ' + (repo.query ? button('resetQuery', t('term.resetFilter')) : '') + '</p>';
@@ -763,12 +763,13 @@ async function run(key) {
       const add = repo.files.length !== repo.staged.size;
       const rows = repo.files.filter((r) => repo.staged.has(r) !== add);
       if (!rows.length) return;
-      return promptTask(
-        add ? t('term.selectAll') : t('term.clearAll'),
-        '<pre>' + escapeText(rows.map((r) => r.path).join('\n')) + '</pre>',
-        t('term.confirm'),
-        () => stage(rows, add),
-      );
+      busy = true;
+      try {
+        await stage(rows, add);
+      } finally {
+        busy = false;
+      }
+      break;
     }
     case 'stage': {
       if (index !== undefined) repo.file = i;

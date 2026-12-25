@@ -44,15 +44,14 @@ function syncBar(status, terminal = false) {
 
 const colors = ['a', 'blue', 'purple', 'gold', 'red'];
 const tone = (i) => 'style="--c:var(--' + colors[i % 5] + ')"';
-const avatar = (i, name = '') =>
-  `<span class="avatar" ${tone(i)} title="${esc(name)}">${esc(
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((s) => s[0])
-      .join(''),
-  )}</span>`;
+function avatar(name) {
+  const initials = name.trim().split(/\s+/).slice(0,2)
+    .map(word => Array.from(word)[0]).join('').toUpperCase();
+  // Color is attached to the monogram, never to the order of loaded commits.
+  let color = 0;
+  for (const letter of initials) color = (color * 31 + letter.codePointAt(0)) % colors.length;
+  return '<span class="avatar" aria-hidden="true" ' + tone(color) + '>' + esc(initials) + '</span>';
+}
 const tag = (s, i = 0) =>
   `<span class="tag" ${tone(i)} title="${esc(s)}">${icon('branch', 12)}<span class="ell">${esc(s)}</span></span>`;
 
@@ -96,17 +95,12 @@ function workingRows(files) {
   return rows;
 }
 
-// Each Git command commits its own index update. Report partial success so the
-// user can review it without rolling back earlier or concurrent edits.
+// A single request keeps the whole selection in one Git index transaction.
 async function stageFiles(path, rows, staged) {
-  if (rows.some((row) => row.conflict)) throw Error(t('ui.resolveConflictsOneFileAtLabel'));
-  for (const [done, row] of rows.entries()) {
-    try {
-      await invoke('stage', { path, file: row.path, staged });
-    } catch (error) {
-      throw Error(`${t('ui.processed')} ${done} ${t('ui.of')} ${rows.length}${t('ui.stoppedAtFile')} ${row.path}.\n${error}`);
-    }
-  }
+  if (!rows.length) return;
+  if (rows.some(row => row.conflict)) throw Error(t('ui.resolveConflictsOneFileAtLabel'));
+  if (rows.length === 1) return invoke('stage', {path, file:rows[0].path, staged});
+  return invoke('stage_files', {path, files:rows.map(row => row.path), staged});
 }
 
 // Split on LF only. JS multiline anchors would treat a CR or U+2028 in source

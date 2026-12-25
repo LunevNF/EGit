@@ -4,6 +4,8 @@
   const key = window.projectKey;
   const parentPath = path => path.slice(0, Math.max(0, path.lastIndexOf('/'), path.lastIndexOf('\\')));
   const names = new Intl.Collator(uiLanguage(), {numeric:true, sensitivity:'base'});
+  const columns = ['type','branch','changed','behind','ahead'];
+  const descending = key => ['recent','feed','changed','ahead','behind'].includes(key);
   const dates = new Intl.DateTimeFormat(uiLanguage(),{dateStyle:'short',timeStyle:'medium'});
   const age = timestamp => {
     if (!timestamp) return '';
@@ -53,6 +55,7 @@
       <label class="arrange" data-tip="${t('explorer.sortTip')}">
       ${mark('arrange')}<select id="sortProjects" aria-label="${t('explorer.sort')}">
       <option value="name">${t('explorer.byName')}</option><option value="recent">${t('explorer.recent')}</option>
+      ${columns.map(id=>`<option value="${id}">${t(`sort.${id}`)}</option>`).join('')}
       <option value="feed">${t('explorer.feed')}</option></select></label>`);
     return tpl.innerHTML;
   };
@@ -60,12 +63,15 @@
   window.mountCatalog=(container,model)=>{
     const query=$('#query'), sort=$('#sortProjects');
     let tree, nodes, current, rows=[], outside, roots, stars, folded, closed, order, mode;
+    let desc;
     function load(saved) {
       roots=pathIndex(saved?.roots);
       stars=pathIndex(saved?.stars);
       folded=pathIndex(saved?.folded);
       closed=pathIndex(saved?.closed);
       order=['recent','feed'].includes(saved?.order) ? saved.order : 'name';
+      if (order==='name' && columns.includes(prefs.catalogColumn)) order=prefs.catalogColumn;
+      desc=prefs.catalogDirection === order ? !descending(order) : descending(order);
       mode=['roots','stars'].includes(saved?.mode) ? saved.mode : 'folders';
       sort.value=order;
       // The dropdown may already be mounted when the shared profile arrives.
@@ -74,10 +80,17 @@
     let saved;
     try { saved=JSON.parse(prefs.projectExplorer); } catch { /* No local preferences yet. */ }
     load(saved);
-    const save=()=>persist({roots:roots.paths(),stars:stars.paths(),folded:folded.paths(),closed:closed.paths(),order,mode});
+    // GUI-only columns must not introduce unsupported enum values in shared settings.
+    const sharedOrder=()=>columns.includes(order)?'name':order;
+    const save=()=>persist({roots:roots.paths(),stars:stars.paths(),folded:folded.paths(),closed:closed.paths(),order:sharedOrder(),mode});
     const toggle=(set,path)=>{ if(!set.delete(path)) set.add(path); save(); };
     const recent = new Map();
-    const compare = (a,b) => (order==='name' ? 0 : recent.get(b)-recent.get(a)) || names.compare(a.name,b.name);
+    const direction = value => desc ? -value : value;
+    const compare = (a,b) => {
+      if (order==='type') return direction(names.compare(kind(a),kind(b))) || names.compare(a.name,b.name);
+      if (order==='recent'||order==='feed') return direction(recent.get(a)-recent.get(b)) || names.compare(a.name,b.name);
+      return (order==='name' ? direction(1) : 1)*names.compare(a.name,b.name);
+    };
     const activity=p=>{
       const stamp=sync.activity?.(p) || p.activity;
       return Number.isSafeInteger(stamp) && stamp>0 && stamp<=8640000000000 ? stamp : 0;
@@ -276,6 +289,19 @@
       bar.querySelector('[data-act=foldAll]').disabled=order==='feed'||!groups().length;
     }
 
+    function repoHeader() {
+      const field = (id,glyph='') => {
+        const label = t(id==='recent'?'ui.date':'sort.'+id);
+        const active = id===order || (order==='feed' && id==='recent');
+        const tip = label + (active ? ' (' + t(desc?'sort.desc':'sort.asc') + ')' : '');
+        return `<button class="sortColumn" data-column="${id}" aria-pressed="${active}" aria-label="${tip}" data-tip="${tip}">
+          ${glyph?mark(glyph,14):'<bdi class="ell">'+label+'</bdi>'}${active?mark(desc?'next':'prev',12):''}</button>`;
+      };
+      return `<div class="repoLine repoHeader" style="--level:0">
+        ${field('type','layers')}<div class="repoNames">${field('name')}${field('branch')}</div>
+        <div class="repoFacts">${field('changed')}${field('behind','behind')}${field('ahead','ahead')}</div>
+        ${field('recent')}</div>`;
+    }
     function repoRow(p,level) {
       const i=rows.push(p)-1;
       const parent=parentPath(p.path);
@@ -313,7 +339,16 @@
       const visible=new Set(matches.filter(sync.match));
       drawLeft();drawBar();
       rows=[];
-      const byRepo=(a,b)=> (order==='name'?0:activity(b)-activity(a)) || names.compare(a.name,b.name);
+      const byRepo=(a,b)=>{
+        const tie=names.compare(a.name,b.name);
+        if(order==='name') return direction(tie);
+        if(order==='type') return direction(names.compare(a.provider||a.kind||'',b.provider||b.kind||'')) || tie;
+        if(order==='branch') return direction(names.compare(sync.branch(a)||'',sync.branch(b)||'')) || tie;
+        const value = order==='recent'||order==='feed' ? activity : p=>sync.metric(p,order);
+        const x=value(a), y=value(b);
+        if(x==null || y==null) return Number(x==null)-Number(y==null) || tie;
+        return direction(x-y) || tie;
+      };
       function section(n,level) {
         const children=[...n.children].sort(compare);
         const direct=n.direct.filter(p=>visible.has(p));
@@ -346,12 +381,13 @@
       const html=order==='feed'?[...visible].sort(byRepo).map(p=>repoRow(p,0)).join(''):section(current,0);
       sync.visible(rows);
       const empty=model.busy?'ui.findingProjects':words.length||current.items.length?'ui.noResultsTryPartOf':model.scanned?'catalog.none':'catalog.empty';
-      list.innerHTML=html || (disk && markable(current) && !words.length && !current.items.length && !model.busy
+      list.innerHTML=html ? repoHeader()+html : (disk && markable(current) && !words.length && !current.items.length && !model.busy
         ? `<div class="empty"><div class="nextSteps"><button data-act="mkdir">${mark('folder')}${t('explorer.newFolder')}</button>
           <button data-act="init">${mark('plus')}${t('ui.initGit')}</button>
           <button data-act="clone">${mark('pull')}${t('ui.clone')}</button></div></div>`
         : `<div class="empty">${t(empty)}</div>`);
       connectRows(list);
+      if (focused?.dataset?.column) list.querySelector('[data-column="'+focused.dataset.column+'"]')?.focus({preventScroll:true});
       left.scrollTop=leftTop;
       list.scrollTop=listTop;
       if(focusedProject) {
@@ -505,6 +541,18 @@
       }
     };
     container.onclick=e=>{
+      const column=e.target.closest('[data-column]')?.dataset?.column;
+      if(column) {
+        const next=column==='recent' && order==='feed' ? 'feed' : column;
+        if(next===order) {
+          desc=!desc;
+          rememberSort();
+        } else {
+          sort.value=next;
+          sort.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        return;
+      }
       const tab=e.target.closest('[data-tab]');
       if(tab){
         mode=tab.dataset.tab;save();
@@ -559,7 +607,14 @@
         if(e.key==='Enter')first?.click();else first?.focus();
       }
     };
-    sort.onchange=()=>{order=sort.value;save();draw();list.scrollTop=left.scrollTop=0;};
+    function rememberSort() {
+      prefs.catalogColumn=order;
+      prefs.catalogDirection=desc!==descending(order)?order:'';
+      save();
+      draw();
+      list.scrollTop=left.scrollTop=0;
+    }
+    sort.onchange=()=>{order=sort.value;desc=descending(order);rememberSort();};
     container.onkeydown=e=>{
       if(!['ArrowDown','ArrowUp'].includes(e.key))return;
       const group=['.treeName','.repoTitle','.repoLine input'].find(sel=>e.target.matches(sel));
@@ -601,7 +656,7 @@
       if(!container.isConnected || expected!==settingsVersion || !Array.isArray(profile?.roots))return;
       if(JSON.stringify(profile.roots)===JSON.stringify(roots.paths()))return;
       roots=pathIndex(profile.roots);
-      prefs.projectExplorer=JSON.stringify({...profile,stars:stars.paths(),folded:folded.paths(),closed:closed.paths(),order,mode});
+      prefs.projectExplorer=JSON.stringify({...profile,stars:stars.paths(),folded:folded.paths(),closed:closed.paths(),order:sharedOrder(),mode});
       closeMenu?.();
       rebuild();
       refreshMarks();

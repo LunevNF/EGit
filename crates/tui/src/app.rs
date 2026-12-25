@@ -23,8 +23,6 @@ pub enum Prompt {
     Project,
     HistorySearch,
     ShaPair,
-    Hunk,
-    All,
     InitPath,
     Init,
     CommitMessage,
@@ -291,6 +289,7 @@ impl App {
                     matches(&[
                         &c.hash,
                         &c.author,
+                        &c.email,
                         &c.title,
                         &c.refs,
                         paths,
@@ -602,7 +601,21 @@ impl App {
             self.notice = format!("GUI: {e}");
         }
     }
-    pub fn all(&self) -> (bool, Vec<String>) {
+    fn toggle_all(&mut self) {
+        let Some(repo) = &self.repo else { return };
+        if repo.files.iter().any(|f| f.code == "U") {
+            self.notice = L::ResolveFirst.get().into();
+            return;
+        }
+        let path = repo.path.clone();
+        let (staging, files) = self.all();
+        let result = git::stage_files(&path, &files, staging);
+        self.load(path);
+        if let Err(e) = result {
+            self.notice = e;
+        }
+    }
+    fn all(&self) -> (bool, Vec<String>) {
         let Some(repo) = &self.repo else {
             return (false, vec![]);
         };
@@ -690,7 +703,6 @@ impl App {
             Down if matches!(prompt, Project | HistorySearch) => {
                 self.prompt = None;
             }
-            _ if matches!(prompt, Hunk | All) && key != Enter => {}
             _ if prompt == Help => self.prompt = None,
             Backspace => {
                 self.input.pop();
@@ -703,27 +715,6 @@ impl App {
             Enter => {
                 let value = self.input.clone();
                 match prompt {
-                    All => {
-                        if self
-                            .repo
-                            .as_ref()
-                            .is_some_and(|r| r.files.iter().any(|f| f.code == "U"))
-                        {
-                            self.notice = L::ResolveFirst.get().into();
-                            return;
-                        }
-                        let (staging, files) = self.all();
-                        if let Some(path) = self.repo.as_ref().map(|r| r.path.clone()) {
-                            for (i, file) in files.iter().enumerate() {
-                                if let Err(e) = git::stage(&path, file, staging) {
-                                    self.notice =
-                                        format!("{}: {i}/{}  {e}", L::Processed, files.len());
-                                    break;
-                                }
-                            }
-                            self.load(path);
-                        }
-                    }
                     InitPath => {
                         if !Path::new(&value).is_absolute()
                             || !Path::new(&value).is_dir()
@@ -735,12 +726,6 @@ impl App {
                         self.init_path = value;
                         self.ask(Init);
                         return;
-                    }
-                    Hunk => {
-                        if let Err(e) = self.stage_hunk() {
-                            self.notice = e;
-                            return;
-                        }
                     }
                     Project | HistorySearch => {
                         self.focus = if prompt == Project { Projects } else { History };
@@ -995,7 +980,7 @@ impl App {
             Char('y') if self.pro => self.shortcut(false, "cherry-pick"),
             Char('r') => self.shortcut(true, "create"),
             Char('w') => self.open_gui(),
-            Char('*') if !self.comparison.active() && self.count(Files) > 0 => self.ask(All),
+            Char('*') if !self.comparison.active() && self.count(Files) > 0 => self.toggle_all(),
             Char('n') => self.next_patch(),
             Char('v') if self.pro && self.focus == Files => self.blame(),
             Char('e') if self.focus == Projects => self.explorer(),
@@ -1012,7 +997,9 @@ impl App {
                     self.cursor[3] = hunks[next];
                     self.patch.left = 0;
                     if code == Char('u') {
-                        self.ask(Hunk);
+                        if let Err(e) = self.stage_hunk() {
+                            self.notice = e;
+                        }
                     }
                 }
             }
