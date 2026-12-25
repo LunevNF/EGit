@@ -81,13 +81,8 @@ dialog.egit-about {
   border-radius: var(--field-radius, 0);
   background: var(--panel, var(--bg));
 }
-.egit-about .about-copy {
-  width: 100%;
-  margin-block: 12px 6px;
-  color: var(--ink, var(--bg));
-  background: var(--about-accent);
-  font-weight: 650;
-}
+.aboutAddress { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+.aboutAddress code { min-width:0; }
 .about-info [role=status] { color: var(--about-accent); }
 .about-qr { display: block; justify-self: center; max-width: 100%; height: auto; }
 html[dir=rtl] .about-identity strong { text-align: right; }

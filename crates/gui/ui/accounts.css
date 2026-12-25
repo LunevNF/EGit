@@ -56,7 +56,7 @@ dialog .accounts .providers button[data-service] {
   border-radius:var(--control-radius);
   background:var(--bg);
 }
-.accounts .accountHeading strong,.accounts .accountRedirect span { flex:1 1 150px;min-width:0; }
+.accounts .accountHeading strong { flex:1 1 150px;min-width:0; }
 .accounts .accountHeading bdi { min-width:0;flex:1; }
 .accounts .accountButtons,.accounts .accountHeading small { margin-inline-start:auto; }
 .accounts .accountLine code { color:var(--control-fg); }
@@ -73,3 +73,32 @@ dialog .accounts button[data-op] { white-space:normal; }
   dialog .accounts .providers button[data-service] { --control-inset:5px; }
   dialog .accounts .accountCommands button[data-op] { flex:1 1 125px; white-space:normal; }
 }
+
+.accounts .deviceLogin {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:6px;
+  padding:10px 12px;
+  background:var(--bg);
+  border:1px solid var(--line);
+  border-radius:var(--field-radius);
+}
+.accounts .deviceLogin > div {
+  display:flex;
+  line-height:1.45;
+  align-items:center;
+  min-width:0;
+  gap:var(--control-gap);
+}
+.accounts .deviceLogin code, .accounts .deviceLogin bdi {
+  user-select:all;
+  color:var(--control-accent);
+}
+.accounts .deviceLogin code {
+  font-size:18px;
+  font-weight:600;
+  letter-spacing:1px;
+  white-space:nowrap;
+}
+.accounts .accountRedirect span { min-width:0; }
+.accounts .deviceLogin small:empty { display:none; }

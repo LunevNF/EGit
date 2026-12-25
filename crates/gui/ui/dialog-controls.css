@@ -35,8 +35,8 @@ dialog :is(.accounts,.cloneServer,.cloneFilters,.git-row,.cloneDestination,.clon
   [data-do=finish], .lrbar button, .browseFiles,
   .cloneBrowse, .cloneAccounts, .cloneCancel, .clonePages button, .cloneProtocols button, .cloneSources button,
   form[method=dialog] button, .bottom button, .shell-actions button, .git-row button, .settings-heading button,
-  .about-copy, .about-close, button.primary, .batchDialog footer button, [data-do=back]
-):not([hidden],[aria-pressed=true],.symbol,.egSelect) {
+  .about-close, button.primary, .batchDialog footer button, [data-do=back]
+):not([hidden],[aria-pressed=true],.symbol,.egSelect,.inlineIcon) {
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -96,3 +96,28 @@ dialog .rewriteForm > div {display:grid;grid-template-columns:repeat(auto-fit,mi
 dialog .rewriteForm :is(input:not([type=checkbox]),textarea) {width:100%;min-width:0}
 dialog .rewriteForm pre {max-height:14vh;overflow:auto}
 dialog .rewriteForm :is(code,p) {overflow-wrap:anywhere;margin:0}
+
+/* Inline actions follow the surrounding text metrics, including in the console. */
+:is(dialog, #body, #workspace, #confirm) :is(.accounts,.about-info,.remoteHub) button.inlineIcon {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  vertical-align:middle;
+  flex:none;
+  font:inherit;
+  width:1lh;
+  height:1lh;
+  min-height:0;
+  min-width:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  color:var(--muted);
+  cursor:pointer;
+  & svg { width:min(16px,1lh); height:min(16px,1lh); }
+  &:hover, &:focus-visible { color:var(--accent,var(--control-accent)); }
+  &:focus { outline:none; }
+  &:focus-visible svg { stroke-width:2.75; }
+}
