@@ -1037,16 +1037,16 @@ const clock = () => ($('time').textContent = new Date().toLocaleTimeString(uiLan
 clock();
 setInterval(clock, 1000);
 async function start() {
-  if (await syncLanguage(session)) return;
-  await loadFileLayout();
-  $('#fileMode').textContent = t('term.changes');
-  message(t('term.opening'));
   const picker = $('#theme');
   picker.innerHTML += window.egitPalettes.map(([id, name]) =>
     '<option value="' + id + '">' + name + '</option>').join('');
   const saved = localStorage.terminalTheme;
   const valid = ['Кибер','Матрица','Чёрно-белая','Бело-чёрная',...window.egitPalettes.map(([id]) => id)];
   picker.value = document.documentElement.dataset.theme = valid.includes(saved) ? saved : 'Кибер';
+  if (await syncLanguage(session)) return;
+  await loadFileLayout();
+  $('#fileMode').textContent = t('term.changes');
+  message(t('term.opening'));
   taskBox.oncancel = (e) => {
     if (busy || pending) e.preventDefault();
   };

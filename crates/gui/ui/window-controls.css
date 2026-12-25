@@ -1,3 +1,6 @@
+:root {
+  background-color: var(--bg);
+}
 /* Keep the system buttons on the physical right in both writing directions. */
 body > header {
   --caption-width: 44px;

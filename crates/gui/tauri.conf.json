@@ -13,6 +13,7 @@
         "decorations": false,
         "resizable": true,
         "visible": false,
+        "backgroundColor": "#111218",
         "width": 1440,
         "height": 900,
         "minWidth": 720,

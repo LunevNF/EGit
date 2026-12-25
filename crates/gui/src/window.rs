@@ -7,7 +7,10 @@ use std::{
     path::{Path, PathBuf},
     sync::Mutex,
 };
-use tauri::{App, Manager, Monitor, PhysicalPosition, PhysicalSize, Window, WindowEvent};
+use tauri::{
+    webview::{PageLoadEvent, PageLoadPayload},
+    App, AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, Webview, Window, WindowEvent,
+};
 
 #[tauri::command]
 pub fn window_control(window: Window, action: String) -> Result<bool, String> {
@@ -185,6 +188,36 @@ struct Tracker {
     placement: Mutex<Placement>,
 }
 
+// Only the first document may restore the window. GUI and console share it.
+struct Startup(Mutex<Option<bool>>);
+
+pub fn page_loaded(view: &Webview, page: &PageLoadPayload<'_>) {
+    if view.label() == "main" && matches!(page.event(), PageLoadEvent::Finished) {
+        reveal(view.app_handle());
+    }
+}
+
+fn reveal(app: &AppHandle) {
+    let Some(startup) = app.try_state::<Startup>() else {
+        return;
+    };
+    let Some(maximized) = startup.0.lock().unwrap().take() else {
+        return;
+    };
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    // On Windows a shortcut's ShowCmd can override the first ShowWindow call.
+    // Show normal bounds first so Restore still returns to that rectangle.
+    #[cfg(windows)]
+    let _ = window.show();
+    if maximized {
+        let _ = window.maximize();
+    }
+    #[cfg(not(windows))]
+    let _ = window.show();
+}
+
 pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let Some(window) = app.get_webview_window("main") else {
         return Ok(());
@@ -235,15 +268,13 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
             });
         }
     }
-    // On Windows a shortcut's ShowCmd can override the first ShowWindow call.
-    // Show the normal bounds first so that Restore returns to that rectangle.
-    #[cfg(windows)]
-    window.show()?;
-    if maximized {
-        let _ = window.maximize();
-    }
-    #[cfg(not(windows))]
-    window.show()?;
+    app.manage(Startup(Mutex::new(Some(maximized))));
+    // A failed navigation must not leave the application hidden indefinitely.
+    let handle = app.handle().clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        reveal(&handle);
+    });
     Ok(())
 }
 

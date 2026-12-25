@@ -429,9 +429,9 @@ function chooseTheme() {
   };
 }
 async function start() {
+  applyTheme(prefs.theme);
   if (await syncLanguage()) return;
   await loadFileLayout();
-  applyTheme(prefs.theme);
   const transfer = sessionStorage.egitTransfer;
   sessionStorage.removeItem('egitTransfer');
   const [path, launch] = transfer ? [JSON.parse(transfer).path,JSON.parse(transfer)] : await Promise.all([invoke('root'), invoke('launch')]);
