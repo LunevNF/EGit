@@ -147,6 +147,35 @@ for (const view of ['changes','stage','unstage','new','history','blame','head','
   assert.equal(route({view,shell:'gui'}),false);
   assert.equal(route({view,shell:'console'},'return'),false);
 }
+async function verifyQuietStaging() {
+  const run = text => vm.runInContext(text, sandbox);
+  const { lock, openRepo, invoke, message, failure } = sandbox;
+  const notices = [], errors = [], writes = [], refreshes = [];
+  try {
+    sandbox.lock = busy => run('pending = ' + busy);
+    sandbox.openRepo = async (path, initial, options) => refreshes.push(options.view);
+    sandbox.message = note => notices.push(note);
+    sandbox.failure = error => errors.push(error.message);
+    sandbox.invoke = async (command, args) => writes.push([command, args.file, args.staged]);
+    run("state = {path:'/repo', working:[{path:'a'}], currentFiles:new Map(), conflicts:new Set(), log:[]}");
+    for (let i = 0; i < 100; i++) {
+      run("state.working[0].mode = '" + (i % 2 ? 'staged' : 'worktree') + "'");
+      await sandbox.stageRow(0);
+      assert.deepEqual(writes[i], ['stage', 'a', i % 2 === 0]);
+    }
+    assert.deepEqual(notices, []);
+    assert.equal(run('state.log.length'), 100);
+    assert.deepEqual(refreshes, Array(100).fill('changes'));
+    await sandbox.mutate('commit', {path:'/repo'}, 'OK', 'history');
+    assert.deepEqual(notices, ['OK']);
+    sandbox.invoke = async () => { throw Error('index.lock'); };
+    await sandbox.stageRow(0);
+    assert.deepEqual(errors, ['index.lock']);
+    assert.equal(run('pending'), false);
+  } finally {
+    Object.assign(sandbox, { lock, openRepo, invoke, message, failure });
+  }
+}
 async function verifyPendingRead() {
   let release;
   let redraws = 0;
@@ -553,6 +582,6 @@ async function verifyRemoteHub() {
   assert.doesNotMatch(hub(),/Stale|data-hub="filter1"/);
 }
 
-verifyRemoteHub().then(verifyPendingRead).then(verifyLazyDiff).then(verifyHistoryNavigation).then(verifyMergePreview).then(verifyGitSettings).then(verifyFileLayouts).then(verifyAssistantHint).then(() => {
+verifyRemoteHub().then(verifyQuietStaging).then(verifyPendingRead).then(verifyLazyDiff).then(verifyHistoryNavigation).then(verifyMergePreview).then(verifyGitSettings).then(verifyFileLayouts).then(verifyAssistantHint).then(() => {
   console.log('EGit GUI - styles, IPC, diff, staging, blame, graph, search, pending reads OK');
 }).catch(error => { console.error(error); process.exitCode = 1; });
