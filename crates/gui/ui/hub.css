@@ -74,7 +74,7 @@ dialog#workspace #body .remoteHub{
 #body .remoteHub.term .row:focus-visible{outline-offset:-2px}
 #body .remoteHub .row:focus-visible{outline-offset:-3px;outline:1px dashed var(--accent)}
 #body .remoteHub section .ssh{flex-wrap:nowrap}
-#body .remoteHub .ssh code{flex:1}
+#body .remoteHub .ssh code{min-width:0}
 #body .remoteHub.term section .hubHead:not(:has(button)){min-height:0;padding:6px 0}
 #body .remoteHub.term section .hubHead:not(:has(button))+.row{border-top:none}
 #body .remoteHub.term section h2{color:var(--accent)}

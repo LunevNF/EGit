@@ -44,7 +44,7 @@
     const origin=remotes.includes('origin')?
       `<b>${svg(glyph())}${names[glyph()]||'Git'} <small>origin</small></b>
       ${account?'<span>'+esc(account.host)+'</span>':''}
-      ${address?`<div class="flex ssh"><code dir="ltr">${esc(address)}</code>${control('copy','','copy','',t('about.copy'))}</div>`:''}`:
+      ${address?`<div class="flex ssh"><code dir="ltr">${esc(address)}</code>${control('copy','','copy','inlineIcon',t('about.copy'))}</div>`:''}`:
       `<div class="flex">${control('publish',t('ops.configureOrigin'),'server','primary')}${control('remote',t('ops.connect'),'plus')}</div>`;
     const connection=`<div class="pad stack">${origin}<div class="flex"><small>API</small>${esc(profile)}
       ${control('accounts',t('ops.accounts'),'user-round','end')}</div></div>`;

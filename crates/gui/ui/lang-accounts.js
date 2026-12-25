@@ -1,4 +1,9 @@
 registerMessages({
+  'account.code': ['GitHub code','Код GitHub','GitHub 验证码','GitHub-Code','Code GitHub','رمز GitHub','Código de GitHub'],
+  'account.copyCode': ['Copy code','Скопировать код','复制验证码','Code kopieren','Copier le code','نسخ الرمز','Copiar código'],
+  'account.copyUrl': ['Copy sign-in URL','Скопировать адрес входа','复制登录地址','Anmeldeadresse kopieren','Copier l’adresse de connexion','نسخ رابط تسجيل الدخول','Copiar dirección de acceso'],
+  'account.codeCopied': ['Code copied','Код скопирован','验证码已复制','Code kopiert','Code copié','تم نسخ الرمز','Código copiado'],
+  'account.manualCopy': ['Press Ctrl+C to copy','Нажмите Ctrl+C для копирования','按 Ctrl+C 复制','Mit Ctrl+C kopieren','Appuyez sur Ctrl+C pour copier','اضغط Ctrl+C للنسخ','Pulsa Ctrl+C para copiar'],
   'account.default': ['Default profile','Основной профиль','默认配置','Standardprofil','Profil par défaut','الملف الافتراضي','Perfil predeterminado'],
   'account.linked': ['Linked','Привязан','已关联','Verknüpft','Associé','مرتبط','Vinculado'],
   'account.bind': ['Link','Привязать','关联','Verknüpfen','Associer','ربط','Vincular'],
