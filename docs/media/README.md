@@ -2,7 +2,7 @@
 
 # EGit gallery
 
-[Watch the tour](tour.gif)
+[Watch the tour](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/tour.gif)
 
 Explore a sample workspace in the desktop app and its built-in console. Select a thumbnail for the original 1920 x 1080 or 1080 x 1920 screenshot.
 
@@ -10,44 +10,44 @@ Explore a sample workspace in the desktop app and its built-in console. Select a
 
 | Commit graph and working tree | Built-in console |
 |---|---|
-| [![Commit graph and working tree](history-thumb.webp)](history.jpg) | [![Built-in console](console-thumb.webp)](console.jpg) |
+| [![Commit graph and working tree](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/history-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/history.jpg) | [![Built-in console](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console.jpg) |
 
 | Projects, repositories and favorites | Remote and synchronization |
 |---|---|
-| [![Projects, repositories and favorites](projects-thumb.webp)](projects.jpg) | [![Remote and synchronization](server-thumb.webp)](server.jpg) |
+| [![Projects, repositories and favorites](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects.jpg) | [![Remote and synchronization](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/server-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/server.jpg) |
 
 
 ## Files and commits
 
 | Stage changes and write a commit | File actions |
 |---|---|
-| [![Stage changes and write a commit](changes-thumb.webp)](changes.jpg) | [![File actions](menu-thumb.webp)](menu.jpg) |
+| [![Stage changes and write a commit](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/changes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/changes.jpg) | [![File actions](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/menu-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/menu.jpg) |
 
 | Two commits side by side | Edit a commit locally |
 |---|---|
-| [![Two commits side by side](compare-thumb.webp)](compare.jpg) | [![Edit a commit locally](edit-thumb.webp)](edit.jpg) |
+| [![Two commits side by side](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/compare-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/compare.jpg) | [![Edit a commit locally](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/edit-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/edit.jpg) |
 
 
 ## Conflicts
 
 | Resolve a conflict | Conflict editor in the console |
 |---|---|
-| [![Resolve a conflict](conflicts-thumb.webp)](conflicts.jpg) | [![Conflict editor in the console](console-conflicts-thumb.webp)](console-conflicts.jpg) |
+| [![Resolve a conflict](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/conflicts-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/conflicts.jpg) | [![Conflict editor in the console](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-conflicts-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-conflicts.jpg) |
 
 
 ## Display options
 
 | Expanded graph rows | Compare in the Matrix theme |
 |---|---|
-| [![Expanded graph rows](original-thumb.webp)](original.jpg) | [![Compare in the Matrix theme](console-compare-thumb.webp)](console-compare.jpg) |
+| [![Expanded graph rows](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/original-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/original.jpg) | [![Compare in the Matrix theme](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-compare-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-compare.jpg) |
 
 | Branch picker | Projects in the light theme |
 |---|---|
-| [![Branch picker](branches-thumb.webp)](branches.jpg) | [![Projects in the light theme](light-thumb.webp)](light.jpg) |
+| [![Branch picker](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/branches-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/branches.jpg) | [![Projects in the light theme](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/light-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/light.jpg) |
 
 | Portrait desktop | Portrait console |
 |---|---|
-| [![Portrait desktop](portrait-thumb.webp)](portrait.jpg) | [![Portrait console](terminal-portrait-thumb.webp)](terminal-portrait.jpg) |
+| [![Portrait desktop](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/portrait-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/portrait.jpg) | [![Portrait console](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/terminal-portrait-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/terminal-portrait.jpg) |
 
 
 ## File Explorer

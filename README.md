@@ -18,7 +18,7 @@ A Git client for Windows and Linux with a desktop interface and a standalone ter
 
 <p align="center"><a href="#gallery">Gallery</a> | <a href="#install-and-start">Install</a> | <a href="#explorer">File Explorer</a> | <a href="#support">Donate</a> | <a href="#russian">Русский</a></p>
 
-[![Commit graph and history with sample data](docs/media/history-preview.webp)](docs/media/history.jpg)
+[![Commit graph and history with sample data](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/history-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/history.jpg)
 
 ## Start with a folder
 
@@ -35,9 +35,11 @@ Open the folder that holds your projects and choose **Find nested**. If two proj
 
 ## Gallery
 
-[16 screenshots](docs/media/README.md) | [Animated tour](docs/media/tour.gif) | [Project tree](docs/media/projects.jpg) | [Branches](docs/media/branches.jpg) | [File menu](docs/media/menu.jpg) | [Portrait layout](docs/media/portrait.jpg)
+Commit times use your local time zone and include seconds. The screenshots and GIFs are regenerated from each release using sample data.
 
-[![Built-in console with sample data](docs/media/console-preview.webp)](docs/media/console.jpg)
+[16 screenshots](docs/media/README.md) | [Animated tour](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/tour.gif) | [Project tree](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects.jpg) | [Branches](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/branches.jpg) | [File menu](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/menu.jpg) | [Portrait layout](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/portrait.jpg)
+
+[![Built-in console with sample data](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console.jpg)
 
 ## Install and start
 
@@ -63,7 +65,7 @@ The graphical diff remembers side-by-side or inline view, wrapping, focus mode a
 
 ### Editing a published commit
 
-[Edit commit](docs/media/edit.jpg) changes the message, author and email. Only the tip of the current branch can also include staged changes. The selected commit must be among the last 300 first-parent commits. The range through HEAD must be linear and unsigned. Active merges, rebases and signing requirements can block editing.
+[Edit commit](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/edit.jpg) changes the message, author and email. Only the tip of the current branch can also include staged changes. The selected commit must be among the last 300 first-parent commits. The range through HEAD must be linear and unsigned. Active merges, rebases and signing requirements can block editing.
 
 Saving changes the SHA of the edited commit and its descendants. EGit keeps the previous tip under `refs/egit/undo/`. Publishing is a separate confirmation and sends the entire branch, including local commits. Coordinate with collaborators first. EGit checks the expected upstream SHA with `--force-with-lease`. If it changed, inspect the remote history before proceeding.
 
@@ -86,7 +88,7 @@ The interface follows the system language and falls back to English. Choose Engl
 
 ## Branches, reviews and releases
 
-Use the merge preview before integrating branches, inspect the predicted conflicts and resolve individual files in the [conflict editor](docs/media/conflicts.jpg). For Git Flow, create `develop` from `main` first. Finishing a release merges locally and creates a tag. Push the branches and tag before publishing.
+Use the merge preview before integrating branches, inspect the predicted conflicts and resolve individual files in the [conflict editor](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/conflicts.jpg). For Git Flow, create `develop` from `main` first. Finishing a release merges locally and creates a tag. Push the branches and tag before publishing.
 
 ## Connect a hosting account
 
@@ -99,7 +101,7 @@ egit hosting github _ whoami
 
 GitHub.com and GitLab.com have built-in public client IDs. For your own server provide its HTTPS address and public client ID. OAuth authorizes the REST API for reviews and releases. Configure SSH or a Git credential helper separately for clone, fetch and push. See [profiles and logout](docs/native.md#hosting-services), [Forgejo build settings](docs/build.md#forgejo-profile-at-build-time) and [provider support](docs/hosting.md).
 
-Use the [server view](docs/media/server.jpg) for pull requests, merge requests, checks and releases. Keep API profiles, Git transport credentials and commit author identity separate. See the [client guide](docs/native.md) for rebase, review and optional AI assistance.
+Use the [server view](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/server.jpg) for pull requests, merge requests, checks and releases. Keep API profiles, Git transport credentials and commit author identity separate. See the [client guide](docs/native.md) for rebase, review and optional AI assistance.
 
 <a id="explorer"></a>
 
@@ -188,9 +190,11 @@ Try the [desktop](prototype/index.html), [console](prototype/terminal.html) or [
 
 ## Галерея
 
-[16 снимков](docs/media/ru/README.md) | [Демонстрация в GIF](docs/media/ru/tour.gif) | [Дерево проектов](docs/media/ru/projects.jpg) | [Выбор ветки](docs/media/ru/branches.jpg) | [Меню файла](docs/media/ru/menu.jpg) | [Вертикальный экран](docs/media/ru/portrait.jpg)
+Время коммитов отображается в вашем часовом поясе с точностью до секунды. При каждом выпуске снимки и GIF создаются заново на демонстрационных данных.
 
-[![Граф коммитов на демонстрационных данных](docs/media/ru/history-preview.webp)](docs/media/ru/history.jpg)
+[16 снимков](docs/media/ru/README.md) | [Демонстрация в GIF](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/tour.gif) | [Дерево проектов](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects.jpg) | [Выбор ветки](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/branches.jpg) | [Меню файла](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/menu.jpg) | [Вертикальный экран](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/portrait.jpg)
+
+[![Граф коммитов на демонстрационных данных](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/history-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/history.jpg)
 
 ## Установка и запуск
 
@@ -216,7 +220,7 @@ Try the [desktop](prototype/index.html), [console](prototype/terminal.html) or [
 
 ### Правка опубликованного коммита
 
-Команда [«Изменить коммит»](docs/media/ru/edit.jpg) позволяет изменить сообщение, имя автора и почту. В последний коммит ветки можно также включить изменения из индекса. Выберите один из последних 300 коммитов по первому родителю. В отрезке от него до HEAD не должно быть слияний и подписанных коммитов. Незавершённые операции и обязательная подпись могут блокировать правку.
+Команда [«Изменить коммит»](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/edit.jpg) позволяет изменить сообщение, имя автора и почту. В последний коммит ветки можно также включить изменения из индекса. Выберите один из последних 300 коммитов по первому родителю. В отрезке от него до HEAD не должно быть слияний и подписанных коммитов. Незавершённые операции и обязательная подпись могут блокировать правку.
 
 При сохранении меняются SHA выбранного и последующих коммитов. Прежняя вершина остаётся в `refs/egit/undo/`. Отправка на сервер требует отдельного подтверждения и включает все локальные коммиты ветки. Сначала договоритесь с коллегами. EGit проверяет ожидаемый SHA серверной ветки через `--force-with-lease`. Если ветка изменилась, проверьте её историю.
 
@@ -239,7 +243,7 @@ EGit выбирает язык системы. Если он не поддерж
 
 ## Ветки, ревью и выпуски
 
-Перед слиянием проверьте прогноз конфликтов. Для отдельных файлов доступен [редактор конфликтов](docs/media/ru/conflicts.jpg). Для Git Flow сначала создайте `develop` от `main`. Завершение релиза выполняет локальное слияние и создаёт тег. Перед публикацией отправьте ветки и тег на сервер.
+Перед слиянием проверьте прогноз конфликтов. Для отдельных файлов доступен [редактор конфликтов](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/conflicts.jpg). Для Git Flow сначала создайте `develop` от `main`. Завершение релиза выполняет локальное слияние и создаёт тег. Перед публикацией отправьте ветки и тег на сервер.
 
 ## Подключить аккаунт
 
@@ -247,7 +251,7 @@ EGit выбирает язык системы. Если он не поддерж
 
 Для GitHub.com и GitLab.com в клиенте уже есть публичные идентификаторы приложений. Для своего сервера укажите HTTPS-адрес и открытый Client ID. Подключение даёт доступ к REST API, включая PR/MR и релизы. Для clone, fetch и push настройте SSH или помощник учётных данных Git. [Профили, хранение и выход](docs/native.md#серверы), [Настройки Forgejo при сборке](docs/build.md#профиль-forgejo-при-сборке).
 
-В разделе [«Сервер»](docs/media/ru/server.jpg) доступны PR, MR, проверки и релизы. Профиль API, доступ Git и автор коммитов настраиваются отдельно. [Руководство](docs/native.md) описывает rebase, ревью и подключение ИИ.
+В разделе [«Сервер»](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/server.jpg) доступны PR, MR, проверки и релизы. Профиль API, доступ Git и автор коммитов настраиваются отдельно. [Руководство](docs/native.md) описывает rebase, ревью и подключение ИИ.
 
 <a id="explorer-ru"></a>
 

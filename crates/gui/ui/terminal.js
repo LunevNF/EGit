@@ -329,9 +329,10 @@ function paint() {
 
   $('#termSync').innerHTML = memory.has(repo.path) ? syncBar(repo, true) : '';
   const counts = Array(21).fill(0);
-  const day = Math.floor(Date.now() / 86400000);
+  const localDay = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  const day = localDay(new Date());
   for (const entry of repo.log) {
-    const n = 20 - day + Math.floor(Date.parse(entry.date) / 86400000);
+    const n = 20 - day + localDay(new Date(entry.date));
     if (n >= 0 && n <= 20) counts[n]++;
   }
   $('.activity').innerHTML =

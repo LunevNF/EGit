@@ -156,7 +156,7 @@ fn log_rows(path: &str, file: &str) -> Result<Vec<Commit>, String> {
         "--topo-order",
         "-300",
         "-z",
-        "--format=%H%x00%P%x00%an%x00%as%x00%s%x00%D",
+        "--format=%H%x00%P%x00%an%x00%aI%x00%s%x00%D",
     ];
     if !file.is_empty() {
         args.extend(["--", file]);

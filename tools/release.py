@@ -79,9 +79,13 @@ def release_notes(value, pr, sha):
     return (f"## Download EGit {value}\n\n{links}\n\n"
             f"Choose one DEB. The terminal package runs without a desktop. Release from PR #{pr}. The packages are unsigned. Verify SHA256SUMS before installing. "
             "Tags lists source archives. Use the links above for ready-to-run packages.\n\n"
+            "[Gallery](https://github.com/LunevNF/EGit/tree/gallery/docs/media) | "
+            "[Animated tour](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/tour.gif)\n\n"
             f"## Скачать EGit {value}\n\n{links}\n\n"
             f"Выберите один DEB. Терминальный пакет работает без графической среды. Релиз из PR #{pr}. Пакеты без цифровой подписи. Перед установкой сверьте SHA256SUMS. "
             "В Tags находятся архивы исходников. Готовые пакеты доступны по ссылкам выше.\n\n"
+            "[Галерея](https://github.com/LunevNF/EGit/tree/gallery/docs/media/ru) | "
+            "[Демонстрация](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/tour.gif)\n\n"
             f"[LunevNF on Telegram / Telegram разработчика](https://t.me/LNF777)\n\nCommit / Коммит: {sha}")
 
 

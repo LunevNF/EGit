@@ -2,7 +2,7 @@
 
 # Галерея EGit
 
-[Смотреть демонстрацию](tour.gif)
+[Смотреть демонстрацию](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/tour.gif)
 
 Графический интерфейс и встроенная консоль на демонстрационных данных. Нажмите на миниатюру, чтобы открыть снимок в разрешении 1920 x 1080 или 1080 x 1920.
 
@@ -10,44 +10,44 @@
 
 | Граф и рабочая копия | Встроенная консоль |
 |---|---|
-| [![Граф и рабочая копия](history-thumb.webp)](history.jpg) | [![Встроенная консоль](console-thumb.webp)](console.jpg) |
+| [![Граф и рабочая копия](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/history-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/history.jpg) | [![Встроенная консоль](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console.jpg) |
 
 | Проекты, репозитории и избранное | Сервер и синхронизация |
 |---|---|
-| [![Проекты, репозитории и избранное](projects-thumb.webp)](projects.jpg) | [![Сервер и синхронизация](server-thumb.webp)](server.jpg) |
+| [![Проекты, репозитории и избранное](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects.jpg) | [![Сервер и синхронизация](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/server-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/server.jpg) |
 
 
 ## Файлы и коммиты
 
 | Индекс и сообщение коммита | Действия с файлом |
 |---|---|
-| [![Индекс и сообщение коммита](changes-thumb.webp)](changes.jpg) | [![Действия с файлом](menu-thumb.webp)](menu.jpg) |
+| [![Индекс и сообщение коммита](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/changes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/changes.jpg) | [![Действия с файлом](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/menu-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/menu.jpg) |
 
 | Два коммита рядом | Локальная правка коммита |
 |---|---|
-| [![Два коммита рядом](compare-thumb.webp)](compare.jpg) | [![Локальная правка коммита](edit-thumb.webp)](edit.jpg) |
+| [![Два коммита рядом](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/compare-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/compare.jpg) | [![Локальная правка коммита](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/edit-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/edit.jpg) |
 
 
 ## Конфликты
 
 | Разрешение конфликта | Конфликт во встроенной консоли |
 |---|---|
-| [![Разрешение конфликта](conflicts-thumb.webp)](conflicts.jpg) | [![Конфликт во встроенной консоли](console-conflicts-thumb.webp)](console-conflicts.jpg) |
+| [![Разрешение конфликта](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/conflicts-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/conflicts.jpg) | [![Конфликт во встроенной консоли](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-conflicts-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-conflicts.jpg) |
 
 
 ## Настройки вида
 
 | Увеличенная высота строк графа | Сравнение в теме «Матрица» |
 |---|---|
-| [![Увеличенная высота строк графа](original-thumb.webp)](original.jpg) | [![Сравнение в теме «Матрица»](console-compare-thumb.webp)](console-compare.jpg) |
+| [![Увеличенная высота строк графа](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/original-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/original.jpg) | [![Сравнение в теме «Матрица»](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-compare-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-compare.jpg) |
 
 | Выбор ветки | Проекты в светлой теме |
 |---|---|
-| [![Выбор ветки](branches-thumb.webp)](branches.jpg) | [![Проекты в светлой теме](light-thumb.webp)](light.jpg) |
+| [![Выбор ветки](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/branches-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/branches.jpg) | [![Проекты в светлой теме](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/light-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/light.jpg) |
 
 | Вертикальный экран | Консоль на вертикальном экране |
 |---|---|
-| [![Вертикальный экран](portrait-thumb.webp)](portrait.jpg) | [![Консоль на вертикальном экране](terminal-portrait-thumb.webp)](terminal-portrait.jpg) |
+| [![Вертикальный экран](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/portrait-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/portrait.jpg) | [![Консоль на вертикальном экране](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/terminal-portrait-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/terminal-portrait.jpg) |
 
 
 ## Проводник

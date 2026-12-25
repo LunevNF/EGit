@@ -1,0 +1,1050 @@
+{
+  "root": "D:/Demo/EGit",
+  "status": {
+    "branch": "main",
+    "upstream": "origin/main",
+    "ahead": 4,
+    "behind": 2,
+    "files": [
+      {
+        "index": "M",
+        "worktree": " ",
+        "path": "src/graph.rs"
+      },
+      {
+        "index": " ",
+        "worktree": "M",
+        "path": "src/history.rs"
+      },
+      {
+        "index": " ",
+        "worktree": "M",
+        "path": "src/preferences.rs"
+      },
+      {
+        "index": " ",
+        "worktree": "M",
+        "path": "src/commands.rs"
+      },
+      {
+        "index": " ",
+        "worktree": "M",
+        "path": "src/branches.rs"
+      },
+      {
+        "index": " ",
+        "worktree": "M",
+        "path": "src/search.rs"
+      },
+      {
+        "index": " ",
+        "worktree": "M",
+        "path": "src/scan.rs"
+      },
+      {
+        "index": " ",
+        "worktree": "M",
+        "path": "src/themes.rs"
+      },
+      {
+        "index": " ",
+        "worktree": "M",
+        "path": "src/files.rs"
+      },
+      {
+        "index": " ",
+        "worktree": "M",
+        "path": "tests/graph.rs"
+      },
+      {
+        "index": " ",
+        "worktree": "M",
+        "path": "README.md"
+      }
+    ]
+  },
+  "history": [
+    {
+      "edges": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "hash": "30de762692813005169b0bbcfcc8f0c6292a1d6d",
+      "lane": 0,
+      "parents": [
+        "5848341fa289dc30954c9116698e1670048d67f5",
+        "3de65a673780e5174baa78ebc7905b1fff1f0ba7"
+      ],
+      "refs": "HEAD -> main",
+      "en": "Merge the workspace updates into main",
+      "ru": "Объединить изменения рабочей области с main"
+    },
+    {
+      "edges": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "hash": "3de65a673780e5174baa78ebc7905b1fff1f0ba7",
+      "lane": 1,
+      "parents": [
+        "22224c62d60874265c8914d790ff2b7aa599226d",
+        "08e13ad0baf1c6deb4cef1cce3ce5cab994e8d46"
+      ],
+      "refs": "develop",
+      "en": "Restore the window after the page loads",
+      "ru": "Восстанавливать окно после загрузки страницы"
+    },
+    {
+      "edges": [
+        [
+          2,
+          2
+        ]
+      ],
+      "hash": "08e13ad0baf1c6deb4cef1cce3ce5cab994e8d46",
+      "lane": 2,
+      "parents": [
+        "abe10ffbc2e867c442f3ec405d3d3bae84801158"
+      ],
+      "refs": "feature/workspace",
+      "en": "Apply the saved theme before opening a repository",
+      "ru": "Применять сохранённую тему до открытия репозитория"
+    },
+    {
+      "edges": [
+        [
+          3,
+          3
+        ]
+      ],
+      "hash": "45e7d731b41cf628058bbc7d992f76db0f8659a5",
+      "lane": 3,
+      "parents": [
+        "f07b28713fdf087f2edf6501b5d530def1b13511"
+      ],
+      "refs": "origin/main",
+      "en": "Keep file staging quiet",
+      "ru": "Убрать уведомления при индексации файлов"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "5848341fa289dc30954c9116698e1670048d67f5",
+      "lane": 0,
+      "parents": [
+        "b4fc4d7f13411ada71406801168d402c1c5451fc"
+      ],
+      "refs": "",
+      "en": "Remember folded project folders",
+      "ru": "Запоминать свёрнутые папки проектов"
+    },
+    {
+      "edges": [
+        [
+          1,
+          1
+        ]
+      ],
+      "hash": "22224c62d60874265c8914d790ff2b7aa599226d",
+      "lane": 1,
+      "parents": [
+        "7f9a2f28f2c03967d7b364b4f77bc09dc5d73aa4"
+      ],
+      "refs": "",
+      "en": "Show cached repository status at startup",
+      "ru": "Показывать сохранённые статусы репозиториев при запуске"
+    },
+    {
+      "edges": [
+        [
+          2,
+          2
+        ]
+      ],
+      "hash": "abe10ffbc2e867c442f3ec405d3d3bae84801158",
+      "lane": 2,
+      "parents": [
+        "4bf3d86557654c99826537fb2aff9a2604eb48f2"
+      ],
+      "refs": "fix/search",
+      "en": "Add keyboard shortcuts for file actions",
+      "ru": "Добавить горячие клавиши для действий с файлами"
+    },
+    {
+      "edges": [
+        [
+          3,
+          3
+        ]
+      ],
+      "hash": "f07b28713fdf087f2edf6501b5d530def1b13511",
+      "lane": 3,
+      "parents": [
+        "f695bab3fd17ad21fc42afa9121b63699ce139a3"
+      ],
+      "refs": "",
+      "en": "Merge the release branch",
+      "ru": "Объединить релизную ветку"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "b4fc4d7f13411ada71406801168d402c1c5451fc",
+      "lane": 0,
+      "parents": [
+        "2316d3473ba4be9d1ce3e3bd286e4ffc4e1cfcdb"
+      ],
+      "refs": "release/1.2",
+      "en": "Package the terminal client for Debian",
+      "ru": "Собрать консольный клиент для Debian"
+    },
+    {
+      "edges": [
+        [
+          1,
+          1
+        ]
+      ],
+      "hash": "7f9a2f28f2c03967d7b364b4f77bc09dc5d73aa4",
+      "lane": 1,
+      "parents": [
+        "d18339815eb00dd84ba0d1cb2e1dbadf0c2187a7"
+      ],
+      "refs": "",
+      "en": "Update the contribution guide",
+      "ru": "Обновить правила участия в проекте"
+    },
+    {
+      "edges": [
+        [
+          2,
+          2
+        ]
+      ],
+      "hash": "4bf3d86557654c99826537fb2aff9a2604eb48f2",
+      "lane": 2,
+      "parents": [
+        "cb75f104ce9cc5d5076ac417f3394e2cb1619058"
+      ],
+      "refs": "feature/cache",
+      "en": "Cache project history",
+      "ru": "Кэшировать историю проекта"
+    },
+    {
+      "edges": [
+        [
+          3,
+          0
+        ]
+      ],
+      "hash": "f695bab3fd17ad21fc42afa9121b63699ce139a3",
+      "lane": 3,
+      "parents": [
+        "e08fb7b966f83cd88fcf71a9043488f502b45c30"
+      ],
+      "refs": "",
+      "en": "Test the installer build",
+      "ru": "Проверить сборку установщика"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "2316d3473ba4be9d1ce3e3bd286e4ffc4e1cfcdb",
+      "lane": 0,
+      "parents": [
+        "e08fb7b966f83cd88fcf71a9043488f502b45c30"
+      ],
+      "refs": "",
+      "en": "Simplify first-run settings",
+      "ru": "Уточнить настройки при первом запуске"
+    },
+    {
+      "edges": [
+        [
+          1,
+          0
+        ]
+      ],
+      "hash": "d18339815eb00dd84ba0d1cb2e1dbadf0c2187a7",
+      "lane": 1,
+      "parents": [
+        "e08fb7b966f83cd88fcf71a9043488f502b45c30"
+      ],
+      "refs": "v1.1.0",
+      "en": "Check for new versions",
+      "ru": "Проверить выход новой версии"
+    },
+    {
+      "edges": [
+        [
+          2,
+          0
+        ]
+      ],
+      "hash": "cb75f104ce9cc5d5076ac417f3394e2cb1619058",
+      "lane": 2,
+      "parents": [
+        "e08fb7b966f83cd88fcf71a9043488f502b45c30"
+      ],
+      "refs": "",
+      "en": "Show remote branch status",
+      "ru": "Показывать состояние удалённых веток"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "e08fb7b966f83cd88fcf71a9043488f502b45c30",
+      "lane": 0,
+      "parents": [
+        "2a8a67053610874d73e7b3d268d6ce7ce3a116a9"
+      ],
+      "refs": "",
+      "en": "Switch between projects",
+      "ru": "Переход между проектами"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "2a8a67053610874d73e7b3d268d6ce7ce3a116a9",
+      "lane": 0,
+      "parents": [
+        "05a70e140ce5f60bef4c66d6b04d4c2d36f39acd"
+      ],
+      "refs": "",
+      "en": "Test branch creation",
+      "ru": "Проверить создание веток"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "05a70e140ce5f60bef4c66d6b04d4c2d36f39acd",
+      "lane": 0,
+      "parents": [
+        "a0191b43e85ca26cd2ca023ba845af052541912d"
+      ],
+      "refs": "",
+      "en": "Restore the workspace",
+      "ru": "Восстановить рабочую область"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "hash": "a0191b43e85ca26cd2ca023ba845af052541912d",
+      "lane": 0,
+      "parents": [
+        "f656fde4091221a97ed2d49b1fc66d375d90221a",
+        "520de2a018e96bead4a745fb8702c0045f32c379"
+      ],
+      "refs": "",
+      "en": "Adjust graph row spacing",
+      "ru": "Высота строки и граф"
+    },
+    {
+      "edges": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "hash": "520de2a018e96bead4a745fb8702c0045f32c379",
+      "lane": 1,
+      "parents": [
+        "50f4d8437f28a720c91d7f6000733b356afde3a5",
+        "85e3f36982c30ff87a308633c4ce440cc2c6c1c1"
+      ],
+      "refs": "feature/tags",
+      "en": "Jump to a file",
+      "ru": "Переход к файлу"
+    },
+    {
+      "edges": [
+        [
+          2,
+          2
+        ]
+      ],
+      "hash": "85e3f36982c30ff87a308633c4ce440cc2c6c1c1",
+      "lane": 2,
+      "parents": [
+        "130f1fa7eabea6dfb79e1257bd2041323022093d"
+      ],
+      "refs": "feature/files",
+      "en": "Highlight renamed files",
+      "ru": "История переименований"
+    },
+    {
+      "edges": [
+        [
+          3,
+          3
+        ]
+      ],
+      "hash": "69d96e8e0a829166d393145da97ed28d38a8162a",
+      "lane": 3,
+      "parents": [
+        "0d49ffd66df7572694b7c99d5497a71bf96bb907"
+      ],
+      "refs": "origin/release",
+      "en": "Unstage a selected hunk",
+      "ru": "Отмена выбора фрагмента"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "f656fde4091221a97ed2d49b1fc66d375d90221a",
+      "lane": 0,
+      "parents": [
+        "a2ae9463e97f8220bdfcafc23d19063540e44597"
+      ],
+      "refs": "",
+      "en": "Open an external editor",
+      "ru": "Запуск внешнего редактора"
+    },
+    {
+      "edges": [
+        [
+          1,
+          1
+        ]
+      ],
+      "hash": "50f4d8437f28a720c91d7f6000733b356afde3a5",
+      "lane": 1,
+      "parents": [
+        "41b2067f98fa7ad97163467d2ae52bd0b544b7c6"
+      ],
+      "refs": "",
+      "en": "Improve workspace recovery",
+      "ru": "Состояние локальных веток"
+    },
+    {
+      "edges": [
+        [
+          2,
+          2
+        ]
+      ],
+      "hash": "130f1fa7eabea6dfb79e1257bd2041323022093d",
+      "lane": 2,
+      "parents": [
+        "4bcc3dd85c71f60b1f2f6b4090a2825de990e4ea"
+      ],
+      "refs": "",
+      "en": "Add a conflict editor",
+      "ru": "Проверка доступности Git"
+    },
+    {
+      "edges": [
+        [
+          3,
+          3
+        ]
+      ],
+      "hash": "0d49ffd66df7572694b7c99d5497a71bf96bb907",
+      "lane": 3,
+      "parents": [
+        "53cd1ec7011bd5e67eb940d3fb8afde12cfc4d0d"
+      ],
+      "refs": "",
+      "en": "Sort tags by version",
+      "ru": "Диалог настройки проекта"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "a2ae9463e97f8220bdfcafc23d19063540e44597",
+      "lane": 0,
+      "parents": [
+        "f90b1649379b1dafc0e0498eee23ff4a5e23f43c"
+      ],
+      "refs": "",
+      "en": "Show file permissions",
+      "ru": "Редактор конфликтов"
+    },
+    {
+      "edges": [
+        [
+          1,
+          1
+        ]
+      ],
+      "hash": "41b2067f98fa7ad97163467d2ae52bd0b544b7c6",
+      "lane": 1,
+      "parents": [
+        "54e5d2b78627e1541b4be2aa3b3b74c41f9f5ffb"
+      ],
+      "refs": "fix/layout",
+      "en": "Hide unchanged lines",
+      "ru": "Выбор темы"
+    },
+    {
+      "edges": [
+        [
+          2,
+          2
+        ]
+      ],
+      "hash": "4bcc3dd85c71f60b1f2f6b4090a2825de990e4ea",
+      "lane": 2,
+      "parents": [
+        "61b92ee97dd00881eeb8470cca9dcc302c93e81f"
+      ],
+      "refs": "",
+      "en": "Update project settings",
+      "ru": "Сохранение черновика"
+    },
+    {
+      "edges": [
+        [
+          3,
+          0
+        ]
+      ],
+      "hash": "53cd1ec7011bd5e67eb940d3fb8afde12cfc4d0d",
+      "lane": 3,
+      "parents": [
+        "20a5d41ed3b24a35f5a73f3e34dc1da7c4af871e"
+      ],
+      "refs": "",
+      "en": "Group repositories by folder",
+      "ru": "Чтение настроек"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "f90b1649379b1dafc0e0498eee23ff4a5e23f43c",
+      "lane": 0,
+      "parents": [
+        "20a5d41ed3b24a35f5a73f3e34dc1da7c4af871e"
+      ],
+      "refs": "",
+      "en": "Save the selected project",
+      "ru": "Обновление файлов"
+    },
+    {
+      "edges": [
+        [
+          1,
+          0
+        ]
+      ],
+      "hash": "54e5d2b78627e1541b4be2aa3b3b74c41f9f5ffb",
+      "lane": 1,
+      "parents": [
+        "20a5d41ed3b24a35f5a73f3e34dc1da7c4af871e"
+      ],
+      "refs": "",
+      "en": "Show branch protection rules",
+      "ru": "Сравнение папок"
+    },
+    {
+      "edges": [
+        [
+          2,
+          0
+        ]
+      ],
+      "hash": "61b92ee97dd00881eeb8470cca9dcc302c93e81f",
+      "lane": 2,
+      "parents": [
+        "20a5d41ed3b24a35f5a73f3e34dc1da7c4af871e"
+      ],
+      "refs": "v1.0.0",
+      "en": "Compare any two commits",
+      "ru": "Восстановление контекста"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "20a5d41ed3b24a35f5a73f3e34dc1da7c4af871e",
+      "lane": 0,
+      "parents": [
+        "48a78a5770d1c7f1a3d2956eaf11aa6cbb5b09b9"
+      ],
+      "refs": "",
+      "en": "Preserve the scroll position",
+      "ru": "Удалённые ветки"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "48a78a5770d1c7f1a3d2956eaf11aa6cbb5b09b9",
+      "lane": 0,
+      "parents": [
+        "fc52fd2eb63e06f1bda1db114b6939b63e7f2747"
+      ],
+      "refs": "",
+      "en": "Fix keyboard navigation",
+      "ru": "Поддержка Linux"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "fc52fd2eb63e06f1bda1db114b6939b63e7f2747",
+      "lane": 0,
+      "parents": [
+        "2e384707413fcd094fbea5c9ec47a1d6f6c6804c"
+      ],
+      "refs": "",
+      "en": "Show commit signatures",
+      "ru": "Экспорт патча"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "hash": "2e384707413fcd094fbea5c9ec47a1d6f6c6804c",
+      "lane": 0,
+      "parents": [
+        "dadf4e996d91ec02a72b8142bc97ea71daef74c7",
+        "c7b2f3ff56f66d6403dd11ae9a77327569cc8a27"
+      ],
+      "refs": "",
+      "en": "Refresh the project list",
+      "ru": "Сортировка проектов"
+    },
+    {
+      "edges": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "hash": "c7b2f3ff56f66d6403dd11ae9a77327569cc8a27",
+      "lane": 1,
+      "parents": [
+        "94ba847cbe29471084387cdc72412ef34f022063",
+        "8ae31d9634b916c871b9a774abba41fa7ff0b1c6"
+      ],
+      "refs": "feature/review",
+      "en": "Add a scan progress indicator",
+      "ru": "Раскрытие дерева"
+    },
+    {
+      "edges": [
+        [
+          2,
+          2
+        ]
+      ],
+      "hash": "8ae31d9634b916c871b9a774abba41fa7ff0b1c6",
+      "lane": 2,
+      "parents": [
+        "6243da905e07c30bc49a8494518e5fdcc083bcfa"
+      ],
+      "refs": "feature/scan",
+      "en": "Display ignored files",
+      "ru": "Настройки автообновления"
+    },
+    {
+      "edges": [
+        [
+          3,
+          3
+        ]
+      ],
+      "hash": "55ada64f22aefd966a4061bbccfae4c086d583e5",
+      "lane": 3,
+      "parents": [
+        "4fd644ec007a3c41a813eaa7e6d3860549b747bd"
+      ],
+      "refs": "origin/develop",
+      "en": "Use relative paths",
+      "ru": "Выделение изменений"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "dadf4e996d91ec02a72b8142bc97ea71daef74c7",
+      "lane": 0,
+      "parents": [
+        "dcc830eae38ece9a5ccb0202c4a3e60c001d48da"
+      ],
+      "refs": "",
+      "en": "Add line numbers to patches",
+      "ru": "Выбор редактора"
+    },
+    {
+      "edges": [
+        [
+          1,
+          1
+        ]
+      ],
+      "hash": "94ba847cbe29471084387cdc72412ef34f022063",
+      "lane": 1,
+      "parents": [
+        "7e8f48f63656f73a0d6105ace62c9680d961212b"
+      ],
+      "refs": "",
+      "en": "Review changed files",
+      "ru": "Проверка конфигурации"
+    },
+    {
+      "edges": [
+        [
+          2,
+          2
+        ]
+      ],
+      "hash": "6243da905e07c30bc49a8494518e5fdcc083bcfa",
+      "lane": 2,
+      "parents": [
+        "2f6cca84efe958733513283588bec6b2ad87e05c"
+      ],
+      "refs": "",
+      "en": "Check for merge conflicts",
+      "ru": "Вход через браузер"
+    },
+    {
+      "edges": [
+        [
+          3,
+          3
+        ]
+      ],
+      "hash": "4fd644ec007a3c41a813eaa7e6d3860549b747bd",
+      "lane": 3,
+      "parents": [
+        "7acfcdebfd611e9349668837da9922eb3db35ef9"
+      ],
+      "refs": "",
+      "en": "Show push and pull counts",
+      "ru": "Поиск тегов"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "dcc830eae38ece9a5ccb0202c4a3e60c001d48da",
+      "lane": 0,
+      "parents": [
+        "41b42d06d49d06bf70c3be2a72259da3ea374aa6"
+      ],
+      "refs": "",
+      "en": "Refresh the status bar",
+      "ru": "Поиск по дате"
+    },
+    {
+      "edges": [
+        [
+          1,
+          1
+        ]
+      ],
+      "hash": "7e8f48f63656f73a0d6105ace62c9680d961212b",
+      "lane": 1,
+      "parents": [
+        "2a3fc470892743d75222cf0aab339cadd21eb767"
+      ],
+      "refs": "fix/diff",
+      "en": "Save recent workspaces",
+      "ru": "Версия клиента"
+    },
+    {
+      "edges": [
+        [
+          2,
+          2
+        ]
+      ],
+      "hash": "2f6cca84efe958733513283588bec6b2ad87e05c",
+      "lane": 2,
+      "parents": [
+        "1063abf33521b37bc584b29338ccaedf990df20a"
+      ],
+      "refs": "",
+      "en": "Cache remote references",
+      "ru": "Список изменений"
+    },
+    {
+      "edges": [
+        [
+          3,
+          0
+        ]
+      ],
+      "hash": "7acfcdebfd611e9349668837da9922eb3db35ef9",
+      "lane": 3,
+      "parents": [
+        "4aa56745b836ba5a2205fea384ac3822d4a8bcb2"
+      ],
+      "refs": "",
+      "en": "Improve search performance",
+      "ru": "Автопоиск"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "41b42d06d49d06bf70c3be2a72259da3ea374aa6",
+      "lane": 0,
+      "parents": [
+        "4aa56745b836ba5a2205fea384ac3822d4a8bcb2"
+      ],
+      "refs": "",
+      "en": "Display branch labels",
+      "ru": "Сборка Linux"
+    },
+    {
+      "edges": [
+        [
+          1,
+          0
+        ]
+      ],
+      "hash": "2a3fc470892743d75222cf0aab339cadd21eb767",
+      "lane": 1,
+      "parents": [
+        "4aa56745b836ba5a2205fea384ac3822d4a8bcb2"
+      ],
+      "refs": "",
+      "en": "Add comparison shortcuts",
+      "ru": "Автотесты"
+    },
+    {
+      "edges": [
+        [
+          2,
+          0
+        ]
+      ],
+      "hash": "1063abf33521b37bc584b29338ccaedf990df20a",
+      "lane": 2,
+      "parents": [
+        "4aa56745b836ba5a2205fea384ac3822d4a8bcb2"
+      ],
+      "refs": "v0.9.0",
+      "en": "Highlight untracked files",
+      "ru": "Панель быстрого поиска"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "4aa56745b836ba5a2205fea384ac3822d4a8bcb2",
+      "lane": 0,
+      "parents": [
+        "3ccd1a04b6bc33a23bb04a7e9aca479756bcdf82"
+      ],
+      "refs": "",
+      "en": "Show staging progress",
+      "ru": "Список проектов"
+    },
+    {
+      "edges": [
+        [
+          0,
+          0
+        ]
+      ],
+      "hash": "3ccd1a04b6bc33a23bb04a7e9aca479756bcdf82",
+      "lane": 0,
+      "parents": [
+        "23a9f61731176a6d22d89a939230a0e06a530f75"
+      ],
+      "refs": "",
+      "en": "Initialize release packaging",
+      "ru": "Каркас основного окна"
+    },
+    {
+      "edges": [],
+      "hash": "23a9f61731176a6d22d89a939230a0e06a530f75",
+      "lane": 0,
+      "parents": [],
+      "refs": "",
+      "en": "Create the project",
+      "ru": "Базовая настройка"
+    }
+  ],
+  "action": {
+    "branches": "main\ndevelop\nfeature/history\nfeature/search\n",
+    "remotes": "origin\n",
+    "origin": "git@github.com:LunevNF/EGit.git",
+    "conflicts": "src/history.rs\nsrc/graph.rs",
+    "conflict": "{\"base\": \"pub fn limit() -> usize {\\n    50\\n}\", \"ours\": \"pub fn limit() -> usize {\\n    120\\n}\", \"theirs\": \"pub fn limit() -> usize {\\n    200\\n}\", \"result\": \"pub fn limit() -> usize {\\n<<<<<<< HEAD\\n    120\\n=======\\n    200\\n>>>>>>> feature/history\\n}\", \"markerSize\": 7}"
+  },
+  "working_stats": [
+    [
+      "src/history.rs",
+      2,
+      1
+    ],
+    [
+      "src/graph.rs",
+      2,
+      1
+    ],
+    [
+      "src/preferences.rs",
+      2,
+      1
+    ],
+    [
+      "src/commands.rs",
+      2,
+      1
+    ],
+    [
+      "src/branches.rs",
+      2,
+      1
+    ],
+    [
+      "src/search.rs",
+      2,
+      1
+    ],
+    [
+      "src/scan.rs",
+      2,
+      1
+    ],
+    [
+      "src/themes.rs",
+      2,
+      1
+    ],
+    [
+      "src/files.rs",
+      2,
+      1
+    ],
+    [
+      "tests/graph.rs",
+      2,
+      1
+    ],
+    [
+      "README.md",
+      2,
+      1
+    ]
+  ],
+  "launch": {
+    "view": "history",
+    "file": ""
+  },
+  "diff": "diff --git a/src/graph.rs b/src/graph.rs\n--- a/src/graph.rs\n+++ b/src/graph.rs\n@@ -1,23 +1,25 @@\n pub struct GraphOptions {\n     pub branch: String,\n     pub limit: usize,\n+    pub all_branches: bool,\n     pub show_tags: bool,\n }\n \n impl GraphOptions {\n     pub fn new(branch: String) -> Self {\n         Self {\n             branch,\n-            limit: 50,\n-            show_tags: false,\n+            limit: 200,\n+            all_branches: true,\n+            show_tags: true,\n         }\n     }\n \n     pub fn title(&self) -> String {\n-        self.branch.clone()\n+        format!(\"{} ({})\", self.branch, self.limit)\n     }\n \n     pub fn visible(&self, commit: &Commit) -> bool {\n-        commit.branch == self.branch\n+        self.all_branches || commit.branch == self.branch\n     }\n }\n",
+  "pair": "diff --git a/src/graph.rs b/src/graph.rs\n--- a/src/graph.rs\n+++ b/src/graph.rs\n@@ -1,23 +1,25 @@\n pub struct GraphOptions {\n     pub branch: String,\n     pub limit: usize,\n+    pub all_branches: bool,\n     pub show_tags: bool,\n }\n \n impl GraphOptions {\n     pub fn new(branch: String) -> Self {\n         Self {\n             branch,\n-            limit: 50,\n-            show_tags: false,\n+            limit: 200,\n+            all_branches: true,\n+            show_tags: true,\n         }\n     }\n \n     pub fn title(&self) -> String {\n-        self.branch.clone()\n+        format!(\"{} ({})\", self.branch, self.limit)\n     }\n \n     pub fn visible(&self, commit: &Commit) -> bool {\n-        commit.branch == self.branch\n+        self.all_branches || commit.branch == self.branch\n     }\n }\ndiff --git a/src/history.rs b/src/history.rs\n--- a/src/history.rs\n+++ b/src/history.rs\n@@ -1 +1 @@\n-const ROW: usize = 50;\n+const ROW: usize = 22;\ndiff --git a/src/settings.rs b/src/settings.rs\n--- a/src/settings.rs\n+++ b/src/settings.rs\n@@ -1 +1 @@\n-pub const TAGS: bool = false;\n+pub const TAGS: bool = true;\ndiff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1,3 @@\n # Demo\n+\n+Compare revisions.\n",
+  "folders": [
+    "Atlas/api",
+    "Atlas/web",
+    "Atlas/mobile/android",
+    "Atlas/mobile/ios",
+    "Cinema/backend",
+    "Cinema/frontend",
+    "Cinema/tools/sdk",
+    "EGit",
+    "Northstar/dashboard",
+    "Northstar/gateway",
+    "Northstar/notifications",
+    "Northstar/mobile/android",
+    "Northstar/mobile/ios",
+    "Northstar/mobile/shared/core",
+    "Northstar/reports/backend",
+    "Northstar/reports/frontend",
+    "Northstar/reports/workers/pdf",
+    "Northstar/reports/workers/scheduler",
+    "Northstar/services/billing",
+    "Northstar/services/search",
+    "Studio/editor",
+    "Studio/player",
+    "Tools/release"
+  ]
+}
