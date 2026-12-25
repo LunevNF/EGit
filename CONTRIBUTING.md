@@ -5,7 +5,7 @@
 # Contributing to EGit
 
 1. Fork [LunevNF/EGit](https://github.com/LunevNF/EGit) and branch from the latest `dev`.
-2. Keep the change focused, add a regression test and write the commit title and body in Russian.
+2. Keep the change focused and add a regression test. You can write commit messages and pull requests in either English or Russian.
 3. Open a pull request targeting `dev` in the official repository. Include the user scenario, limitations, platforms and checks performed. The owner, @LunevNF, reviews changes and decides whether to merge. Updates to a PR require another review.
 
 Keep the original LunevNF credits, contacts and donation controls intact in forks and internal builds. Credit your own changes separately. See section 4.1.
@@ -42,7 +42,7 @@ Remote write tests require explicit permission and an isolated private project. 
 # Работа над EGit
 
 1. Создайте форк [LunevNF/EGit](https://github.com/LunevNF/EGit) и отдельную ветку от актуальной `dev`.
-2. Добавьте тест на изменённый сценарий. Заголовок и текст коммита пишите по-русски.
+2. Добавьте тест на изменённый сценарий. Сообщения коммитов и описания PR можно писать на английском или русском языке.
 3. Отправьте PR в ветку `dev` официального репозитория. Опишите сценарий, ограничения, платформы и проведённые проверки.
 
 Сохраняйте данные LunevNF, контакты, реквизиты и функции донатов в форках и внутренних сборках согласно пункту 4.1. Свои изменения подписывайте отдельно.
