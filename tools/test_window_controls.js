@@ -18,6 +18,8 @@ async function check() {
   const config = JSON.parse(read('tauri.conf.json')).app.windows[0];
   assert.equal(config.decorations, false);
   assert.equal(config.resizable, true);
+  assert.equal(config.visible, false);
+  assert.equal(config.backgroundColor, read('ui/desktop.css').match(/--bg:\s*(#[\da-f]+)/i)[1]);
   assert.ok(!config.fullscreen);
   for (const page of ['index.html', 'terminal.html']) {
     const html = read('ui/' + page);

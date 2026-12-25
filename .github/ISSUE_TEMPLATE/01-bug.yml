@@ -1,0 +1,63 @@
+name: Bug report / Сообщить об ошибке
+description: Report a problem with EGit / Опишите проблему в работе EGit
+labels: [bug]
+assignees: [LunevNF]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Russian. This report is public. Remove secrets and private project details. For vulnerabilities, follow the [security policy](https://github.com/LunevNF/EGit/security/policy).
+
+        Пишите на английском или русском. Обращение публичное. Уберите секреты и данные закрытых проектов. Об уязвимостях сообщайте [по инструкции](https://github.com/LunevNF/EGit/security/policy).
+  - type: input
+    id: version
+    attributes:
+      label: EGit version or commit / Версия EGit или коммит
+      placeholder: "0.2.39"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version / Система и версия
+      placeholder: Windows 11 24H2, Ubuntu 24.04
+    validations:
+      required: true
+  - type: dropdown
+    id: interface
+    attributes:
+      label: Where did it happen? / Где возникла ошибка?
+      multiple: true
+      options:
+        - Desktop / Графический интерфейс
+        - Console / Консоль
+        - File manager / Файловый менеджер
+        - Installer / Установщик
+        - Other / Другое
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Шаги для воспроизведения
+      description: Include how often this happens. / Укажите, как часто возникает проблема.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result / Что ожидали
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result / Что произошло
+      description: Include the error text or a redacted screenshot if available. / Приложите текст ошибки или скриншот без личных данных, если есть.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Additional details / Дополнительные сведения
+      description: If relevant, include Git version, hosting provider and installation method. / Если важно для ошибки, укажите версию Git, сервис и способ установки.

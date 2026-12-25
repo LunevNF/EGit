@@ -249,6 +249,7 @@ fn main() {
     tauri::Builder::default()
         .manage(discovery::Scans::default())
         .setup(window::setup)
+        .on_page_load(window::page_loaded)
         .on_window_event(discovery::on_close)
         .on_window_event(window::track)
         .invoke_handler(tauri::generate_handler![

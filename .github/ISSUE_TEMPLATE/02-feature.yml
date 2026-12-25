@@ -1,0 +1,29 @@
+name: Feature request / Предложить улучшение
+description: Suggest a change to EGit / Предложите новую функцию или улучшение
+labels: [enhancement]
+assignees: [LunevNF]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Russian. Use examples without private data.
+
+        Пишите на английском или русском. Используйте примеры без личных данных.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do? / Какую задачу хотите решить?
+      description: What is difficult or missing today? / Что сейчас неудобно или чего не хватает?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Desired behavior / Как это должно работать
+      description: Describe the steps and result in the desktop app or console. / Опишите действия и результат в графическом интерфейсе или консоли.
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Examples or workarounds / Примеры или обходные решения
