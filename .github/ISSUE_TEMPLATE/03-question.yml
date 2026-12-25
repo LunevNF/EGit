@@ -1,0 +1,23 @@
+name: Question / Задать вопрос
+description: Get help with EGit / Уточните, как пользоваться EGit
+labels: [question]
+assignees: [LunevNF]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Russian. Keep credentials and private project details out of public issues.
+
+        Пишите на английском или русском. Не публикуйте данные для входа и сведения о закрытых проектах.
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you need help with? / В чём нужна помощь?
+      description: Describe your goal and what you have tried. / Опишите задачу и что уже пробовали.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: EGit version, OS and interface / Версия EGit, система и интерфейс
+      placeholder: "0.2.39, Windows 11, GUI"
