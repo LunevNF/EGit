@@ -374,12 +374,18 @@ pub fn hosting(
     let client = server.client()?;
     if matches!(
         op,
-        "login" | "oauth" | "logout" | "oauth-confirm" | "oauth-wait" | "oauth-cancel"
+        "login"
+            | "device-login"
+            | "oauth"
+            | "logout"
+            | "oauth-confirm"
+            | "oauth-wait"
+            | "oauth-cancel"
     ) {
         if !matches!(op, "logout" | "oauth-cancel") && !server.fallback.is_empty() {
             return Err(text(UNSET_TOKEN).into());
         }
-        if provider != "github" && matches!(op, "oauth-confirm" | "oauth-wait") {
+        if provider != "github" && matches!(op, "device-login" | "oauth-confirm" | "oauth-wait") {
             return Err(text(DEVICE_ONLY).into());
         }
         return crate::oauth::auth(&client, host, &server.prefix, op, &server.key, &profile.id);

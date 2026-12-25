@@ -80,7 +80,7 @@ function shell(terminal, respond, checkout) {
 async function verify(terminal) {
   let deny;
   const auth = shell(terminal, ({op}) => {
-    if (op === 'login') return 'Код GitHub - AAAA-BBBB';
+    if (op === 'device-login') return JSON.stringify({userCode:'AAAA-BBBB',url:'https://github.com/login/device'});
     if (op === 'oauth-wait') return new Promise((_,reject) => { deny = reject; });
     if (op === 'oauth-cancel') deny('Вход отменён');
   });
@@ -88,23 +88,29 @@ async function verify(terminal) {
   assert.match(auth.node('.scope').textContent,/repo/);
   auth.dispatchClose(); // delayed close from the previous command palette
   await auth.click({op:'login'});
-  assert.match(auth.node('[role=status]').textContent,/AAAA-BBBB/);
+  assert.equal(auth.node('.deviceLogin code').textContent,'AAAA-BBBB');
+  auth.run('window.navigator={clipboard:{writeText:async text=>window.copied=text}}');
+  await auth.click({op:'copy-code'});
+  assert.equal(auth.run('window.copied'),'AAAA-BBBB');
+  await auth.click({op:'copy-url'});
+  assert.equal(auth.run('window.copied'),'https://github.com/login/device');
   assert.equal(auth.node('[data-op="cancel"]').hidden,false);
   auth.box.close();
   auth.dispatchClose();
   await tick();
-  assert.deepEqual(auth.calls.map(a=>a.op),['profile','login','oauth-wait','oauth-cancel']);
+  assert.deepEqual(auth.calls.map(a=>a.op),['profile','device-login','oauth-wait','oauth-cancel']);
 
+  assert.equal(auth.node('.deviceLogin code').textContent,'');
   let finish;
   const late = shell(terminal, ({op}) => {
-    if (op === 'login') return new Promise(resolve => { finish = resolve; });
+    if (op === 'device-login') return new Promise(resolve => { finish = resolve; });
   });
   await late.open();
   await late.click({op:'login'});
   await late.click({op:'cancel'});
   finish('Код GitHub - LATE-CODE');
   await tick();
-  assert.deepEqual(late.calls.map(a=>a.op),['profile','login','oauth-cancel','profile']);
+  assert.deepEqual(late.calls.map(a=>a.op),['profile','device-login','oauth-cancel','profile']);
   assert.match(late.node('[role=status]').textContent,/отменён/);
 
   let connected = false;

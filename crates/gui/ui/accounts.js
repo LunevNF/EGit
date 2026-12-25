@@ -24,6 +24,8 @@ window.openAccounts = async function (initial) {
   const callback = 'http://127.0.0.1:48127/callback';
   const compact = (op, label, glyph) => `<button type="button" class="accountIcon" data-op="${op}"
     aria-label="${esc(label)}" data-tip="${esc(label)}">${icon(glyph,16)}</button>`;
+  const copyIcon = (op, label) => `<button type="button" class="inlineIcon" data-op="${op}"
+    aria-label="${esc(label)}" data-tip="${esc(label)}">${icon('copy',16)}</button>`;
   modal(t('ops.accounts'), `<div class="accounts">
     <div class="providers">${Object.entries(services).map(([id,[name]]) =>
       `<button type="button" data-service="${id}">${icon(id,16)}${name}</button>`).join('')}</div>
@@ -46,6 +48,11 @@ window.openAccounts = async function (initial) {
       </div>
     </form>
     <div class="scope"></div>
+    <div class="deviceLogin" hidden>
+      <div><span>${t('account.code')}</span><code dir="ltr"></code>${copyIcon('copy-code',t('account.copyCode'))}</div>
+      <div><bdi dir="ltr"></bdi>${copyIcon('copy-url',t('account.copyUrl'))}</div>
+      <small aria-live="polite"></small>
+    </div>
     <div role="status" aria-live="polite"></div>
     <button data-op="cancel" hidden>${t('ops.cancelLogin')}</button>
     <small>${t('ops.apiOnly')}</small></div>`);
@@ -57,6 +64,25 @@ window.openAccounts = async function (initial) {
   const get = selector => root.querySelector(selector);
   const control = op => get('[data-op="'+op+'"]');
   const status = get('[role=status]');
+  const device = get('.deviceLogin');
+  const code = get('.deviceLogin code'), url = get('.deviceLogin bdi');
+  const feedback = get('.deviceLogin small');
+  function clearDevice() {
+    device.hidden = true;
+    code.textContent = url.textContent = feedback.textContent = '';
+  }
+  async function copyDevice(field) {
+    if (device.hidden || !active) return;
+    const value = field.textContent;
+    try {
+      await navigator.clipboard.writeText(value);
+      if (field.textContent === value) feedback.textContent = t(field === code ? 'account.codeCopied' : 'about.copied');
+    } catch {
+      if (field.textContent !== value) return;
+      window.getSelection()?.selectAllChildren(field);
+      feedback.textContent = t('account.manualCopy');
+    }
+  }
   const form = get('form');
   const list = get('.accountList');
   const commands = get('.accountCommands');
@@ -112,7 +138,7 @@ window.openAccounts = async function (initial) {
     server.value = !custom ? '' : mode==='custom' ? 'https://' : p.host;
     if (!custom) get('form strong').textContent += ' ('+p.host+')';
     get('.accountRedirect').innerHTML = kind()==='github' ? esc(t('ops.deviceFlow')) :
-      `<span>${esc(t('ops.callback',{url:callback}))}</span>${compact('copy',t('account.copy'),'copy')}`;
+      `<span>${esc(t('ops.callback',{url:callback}))}</span>${copyIcon('copy',t('account.copy'))}`;
     control('reset-profile').hidden = adding || !p.custom;
     control('reset-profile').textContent = t(provider.includes(':')?'ops.removeAccount':'ops.resetServer');
     get('form .primary').textContent = t(adding?'ops.login':'ops.save');
@@ -166,6 +192,7 @@ window.openAccounts = async function (initial) {
   function cancel() {
     if (!active || cancellation) return cancellation;
     control('cancel').hidden = true;
+    clearDevice();
     status.textContent = t('ops.cancelling');
     cancellation = api('oauth-cancel').catch(e => {
       cancellation = undefined;
@@ -208,7 +235,8 @@ window.openAccounts = async function (initial) {
         if(visible())box.close();
         return;
       }
-      note = await api(op,...args);
+      const loginOp = kind() === 'github' ? 'device-login' : 'login';
+      note = await api(active ? loginOp : op,...args);
       if(op==='configure' && adding && visible()){
         changed=true;
         form.hidden=true;
@@ -217,14 +245,20 @@ window.openAccounts = async function (initial) {
         busy(true);
         control('cancel').focus();
         status.textContent=t('ops.browser');
-        note=await api('login');
+        note=await api(loginOp);
       }
       if (active && kind() === 'github') {
         if (cancellation) await cancellation;
         if (!visible()) return cancel();
         if (cancellation) note = t('ops.cancelled');
         else {
-          status.textContent = note;
+          const data = JSON.parse(note);
+          code.textContent = data.userCode;
+          url.textContent = data.url;
+          status.textContent = '';
+          device.hidden = false;
+          control('copy-code').disabled = control('copy-url').disabled = false;
+          device.scrollIntoView?.({block:'nearest'});
           note = await api('oauth-wait');
         }
       }
@@ -242,6 +276,7 @@ window.openAccounts = async function (initial) {
       }
       note = String(e);
     } finally {
+      clearDevice();
       if (cancellation) await cancellation;
       active = false;
     }
@@ -267,6 +302,8 @@ window.openAccounts = async function (initial) {
     const button=e.target.closest?.('button') || e.target;
     const {service,op}=button.dataset;
     const id=button.closest?.('[data-profile]')?.dataset.profile;
+    if(op==='copy-code')return copyDevice(code);
+    if(op==='copy-url')return copyDevice(url);
     if(id)provider=id;
     if(service){
       provider=service;

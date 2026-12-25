@@ -48,8 +48,8 @@
           <h3>${window.explorerIcon('heart',16)}${t('about.support')}</h3>
           <p>${t('about.whySupport')}</p>
           <p>${t('about.network')}</p>
-          <code dir="ltr" tabindex="0">${address}</code>
-          <button type="button" class="about-copy">${t('about.copy')}</button>
+          <div class="aboutAddress"><code dir="ltr" tabindex="0">${address}</code>
+          <button type="button" class="about-copy inlineIcon" aria-label="${t('about.copy')}" data-tip="${t('about.copy')}">${window.explorerIcon('copy',16)}</button></div>
           <span role="status"></span>
         </div>
         <img class="about-qr" width="232" height="270" src="usdt-erc20.png" alt="${t('about.qr')}">

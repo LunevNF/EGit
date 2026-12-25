@@ -232,7 +232,7 @@ pub fn auth(
     }
     let attempt;
     let data = if prefix == "EGIT_GITHUB" {
-        if matches!(op, "oauth" | "login") {
+        if matches!(op, "oauth" | "login" | "device-login") {
             let start = Attempt::start(key, prefix)?;
             let res = exchange(
                 client,
@@ -260,8 +260,11 @@ pub fn auth(
                 DEVICES.lock().unwrap().insert(key.into(), device);
             }
             let url = format!("{host}/login/device");
-            if op == "login" && env::var_os("EGIT_MANUAL_LOGIN").is_none() {
+            if op != "oauth" && env::var_os("EGIT_MANUAL_LOGIN").is_none() {
                 let _ = webbrowser::open(&url);
+            }
+            if op == "device-login" {
+                return Ok(serde_json::json!({"userCode": user, "url": url}).to_string());
             }
             return Ok(format_message(DEVICE_CODE, &[&user, &url]));
         }
