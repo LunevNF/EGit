@@ -1,0 +1,55 @@
+[EGit](https://github.com/LunevNF/EGit/blob/main/README.md#english) | [Русский](ru/README.md) | [Telegram](https://t.me/LNF777)
+
+# EGit gallery
+
+[Watch the tour](tour.gif)
+
+Explore a sample workspace in the desktop app and its built-in console. Select a thumbnail for the original 1920 x 1080 or 1080 x 1920 screenshot.
+
+## Workspace
+
+| Commit graph and working tree | Built-in console |
+|---|---|
+| [![Commit graph and working tree](history-thumb.webp)](history.jpg) | [![Built-in console](console-thumb.webp)](console.jpg) |
+
+| Projects, repositories and favorites | Remote and synchronization |
+|---|---|
+| [![Projects, repositories and favorites](projects-thumb.webp)](projects.jpg) | [![Remote and synchronization](server-thumb.webp)](server.jpg) |
+
+
+## Files and commits
+
+| Stage changes and write a commit | File actions |
+|---|---|
+| [![Stage changes and write a commit](changes-thumb.webp)](changes.jpg) | [![File actions](menu-thumb.webp)](menu.jpg) |
+
+| Two commits side by side | Edit a commit locally |
+|---|---|
+| [![Two commits side by side](compare-thumb.webp)](compare.jpg) | [![Edit a commit locally](edit-thumb.webp)](edit.jpg) |
+
+
+## Conflicts
+
+| Resolve a conflict | Conflict editor in the console |
+|---|---|
+| [![Resolve a conflict](conflicts-thumb.webp)](conflicts.jpg) | [![Conflict editor in the console](console-conflicts-thumb.webp)](console-conflicts.jpg) |
+
+
+## Display options
+
+| Expanded graph rows | Compare in the Matrix theme |
+|---|---|
+| [![Expanded graph rows](original-thumb.webp)](original.jpg) | [![Compare in the Matrix theme](console-compare-thumb.webp)](console-compare.jpg) |
+
+| Branch picker | Projects in the light theme |
+|---|---|
+| [![Branch picker](branches-thumb.webp)](branches.jpg) | [![Projects in the light theme](light-thumb.webp)](light.jpg) |
+
+| Portrait desktop | Portrait console |
+|---|---|
+| [![Portrait desktop](portrait-thumb.webp)](portrait.jpg) | [![Portrait console](terminal-portrait-thumb.webp)](terminal-portrait.jpg) |
+
+
+## File Explorer
+
+[File and folder commands](https://github.com/LunevNF/EGit/blob/main/docs/media/explorer.svg) | [Setup guide](https://github.com/LunevNF/EGit/blob/main/docs/shell.md)
