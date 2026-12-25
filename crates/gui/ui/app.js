@@ -265,7 +265,7 @@ async function openRepo(path, initial = false, launch = {}) {
     if (!initial || launch.view === 'compare' || String(e) !== 'EGIT_NOT_ROOT') failure(e);
   }
 }
-async function mutate(command, args, note, next = 'changes') {
+async function mutate(command, args, note, next = 'changes', { notify = true } = {}) {
   if (pending) return;
   lock(true);
   try {
@@ -279,7 +279,7 @@ async function mutate(command, args, note, next = 'changes') {
     }
     state.log.unshift(note);
     await openRepo(args.path, false, { view: next });
-    message(note);
+    if (notify) message(note);
   } catch (e) {
     await openRepo(args.path, false, { view: 'changes' });
     failure(e);
@@ -300,6 +300,8 @@ async function stageRow(n) {
     'stage',
     { path: state.path, file: row.path, staged },
     (staged ? t('ui.staged') + ' ' : t('ui.unstaged') + ' ') + row.path,
+    'changes',
+    { notify: false },
   );
 }
 async function stageBlock(n, index) {
