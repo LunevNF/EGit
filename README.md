@@ -4,6 +4,8 @@
 
 <p align="center"><img src="crates/gui/icons/icon.png" width="64" alt="EGit"></p>
 <h1 align="center">EGit</h1>
+<p align="center"><em>Made with care in Russia</em><br>
+<strong>EGit is free for personal and commercial use.</strong></p>
 <p align="center"><strong>Open a project folder. See which repositories have local edits, incoming commits or work ready to push.</strong><br>Git for Windows and Linux. Switch between a desktop view and a four-pane console, or run the standalone TUI over SSH.</p>
 
 <p align="center">
@@ -101,7 +103,7 @@ Issues, commit messages and PRs are welcome in English or Russian.
 
 <img src="docs/media/usdt-erc20.png" width="174" alt="USDT ERC-20 QR">
 
-<p align="center">Developer and publisher <a href="https://github.com/LunevNF">LunevNF</a> | <a href="https://t.me/LNF777">Telegram @LNF777</a><br><em>Made with care in Russia</em></p>
+<p align="center">Developer and publisher <a href="https://github.com/LunevNF">LunevNF</a> | <a href="https://t.me/LNF777">Telegram @LNF777</a></p>
 
 ---
 
@@ -109,6 +111,8 @@ Issues, commit messages and PRs are welcome in English or Russian.
 
 <p align="center"><img src="crates/gui/icons/icon.png" width="64" alt="EGit"></p>
 <h1 align="center">EGit</h1>
+<p align="center"><em>С заботой из России</em><br>
+<strong>EGit можно бесплатно использовать в личных и коммерческих проектах.</strong></p>
 <p align="center"><strong>Откройте папку проекта и сразу увидите, где есть локальные правки, входящие коммиты и что пора отправить на сервер.</strong><br>Git-клиент для Windows и Linux. Переключайтесь между графическим окном и четырьмя панелями консоли или запускайте TUI по SSH.</p>
 
 <p align="center">
@@ -206,4 +210,4 @@ EGit бесплатен для личного и корпоративного и
 
 <img src="docs/media/usdt-erc20.png" width="174" alt="USDT ERC-20 QR">
 
-<p align="center">Разработчик и издатель <a href="https://github.com/LunevNF">LunevNF</a> | <a href="https://t.me/LNF777">Telegram @LNF777</a><br><em>С заботой из России</em></p>
+<p align="center">Разработчик и издатель <a href="https://github.com/LunevNF">LunevNF</a> | <a href="https://t.me/LNF777">Telegram @LNF777</a></p>
