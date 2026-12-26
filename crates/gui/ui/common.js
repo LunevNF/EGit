@@ -53,14 +53,75 @@ function syncBar(status, terminal = false) {
 
 const colors = ['a', 'blue', 'purple', 'gold', 'red'];
 const tone = (i) => 'style="--c:var(--' + colors[i % 5] + ')"';
-function avatar(name) {
+function avatar(name,commit) {
   const initials = name.trim().split(/\s+/).slice(0,2)
     .map(word => Array.from(word)[0]).join('').toUpperCase();
   // Color is attached to the monogram, never to the order of loaded commits.
   let color = 0;
   for (const letter of initials) color = (color * 31 + letter.codePointAt(0)) % colors.length;
-  return '<span class="avatar" aria-hidden="true" ' + tone(color) + '>' + esc(initials) + '</span>';
+  const ref = commit ? 'data-avatar="'+esc(commit.hash)+'" ' : '';
+  return '<span class="avatar" aria-hidden="true" ' + ref + tone(color) + '>' + esc(initials) + '</span>';
 }
+// Resolve visible authors only. Scope photos to the checkout and Gravatar preference.
+const authorPhotos = (() => {
+  const cache = new Map(), pending = new Set(), visible = new Set();
+  const records = new WeakMap();
+  let active = 0;
+  function paint(node,src) {
+    if (!node.isConnected || node.querySelector('img')) return;
+    const img = document.createElement('img');
+    img.alt = '';
+    img.onload = () => node.classList.add('loaded');
+    img.onerror = () => img.remove();
+    img.src = src;
+    node.append(img);
+  }
+  function update() {
+    for (const node of visible) {
+      if (!node.isConnected) { visible.delete(node); continue; }
+      const {key,path,hash,gravatar} = records.get(node);
+      const entry = cache.get(key);
+      if (entry && entry.until > Date.now()) {
+        if (entry.src) paint(node,entry.src);
+        continue;
+      }
+      if (active >= 3 || pending.has(key) || gravatar !== (localStorage.gravatar !== 'off')) continue;
+      active++;
+      pending.add(key);
+      invoke('commit_avatar',{path,hash,gravatar}).catch(()=>null).then(src=>{
+        if (typeof src!=='string' || !/^data:image\/(jpeg|png|gif|webp);base64,/.test(src)) src=null;
+        if (cache.size>=128) cache.delete(cache.keys().next().value);
+        cache.set(key,{src,until:Date.now()+(src?1800000:60000)});
+        pending.delete(key);
+        active--;
+        update();
+      });
+    }
+  }
+  if (typeof IntersectionObserver==='undefined') return ()=>{};
+  const observer = new IntersectionObserver(entries=>{
+    for (const entry of entries) {
+      if (entry.isIntersecting) visible.add(entry.target);
+      else visible.delete(entry.target);
+    }
+    update();
+  });
+  return (root,path,rows)=>{
+    if (!root || !path) return;
+    const gravatar = localStorage.gravatar !== 'off';
+    const commits = new Map(rows.map(c=>[c.hash,c]));
+    for (const node of root.querySelectorAll('[data-avatar]')) {
+      const hash=node.dataset.avatar, c=commits.get(hash);
+      if (!c) continue;
+      const key=JSON.stringify([path,gravatar,c.email?.trim().toLowerCase() || hash]);
+      records.set(node,{key,path,hash,gravatar});
+      const entry=cache.get(key);
+      if(entry?.src && entry.until>Date.now()) paint(node,entry.src);
+      observer.observe(node);
+    }
+  };
+})();
+
 // Decorations are exact tips, never infer a branch from ancestry.
 function commitNames(c) {
   return (c?.refs || c?.ref || '').split(', ').filter(Boolean)

@@ -1,4 +1,5 @@
 use super::{check_file, parse_commits, repo, run, Commit, LOG_FORMAT};
+use crate::hex;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{fs, io::Write, path::PathBuf};
@@ -28,15 +29,6 @@ struct Snapshot<'a> {
     dir: Option<PathBuf>,
 }
 
-fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    bytes
-        .iter()
-        .fold(String::with_capacity(bytes.len() * 2), |mut s, b| {
-            let _ = write!(s, "{b:02x}");
-            s
-        })
-}
 fn signature(path: &str) -> Result<String, String> {
     let mut sha = Sha256::new();
     sha.update(run(

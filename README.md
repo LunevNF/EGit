@@ -56,7 +56,11 @@ The builds are unsigned. Compare the package hash with `SHA256SUMS`. Avoid versi
 
 ## Review and commit
 
-The graph shows up to 300 commits in Git date order, with children before parents. Click a column heading to sort the loaded rows. Click Graph to restore branch connections. In Projects, sort within folders by name, hosting provider, branch, changes, incoming or outgoing commits, or recent activity.
+History loads 300 commits at a time as you scroll. The counter shows how many are loaded out of the total. Search and column sorting cover the entire history. Click **Graph** to restore Git date order and branch connections.
+
+**Author photos.** The desktop app and built-in console look up visible authors by commit SHA on GitHub, GitLab or Forgejo. If no photo is available, EGit sends a SHA-256 hash of the author’s email to Gravatar by default, including for private repositories. Turn off **Gravatar** in settings to skip that request. Initials appear when no photo is available.
+
+In Projects, sort within folders by name, hosting provider, branch, changes, incoming or outgoing commits, or recent activity.
 
 1. Open **Uncommitted changes** above the graph. Choose a file to see its diff. Switch between a folder tree and a flat list with paths.
 2. **In the GUI, checkboxes select files.** Use Ctrl+A, Ctrl+click or Shift+click. Right-click the selection or open the three-dot menu. Choose **Stage** or **Unstage** to update the index immediately. A check mark beside the line counts identifies the staged version. Discard restores only the listed tracked changes from the index. A file with both staged and newer local edits appears twice. Only the indexed version goes into the commit. Review the entire index, including changes staged outside EGit. Pro mode also supports individual hunks.
@@ -213,7 +217,11 @@ Try the [desktop](prototype/index.html), [console](prototype/terminal.html) or [
 
 ## Проверка правок и коммит
 
-Граф показывает до 300 коммитов по дате с учётом связей между родителями и потомками. Нажмите заголовок столбца для сортировки загруженных строк. Кнопка «Граф» возвращает связи веток. В проектах доступны сортировки внутри папок по имени, типу сервера, ветке, правкам, входящим и исходящим коммитам и последней активности.
+История подгружается по 300 коммитов при прокрутке. Счётчик показывает, сколько коммитов загружено из общего количества. Поиск и сортировка по столбцам охватывают всю историю. Нажмите **«Граф»**, чтобы вернуть порядок по дате с учётом связей между коммитами.
+
+**Аватары авторов.** В графическом клиенте и встроенной консоли EGit запрашивает фото у GitHub, GitLab или Forgejo по SHA коммита. Если фото нет, по умолчанию EGit отправляет в Gravatar хеш SHA-256 почты автора, в том числе для приватных репозиториев. Чтобы пропустить этот запрос, отключите **Gravatar** в настройках. Если фото получить не удалось, остаются инициалы.
+
+В проектах доступны сортировки внутри папок по имени, типу сервера, ветке, правкам, входящим и исходящим коммитам и последней активности.
 
 1. Откройте **Незакоммиченные изменения** над графом. Выберите файл для просмотра правок. Список с путями и дерево папок переключаются над файлами.
 2. **В графическом клиенте флажки выделяют файлы.** Используйте Ctrl+A, Ctrl+клик или Shift+клик. Нажмите ПКМ по выделению или откройте меню с тремя точками. Кнопки «В индекс» и «Из индекса» срабатывают сразу. Галочка рядом со статистикой строк отмечает версию в индексе. Отмена правок восстановит перечисленные отслеживаемые файлы из индекса. Если файл изменился после индексации, видны две строки. В коммит войдёт только версия из индекса. Проверьте весь индекс, включая изменения, добавленные вне EGit. В режиме «Профи» можно подготовить отдельные блоки.

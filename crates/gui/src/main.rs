@@ -148,6 +148,7 @@ command!(shell_save(shell:String)->(),core::shell::set_default(&shell));
 command!(folders(parent:String)->(Vec<String>,Vec<catalog::Project>),catalog::folder_listing(&parent));
 command!(create_folder(parent:String,name:String)->String,catalog::create_folder(&parent,&name));
 command!(bind_account(path:String,provider:String)->(),core::bind_account(&path,&provider));
+command!(commit_avatar(path:String,hash:String,gravatar:bool)->Option<String>,Ok(core::commit_avatar(&path,&hash,gravatar)));
 command!(repo_profile(path:String)->core::RepoProfile,core::repo_profile(&path));
 command!(remote_catalog(provider:String,page:u32)->core::RemoteCatalog,core::remote_catalog(&provider,page));
 command!(scan(root:String)->Vec<Project>,catalog::indexed_scan(&root));
@@ -301,6 +302,7 @@ fn main() {
             folders,
             create_folder,
             bind_account,
+            commit_avatar,
             repo_profile,
             remote_catalog,
             scan,

@@ -30,7 +30,7 @@
   data.history.push(...tail,oldest);
   data.history.forEach((c,i) => {
     c.title = c[lang];
-    c.author = ['Alex Kim','Maya Lee','Leon Park','Anna Fox','Alex Kim'][i%5];
+    c.author = i===0 || i===12 ? 'EGit Bot' : ['Alex Kim','Maya Lee','Leon Park','Anna Fox','Alex Kim'][i%5];
     c.email = c.author.toLowerCase().replace(' ','.') + '@example.org';
     c.date = new Date(now - 3600000 - i*42341000).toISOString();
   });
@@ -70,6 +70,8 @@
         return {offset,version:'demo',total:data.history.length,
           rows:data.history.slice(offset,offset+(p.bulk?3000:300))};
       }
+      case 'commit_avatar':
+        return data.history.find(c=>c.hash===p.hash)?.author==='EGit Bot' ? window.demoAvatar : null;
       case 'commit_details': return data.history.find(c=>c.hash===p.hash);
       case 'branch_refs': return data.history.flatMap(c => {
         if (!c.refs || c.refs.startsWith('tag: ')) return [];
@@ -103,7 +105,7 @@
             : data.history.slice(0,p.value==='outgoing'?4:10);
           return rows.map(c=>[c.hash.slice(0,7),c.title,c.author,Math.floor(Date.parse(c.date)/1000)].join('\0')).join('\n');
         }
-        if(p.op==='rewrite-plan') return JSON.stringify({branch:'main',target:p.value,count:1,author:'Alex Kim',email:'alex@example.org',message:data.history[0].title,index:'tree',staged:[]});
+        if(p.op==='rewrite-plan') return JSON.stringify({branch:'main',target:p.value,count:1,author:data.history[0].author,email:data.history[0].email,message:data.history[0].title,index:'tree',staged:[]});
         return data.action[p.op]||'';
       default:
         if(Object.hasOwn(data,cmd)) return data[cmd];

@@ -23,7 +23,7 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
     }
 }
 mod hosting;
-pub use hosting::{hosting, remote_catalog, RemoteCatalog, RemoteRepo};
+pub use hosting::{commit_avatar, hosting, remote_catalog, RemoteCatalog, RemoteRepo};
 mod workflow;
 pub use workflow::seed;
 mod oauth;
@@ -31,4 +31,14 @@ mod oauth;
 /// Open only the published support contact, never a URL supplied by a repository.
 pub fn open_telegram() -> Result<(), String> {
     webbrowser::open("https://t.me/LNF777").map_err(|error| error.to_string())
+}
+
+fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    bytes
+        .iter()
+        .fold(String::with_capacity(bytes.len() * 2), |mut s, b| {
+            let _ = write!(s, "{b:02x}");
+            s
+        })
 }
