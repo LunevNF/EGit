@@ -31,6 +31,14 @@ The demo repository has 625 commits. History opens with 300 and loads more as yo
 | [![Projects, repositories and favorites](projects-thumb.webp)](projects.jpg) | [![Remote and synchronization](server-thumb.webp)](server.jpg) |
 
 
+| Activity on other branches | Git Flow |
+|---|---|
+| [![Activity on other branches](activity-thumb.webp)](activity.jpg) | [![Git Flow](flow-thumb.webp)](flow.jpg) |
+
+| Commit actions | Full history search |
+|---|---|
+| [![Commit actions](actions-thumb.webp)](actions.jpg) | [![Full history search](search-thumb.webp)](search.jpg) |
+
 ## Files and commits
 
 | Stage changes and write a commit | File actions |

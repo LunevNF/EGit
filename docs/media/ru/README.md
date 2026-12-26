@@ -31,6 +31,14 @@
 | [![Проекты, репозитории и избранное](projects-thumb.webp)](projects.jpg) | [![Сервер и синхронизация](server-thumb.webp)](server.jpg) |
 
 
+| Активность других веток | Git Flow |
+|---|---|
+| [![Активность других веток](activity-thumb.webp)](activity.jpg) | [![Git Flow](flow-thumb.webp)](flow.jpg) |
+
+| Действия с коммитом | Поиск по всей истории |
+|---|---|
+| [![Действия с коммитом](actions-thumb.webp)](actions.jpg) | [![Поиск по всей истории](search-thumb.webp)](search.jpg) |
+
 ## Файлы и коммиты
 
 | Индекс и сообщение коммита | Действия с файлом |
