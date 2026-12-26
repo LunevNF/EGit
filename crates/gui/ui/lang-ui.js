@@ -1,4 +1,5 @@
 registerMessages({
+  "ui.gravatarHint": ["If the server has no photo, send the author’s email hash to Gravatar, including for private repositories.","Если сервер не вернул фото, отправлять хеш почты автора в Gravatar, в том числе для приватных репозиториев.","服务器没有照片时，将作者邮箱哈希发送至 Gravatar，包括私有仓库。","Fehlt das Foto, den E-Mail-Hash des Autors auch für private Repositories an Gravatar senden.","Si la photo manque, envoyer à Gravatar le hachage du courriel de l’auteur, même pour les dépôts privés.","إذا لم تتوفر الصورة، أرسل تجزئة بريد المؤلف إلى Gravatar حتى للمستودعات الخاصة.","Si falta la foto, enviar a Gravatar el hash del correo del autor, incluso en repositorios privados."],
   "branch.paired": ["Tracked branches", "Отслеживаемые ветки", "跟踪分支", "Verfolgte Branches", "Branches suivies", "الفروع المتتبعة", "Ramas seguidas"],
   "branch.localOnly": ["Local only", "Только локальные", "仅本地", "Nur lokal", "Locales uniquement", "محلية فقط", "Solo locales"],
   "branch.remoteOnly": ["Remote only", "Без локальной пары", "仅远端", "Nur remote", "Distantes uniquement", "بعيدة فقط", "Solo remotas"],

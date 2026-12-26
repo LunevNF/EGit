@@ -5,6 +5,8 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use std::{io::Read, time::Duration};
 
+mod avatars;
+pub use avatars::commit_avatar;
 mod catalog;
 mod review;
 pub use catalog::{remote_catalog, RemoteCatalog, RemoteRepo};

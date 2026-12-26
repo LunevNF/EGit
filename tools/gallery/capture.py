@@ -75,6 +75,11 @@ class Chrome:
         page = "terminal" if terminal else "index"
         self.send("Page.navigate", url=f"{url}/{page}.html?lang={lang}&scene={scene}")
         self.ready(SCENES[scene])
+        if scene == 'history':
+            self.ready('.authorInfo .avatar.loaded')
+            self.ready('.logRow .avatar.loaded')
+        elif scene == 'console':
+            self.ready('#commits .avatar.loaded')
         if scene in ACTIONS:
             action, selector = ACTIONS[scene]
             self.evaluate(action)
@@ -135,7 +140,10 @@ def capture(output):
         profile = Path(work)/"profile"
         shutil.copytree(ROOT/"crates/gui/ui", ui)
         fixture = (HERE/"demo.json").read_text("utf8")
-        (ui/"bridge.js").write_text("window.galleryData="+fixture+";\n"+(HERE/"bridge.js").read_text("utf8"), "utf8")
+        logo = base64.b64encode((ROOT/"crates/gui/icons/icon.png").read_bytes()).decode("ascii")
+        (ui/"bridge.js").write_text(
+            "window.galleryData="+fixture+";\nwindow.demoAvatar='data:image/png;base64,"+logo+"';\n"
+            +(HERE/"bridge.js").read_text("utf8"), "utf8")
         handler = functools.partial(StaticUI, directory=str(ui))
         with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -143,6 +151,7 @@ def capture(output):
             chrome = os.environ.get("CHROME_BIN", "google-chrome")
             with subprocess.Popen([chrome, "--remote-debugging-port=0", f"--user-data-dir={profile}",
                                    "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
+                                   "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding",
                                    "about:blank"]) as process:
                 try:
                     port_file = profile/"DevToolsActivePort"
@@ -155,6 +164,7 @@ def capture(output):
                         page = next(p for p in json.load(response) if p["type"]=="page")
                     socket = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=25, suppress_origin=True)
                     client = Chrome(socket)
+                    client.send("Page.bringToFront")
                     for lang in ("en", "ru"):
                         folder = output/"ru" if lang=="ru" else output
                         folder.mkdir(parents=True, exist_ok=True)
