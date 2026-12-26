@@ -1,5 +1,5 @@
 EGit Free Use and Source Code License
-Version 1.1
+Version 1.2
 
 Copyright in the original EGit project belongs to LunevNF.
 Contributors retain copyright in their respective contributions.
@@ -65,6 +65,19 @@ You may identify your own changes separately. Do not claim authorship
 of EGit or imply that LunevNF endorses your changes. Preserve attribution
 for independent contributions and third-party components.
 
+4.2. Advertising
+
+Only LunevNF may place or monetize advertising in EGit.
+No other person or organization may add, enable, replace or redirect
+advertising in any copy of EGit, including forks, modified versions,
+internal builds and installers. This includes
+banners, sponsored placements, affiliate links and advertising SDKs,
+whether paid or unpaid. You may not earn money or receive any other
+benefit from advertising in EGit, directly or through a third party.
+
+This restriction does not apply to articles, reviews, videos or chat
+messages about EGit, or to advertising outside EGit in those media.
+
 5. Contributions
 
 By submitting a contribution to the official repository, you confirm
@@ -86,7 +99,7 @@ your repositories before making changes.
 All rights not expressly granted remain with their respective holders.
 
 Лицензия EGit на бесплатное использование и работу с исходным кодом
-Версия 1.1
+Версия 1.2
 
 Авторские права на исходный проект EGit принадлежат LunevNF.
 Права на последующие вклады сохраняются у их авторов.
@@ -158,6 +171,20 @@ LunevNF является единственным автором исходно�
 авторство EGit или создавать впечатление, что LunevNF одобрил ваши
 изменения. Сохраняйте указания на авторов самостоятельных вкладов
 и сторонних компонентов.
+
+4.2. Реклама
+
+Только LunevNF вправе размещать рекламу в EGit и получать от неё доход
+или иную выгоду. Другим лицам и организациям запрещено добавлять,
+включать, заменять или перенаправлять рекламу в любых копиях EGit,
+включая форки, модифицированные версии, внутренние сборки и установщики.
+Запрет распространяется в том числе на баннеры, спонсорские размещения,
+партнёрские ссылки и рекламные SDK независимо от наличия оплаты.
+Запрещено получать доход или иную выгоду от рекламы в EGit напрямую
+или через третьих лиц.
+
+Ограничение не распространяется на статьи, обзоры, видео и сообщения
+в чатах об EGit, а также на рекламу в этих материалах вне самой Программы.
 
 5. Вклады в проект
 
