@@ -25,6 +25,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Check revision, UI and metadata
         env:
           EXPECTED_SHA: ${{ github.sha }}
@@ -36,7 +37,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 tools/release.py version "$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          python3 tools/release.py version >> "$GITHUB_OUTPUT"
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
               python3 tools/release.py merged "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
@@ -101,7 +102,7 @@ jobs:
       - name: Linux tests and unsigned packages
         if: runner.os == 'Linux'
         run: |
-          docker build --platform linux/amd64 -f scripts/linux.Dockerfile --output type=local,dest=dist .
+          docker build --build-arg EGIT_RELEASE_VERSION --platform linux/amd64 -f scripts/linux.Dockerfile --output type=local,dest=dist .
           for deb in dist/*.deb; do
             dpkg-deb --info "$deb"
             test "$(dpkg-deb --field "$deb" Version)" = "$EGIT_RELEASE_VERSION"
@@ -160,6 +161,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           path: dist

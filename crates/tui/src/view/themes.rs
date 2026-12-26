@@ -14,26 +14,61 @@ use ratatui::{
 pub(crate) struct ThemePicker {
     pub selected: usize,
     first_digit: Option<usize>,
-    rows: usize,
+    saved: usize,
+    order: Vec<usize>,
+    split: usize,
+    columns: usize,
+    visible: usize,
 }
 
 impl ThemePicker {
     pub fn new(selected: usize) -> Self {
+        let (mut order, light): (Vec<_>, Vec<_>) =
+            (0..THEME_COUNT).partition(|&i| match palette(i).bg {
+                ratatui::style::Color::Rgb(r, g, b) => {
+                    u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114 < 128000
+                }
+                color => color != ratatui::style::Color::White,
+            });
+        let split = order.len();
+        order.extend(light);
         Self {
+            saved: selected,
+            order,
+            split,
             selected,
             first_digit: None,
-            rows: 1,
+            columns: 1,
+            visible: 1,
         }
     }
 
     pub fn navigate(&mut self, code: KeyCode) {
         use KeyCode::*;
         let first = self.first_digit.take();
-        self.selected = match code {
-            Up | BackTab | Char('k') => self.selected.saturating_sub(1),
-            Down | Tab | Char('j') => self.selected + 1,
-            Left | PageUp => self.selected.saturating_sub(self.rows),
-            Right | PageDown => self.selected + self.rows,
+        let index = self.order.iter().position(|&i| i == self.selected).unwrap();
+        let col = if index < self.split {
+            index
+        } else {
+            index - self.split
+        } % self.columns;
+        let row = index - col;
+        let next = match code {
+            Left | BackTab => index.saturating_sub(1),
+            Right | Tab => index + 1,
+            PageUp => index.saturating_sub(self.visible * self.columns),
+            PageDown => index + self.visible * self.columns,
+            Up | Char('k') if row == self.split => {
+                ((self.split - 1) / self.columns * self.columns + col).min(self.split - 1)
+            }
+            Up | Char('k') if row == 0 => index,
+            Up | Char('k') => index - self.columns,
+            Down | Char('j') if row < self.split && row + self.columns >= self.split => {
+                self.split + col
+            }
+            Down | Char('j') if row + self.columns >= THEME_COUNT => index,
+            Down | Char('j') if index < self.split => (index + self.columns).min(self.split - 1),
+            Down | Char('j') => index + self.columns,
             Home => 0,
             End => THEME_COUNT - 1,
             Char(d @ '0'..='9') => {
@@ -50,6 +85,7 @@ impl ThemePicker {
             _ => return,
         }
         .min(THEME_COUNT - 1);
+        self.selected = self.order[next];
     }
 
     pub(super) fn draw(
@@ -59,10 +95,14 @@ impl ThemePicker {
         t: Palette,
     ) {
         let area = frame.area();
-        let columns = ((area.width as usize - 2) / 26).clamp(1, 3);
-        self.rows = THEME_COUNT.div_ceil(columns).min(area.height as usize - 3);
+        let columns = ((area.width as usize - 2) / 26).clamp(1, 4);
+        self.columns = columns;
+        let dark_rows = self.split.div_ceil(columns);
+        let rows = dark_rows + (THEME_COUNT - self.split).div_ceil(columns) + 2;
+        self.visible = rows.min(area.height as usize - 3);
+        let index = self.order.iter().position(|&i| i == self.selected).unwrap();
         let width = area.width.min((columns * 29 + 2) as u16);
-        let height = self.rows as u16 + 3;
+        let height = self.visible as u16 + 3;
         let rect = Rect::new(
             (area.width - width) / 2,
             (area.height - height) / 2,
@@ -72,21 +112,50 @@ impl ThemePicker {
         frame.render_widget(Clear, rect);
         let border = Block::bordered()
             .title(format!(
-                "{} {}/{} ",
+                "{} {}/{} [{}] ",
                 L::Themes.get().trim(),
-                self.selected + 1,
-                THEME_COUNT
+                index + 1,
+                THEME_COUNT,
+                palette(self.saved).name
             ))
             .style(Style::new().bg(t.bg).fg(t.key));
         let body = border.inner(rect);
         frame.render_widget(border, rect);
-        let page = self.rows * columns;
-        let start = (self.selected / page) * page;
+        let location = |i: usize| {
+            if i < self.split {
+                (1 + i / columns, i % columns)
+            } else {
+                (
+                    dark_rows + 2 + (i - self.split) / columns,
+                    (i - self.split) % columns,
+                )
+            }
+        };
+        let start = location(index)
+            .0
+            .saturating_sub(self.visible / 2)
+            .min(rows - self.visible);
         let cell = body.width / columns as u16;
-        for i in start..(start + page).min(THEME_COUNT) {
-            let col = (i - start) / self.rows;
-            let row = (i - start) % self.rows;
-            let pos = Rect::new(body.x + col as u16 * cell, body.y + row as u16, cell, 1);
+        for (row, label, count) in [
+            (0, L::DarkThemes, self.split),
+            (dark_rows + 1, L::LightThemes, THEME_COUNT - self.split),
+        ] {
+            if (start..start + self.visible).contains(&row) {
+                let pos = Rect::new(body.x, body.y + (row - start) as u16, body.width, 1);
+                frame.render_widget(format!(" {} ({count})", label.get()).fg(t.key).bold(), pos);
+            }
+        }
+        for (number, &i) in self.order.iter().enumerate() {
+            let (row, col) = location(number);
+            if !(start..start + self.visible).contains(&row) {
+                continue;
+            }
+            let pos = Rect::new(
+                body.x + col as u16 * cell,
+                body.y + (row - start) as u16,
+                cell,
+                1,
+            );
             let swatch = palette(i);
             let selected = i == self.selected;
             let (fg, bg) = if selected {
@@ -94,7 +163,12 @@ impl ThemePicker {
             } else {
                 (swatch.fg, swatch.bg)
             };
-            let name = format!(" {:02} {}", i + 1, super::fit(swatch.name, 13));
+            let name = format!(
+                "{}{:02} {}",
+                if i == self.saved { "*" } else { " " },
+                number + 1,
+                super::fit(swatch.name, 13)
+            );
             let marker = if selected { name.bold() } else { name.fg(fg) };
             let line = Line::from(vec![
                 marker,

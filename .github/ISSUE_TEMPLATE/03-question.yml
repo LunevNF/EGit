@@ -20,4 +20,4 @@ body:
     id: environment
     attributes:
       label: EGit version, OS and interface / Версия EGit, система и интерфейс
-      placeholder: "0.2.39, Windows 11, GUI"
+      placeholder: "1.3.0, Windows 11, GUI"

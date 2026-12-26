@@ -5,12 +5,12 @@ import unittest
 from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
-from tools.release import REPO, assets, manifest, merged, publish, release_notes, should_mark_latest, version
+from tools.release import REPO, assets, manifest, merged, publish, release_notes, should_mark_latest, next_version
 
 
 class ReleaseTests(unittest.TestCase):
     def test_bilingual_downloads_match_assets(self):
-        value = version(37)
+        value = "1.3.0"
         notes = release_notes(value, 9, "a" * 40)
         self.assertNotRegex(notes.lower(), "preview|предварительн")
         self.assertIn("unsigned", notes)
@@ -25,15 +25,15 @@ class ReleaseTests(unittest.TestCase):
         self.assertFalse(should_mark_latest("0.1.99", "v0.2.0"))
 
     def test_only_verified_draft_becomes_a_regular_release(self):
-        value = version(37)
+        value = "1.3.0"
         sha = "a" * 40
         env = dict(GITHUB_REPOSITORY=REPO, GITHUB_REF="refs/heads/main",
-                   GITHUB_SHA=sha, GITHUB_RUN_NUMBER="37")
+                   GITHUB_SHA=sha)
         edits = []
 
         def run(args, **kwargs):
             if args[0] == "git":
-                return sha
+                return "" if args[1] == "tag" else sha
             if args[1] == "api":
                 return json.dumps(dict(number=9, merged_at="today", merge_commit_sha=sha,
                                        base={"ref": "main", "repo": {"full_name": REPO}}))
@@ -86,7 +86,7 @@ class ReleaseTests(unittest.TestCase):
     def test_missing_empty_extra_and_changed(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)
-            value = version(1)
+            value = "1.3.0"
             for name in [f"EGit-{value}-windows-x64-setup.exe", "EGit-x86_64-pc-windows-msvc.zip",
                          f"egit_{value}_amd64.deb", f"egit-terminal_{value}_amd64.deb", "EGit-x86_64-unknown-linux-gnu.tar.gz"]:
                 (path / name).write_bytes(b"test")
@@ -105,7 +105,10 @@ class ReleaseTests(unittest.TestCase):
                 manifest(path, value)
 
     def test_version(self):
-        self.assertTrue(version(12).endswith(".12"))
-        for invalid in [0, -1, 65536]:
-            with self.assertRaises(ValueError):
-                version(invalid)
+        tags = ["v0.2.66", "v1.30.5", "v1.3.1-rc1"]
+        self.assertEqual(next_version("1.3.0", tags), "1.3.0")
+        self.assertEqual(next_version("1.3.0", ["v1.3.0"]), "1.3.1")
+        self.assertEqual(next_version("1.3.0", ["v1.3.10", "v1.3.9"]), "1.3.11")
+        self.assertEqual(next_version("1.3.5", ["v1.3.3"]), "1.3.5")
+        with self.assertRaises(ValueError):
+            next_version("1.3.0", ["v1.3.65535"])

@@ -99,16 +99,16 @@ async function advanced(kind, opts = {}) {
     let choose;
     const versions = [['base',t('ops.base')],['ours',t('ops.ours')],['theirs',t('ops.theirs')]];
     const panes = versions.map(([key,label]) =>
-      '<div style="min-width:0">' + button(key, t('ops.wholeFile', {side: label})) +
-      '<textarea readonly aria-label="' + label + '" spellcheck="false" style="margin-top:8px;height:25vh;font:14px/1.5 monospace;white-space:pre;overflow:auto">' +
+      '<div>' + button(key, t('ops.wholeFile', {side: label})) +
+      '<textarea readonly aria-label="' + label + '" spellcheck="false">' +
       esc(data[key]) + '</textarea></div>').join('');
     show(t('ops.conflicts') + '. ' + t('ops.fileCount', {count: files.length}),
       '<select id="conflicted" aria-label="' + t('ops.file') + '">' + files.map(option).join('') + '</select>' +
-      '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">' + panes + '</div>' +
+      '<div class="conflictVersions">' + panes + '</div>' +
       resolutionTools(button) +
       '<div class="row"><strong>' + t('ops.result') + '</strong>' + button('reset',t('ops.original')) + '<div class="spacer"></div>' +
       button('save',t('ops.saveStage'), true) + '</div>' +
-      '<textarea id="resolution" spellcheck="false" aria-label="' + t('ops.result') + '" style="height:25vh;font:14px/1.5 monospace;white-space:pre;overflow:auto"></textarea>' + alert,
+      '<textarea id="resolution" spellcheck="false" aria-label="' + t('ops.result') + '"></textarea>' + alert,
       async (key) => {
         const editor = $('#resolution');
         if (key !== 'save') return choose(key);

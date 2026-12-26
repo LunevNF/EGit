@@ -17,6 +17,8 @@ import websocket
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SCENES = {
+    "mono": ".authorInfo", "console-paper": "#commits .age",
+    "themes": ".authorInfo", "console-themes": "#commits .age",
     "settings": ".authorInfo", "authors": ".authorInfo",
     "history": ".commitMeta", "console": "#commits .age", "projects": ".repoTitle",
     "server": ".commitMeta", "changes": ".line[data-block]", "menu": ".line[data-block]",
@@ -26,6 +28,10 @@ SCENES = {
     "light": ".repoTitle", "portrait": ".commitMeta", "terminal-portrait": "#commits .age",
 }
 ACTIONS = {
+    "mono": ("applyTheme('mono')", ".mono .authorInfo"),
+    "console-paper": ("document.querySelector('#theme').value='Бело-чёрная'; document.querySelector('#theme').dispatchEvent(new Event('change'))", "[data-theme='Бело-чёрная'] #commits"),
+    "themes": ("chooseTheme()", ".themeChoices [aria-pressed=true]"),
+    "console-themes": ("document.querySelector('[data-field=theme]').click()", ".paletteGrid [aria-selected=true]"),
     "settings": ("shellPreferences()", ".shell-options .pStatus:not([hidden])"),
     "authors": ("authorProfiles(authorPath(),'alex@example.org')", ".authorBook .primaryAuthor"),
     "server": ("render('server')", ".hubLog .commit"),
@@ -83,10 +89,29 @@ class Chrome:
             self.ready('.logRow .avatar.loaded')
         elif scene == 'console':
             self.ready('#commits .avatar.loaded')
+        if terminal and self.evaluate("getComputedStyle(document.querySelector('#diff')).fontSize") != '14px':
+            raise RuntimeError(f"Unexpected compact diff font size in {scene}")
         if scene in ACTIONS:
             action, selector = ACTIONS[scene]
             self.evaluate(action)
             self.ready(selector)
+        if scene == 'console-conflicts':
+            self.evaluate("run('zoom')")
+            self.ready('body.zoom #resolution')
+        if scene in ('conflicts', 'console-conflicts'):
+            if not self.evaluate(r'''(()=>{
+                const pane=document.querySelector('.conflictWorkspace');
+                const fields=pane.querySelectorAll('textarea');
+                return fields.length===4 && pane.scrollWidth<=pane.clientWidth+1 &&
+                    [...fields].every(field=>field.offsetWidth>150 && getComputedStyle(field).color!=='rgba(0, 0, 0, 0)');
+            })()'''):
+                raise RuntimeError(f"Clipped conflict workspace in {scene}")
+        if scene in ("themes", "console-themes"):
+            expected = 55 if scene == "themes" else 54
+            if self.evaluate("document.querySelectorAll('.paletteHeading').length") != 2 or self.evaluate(
+                "document.querySelectorAll('.themeChoices button,.paletteGrid [role=option]').length"
+            ) != expected:
+                raise RuntimeError(f"Incomplete theme picker in {scene}")
         self.evaluate("""(async()=>{
           await document.fonts.ready;
           await Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations===1)

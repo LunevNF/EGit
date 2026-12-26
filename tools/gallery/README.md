@@ -6,7 +6,7 @@
 
 ## English
 
-The gallery job serves a temporary copy of the bundled UI on loopback. Only this copy uses the synthetic Git data in demo.json. The job starts windowed Google Chrome with a temporary profile on Xvfb. It captures 18 scenes in each language, checks timestamps and image dimensions, then generates WebP previews and two 14-frame GIFs. The history tour checks pagination and searches all 625 commits. The actions and search frames are used only in the GIFs. The PR artifact is available for seven days.
+The gallery job serves a temporary copy of the bundled UI on loopback. Only this copy uses the synthetic Git data in demo.json. The job starts windowed Google Chrome with a temporary profile on Xvfb. It captures 22 scenes in each language, checks timestamps and image dimensions, then generates WebP previews and two 16-frame GIFs. The history tour checks pagination and searches all 625 commits. The actions and search frames are used only in the GIFs. The PR artifact is available for seven days.
 
 Only a successful release of the latest version updates the gallery branch. The job uses a normal fast-forward push. It cannot change main through this step. If publication fails, rerun the release job with the original artifacts. Do not edit the generated images manually.
 
@@ -20,7 +20,7 @@ xvfb-run -a -s "-screen 0 2048x2048x24" /usr/bin/python3 -B tools/gallery/build.
 
 ## Русский
 
-Задача gallery запускает локальный сервер с временной копией интерфейса EGit. Только эта копия использует демонстрационные данные из demo.json. Обычный Google Chrome запускается с временным профилем на виртуальном дисплее Xvfb. Задача снимает по 18 экранов на каждом языке, проверяет время коммитов и размеры снимков, создаёт миниатюры WebP и две GIF по 14 кадров. Сценарий проверяет подгрузку страниц и поиск по всем 625 коммитам. Кадры с меню действий и поиском входят только в GIF. Артефакт проверки PR доступен семь дней.
+Задача gallery запускает локальный сервер с временной копией интерфейса EGit. Только эта копия использует демонстрационные данные из demo.json. Обычный Google Chrome запускается с временным профилем на виртуальном дисплее Xvfb. Задача снимает по 22 экрана на каждом языке, проверяет время коммитов и размеры снимков, создаёт миниатюры WebP и две GIF по 16 кадров. Сценарий проверяет подгрузку страниц и поиск по всем 625 коммитам. Кадры с меню действий и поиском входят только в GIF. Артефакт проверки PR доступен семь дней.
 
 Ветка gallery обновляется после успешной публикации последней версии. Этот шаг не изменяет main. Если отправить изображения не удалось, повторите задачу release с исходными артефактами. Вручную редактировать изображения не нужно.
 
