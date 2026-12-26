@@ -1,0 +1,26 @@
+[data-avatar] {
+  position: relative;
+  overflow: hidden;
+}
+[data-avatar] img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+[data-avatar].loaded { color: transparent; }
+[data-avatar].loaded img { opacity: 1; }
+#commits .author .avatar {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  width: 16px;
+  height: 16px;
+  margin-inline-end: 5px;
+  border-radius: 50%;
+  font-size: 9px;
+  line-height: 1;
+  background: color-mix(in srgb,currentColor 14%,transparent);
+}

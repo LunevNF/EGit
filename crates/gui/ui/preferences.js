@@ -150,6 +150,7 @@ window.shellPreferences = async function () {
         <option value="original">${t('ui.original')}</option>
       </select>
     </label>
+    <label><input id="gravatar" type="checkbox"><span><b>Gravatar</b><small>${t('ui.gravatarHint')}</small></span></label>
     <h2>${t('ui.defaultInterface')}</h2>
     <p>${t('ui.appliesToTheNextLaunch')}</p>
     <label><input type="radio" name="shell" value="gui"><span><b>${t('ui.desktopGui')}</b><small>${t('ui.workspaceWithSideNavigation')}</small></span></label>
@@ -183,6 +184,8 @@ window.shellPreferences = async function () {
   language.value = choice;
   const density = panel.querySelector('#history-density');
   density.value = compactHistory() ? 'compact' : 'original';
+  const gravatar = panel.querySelector('#gravatar');
+  gravatar.checked = localStorage.gravatar !== 'off';
   selected.checked = true;
   selected.focus();
   save.onclick = async () => {
@@ -190,13 +193,14 @@ window.shellPreferences = async function () {
     cancel.disabled = save.disabled = true;
     panel.oncancel = e => e.preventDefault();
     panel.querySelector('fieldset').disabled = true;
-    const shell = panel.querySelector('input:checked').value;
+    const shell = panel.querySelector('input[name=shell]:checked').value;
     try {
       const changed = await git.save();
       if (native && current !== shell) await invoke('shell_save', {shell});
       else if (!native) localStorage.defaultShell = shell;
       const switchLanguage = language.value !== choice && await saveLanguage(language.value);
-      const redraw = compactHistory() !== (density.value === 'compact');
+      const redraw = gravatar.checked !== (localStorage.gravatar !== 'off') || compactHistory() !== (density.value === 'compact');
+      localStorage.gravatar = gravatar.checked ? 'on' : 'off';
       localStorage.historyDensity = density.value;
       applyHistoryDensity();
       panel.close();
@@ -205,7 +209,7 @@ window.shellPreferences = async function () {
         return route('reloadLanguage');
       }
       if (redraw) {
-        if (document.querySelector('.log #rows')) drawRows();
+        if (document.querySelector('.timeline #rows')) drawRows();
         if (document.querySelector('#commits')) renderHistory();
         document.querySelector('.logRow.current, #commits .historyRow.selected')?.scrollIntoView({block:'nearest'});
       }
