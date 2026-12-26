@@ -31,6 +31,14 @@ The demo repository has 625 commits. History opens with 300 and loads more as yo
 | [![Projects, repositories and favorites](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects.jpg) | [![Remote and synchronization](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/server-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/server.jpg) |
 
 
+| Activity on other branches | Git Flow |
+|---|---|
+| [![Activity on other branches](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/activity-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/activity.jpg) | [![Git Flow](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/flow-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/flow.jpg) |
+
+| Commit actions | Full history search |
+|---|---|
+| [![Commit actions](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/actions-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/actions.jpg) | [![Full history search](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/search-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/search.jpg) |
+
 ## Files and commits
 
 | Stage changes and write a commit | File actions |

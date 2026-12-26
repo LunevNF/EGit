@@ -20,14 +20,18 @@ SCENES = {
     "mono": ".authorInfo", "console-paper": "#commits .age",
     "themes": ".authorInfo", "console-themes": "#commits .age",
     "settings": ".authorInfo", "authors": ".authorInfo",
-    "history": ".commitMeta", "console": "#commits .age", "projects": ".repoTitle",
+    "history": ".commitMeta", "console": "#commits .age", "projects": ".commitMeta",
     "server": ".commitMeta", "changes": ".line[data-block]", "menu": ".line[data-block]",
     "compare": ".line[data-block]", "edit": ".commitMeta", "conflicts": ".fileTree .item",
     "console-conflicts": "#remaining", "original": ".commitMeta",
     "console-compare": "#commits .marker.to", "branches": ".commitMeta",
-    "light": ".repoTitle", "portrait": ".commitMeta", "terminal-portrait": "#commits .age",
+    "activity": ".commitMeta", "flow": ".commitMeta",
+    "light": ".commitMeta", "portrait": ".commitMeta", "terminal-portrait": "#commits .age",
 }
 ACTIONS = {
+    "flow": ("document.querySelector('#side [data-do=flow]').click()", "[data-hub=feature]"),
+    "activity": ('''document.querySelector('.branchSignal').dispatchEvent(
+        new PointerEvent('pointerover',{bubbles:true,pointerType:'mouse'}))''', ".branchPopup time"),
     "mono": ("applyTheme('mono')", ".mono .authorInfo"),
     "console-paper": ("document.querySelector('#theme').value='Бело-чёрная'; document.querySelector('#theme').dispatchEvent(new Event('change'))", "[data-theme='Бело-чёрная'] #commits"),
     "themes": ("chooseTheme()", ".themeChoices [aria-pressed=true]"),
@@ -91,6 +95,18 @@ class Chrome:
             self.ready('#commits .avatar.loaded')
         if terminal and self.evaluate("getComputedStyle(document.querySelector('#diff')).fontSize") != '14px':
             raise RuntimeError(f"Unexpected compact diff font size in {scene}")
+        if scene in ('projects', 'light', 'activity'):
+            self.evaluate("document.querySelector('#side [data-do=catalog]').click()")
+            self.ready('.repoLine.active .repoTitle')
+            self.ready('.repoLine .branchSignal')
+            self.ready('.repoLine time[data-tip]:not(:empty)')
+            self.evaluate("document.querySelector('.repoLine.active input').click()")
+            self.ready('.repoLine.active input:checked')
+            if not self.evaluate('''['changes','history','flow'].every(key=>
+                document.querySelector('#side [data-do='+key+']')?.offsetWidth) &&
+                [...document.querySelectorAll('.repoLine[data-row]')].every(row=>
+                    row.querySelector('time[data-tip]')?.textContent.trim())'''):
+                raise RuntimeError(f"Incomplete navigation or missing activity dates in {scene}")
         if scene in ACTIONS:
             action, selector = ACTIONS[scene]
             self.evaluate(action)
@@ -137,12 +153,10 @@ class Chrome:
             self.history_frames(output, lang)
 
     def history_frames(self, output, lang):
-        frames = output/"frames"
-        frames.mkdir(exist_ok=True)
         def save(name):
             self.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))')
             image = self.send("Page.captureScreenshot", format="jpeg", quality=94, fromSurface=True)
-            (frames/(name+".jpg")).write_bytes(base64.b64decode(image["data"]))
+            (output/(name+".jpg")).write_bytes(base64.b64decode(image["data"]))
 
         self.evaluate('''document.querySelector('[data-ref-name="develop"]').dispatchEvent(
           new MouseEvent('contextmenu',{bubbles:true,clientX:440,clientY:142}))''')

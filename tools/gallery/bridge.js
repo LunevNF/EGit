@@ -37,19 +37,19 @@
   const catalog = data.folders.map((path,i) => ({
     provider:path==='EGit'?'github':['gitlab','github','forgejo'][i%3],
     other_branches:i%3===0 ? [
-      {name:'origin/develop',local:'develop',author:'Maya Lee',behind:2,ahead:0,time:Math.floor(now/1000)-7200},
+      {name:'origin/release/next',local:'release/next',author:'Maya Lee',behind:2,ahead:0,time:Math.floor(now/1000)-7200},
       {name:'origin/feature/review',author:'Leon Park',time:Math.floor(now/1000)-10800},
     ] : [],
     name:path.split('/').pop(), path:'D:/Demo/'+path,
     branch:path==='EGit'?'main':['develop','main','feature/checkout','release/2.5','fix/cache','main'][i%6],
     files:data.status.files.slice(0,i%3===0?i%5+1:0), ahead:i%4===0?2:0,
-    behind:i%5===0?3:0, last_commit:Math.floor(now/1000)-i*i*320,
+    behind:i%5===0?3:0, activity:Math.floor(now/1000)-(i%3===0?Math.min(i*i*320,7200):i*i*320),
   }));
   data.cached = data.scan = catalog;
-  if (['projects','light'].includes(scene)) {
-    data.root = 'D:/Demo';
-    data.launch = {view:'projects'};
-  }
+  const {files, ahead, behind} = data.status;
+  Object.assign(catalog.find(row=>row.path===data.root), {
+    files, ahead, behind, activity:Math.floor(Date.parse(data.history[0].date)/1000),
+  });
   if (scene.endsWith('compare')) data.launch = {view:'compare',a:data.history[7].hash,b:data.history[0].hash,file:''};
   if (['changes','menu'].includes(scene)) data.launch = {view:'changes',file:'src/graph.rs'};
   if (scene==='edit') data.status.files=[];
@@ -58,6 +58,7 @@
     for (const f of data.status.files.slice(0,2)) f.index=f.worktree='U';
   }
   if (terminal) sessionStorage.egitTransfer=JSON.stringify({...data.launch,path:data.root,root:'D:/Demo'});
+  else data.launch.root='D:/Demo';
   const summary = path => {
     const row=catalog.find(r=>r.path===path);
     return row && {...row,upstream:'origin/'+row.branch,remote:'origin',changed:row.files.length,conflicts:0};

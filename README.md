@@ -20,7 +20,7 @@ EGit is <strong>free</strong> for personal and commercial use.</p>
 
 [![Project tree and repository status](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects.jpg)
 
-## From a folder to a commit
+## 🗂️ From a folder to a commit
 
 Open a parent folder and choose **Find nested**. Mark a project root to keep related repositories together. Press **Ctrl+K** to jump to a repository or command.
 
@@ -43,7 +43,7 @@ Open a parent folder and choose **Find nested**. Mark a project root to keep rel
 | **55 desktop themes** | **54 console themes** |
 | [![Dark and light themes](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/themes.jpg) | [![Console theme picker](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-themes.jpg) |
 
-[**All 22 screenshots**](docs/media/README.md) | [Animated tour](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/tour.gif) | [Conflict editor](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-conflicts.jpg) | [Portrait layout](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/portrait.jpg)
+[**All 26 screenshots**](docs/media/README.md) | [🎬 Animated tour](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/tour.gif) | [Conflict editor](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-conflicts.jpg) | [Portrait layout](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/portrait.jpg)
 
 <a id="install"></a>
 
@@ -87,7 +87,7 @@ cargo test --workspace --locked
 
 [Build guide](docs/build.md) | [Client guide](docs/native.md#english) | [Design system](docs/design-system.md) | [Report an issue](https://github.com/LunevNF/EGit/issues/new/choose)
 
-## Source and contributions
+## 🤝 Source and contributions
 
 EGit is free for personal and business use under its [own license](LICENSE). You can inspect the code, modify it internally and submit changes to the official repository. The license prohibits selling EGit, charging for access and redistributing unofficial builds, including free copies. Preserve the original author and publisher credits, contacts and donation details in all copies, including forks. Only LunevNF may place or monetize ads in EGit. See sections 4.1 and 4.2.
 
@@ -135,7 +135,7 @@ EGit можно <strong>бесплатно</strong> использовать в 
 
 [![Дерево проектов и состояние репозиториев](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects.jpg)
 
-## От папки до коммита
+## 🗂️ От папки до коммита
 
 Откройте общую папку и нажмите **Найти вложенные**. Отметьте корень проекта, чтобы работать со связанными репозиториями вместе. **Ctrl+K** открывает поиск по репозиториям и командам.
 
@@ -160,7 +160,7 @@ EGit можно <strong>бесплатно</strong> использовать в 
 | **55 тем GUI** | **54 темы консоли** |
 | [![Тёмные и светлые темы](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/themes.jpg) | [![Выбор темы консоли](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-themes.jpg) |
 
-[**Все 22 снимка**](docs/media/ru/README.md) | [Демонстрация в GIF](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/tour.gif) | [Конфликты](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-conflicts.jpg) | [Вертикальный экран](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/portrait.jpg)
+[**Все 26 снимков**](docs/media/ru/README.md) | [🎬 Демонстрация в GIF](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/tour.gif) | [Конфликты](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-conflicts.jpg) | [Вертикальный экран](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/portrait.jpg)
 
 <a id="install-ru"></a>
 
@@ -204,7 +204,7 @@ cargo test --workspace --locked
 
 [Сборка](docs/build.md) | [Клиенты](docs/native.md#russian) | [Дизайн-система](docs/design-system.md) | [Создать задачу](https://github.com/LunevNF/EGit/issues/new/choose)
 
-## Исходный код и участие
+## 🤝 Исходный код и участие
 
 EGit бесплатен для личного и корпоративного использования. Исходный код доступен для изучения, внутренней доработки и подготовки PR. Продажа, платный доступ и распространение сторонних сборок запрещены. Во всех копиях, включая форки, сохраняйте данные автора и издателя, контакты и реквизиты для донатов. Только LunevNF вправе размещать рекламу в EGit и получать от неё доход. См. пункты 4.1 и 4.2 [лицензии](LICENSE).
 
