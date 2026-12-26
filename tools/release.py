@@ -17,11 +17,22 @@ def merged(pulls, sha):
                  and pr["merge_commit_sha"] == sha), None)
 
 
-def version(number):
+def next_version(base, tags):
+    series, patch = base.rsplit(".", 1)
+    pattern = re.compile(r"v" + re.escape(series) + r"\.(\d+)")
+    previous = [int(m[1]) for tag in tags if (m := pattern.fullmatch(tag))]
+    number = max(int(patch), max(previous, default=-1) + 1)
+    if number > 65535:
+        raise ValueError("Invalid patch number for Windows")
+    return f"{series}.{number}"
+
+
+def version():
     base = json.loads(Path("crates/gui/tauri.conf.json").read_text("utf8"))["version"]
-    if not 0 < number <= 65535:
-        raise ValueError("Invalid run number for Windows")
-    return f"{base.rsplit('.', 1)[0]}.{number}"
+    # Exclude this merge's own tag so reruns produce the same version.
+    tags = subprocess.check_output(["git", "tag", "--merged", "HEAD^1", "--list",
+                                    "v" + base.rsplit(".", 1)[0] + ".*"], text=True)
+    return next_version(base, tags.splitlines())
 
 
 def stamp(value):
@@ -98,7 +109,7 @@ def should_mark_latest(value, latest):
 def publish(value, pr):
     sha = os.environ["GITHUB_SHA"]
     if (os.environ["GITHUB_REPOSITORY"] != REPO or os.environ["GITHUB_REF"] != "refs/heads/main"
-            or not re.fullmatch("[a-f0-9]{40}", sha) or value != version(int(os.environ["GITHUB_RUN_NUMBER"]))):
+            or not re.fullmatch("[a-f0-9]{40}", sha) or value != version()):
         raise ValueError("Unexpected release context")
     if subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() != sha:
         raise ValueError("Unexpected checkout")
@@ -141,16 +152,16 @@ def publish(value, pr):
 
 
 if __name__ == "__main__":
-    command, arg = sys.argv[1:3]
+    command = sys.argv[1]
     if command == "version":
-        print("version=" + version(int(arg)))
+        print("version=" + version())
     elif command == "merged":
-        found = merged(json.load(sys.stdin), arg)
+        found = merged(json.load(sys.stdin), sys.argv[2])
         if found:
             print(f"merged={int(found)}")
     elif command == "stamp":
-        stamp(arg)
+        stamp(sys.argv[2])
     elif command == "publish":
-        publish(arg, int(sys.argv[3]))
+        publish(sys.argv[2], int(sys.argv[3]))
     else:
         raise SystemExit("Unknown command")

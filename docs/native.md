@@ -4,7 +4,7 @@
 
 # EGit client guide
 
-The GUI offers 25 themes. Use the top-right theme button or search for “Theme” with Ctrl+K. The built-in console has a theme selector in its top bar. In the native terminal, press T to cycle through 24 themes or F7 to open the full menu. Each interface remembers its own selection.
+The GUI offers 55 themes. Use the top-right theme button or search for “Theme” with Ctrl+K. The built-in console has a theme selector in its top bar. In the native terminal, press T to cycle through 54 themes or F7 to open the full menu. Each interface remembers its own selection.
 
 Extract the three programs into a permanent directory. Windows needs a current Git for Windows and WebView2 for the GUI. Run the TUI in a UTF-8 terminal. On Linux and macOS, omit `.exe`.
 
@@ -180,7 +180,7 @@ egit hosting github rust-lang/rust list
 
 # EGit - рабочий клиент
 
-В GUI доступны 25 тем. Нажмите кнопку темы справа вверху или найдите «Тема оформления» через Ctrl+K. Во встроенной консоли выберите тему в верхней строке. В отдельном терминале нажимайте T для перебора 24 тем или F7 для открытия полного списка. Каждый интерфейс запоминает свой выбор отдельно.
+В GUI доступны 55 тем. Нажмите кнопку темы справа вверху или найдите «Тема оформления» через Ctrl+K. Во встроенной консоли выберите тему в верхней строке. В отдельном терминале нажимайте T для перебора 54 тем или F7 для открытия полного списка. Каждый интерфейс запоминает свой выбор отдельно.
 
 В архиве три программы. Для Windows нужен актуальный Git for Windows, для окна GUI также WebView2. Распакуйте в постоянный каталог. Запускайте TUI из терминала с UTF-8. В Linux и macOS уберите расширение .exe.
 

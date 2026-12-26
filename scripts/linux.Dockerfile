@@ -9,6 +9,7 @@ RUN apt-get update -o Acquire::Retries=3 && \
         libayatana-appindicator3-dev librsvg2-dev patchelf
 WORKDIR /egit
 RUN pkg-config --exists dbus-1 || (apt-get update && apt-get install -y --no-install-recommends libdbus-1-dev)
+ARG EGIT_RELEASE_VERSION
 ARG EGIT_DEFAULT_FORGEJO_URL
 ARG EGIT_DEFAULT_FORGEJO_CLIENT_ID
 COPY Cargo.toml Cargo.lock README.md LICENSE ./

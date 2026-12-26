@@ -42,21 +42,26 @@ const fn rgb(n: u32) -> Color {
     Color::Rgb((n >> 16) as u8, (n >> 8) as u8, n as u8)
 }
 const fn mono(name: &'static str, bg: Color, fg: Color, dim: Color, selection: Color) -> Palette {
+    let [key, alt, add, del, warn] = if matches!(bg, Color::Black) {
+        [0x89a9cf, 0xaf9ac8, 0x82b9a2, 0xd08f98, 0xccac7e]
+    } else {
+        [0x395b80, 0x695080, 0x31664e, 0x8a404d, 0x775021]
+    };
     Palette {
         name,
         bg,
         fg,
         dim,
-        key: fg,
-        add: fg,
-        del: fg,
-        alt: fg,
+        key: rgb(key),
+        add: rgb(add),
+        del: rgb(del),
+        alt: rgb(alt),
         line: if matches!(bg, Color::Black) {
             rgb(0x666666)
         } else {
             rgb(0x888888)
         },
-        warn: fg,
+        warn: rgb(warn),
         selection,
     }
 }
@@ -134,6 +139,36 @@ fn palette(index: usize) -> Palette {
             "rose" => L::ThemeRose.get(),
             "olive" => L::ThemeOlive.get(),
             "china" => L::ThemeChina.get(),
+            "obsidian" => L::ThemeObsidian.get(),
+            "lagoon" => L::ThemeLagoon.get(),
+            "wine" => L::ThemeWine.get(),
+            "storm" => L::ThemeStorm.get(),
+            "moss" => L::ThemeMoss.get(),
+            "ember" => L::ThemeEmber.get(),
+            "iris" => L::ThemeIris.get(),
+            "carbon" => L::ThemeCarbon.get(),
+            "fjord" => L::ThemeFjord.get(),
+            "ultraviolet" => L::ThemeUltraviolet.get(),
+            "matcha" => L::ThemeMatcha.get(),
+            "midnight" => L::ThemeMidnight.get(),
+            "espresso" => L::ThemeEspresso.get(),
+            "raspberry" => L::ThemeRaspberry.get(),
+            "petrol" => L::ThemePetrol.get(),
+            "volcano" => L::ThemeVolcano.get(),
+            "denim" => L::ThemeDenim.get(),
+            "eclipse" => L::ThemeEclipse.get(),
+            "jade" => L::ThemeJade.get(),
+            "twilight" => L::ThemeTwilight.get(),
+            "linen" => L::ThemeLinen.get(),
+            "cloud" => L::ThemeCloud.get(),
+            "pistachio" => L::ThemePistachio.get(),
+            "lilac" => L::ThemeLilac.get(),
+            "lemon" => L::ThemeLemon.get(),
+            "seafoam" => L::ThemeSeafoam.get(),
+            "clay" => L::ThemeClay.get(),
+            "glacier" => L::ThemeGlacier.get(),
+            "magnolia" => L::ThemeMagnolia.get(),
+            "silver" => L::ThemeSilver.get(),
             _ => id,
         },
         bg: rgb(bg),
