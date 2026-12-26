@@ -16,6 +16,8 @@ EGit is <strong>free</strong> for personal and commercial use.</p>
 
 <p align="center"><a href="#install">Install</a> | <a href="#gallery">Gallery</a> | <a href="https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/tour.gif">Watch the tour</a> | <a href="docs/workflows.md#english">Guide</a> | <a href="#build">Build</a> | <a href="#russian">Русский</a></p>
 
+> 📣 **Find EGit useful?** I’d love it if you shared [EGit](https://github.com/LunevNF/EGit) in a blog post, team chat, or developer community.
+
 [![Project tree and repository status](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects.jpg)
 
 ## From a folder to a commit
@@ -31,7 +33,7 @@ Open a parent folder and choose **Find nested**. Mark a project root to keep rel
 
 <a id="gallery"></a>
 
-## Gallery
+## 🖼️ Gallery
 
 [![Desktop commit graph, branches and changed files](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/history-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/history.jpg)
 
@@ -45,7 +47,9 @@ Open a parent folder and choose **Find nested**. Mark a project root to keep rel
 
 <a id="install"></a>
 
-## Install and start
+<a id="install-and-start"></a>
+
+## 🚀 Install and start
 
 [Download the latest release](https://github.com/LunevNF/EGit/releases/latest) and install Git. Choose one package for your system. The Tags page contains source archives.
 
@@ -68,7 +72,9 @@ The builds are unsigned. Compare the package hash with `SHA256SUMS`. Avoid versi
 
 <a id="build"></a>
 
-## Build from source
+<a id="build-from-source"></a>
+
+## 🛠️ Build from source
 
 Install Rust, Git and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). Run a client from the repository root or execute the test suite.
 
@@ -83,7 +89,7 @@ cargo test --workspace --locked
 
 ## Source and contributions
 
-EGit is free for personal and business use under its [own license](LICENSE). You can inspect the code, modify it internally and submit changes to the official repository. The license prohibits selling EGit, charging for access and redistributing unofficial builds, including free copies. Preserve the original author and publisher credits, contacts and donation details in all copies, including forks. See section 4.1.
+EGit is free for personal and business use under its [own license](LICENSE). You can inspect the code, modify it internally and submit changes to the official repository. The license prohibits selling EGit, charging for access and redistributing unofficial builds, including free copies. Preserve the original author and publisher credits, contacts and donation details in all copies, including forks. Only LunevNF may place or monetize ads in EGit. See sections 4.1 and 4.2.
 
 [Official repository](https://github.com/LunevNF/EGit) | [Releases](https://github.com/LunevNF/EGit/releases) | [License](LICENSE) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md)
 
@@ -91,7 +97,9 @@ Issues, commit messages and PRs are welcome in English or Russian.
 
 <a id="support"></a>
 
-## Support EGit
+<a id="support-egit"></a>
+
+## 💜 Support EGit
 
 **Enjoying EGit? You can support the developer with a donation :)**
 
@@ -123,6 +131,8 @@ EGit можно <strong>бесплатно</strong> использовать в 
 
 <p align="center"><a href="#install-ru">Установка</a> | <a href="#gallery-ru">Галерея</a> | <a href="https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/tour.gif">Демо в GIF</a> | <a href="docs/workflows.md#russian">Руководство</a> | <a href="#build-ru">Сборка</a> | <a href="#english">English</a></p>
 
+> 📣 **Пользуетесь EGit?** Буду рад, если расскажете о [проекте](https://github.com/LunevNF/EGit) в статье, рабочем чате или сообществе разработчиков.
+
 [![Дерево проектов и состояние репозиториев](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects.jpg)
 
 ## От папки до коммита
@@ -138,7 +148,9 @@ EGit можно <strong>бесплатно</strong> использовать в 
 
 <a id="gallery-ru"></a>
 
-## Галерея
+<a id="галерея"></a>
+
+## 🖼️ Галерея
 
 [![Граф коммитов, ветки и файлы в графическом клиенте](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/history-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/history.jpg)
 
@@ -152,7 +164,9 @@ EGit можно <strong>бесплатно</strong> использовать в 
 
 <a id="install-ru"></a>
 
-## Установка и запуск
+<a id="установка-и-запуск"></a>
+
+## 🚀 Установка и запуск
 
 Установите Git и выберите один пакет из [последнего релиза](https://github.com/LunevNF/EGit/releases/latest). В разделе Tags лежат архивы исходного кода.
 
@@ -175,7 +189,9 @@ EGit можно <strong>бесплатно</strong> использовать в 
 
 <a id="build-ru"></a>
 
-## Сборка из исходников
+<a id="сборка-из-исходников"></a>
+
+## 🛠️ Сборка из исходников
 
 Установите Rust, Git и [зависимости Tauri](https://v2.tauri.app/start/prerequisites/). Из корня репозитория запустите нужный клиент или тесты.
 
@@ -190,7 +206,7 @@ cargo test --workspace --locked
 
 ## Исходный код и участие
 
-EGit бесплатен для личного и корпоративного использования. Исходный код доступен для изучения, внутренней доработки и подготовки PR. Продажа, платный доступ и распространение сторонних сборок запрещены. Во всех копиях, включая форки, сохраняйте данные автора и издателя, контакты и реквизиты для донатов согласно пункту 4.1 [лицензии](LICENSE).
+EGit бесплатен для личного и корпоративного использования. Исходный код доступен для изучения, внутренней доработки и подготовки PR. Продажа, платный доступ и распространение сторонних сборок запрещены. Во всех копиях, включая форки, сохраняйте данные автора и издателя, контакты и реквизиты для донатов. Только LunevNF вправе размещать рекламу в EGit и получать от неё доход. См. пункты 4.1 и 4.2 [лицензии](LICENSE).
 
 [Официальный репозиторий](https://github.com/LunevNF/EGit) | [Выпуски](https://github.com/LunevNF/EGit/releases) | [Лицензия](LICENSE) | [Предложить изменение](CONTRIBUTING.md) | [Безопасность](SECURITY.md)
 
@@ -198,7 +214,9 @@ EGit бесплатен для личного и корпоративного и
 
 <a id="donate-ru"></a>
 
-## Поддержать EGit
+<a id="поддержать-egit"></a>
+
+## 💜 Поддержать EGit
 
 **Тебе понравился EGit? Ты можешь поддержать автора донатом :)**
 
