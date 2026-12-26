@@ -96,7 +96,7 @@ async function verifyExplorer() {
     if (!elements.has(selector)) elements.set(selector,{
       scrollTop:0, children:[], classList:{add(){}}, querySelectorAll:()=>[],
       setAttribute(name,value){this[name]=value;},
-      querySelector:element, scrollIntoView(){},
+      querySelector:s=>s==='#newFolder'?null:element(s), dataset:{}, scrollIntoView(){},
     });
     return elements.get(selector);
   }
@@ -274,10 +274,10 @@ verifyExplorer().then(()=>console.log('Explorer IPC, selection, scan progress, c
 function verifyReturn() {
   const stub={classList:{toggle(){}},replaceChildren(){}};
   const sandbox=vm.createContext({
-    localStorage:{},window:{projectKey}, $:()=>stub, t:key=>key, editorOptions:{},
+    setTimeout,clearTimeout,localStorage:{},window:{projectKey,addEventListener(){}}, $:()=>stub, t:key=>key, editorOptions:{},
     document:{body:stub,querySelector:selector=>selector==='.catalogRows'?{scrollTop:342}:stub},
   });
-  for(const file of ['app.js','catalog.js']) vm.runInContext(ui(file),sandbox);
+  for(const file of ['session.js','app.js','catalog.js']) vm.runInContext(ui(file),sandbox);
   vm.runInContext(`
     sidebar=()=>{};
     let stops=0;
@@ -356,41 +356,33 @@ async function verifyBatch() {
   assert.equal(shown,0);
   sync.visible(group.items);
   const all = element('.scopeSelection input');
+  await sync.refresh('fetch');
+  assert.equal(shown,0);
+  assert.deepEqual(calls,['Cinema/backend','Cinema/frontend']);
+  assert.match(sync.row(group.items[1]),/offline/);
+  calls.length=0;
+  sync.toggle(group.items[0],true);
+  await sync.refresh('fetch');
+  assert.deepEqual(calls,['Cinema/backend']);
   all.checked = true;
   all.onchange();
   assert.ok(group.items.every(sync.checked));
-  await sync.refresh('fetch');
-  assert.equal(shown,1);
-  assert.deepEqual(calls,[]);
-  assert.match(dialog.innerHTML,/Cinema\/local/);
-  assert.match(dialog.innerHTML,/2\/3/);
-  element('button').onclick();
-  assert.deepEqual(calls,[]);
-  await sync.refresh('fetch');
-  await element('.primary').onclick();
-  assert.deepEqual(calls,['Cinema/backend','Cinema/frontend']);
-  assert.match(outputs[1].textContent,/offline/);
-  assert.equal(outputs[0].className,'success');
   assert.match(sync.row(group.items[0]),/behind: 5/);
   calls.length = 0;
   sync.toggle(group.items[2],false);
   assert.equal(all.indeterminate,true);
   await sync.refresh('pull');
-  assert.match(dialog.innerHTML,/1\/2/);
-  assert.doesNotMatch(dialog.innerHTML,/Cinema\/local/);
-  await element('.primary').onclick();
+  assert.equal(shown,0);
   assert.deepEqual(calls,[['frontend','pull','pull-ticket']]);
   sync.visible(group.items.slice(0,1));
   assert.equal(sync.checked(group.items[1]),false);
   assert.equal(all.checked,true);
   await sync.refresh('push');
-  assert.match(dialog.innerHTML,/1\/1/);
-  assert.doesNotMatch(dialog.innerHTML,/Cinema\/frontend/);
-  await element('.primary').onclick();
+  assert.equal(shown,0);
   assert.deepEqual(calls[1],['backend','push','push-ticket']);
   sync.paint({...group,path:'Studio'});
   assert.equal(sync.checked(group.items[0]),false);
-  console.log('Project filters, confirmation, skipped remotes, partial failure and stop passed');
+  console.log('Project filters, direct sync, skipped remotes, partial failure and stop passed');
 }
 verifyBatch().catch(error=>{console.error(error);process.exitCode=1;});
 
@@ -488,9 +480,7 @@ async function verifyCachedStatuses() {
   sync.toggle(items[0],true);
   model.readStatus=async()=>saved;
   await sync.refresh('fetch');
-  assert.match(dialog.innerHTML,/0\/1/);
-  assert.doesNotMatch(dialog.innerHTML,/bad-token/);
-  assert.match(dialog.innerHTML,/class="primary" disabled/);
+  assert.equal(dialog.innerHTML,undefined);
   finish(fresh);
   await small;
   assert.match(sync.row(items[0]),/batch.error/);

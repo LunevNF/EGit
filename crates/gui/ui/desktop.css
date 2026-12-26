@@ -443,17 +443,6 @@ label {
   overflow-wrap: anywhere;
   padding: 10px;
 }
-#toast {
-  position: fixed;
-  bottom: 48px;
-  left: 50%;
-  transform: translateX(-50%);
-  border-radius: 8px;
-  background: var(--text);
-  color: var(--bg);
-  padding: 12px 20px;
-  z-index: 4;
-}
 .empty {
   padding: 32px;
   color: var(--muted);
@@ -997,9 +986,6 @@ header > [data-do='theme'] {
 }
 .focus .files {
   display: none;
-}
-#toast {
-  z-index: 7;
 }
 .entry {
   scroll-margin-top: 34px;

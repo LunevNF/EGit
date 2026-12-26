@@ -6,7 +6,10 @@ use crate::i18n::{client, text};
 pub(crate) use process::execute;
 use process::output;
 pub(crate) use process::{merge_tree, rebase_sequence, run};
-pub use project::{cached_statuses, project_fetch, project_status, project_sync, ProjectStatus};
+pub use project::{
+    branch_refs, branch_sync, cached_statuses, project_fetch, project_status, project_sync,
+    BranchRef, ProjectStatus,
+};
 use serde::Serialize;
 use std::path::{Component, Path};
 
@@ -142,25 +145,41 @@ fn parse_status(header: &str, files: Vec<Change>) -> Status {
 
 pub fn history(path: &str) -> Result<Vec<Commit>, String> {
     repo(path)?;
-    log_rows(path, "")
+    read_commits(path, "", None)
 }
 pub fn file_history(path: &str, file: &str) -> Result<Vec<Commit>, String> {
     repo(path)?;
     check_file(file)?;
-    log_rows(path, file)
+    read_commits(path, file, None)
 }
-fn log_rows(path: &str, file: &str) -> Result<Vec<Commit>, String> {
+
+/// Resolve exact endpoints outside the current page or file history.
+pub fn commit_details(path: &str, hash: &str) -> Result<Commit, String> {
+    repo(path)?;
+    oid(hash)?;
+    read_commits(path, "", Some(hash))?
+        .pop()
+        .ok_or_else(|| text(client::COMMIT_ID).into())
+}
+
+fn read_commits(path: &str, file: &str, revision: Option<&str>) -> Result<Vec<Commit>, String> {
     let mut args = vec![
         "log",
-        "--exclude=refs/egit/undo/*",
-        "--all",
-        "--date-order",
-        "-300",
         "-z",
         "--format=%H%x00%P%x00%an%x00%aI%x00%s%x00%D%x00%ae",
     ];
-    if !file.is_empty() {
-        args.extend(["--", file]);
+    if let Some(hash) = revision {
+        args.extend(["-1", hash, "--"]);
+    } else {
+        args.extend([
+            "--exclude=refs/egit/undo/*",
+            "--all",
+            "--date-order",
+            "-300",
+        ]);
+        if !file.is_empty() {
+            args.extend(["--", file]);
+        }
     }
     let log = run(path, &args)?;
     let mut lanes: Vec<&str> = vec![];

@@ -2,6 +2,39 @@ use crate::i18n::Label as L;
 use egit_core as git;
 use serde_json::{json, Value};
 
+/// Capture the checked tips and checkout before any user interaction.
+pub(super) struct MergePlan {
+    branch: String,
+    base: String,
+    head: String,
+    pub fast_forward: bool,
+}
+impl MergePlan {
+    pub fn from_report(data: &Value, branch: &str) -> Option<Self> {
+        Some(Self {
+            branch: branch.into(),
+            base: data["base"].as_str()?.into(),
+            head: data["head"].as_str()?.into(),
+            fast_forward: data["clean"] == true
+                && data["files"].as_array()?.is_empty()
+                && data["fast_forward"] == true,
+        })
+    }
+
+    pub fn apply(plan: Option<Self>, path: &str) -> Result<String, String> {
+        let plan = plan.ok_or_else(|| L::MissingReport.to_string())?;
+        if git::status(path)?.branch != plan.branch {
+            return Err(L::Mismatch.to_string());
+        }
+        let op = if plan.fast_forward {
+            "merge-ff"
+        } else {
+            "merge-checked"
+        };
+        git::history_action(path, op, &plan.head, &plan.base)
+    }
+}
+
 fn target(rows: &str, number: &str, sha: &str) -> Result<(String, String), String> {
     let rows: Vec<Value> = serde_json::from_str(rows).map_err(|_| L::NoPrs.get())?;
     let number = number.parse::<u64>().map_err(|_| L::CheckNumber.get())?;
@@ -17,7 +50,12 @@ fn target(rows: &str, number: &str, sha: &str) -> Result<(String, String), Strin
     Ok((base.into(), head.into()))
 }
 
-fn predict(path: &str, host: bool, op: &str, fields: &[String; 5]) -> Result<String, String> {
+pub(super) fn predict(
+    path: &str,
+    host: bool,
+    op: &str,
+    fields: &[String; 5],
+) -> Result<String, String> {
     if path.is_empty() {
         return Err(L::OpenLocal.get().into());
     }
@@ -49,7 +87,7 @@ fn predict(path: &str, host: bool, op: &str, fields: &[String; 5]) -> Result<Str
     Ok(report)
 }
 
-fn describe(result: Result<String, String>, host: bool) -> Result<String, String> {
+pub(super) fn describe(result: Result<String, String>, host: bool) -> Result<String, String> {
     let source = if host {
         L::Snapshot.get()
     } else {

@@ -100,7 +100,7 @@ function renderTree() {
           heading +
           button(
             'repo-' + repos.indexOf(r),
-            `<b>${r === repo ? '▶' : '└'}</b><span>${escapeText(r.name)}</span><small class="${r.files.length ? 'warn' : 'ok'}">${r.files.length ? '± ' + r.files.length : '✓'}</small><small>↑${r.ahead}</small>`,
+            `<b>${r === repo ? '▶' : '└'}</b><span>${escapeText(r.name)}</span><small class="${r.files.length ? 'warn' : 'ok'}">${r.files.length ? '± ' + r.files.length : '✓'}</small><small>${window.explorerIcon('ahead',14)} ${r.ahead}</small>`,
             'row' + (r === repo ? ' selected' : ''),
           )
         );
@@ -183,8 +183,8 @@ function graph(row) {
 function renderHistory() {
   const filtered = selectedCommits();
   $('#commitQuery').value = repo.query;
-  $('#remote').textContent =
-    (repo.remote === '' ? 'локально' : 'origin ↑' + repo.ahead + ' ↓0') +
+  $('#remote').innerHTML =
+    (repo.remote === '' ? 'локально' : `origin ${window.explorerIcon('behind',14)} 0  ${window.explorerIcon('ahead',14)} ${repo.ahead}`) +
     ' - ' +
     filtered.length +
     '/' +

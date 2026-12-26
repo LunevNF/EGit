@@ -43,7 +43,7 @@
     const profile=account?.connected?account.provider.split(':')[1]||t('account.default'):t('ops.disconnected');
     const origin=remotes.includes('origin')?
       `<b>${svg(glyph())}${names[glyph()]||'Git'} <small>origin</small></b>
-      ${account?'<span>'+esc(account.host)+'</span>':''}
+      ${account?.host && !address?'<span>'+esc(account.host)+'</span>':''}
       ${address?`<div class="flex ssh"><code dir="ltr">${esc(address)}</code>${control('copy','','copy','inlineIcon',t('about.copy'))}</div>`:''}`:
       `<div class="flex">${control('publish',t('ops.configureOrigin'),'server','primary')}${control('remote',t('ops.connect'),'plus')}</div>`;
     const connection=`<div class="pad stack">${origin}<div class="flex"><small>API</small>${esc(profile)}
@@ -110,16 +110,55 @@
     main.innerHTML=`<div class="remoteHub ${terminal?'term':''}"></div>`;
     window.refreshHub();
   };
+  function editConnection(op) {
+    const identity = op==='identity';
+    const trigger = active().querySelector('[data-hub="'+op+'"]');
+    const section = trigger.closest('section');
+    const body = section.querySelector('.pad');
+    if (section.querySelector('form')) return;
+    const [name,email] = author.split(/\r?\n/);
+    const input = (key,label,value='') => '<label>'+esc(label)+'<input name="'+key+'" value="'+esc(value)+'" required></label>';
+    const form = document.createElement('form');
+    form.className = 'stack pad hubEdit';
+    form.innerHTML = (identity ? input('name',t('ops.author'),name)+input('email',t('ops.email'),email) : input('value',commands.remote[2]))+
+      '<span role="alert"></span><div class="flex wrap">'+control('cancelEdit',t('ui.cancel'))+
+      '<button class="primary">'+t(identity?'ops.save':'ops.connect')+'</button></div>';
+    body.hidden = true;
+    trigger.disabled = true;
+    section.append(form);
+    const close = () => { form.remove(); body.hidden=false; trigger.disabled=false; trigger.focus(); };
+    form.querySelector('[data-hub=cancelEdit]').onclick=close;
+    form.onkeydown = e => { if(e.key==='Escape'){ e.stopPropagation(); close(); } };
+    form.onsubmit = async e => {
+      e.preventDefault();
+      if (pending) return;
+      const data = new FormData(form);
+      const value = identity ? data.get('name').trim()+' <'+data.get('email').trim()+'>' : data.get('value').trim();
+      const error = form.querySelector('[role=alert]');
+      if (identity && (!data.get('name').trim() || !data.get('email').trim())) {error.textContent=t('ops.missing');return;}
+      if (!identity && /^https?:\/\/[^/]*@/i.test(value)) {error.textContent=t('ops.credentials');return;}
+      if (!value) {error.textContent=t('ops.missing');return;}
+      lock(true);
+      try {
+        await action(op,value);
+        if (!form.isConnected) return;
+        state.log.unshift(commands[op][0]);
+        await openRepo(state.path,false,{view:'server'});
+      } catch (e) { error.textContent=String(e); }
+      finally { lock(false); }
+    };
+    form.querySelector('input').focus();
+  }
   function edit(op){
-    const identity=op==='identity', [name,email]=author.split(/\r?\n/);
+    if(op==='identity'||op==='remote')return editConnection(op);
     const input=(key,label,value='')=>`<label>${esc(label)}<input name="${key}" value="${esc(value)}" required></label>`;
-    modal(identity?t('ops.projectAuthor'):commands[op][0],`<form class="hubForm">
-      ${identity?input('name',t('ops.author'),name)+input('email',t('ops.email'),email):input('value',commands[op][2])}
+    modal(commands[op][0],`<form class="hubForm">
+      ${input('value',commands[op][2])}
       <button class="primary">${commands[op][0]}</button></form>`);
     box.querySelector('.hubForm').onsubmit=e=>{
       e.preventDefault();
       const f=new FormData(e.target);
-      const value=identity?f.get('name').trim()+' <'+f.get('email').trim()+'>':f.get('value').trim();
+      const value=f.get('value').trim();
       box.close();perform(op,value).catch(failure);
     };
   }

@@ -23,6 +23,34 @@ pub(crate) fn directory() -> Option<PathBuf> {
     base.map(|path| path.join("MySoft").join("EGit"))
 }
 
+/// Navigation is kept apart from account and Git settings.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct TerminalLocation {
+    pub root: String,
+    pub path: String,
+    pub sha: String,
+    pub file: String,
+    pub mode: String,
+    pub panel: usize,
+    pub history: bool,
+    pub page: usize,
+}
+
+pub fn terminal_navigation() -> String {
+    let Some(path) = directory().map(|dir| dir.join("terminal-navigation.json")) else {
+        return String::new();
+    };
+    if !fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() <= 1024 * 1024) {
+        return String::new();
+    }
+    fs::read_to_string(path).unwrap_or_default()
+}
+
+pub fn save_terminal_navigation(value: &str) -> Result<(), String> {
+    let dir = directory().ok_or(text(client::PROFILE))?;
+    write_setting(&dir, "terminal-navigation.json", value)
+}
+
 fn setting(directory: &Path, key: &str) -> Option<String> {
     let path = directory.join(key);
     let meta = fs::metadata(&path).ok()?;

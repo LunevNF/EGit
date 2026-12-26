@@ -13,7 +13,7 @@ if (process.env.RELEASE_MODE === 'publish-preview') {
 }
 assert.equal(git('status', '--porcelain'), '', 'Use a clean checkout');
 assert(!existsSync(resolve(cwd, 'dist')), 'Use an empty build workspace');
-for (const name of ['i18n', 'revisions', 'file_menu', 'native_ui', 'terminal_ui', 'review', 'accounts', 'about', 'window_controls', 'catalog', 'dropdowns', 'clone', 'folders', 'hub_library', 'design_system']) {
+for (const name of ['i18n', 'session', 'revisions', 'file_menu', 'native_ui', 'terminal_ui', 'review', 'accounts', 'about', 'window_controls', 'catalog', 'dropdowns', 'clone', 'folders', 'hub_library', 'design_system']) {
   execFileSync(process.execPath, [resolve(__dirname, 'test_' + name + '.js')], { cwd, stdio: 'inherit' });
 }
 require('./test_copy.cjs');

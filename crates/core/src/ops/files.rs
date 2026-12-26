@@ -74,7 +74,7 @@ fn invalid_part(part: &str) -> bool {
     false
 }
 
-fn target(root: &Path, file: &str) -> Result<(PathBuf, bool), String> {
+pub(super) fn target(root: &Path, file: &str) -> Result<(PathBuf, bool), String> {
     check_file(file).map_err(|_| UNSAFE)?;
     if file.split('/').any(invalid_part) {
         return Err(UNSAFE.into());

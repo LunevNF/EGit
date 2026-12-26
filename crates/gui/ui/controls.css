@@ -264,8 +264,35 @@ body>header #context .host-gitlab,.badge .host-gitlab { color:var(--gold); }
 .canvas .source { --line-number:max(5.5ch,3.8em); --change-sign:1.55em; }
 .canvas .source .plain { font:inherit; }
 .reader .compare > div:not(.jumps) { flex:1; padding-right:4px; }
-.reader .compare.two > div:first-child { flex:0 1 50%; }
-.reader .compare.two > div:nth-child(2) { flex:1 1 auto; }
+/* Reserve the same scrollbar gutter on the labels and on the diff.
+   Navigation consumes only the end of the right-hand column. */
+.reader .compare.two, .reader .canvas.two { scrollbar-gutter:stable; }
+.reader .compare.two {
+  display:grid;
+  grid-template-columns:50% minmax(0,1fr) max-content;
+  overflow:hidden;
+}
+.reader .compare.two > div:not(.jumps) { width:auto; }
+.reader .compare .ell { min-width:0; line-height:1.35; }
+.reader .compare > .revisionHeading:not(.jumps) { gap:7px; font-size:12px; }
+.revisionHeading strong,.revisionHeading code { flex:none; }
+.revisionHeading strong { font-weight:550; }
+.revisionHeading code { color:var(--blue); font-size:11px; }
+.revisionHeading bdi { color:var(--text); flex:0 0 auto; max-width:40%; }
+.revisionHeading span.ell { font-weight:400; }
+@container (max-width:780px) {
+  .revisionHeading span.ell { display:none; }
+  .revisionHeading bdi { flex-shrink:1; max-width:none; }
+  .reader .compare > .revisionHeading:not(.jumps) { gap:4px; padding-left:6px; }
+}
+@container (max-width:600px) {
+  .revisionHeading strong { display:none; }
+}
+@container (max-width:510px) {
+  .reader .compare.two > div:not(.jumps) { padding-inline:5px; gap:4px; }
+  .reader .compare.two .jumps .symbol { width:21px; }
+  .reader .compare.two .codeZoom { gap:0; margin:0; padding:0; }
+}
 .reader .compare .jumps { position:static; flex:none; padding-inline:6px; }
 .codeZoom {
   display:inline-flex;

@@ -7,6 +7,7 @@ mod hub;
 mod i18n;
 mod patch;
 mod projects;
+mod session;
 mod summary;
 mod view;
 
@@ -101,7 +102,11 @@ fn main() -> io::Result<()> {
             return Err(io::Error::other(L::OneFolder.get()));
         }
     }
-    let root = root.unwrap_or(env::current_dir()?);
+    let resume = root.is_none() && !dump && !history && pair.is_none();
+    let mut navigation = session::Navigation::read();
+    let root = root
+        .or_else(|| resume.then(|| navigation.root()).flatten())
+        .unwrap_or(env::current_dir()?);
     let is_file = root.is_file();
     if !root.exists() {
         return Err(io::Error::other(L::FolderMissing.get()));
@@ -116,6 +121,10 @@ fn main() -> io::Result<()> {
         (root, String::new())
     };
     let mut app = App::start(root, dump);
+    if resume {
+        navigation.open(&mut app);
+    }
+    navigation.attach(&app);
     app.auto_language = shell::language_choice() == "auto";
     app.theme = shell::terminal_theme();
     if !relative.is_empty() {
@@ -173,6 +182,7 @@ fn main() -> io::Result<()> {
             h.poll()
         }
         app.poll_patch();
+        navigation.observe(&mut app);
         term.draw(|frame| view::draw(frame, &mut app))?;
         let wait = if app.diff.loading() {
             40
@@ -249,6 +259,7 @@ fn main() -> io::Result<()> {
             }
         }
     }
+    navigation.flush();
     Ok(())
 }
 

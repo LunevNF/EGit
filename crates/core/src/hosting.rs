@@ -77,12 +77,22 @@ fn request(
         };
         let mut req = request(provider, project, command, title, base, head)?;
         let body = req.body.as_mut().ok_or(text(INVALID_REQUEST))?;
+        if command == "release" && !payload["draft"].is_null() {
+            let draft = payload["draft"].as_bool().ok_or(text(INVALID_REQUEST))?;
+            if draft && gl {
+                return Err(text(INVALID_REQUEST).into());
+            }
+            if !gl {
+                body["draft"] = json!(draft);
+            }
+        }
         if !description.is_empty() || command == "create" {
             body[if gl { "description" } else { "body" }] = json!(description);
         }
         return Ok(req);
     }
     let sha = |v: &str| matches!(v.len(), 40 | 64) && v.bytes().all(|b| b.is_ascii_hexdigit());
+    let op = if op == "review-state" { "detail" } else { op };
     if matches!(
         op,
         "detail" | "comment" | "merge" | "review-diff" | "approve" | "comments"
@@ -221,6 +231,22 @@ fn request(
     Ok(Request { route, body })
 }
 
+fn review_state(v: &Value, provider: &str) -> Value {
+    // Missing server support is not evidence that automatic merging is off.
+    let automatic = match provider {
+        "github" => v.get("auto_merge").map(|mode| !mode.is_null()),
+        "gitlab" => v["merge_when_pipeline_succeeds"].as_bool(),
+        _ => None,
+    };
+    json!({
+        "sha":v["head"]["sha"].as_str().or_else(||v["sha"].as_str()),
+        "from":v["head"]["ref"].as_str().or_else(||v["source_branch"].as_str()),
+        "to":v["base"]["ref"].as_str().or_else(||v["target_branch"].as_str()),
+        "automatic":automatic,
+        "open":matches!(v["state"].as_str(),Some("open"|"opened")) && v["merged"] != true
+    })
+}
+
 fn describe(v: &Value) -> String {
     let id = v
         .get("iid")
@@ -343,6 +369,10 @@ pub fn hosting(
         return serde_json::to_string(&account_profiles(provider)?).map_err(|e| e.to_string());
     }
     let account = Account::parse(provider)?;
+    if op == "open-applications" {
+        webbrowser::open(&account.applications_url(value)?).map_err(|_| text(BROWSER_ERROR))?;
+        return Ok(String::new());
+    }
     let provider = account.provider;
     let server = Server::load(account)?;
     let profile = &server.profile;
@@ -350,7 +380,7 @@ pub fn hosting(
     if op == "profile" {
         let available = !account.named() || profile.custom;
         return Ok(
-            json!({"host":host,"configured":available && !profile.id.is_empty() && !host.is_empty(),
+            json!({"host":host,"applicationsPath":account.applications_path(),"configured":available && !profile.id.is_empty() && !host.is_empty(),
             "connected":available && (!server.fallback.is_empty()||crate::oauth::connected(&server.key)),
             "managed":profile.managed,"custom":profile.custom,"externalToken":!server.fallback.is_empty()})
             .to_string(),
@@ -549,6 +579,9 @@ pub fn hosting(
                 .collect(),
         )
         .to_string());
+    }
+    if op == "review-state" {
+        return Ok(review_state(&v, provider).to_string());
     }
     if op == "detail" {
         let field = |key: &str| v[key].as_str().unwrap_or_default();
@@ -815,6 +848,33 @@ mod tests {
             "merged"
         );
     }
+    #[test]
+    fn release_drafts_and_auto_merge_guards() {
+        for p in ["github", "gitlab", "forgejo"] {
+            let data = json!({"title":"Build","body":"","draft":true}).to_string();
+            let req = request(p, "a/b", "release-described", &data, "", "v1");
+            if p == "gitlab" {
+                assert!(req.is_err());
+            } else {
+                assert_eq!(req.unwrap().body.unwrap()["draft"], true);
+            }
+            assert!(request(p, "a/b", "review-state", "", "", "invalid").is_err());
+            assert!(review_state(&json!({}), p)["automatic"].is_null());
+        }
+        assert_eq!(
+            review_state(&json!({"auto_merge":null}), "github")["automatic"],
+            false
+        );
+        assert_eq!(
+            review_state(&json!({"auto_merge":{}}), "github")["automatic"],
+            true
+        );
+        assert_eq!(
+            review_state(&json!({"merge_when_pipeline_succeeds":true}), "gitlab")["automatic"],
+            true
+        );
+    }
+
     #[test]
     fn routes() {
         for p in ["github", "forgejo", "gitlab"] {

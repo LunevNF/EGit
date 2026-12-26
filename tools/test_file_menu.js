@@ -11,7 +11,7 @@ function fixture(mode='worktree', code='M', view='changes') {
   const row={path:'src/branch [2].rs',mode,code,conflict:code==='U',deleted:code==='D'};
   const state={path:'/repo',view,working:[row],currentFiles:new Map(),log:[]};
   const context=vm.createContext({
-    localStorage:{language:'ru'}, state, patches:[row], revision:1, pending:false, box:{open:false,querySelector:()=>null},
+    loggedActions:new Map(),localStorage:{language:'ru'}, state, patches:[row], revision:1, pending:false, box:{open:false,querySelector:()=>null},
     innerWidth:700,innerHeight:400,main:{contains:()=>true,querySelector:()=>null},
     addEventListener:(name,cb)=>globals[name]=cb,removeEventListener:name=>delete globals[name],
     action:async (op,value,repo)=>{
@@ -89,15 +89,17 @@ async function verify(){
   m.open(); await m.click('delete');
   assert.deepEqual(m.calls.map(c=>c[0]),['dialog']);
   m.calls.length=0;
-  m.choices.push(true,true);
+  m.choices.push(true);
   m.open(); await m.click('delete');
-  assert.deepEqual(m.calls.map(c=>c[0]),['dialog','file-delete','refresh','dialog','file-recover','refresh']);
-  assert.deepEqual(JSON.parse(m.calls[4][1]),{file:'src/branch [2].rs',backup:'/repo/.git/egit-trash/temp/file'});
+  assert.deepEqual(m.calls.map(c=>c[0]),['dialog','file-delete','refresh']);
+  await m.context.loggedActions.get(m.context.state.log[0]).run();
+  assert.deepEqual(m.calls.map(c=>c[0]),['dialog','file-delete','refresh','file-recover','refresh']);
+  assert.deepEqual(JSON.parse(m.calls[3][1]),{file:'src/branch [2].rs',backup:'/repo/.git/egit-trash/temp/file'});
   m.calls.length=0;
   m.choices.push(true,false);
   m.open(); await m.click('discard');
-  assert.deepEqual(m.calls.map(c=>c[0]),['dialog','file-discard','refresh','dialog']);
-  assert.match(m.calls.at(-1)[2],/egit-trash/);
+  assert.deepEqual(m.calls.map(c=>c[0]),['dialog','file-discard','refresh']);
+  assert.match(m.context.state.log[0],/egit-trash/);
   const conflict=fixture('worktree','U');
   assert.deepEqual(conflict.open(),['view','edit','resolve','history','copy']);
   await conflict.click('resolve');

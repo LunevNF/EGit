@@ -146,7 +146,7 @@ function bindFileSelection(tree) {
           await navigator.clipboard.writeText(file);
           return message(t('files.copied'));
         } catch {
-          return dialog(t('files.copy'),file);
+          return auditResult(t('files.copy'),file);
         }
       case 'edit': return action('file-edit',file,path);
       case 'resolve': return advanced('conflict',{file});
@@ -168,13 +168,9 @@ function bindFileSelection(tree) {
     const backup = await change(path, 'file-' + command, file);
     if (state.path !== path || box.open) return;
     if (backup) {
-      const result = dialog(t(remove?'files.deleted':'files.restored'),
-        file+'\n\n'+t('files.backup')+'\n'+backup, remove ? t('files.recover') : '');
-      const close = box.querySelector('button[value=no]');
-      if (close) close.textContent = t('ui.close');
-      const recover = await result;
-      if (remove && recover && state.path === path && !pending)
-        await change(path,'file-recover',file,JSON.stringify({file,backup}));
+      if (remove) loggedActions.set(state.log[0],{path,label:t('files.recover'),run:async()=>{
+        if (state.path===path && !pending) await change(path,'file-recover',file,JSON.stringify({file,backup}));
+      }});
     } else message(t('files.restored'));
     restoreFocus(path,file,'worktree');
   }
@@ -208,7 +204,7 @@ function bindFileSelection(tree) {
       try {
         await navigator.clipboard.writeText(names);
         return message(t('files.copied'));
-      } catch { return dialog(t('files.paths'),names); }
+      } catch { return auditResult(t('files.paths'),names); }
     }
     if (command === 'stage' || command === 'unstage') return stageAll(command === 'stage', rows);
     const remove = command === 'delete';
@@ -236,7 +232,7 @@ function bindFileSelection(tree) {
       (backups.length ? '\n\n' + t('files.backup') + '\n' + backups.join('\n') : '');
     state.log.unshift(title + '\n' + report);
     if (error) return showError(error + '\n' + rows[done].path + '\n' + report);
-    dialog(title, report);
+    message(t('ui.processed')+' '+done+' / '+rows.length);
   }
 
   function open(event, keyboard, toolbar = null) {

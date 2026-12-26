@@ -264,7 +264,15 @@ fn sync_counts(repo: &crate::app::Repo, t: Palette) -> Vec<Span<'static>> {
     spans
 }
 
-fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> Line<'static> {
+fn row(
+    app: &App,
+    p: Panel,
+    n: usize,
+    t: Palette,
+    width: u16,
+    lanes: usize,
+) -> (Line<'static>, Vec<(u16, u16)>) {
+    let mut tag_hits = Vec::new();
     let selected = n == app.cursor[p as usize];
     let mut parts: Vec<Span> = vec![];
     if p != Patch {
@@ -302,7 +310,7 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
                         label.fg(t.fg)
                     });
                     parts.push(suffix.fg(t.dim));
-                    return Line::from(parts);
+                    return (Line::from(parts), tag_hits);
                 }
             };
             let active = app.repo.as_ref().filter(|r| r.path == project.path);
@@ -335,6 +343,9 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
                     });
                 }
                 let mut counts = vec![];
+                if !status.other_branches.is_empty() {
+                    counts.push(format!("⎇ {} ", status.other_branches.len()).fg(t.alt));
+                }
                 if status.upstream.is_some() && !status.upstream_gone {
                     if status.behind > 0 {
                         counts.push(format!("↓ {} ", status.behind).fg(t.key));
@@ -391,7 +402,7 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
         }
         History => {
             let Some(repo) = &app.repo else {
-                return Line::default();
+                return (Line::default(), tag_hits);
             };
             let c = &repo.commits[app.indices[1][n]];
             parts.push(if c.hash == app.comparison.a {
@@ -408,19 +419,57 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
             }
             parts.push(format!("{} ", short(&c.hash)).fg(t.key));
             if !c.refs.is_empty() && w > 45 {
-                let refs = c
-                    .refs
-                    .trim_start_matches("HEAD -> ")
-                    .split(", ")
-                    .next()
+                let names = c.refs.trim_start_matches("HEAD -> ").split(", ");
+                let refs = names
+                    .clone()
+                    .find(|r| !r.starts_with("tag: "))
                     .unwrap_or("");
-                let tag = fit(refs, w / 5).trim_end().to_owned();
-                parts.push(
-                    format!(" {tag} ")
-                        .fg([t.key, t.alt, t.add, t.warn][c.lane % 4])
-                        .bg(t.selection),
-                );
-                parts.push(" ".into());
+                let tags: Vec<_> = names.filter_map(|r| r.strip_prefix("tag: ")).collect();
+                for name in tags.iter().take(2) {
+                    let version = name.strip_prefix('v').unwrap_or(name);
+                    let color = if version.split('.').count() == 3
+                        && version.split('.').all(|segment| {
+                            !segment.is_empty() && segment.bytes().all(|c| c.is_ascii_digit())
+                        }) {
+                        t.warn
+                    } else if ["-rc", "-alpha", "-beta", "-pre"]
+                        .iter()
+                        .any(|marker| name.to_ascii_lowercase().contains(marker))
+                    {
+                        t.alt
+                    } else {
+                        t.key
+                    };
+                    let chip = format!(" #{} ", fit(name, w / 6).trim_end())
+                        .fg(color)
+                        .bg(t.selection);
+                    let x = parts.iter().map(Span::width).sum::<usize>() as u16;
+                    tag_hits.push((x, chip.width() as u16));
+                    parts.push(chip);
+                    parts.push(" ".into());
+                }
+                if tags.len() > 2 {
+                    parts.push(format!("+{} ", tags.len() - 2).fg(t.warn));
+                }
+                let movement = app.branch_deltas.get(&c.hash);
+                let refs = movement.map_or(refs, |m| m.0.as_str());
+                if !refs.is_empty() {
+                    let tag = fit(refs, w / 5).trim_end().to_owned();
+                    parts.push(
+                        format!(" {tag} ")
+                            .fg([t.key, t.alt, t.add, t.warn][c.lane % 4])
+                            .bg(t.selection),
+                    );
+                    parts.push(" ".into());
+                }
+                if let Some((_, behind, ahead)) = movement {
+                    if *behind > 0 {
+                        parts.push(format!("↓ {behind} ").fg(t.key));
+                    }
+                    if *ahead > 0 {
+                        parts.push(format!("↑ {ahead} ").fg(t.add));
+                    }
+                }
             }
             let used = parts.iter().map(Span::width).sum::<usize>();
             let date = DateTime::parse_from_rfc3339(&c.date)
@@ -477,7 +526,7 @@ fn row(app: &App, p: Panel, n: usize, t: Palette, width: u16, lanes: usize) -> L
             }
         }
     }
-    Line::from(parts)
+    (Line::from(parts), tag_hits)
 }
 fn button(
     frame: &mut Frame,
@@ -522,7 +571,7 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         app.patch.files.first()
     };
     let caption = if c.paired() {
-        format!("{} -> {}", short(&c.a), short(&c.b))
+        format!("{} → {}", short(&c.a), short(&c.b))
     } else {
         short(&c.single)
     };
@@ -545,7 +594,7 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         Files if c.active() => (
             L::Compare.get(),
             if c.paired() {
-                format!("A -> B  {}: {len}", L::Files)
+                format!("A → B  {}: {len}", L::Files)
             } else {
                 format!("{caption}  {}: {len}", L::Files)
             },
@@ -631,6 +680,20 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
             }
         } else {
             0
+        };
+        let search = if p == History && search.width >= 48 && len > 0 {
+            let label = format!(" E {} ", L::Actions);
+            let wide = search.width >= 80;
+            let label = if wide { &label } else { " E " };
+            let [rest, menu] =
+                Layout::horizontal([Min(0), Length(Span::raw(label).width() as u16)])
+                    .spacing(1)
+                    .areas(search);
+            frame.render_widget(label.fg(t.key).bg(t.selection).bold(), menu);
+            app.targets.push((menu, Target::HistoryMenu));
+            rest
+        } else {
+            search
         };
         let [strip, mut pair] = Layout::horizontal([Min(5), Length(pair_width)]).areas(search);
         let query = &app.queries[idx];
@@ -744,8 +807,40 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         }
     }
     if p == Patch && c.active() && file.is_some() && inside.height >= 4 {
+        let commits = r.map(|repo| repo.commits.as_slice()).unwrap_or_default();
+        let endpoint = |hash: &str| {
+            let name = commits
+                .iter()
+                .find(|row| row.hash == hash)
+                .and_then(|row| row.refs.split(", ").next())
+                .unwrap_or("")
+                .trim_start_matches("HEAD -> ")
+                .trim_start_matches("tag: ");
+            if name.is_empty() {
+                short(hash)
+            } else {
+                let width = (inside.width as usize / 2).saturating_sub(14).min(24);
+                format!("{} {}", fit(name, width).trim_end(), short(hash))
+            }
+        };
+        let direction = if c.paired() {
+            format!("A {} → B {}", endpoint(&c.a), endpoint(&c.b))
+        } else if let Some(parent) = commits
+            .iter()
+            .find(|row| row.hash == c.single)
+            .and_then(|row| row.parents.first())
+        {
+            format!(
+                "{} {} → {}",
+                L::Parent,
+                endpoint(parent),
+                endpoint(&c.single)
+            )
+        } else {
+            endpoint(&c.single)
+        };
         frame.render_widget(
-            format!("  {caption}").fg(t.alt),
+            format!("  {direction}").fg(t.alt),
             Rect::new(inside.x, inside.y, inside.width, 1),
         );
         inside.y += 1;
@@ -978,7 +1073,8 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         }
         let area = Rect::new(inside.x, y, inside.width, 1);
         y += 1;
-        let mut line = Paragraph::new(row(app, p, n, t, inside.width, lanes));
+        let (content, tag_hits) = row(app, p, n, t, inside.width, lanes);
+        let mut line = Paragraph::new(content);
         if p == Patch {
             line = line.scroll((0, app.patch.left as u16));
             if let Some(i) = app.hunk_index() {
@@ -1005,7 +1101,16 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                 }
             }
             if p == History {
-                app.targets.push((hit, Target::Pin(n)))
+                app.targets.push((hit, Target::Pin(n)));
+                for (i, (x, w)) in tag_hits.into_iter().enumerate() {
+                    let area = Rect::new(
+                        area.x.saturating_add(x),
+                        area.y,
+                        w.min(area.width.saturating_sub(x)),
+                        1,
+                    );
+                    app.targets.push((area, Target::HistoryTag(n, i)));
+                }
             }
         }
         frame.render_widget(line, area);
@@ -1423,6 +1528,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             ]
         } else if app.comparison.paired() {
             vec![
+                ('e', L::Actions.get()),
                 ('h', L::History.get()),
                 ('a', L::Start.get()),
                 ('b', L::End.get()),
@@ -1432,6 +1538,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             ]
         } else if app.focus == History || app.comparison.active() || app.comparison.pinned() {
             vec![
+                ('e', L::Actions.get()),
                 ('h', L::History.get()),
                 ('a', L::Start.get()),
                 ('b', L::End.get()),
@@ -1590,7 +1697,9 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
     let items = cmd.items(app.pro);
     let (op, desc, labels) = items[cmd.cursor];
     let area = frame.area();
-    let w = if cmd.session.is_some() {
+    let w = if (cmd.history.is_some() || cmd.contextual()) && cmd.step == Menu {
+        area.width.min(65)
+    } else if cmd.session.is_some() {
         area.width
     } else {
         area.width.min(92)
@@ -1607,7 +1716,11 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
     let rect = Rect::new((area.width - w) / 2, (area.height - h) / 2, w, h);
     frame.render_widget(Clear, rect);
     let heading = if cmd.step == Menu {
-        if cmd.flow {
+        if let Some(history) = &cmd.history {
+            clean(&history.heading())
+        } else if cmd.contextual() {
+            L::Changes.to_string()
+        } else if cmd.flow {
             " Git Flow ".into()
         } else if cmd.host {
             L::ServerTitle.get().to_owned()
@@ -1639,10 +1752,22 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
             {
                 let row = Rect::new(body.x, body.y + (i - first) as u16, body.width, 1);
                 app.targets.push((row, Target::Menu(i)));
-                let mut line = Paragraph::new(Line::from(vec![
-                    format!(" {name:13} ").fg(t.key),
-                    desc.to_string().fg(t.fg),
-                ]));
+                let mut line = if let Some(history) = &cmd.history {
+                    Paragraph::new(clean(&history.label(i))).fg(if *name == "remove-tag" {
+                        t.del
+                    } else if *name == "tag-menu" {
+                        t.warn
+                    } else {
+                        t.fg
+                    })
+                } else if cmd.contextual() {
+                    Paragraph::new(format!(" {desc}")).fg(t.fg)
+                } else {
+                    Paragraph::new(Line::from(vec![
+                        format!(" {name:13} ").fg(t.key),
+                        desc.to_string().fg(t.fg),
+                    ]))
+                };
                 if i == cmd.cursor {
                     line = line.bg(t.selection).bold();
                 }
@@ -1701,13 +1826,17 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
                     };
                     frame.render_widget(
                         fit(
-                            &clean(&format!(" {label}  {state}  {}", profile.host)),
+                            &clean(&format!(" {label}  {state}  {}", profile.server_hint())),
                             body.width as usize,
                         )
                         .fg(t.dim),
                         Rect::new(body.x, y, body.width, 1),
                     );
-                    let overflow = cmd.profiles.iter().map(|p| p.id.len() + 2).sum::<usize>()
+                    let overflow = cmd
+                        .profiles
+                        .iter()
+                        .map(|p| p.caption().len() + 2)
+                        .sum::<usize>()
                         > body.width as usize;
                     let edge = if overflow { 3 } else { 0 };
                     if overflow {
@@ -1725,13 +1854,14 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
                     let mut first = cmd.provider;
                     let mut free = body
                         .width
-                        .saturating_sub(2 * edge + (profile.id.len() + 2) as u16);
-                    while first > 0 && free >= (cmd.profiles[first - 1].id.len() + 2) as u16 {
+                        .saturating_sub(2 * edge + (profile.caption().len() + 2) as u16);
+                    while first > 0 && free >= (cmd.profiles[first - 1].caption().len() + 2) as u16
+                    {
                         first -= 1;
-                        free -= (cmd.profiles[first].id.len() + 2) as u16;
+                        free -= (cmd.profiles[first].caption().len() + 2) as u16;
                     }
                     for (n, item) in cmd.profiles.iter().enumerate().skip(first) {
-                        let label = format!(" {} ", item.id);
+                        let label = format!(" {} ", item.caption());
                         let available = body.right().saturating_sub(x + edge);
                         if n != cmd.provider && available < label.len() as u16 {
                             break;
@@ -1781,6 +1911,8 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
                 L::PublicId.get()
             } else if cmd.host && cmd.field == 0 {
                 L::ProviderHint.get()
+            } else if cmd.field + 1 == labels.len() && cmd.submits(op) {
+                L::RunHint.get()
             } else {
                 L::FieldHint.get()
             }
@@ -1870,6 +2002,14 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
             }
             rows.push(Line::from(clean(&cmd.context).fg(t.key).bold()));
             for (i, label) in labels.iter().enumerate() {
+                if i == 0
+                    && cmd.host
+                    && cmd.context.contains("://")
+                    && !cmd.fields[0].contains(':')
+                    && !matches!(op, "login" | "configure" | "new-profile")
+                {
+                    continue;
+                }
                 rows.push(Line::from(format!(" {label}: {}", clean(&cmd.fields[i]))));
             }
             if let Some(session) = &cmd.session {
@@ -1942,7 +2082,7 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
             if cmd.step == Preview && cmd.warning {
                 L::RiskHint.get()
             } else if cmd.step == Preview {
-                L::NextHint.get()
+                L::RunHint.get()
             } else {
                 L::Scroll.get()
             }
@@ -1979,7 +2119,10 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
                 Form if op == "git-path" => L::Check.get(),
                 Confirm if op == "git-path" => L::Save.get(),
                 Preview if cmd.warning => L::Risk.get(),
-                Form | Comment | Choose | Preview => L::Next.get(),
+                Form if cmd.field + 1 == labels.len() && cmd.submits(op) => L::RunNow.get(),
+                Comment => L::Publish.get(),
+                Preview => L::RunNow.get(),
+                Form | Choose => L::Next.get(),
                 Confirm => L::Confirm.get(),
                 _ => L::Commands.get(),
             };

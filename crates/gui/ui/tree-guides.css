@@ -1,0 +1,50 @@
+/* Shared tree geometry. Each branch ends at its last child's row centre. */
+details[data-folder], .branchNode {
+  --rail:color-mix(in srgb,var(--muted) 55%,transparent);
+  --step-tree:20px;
+  --axis-tree:12px;
+  --half-row:13px;
+  position:relative;
+}
+details[data-folder] > :is(details[data-folder],.item,[data-index]),
+#branchPicker .branchKids > :is(.branchLeaf,.branchNode) {
+  position:relative;
+  margin-inline-start:min(var(--step-tree),10%);
+}
+.filePicker details[data-folder] > [data-index],
+#branchPicker .branchKids > .branchLeaf { width:calc(100% - min(var(--step-tree),10%)); }
+details[data-folder] > :is(details[data-folder],.item,[data-index])::after,
+#branchPicker .branchKids > :is(.branchLeaf,.branchNode)::after {
+  content:"";
+  pointer-events:none;
+  position:absolute;
+  inset-inline-start:calc(var(--axis-tree) - min(var(--step-tree),11.111%));
+  inset-block:0;
+  width:clamp(2px,calc(min(var(--step-tree),11.111%) - var(--axis-tree) + 1px),12px);
+  background:
+    repeating-linear-gradient(to right,var(--rail) 0 3px,transparent 3px 5px) 0 var(--half-row)/100% 1px no-repeat,
+    repeating-linear-gradient(to bottom,var(--rail) 0 3px,transparent 3px 5px) left top/1px 100% no-repeat;
+}
+[dir=rtl] :is(details[data-folder],.branchKids) > :is(details,.item,[data-index],.branchLeaf,.branchNode)::after { transform:scaleX(-1); }
+details[data-folder] > :is(details[data-folder],.item,[data-index]):last-child::after,
+#branchPicker .branchKids > :is(.branchLeaf,.branchNode):last-child::after {
+  bottom:auto; height:calc(var(--half-row) + 1px);
+}
+details[data-folder] > :is(.item,[data-index]), #branchPicker .branchKids > .branchLeaf { --half-row:50%; }
+details[data-folder] > :is(.item,[data-index]):last-child::after,
+#branchPicker .branchKids > .branchLeaf:last-child::after { height:100%; background-size:100% 1px,1px 50%; }
+details[data-folder][open] > summary.folder,
+#branchPicker .branchDir[aria-expanded=true] { position:relative; }
+details[data-folder][open] > summary.folder::after,
+#branchPicker .branchDir[aria-expanded=true]::after {
+  position:absolute; content:""; pointer-events:none;
+  inset-inline-start:var(--axis-tree); top:calc(50% + 6px); bottom:-2px;
+  border-inline-start:1px dashed var(--rail);
+}
+:is(.fileTree,.commitFiles,.filePicker) summary.folder { height:26px; padding:0 6px; }
+:is(.fileTree,.commitFiles) { padding-inline:6px; }
+#branchPicker .branchNode { --axis-tree:13px; --step-tree:22px; --half-row:14px; }
+#branchPicker .branchOptions { padding-inline:2px 6px; }
+#branchPicker .branchOptions :is(.branchLeaf,.branchNode) { margin-block-end:2px; }
+#branchPicker .branchKids { padding-top:2px; display:flow-root; }
+#branchPicker .branchKids[hidden] { display:none; }

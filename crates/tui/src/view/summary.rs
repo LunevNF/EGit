@@ -29,6 +29,9 @@ fn counts(item: &Item, t: Palette) -> Vec<Span<'static>> {
         parts.push(format!("  ↓ {}", s.behind).fg(t.key));
         parts.push(format!("  ↑ {}", s.ahead).fg(t.add));
     }
+    if !s.other_branches.is_empty() {
+        parts.push(format!("  ⎇ {}", s.other_branches.len()).fg(t.key));
+    }
     if s.filters_disabled {
         parts.push("  !".fg(t.warn));
     }
@@ -355,6 +358,22 @@ pub(super) fn draw(
             }))
         )
         .fg(t.alt)];
+        for branch in &s.other_branches {
+            let (counts, color) = match (branch.behind, branch.ahead) {
+                (Some(0), n) => (format!("↑ {n}"), t.add),
+                (Some(n), 0) => (format!("↓ {n}"), t.key),
+                (Some(n), m) => (format!("↓ {n} ↑ {m}"), t.warn),
+                (None, _) => (String::new(), t.alt),
+            };
+            fields.push(
+                format!(
+                    "  ⎇ {} {counts} ({})",
+                    clean(&branch.name),
+                    clean(&branch.author)
+                )
+                .fg(color),
+            );
+        }
         if let Some(date) = s
             .cached_at
             .and_then(|ts| chrono::DateTime::from_timestamp(ts as i64, 0))

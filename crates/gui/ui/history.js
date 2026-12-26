@@ -19,7 +19,13 @@ async function loadHistory(id, returnToGraph = false) {
       0,
       commits.findIndex((c) => c.hash === state.selected),
     );
-    if (state.scope && !commits.some((c) => c.hash === state.scope)) state.scope = '';
+    if (state.selected && !commits.some(c=>c.hash===state.selected)) state.graphScroll = 0;
+    if (state.scope) {
+      const match = state.scopeRef
+        ? commits.find(c=>c.refs.split(', ').includes(state.scopeRef))
+        : commits.find(c=>c.hash===state.scope && c.refs);
+      state.scope = match?.hash || '';
+    }
   }
   historyView();
   const scroll = $('.scroll');
@@ -89,6 +95,11 @@ function parentChoice(c) {
     '</select>'
   );
 }
+async function resolveCommit(hash) {
+  const known = entries().find(c => c.hash === hash) || state.snapshot?.endpoints?.find(c => c?.hash === hash);
+  if (known || !hash) return known;
+  return invoke('commit_details', {path:state.path,hash}).catch(() => undefined);
+}
 async function showCommit(parentIndex = 0) {
   const c = state.view === 'revision' ? state.snapshot : entries()[state.commit];
   if (!c) return;
@@ -96,16 +107,18 @@ async function showCommit(parentIndex = 0) {
   const token = ++selectionToken,
     id = revision;
   const parent = c.parents[parentIndex];
+  const parentDetails = resolveCommit(parent);
   const files =
     parentIndex === 0 && state.inspected?.hash === c.hash
       ? state.inspected.files
       : parent
         ? await getPatch('pair', parent, c.hash)
         : await getPatch('commit', c.hash);
+  const baseCommit = await parentDetails;
   if (token !== selectionToken || id !== revision) return;
   if (state.view === 'history' && c !== entries()[state.commit]) return;
   if (previousFile) state.file = Math.max(0, files.findIndex(file => file.path === previousFile));
-  state.snapshot = { ...c, files, parent };
+  state.snapshot = { ...c, files, parent, baseCommit };
   return render('revision');
 }
 function manualPair() {
@@ -122,7 +135,7 @@ function manualPair() {
     '<form id="manual">' +
       slot('A', 0) +
       slot('B', 1) +
-      '<button class="primary">' + t('ui.compareA') + ' -> B</button></form>',
+      '<button class="primary">' + t('ui.compareA') + ' <span class="refDirection">'+icon('back',14)+'</span> B</button></form>',
   );
   $('#manual').onsubmit = (e) => {
     e.preventDefault();
@@ -151,13 +164,15 @@ async function openPair(reverse = false, requestedFile = '') {
     return;
   }
   if (!current()) return;
+  const endpoints = await Promise.all([resolveCommit(a),resolveCommit(b)]);
+  if (!current()) return;
   const file = reverse ? patches[state.file]?.path : requestedFile;
   state.pair = [a, b];
   state.file = Math.max(
     0,
     files.findIndex((p) => p.path === file),
   );
-  state.snapshot = { a, b, files };
+  state.snapshot = { a, b, files, endpoints };
   return render('pair');
 }
 // The count and the editor often request the same comparison before Git returns.
@@ -172,14 +187,16 @@ function pairFiles(a, b) {
   target.pairCache = { key, promise };
   return promise;
 }
+function pairLabel(hash, side) {
+  const name = state.pair.every(id => state.versionPair?.has(id)) && state.versionPair?.get(hash);
+  return (name ? name + ' / ' : side + ' - ') + short(hash);
+}
 function pairInfo(a, b) {
   const label = (hash, k) =>
     '<p><b>' +
-    k +
-    ' - ' +
-    short(hash) +
+    esc(pairLabel(hash,k)) +
     '</b>' +
-    esc(entries().find((c) => c.hash === hash)?.title || '') +
+    esc(state.snapshot.endpoints?.find(c => c?.hash === hash)?.title || entries().find(c => c.hash === hash)?.title || '') +
     '</p>';
   return (
     '<div class="pairInfo">' +
@@ -193,11 +210,16 @@ async function locate(hash) {
   if (!entries().some((c) => c.hash === hash)) {
     const token = ++selectionToken,
       id = revision;
-    const files = await getPatch('commit', hash);
+    const [files,commit] = await Promise.all([
+      getPatch('commit', hash), invoke('commit_details',{path:state.path,hash}),
+    ]);
+    const parent = commit.parents[0];
+    const baseCommit = await resolveCommit(parent);
     if (token !== selectionToken || id !== revision) return;
-    state.snapshot = { hash, files, parents: [], title: hash };
+    state.snapshot = { ...commit, files, parent, baseCommit };
     return render('revision');
   }
+  delete state.outsideFilter;
   state.selected = hash;
   state.commit = entries().findIndex((c) => c.hash === hash);
   Object.assign(state, { filter: '', scope: '', graphScroll: null });
@@ -209,9 +231,9 @@ function pairBar() {
     hash
       ? btn('locate:' + hash, '<b>' + k + '</b><code>' + short(hash) + '</code>', '', 'anchor ' + k)
       : btn('manual', k === 'A' ? t('ui.selectA') : t('ui.selectB'), '', 'anchor emptySlot');
-  return `<div class="pair"><div class="row"><h3>${t('ui.comparison')}</h3><div class="spacer"></div>${a ? btn('clearPair', t('ui.reset'), '', 'dim') : ''}</div>
-  <div class="pairSlots">${slot(a, 'A')}${b ? symbol('reverse', t('ui.swapAAndB'), 'swap') : '→'}${slot(b, 'B')}</div>
-  ${b ? btn('compare', t('ui.compareA') + ' -> B', 'split', 'primary') : '<small>' + (a ? t('ui.selectBInTheGraph') : t('ui.markAAndBTo')) + '</small>'}
+  return `<div class="pair"><div class="row"><h3>${t('ui.comparison')}</h3><div class="spacer"></div>${symbol('mergePreview',t('ops.checkMerge'),'pr')}${a ? btn('clearPair', t('ui.reset'), '', 'dim') : ''}</div>
+  <div class="pairSlots">${slot(a, 'A')}${b ? symbol('reverse', t('ui.swapAAndB'), 'swap') : '<span class="refDirection">'+icon('back',14)+'</span>'}${slot(b, 'B')}</div>
+  ${b ? btn('compare', t('ui.compareA') + ' <span class="refDirection">'+icon('back',14)+'</span> B', 'split', 'primary') : '<small>' + (a ? t('ui.selectBInTheGraph') : t('ui.markAAndBTo')) + '</small>'}
   </div>`;
 }
 async function loadDetail(c, token, id) {
@@ -332,6 +354,8 @@ function historyView() {
   scope.onchange = () => {
     scope.title = scope.selectedOptions[0]?.textContent || '';
     state.scope = scope.value;
+    const refs = all.find(c=>c.hash===state.scope)?.ref?.split(', ') || [];
+    state.scopeRef = refs.find(ref=>ref.startsWith('HEAD -> ')) || refs[0] || '';
     drawRows();
   };
   $('#needle').oninput = (e) => {
@@ -344,7 +368,7 @@ function historyView() {
 function workingRow() {
   // A partially staged path has two patches but is still one changed file.
   const count = state.status?.files?.length || 0;
-  if (!count || state.historyFile || state.scope || state.filter?.trim()) return '';
+  if (!count || state.outsideFilter || state.historyFile || state.scope || state.filter?.trim()) return '';
   return `<button class="workingRow" data-do="changes">
     <span class="workingCount" aria-label="${t('ui.fileCount',{count})}">${icon('file',15)}${count}</span>
     <strong class="ell">${t('ui.uncommitted')}</strong>
@@ -376,7 +400,7 @@ function drawRows() {
   const indices = new Map();
   const rows = all.filter((c, index) => {
     indices.set(c, index);
-    if (visible && !visible.has(c.hash)) return false;
+    if (!historyAuditMatch(state,c) || (visible && !visible.has(c.hash))) return false;
     if (!filter) return true;
     const text = [c.ref, c.title, c.hash, c.by, c.email, c.date, c.age, ...(state.paths?.get(c.hash) || [])]
       .join(' ')
@@ -400,10 +424,10 @@ function drawRows() {
         const n = indices.get(c),
           slot = state.pair.indexOf(c.hash);
         const name = c.by;
-        return `<div class="logRow ${state.commit === n ? 'current' : ''} ${slot === 0 ? 'from' : slot === 1 ? 'to' : ''}">
+        return `<div data-history-hash="${esc(c.hash)}" class="logRow ${state.commit === n ? 'current' : ''} ${slot === 0 ? 'from' : slot === 1 ? 'to' : ''}">
  <button class="choose" data-do="pin:${n}" aria-pressed="${slot >= 0}" aria-label="${t('ui.choose')} ${esc(c.hash)} ${t('ui.forComparison')}" title="${t('ui.selectForComparison')}"><span>${slot < 0 ? '' : slot ? 'B' : 'A'}</span></button>
  <button class="entry ${state.commit === n ? 'on' : ''}" data-do="commit:${n}">
- ${graph[index]}<span class="subject"><span class="ell" title="${esc(c.title)}">${esc(c.title)}</span>${c.ref ? tag(c.ref, c.lane) : ''}</span>
+ ${graph[index]}<span class="subject"><span class="ell" title="${esc(c.title)}">${esc(c.title)}</span>${historyChips(state,c)}</span>
  <span class="who" data-tip="${esc(name)}" data-tip-detail="${esc(c.email || '')}">${avatar(name)}<span class="ell">${esc(name)}</span></span><code>${short(c.hash)}</code><small>${esc(c.age)}</small></button></div>`;
       })
       .join('');
@@ -411,6 +435,7 @@ function drawRows() {
     '<div class="clean"><p>' + t('ui.noMatches') + '</p>' +
       btn('reset', t('ui.clearFilters'), 'sync', 'outline') +
       '</div>';
+  mountOutsideFilter(state,$('#rows'),drawRows);
   if (focused) ($('#rows [data-do="' + focused + '"]') || $('#rows .on'))?.focus({ preventScroll: true });
   detail();
 }
@@ -424,10 +449,10 @@ function detail() {
   state.selected = c.hash;
   $('#details').innerHTML =
     `<div class="commitSummary"><div class="block">
- <div class="row commitMeta"><code class="sha" title="${esc(c.hash)}">${short(c.hash)}</code>${c.ref ? tag(c.ref, c.lane) : ''}<small class="spacer" title="${esc(c.date)}">${esc(c.age)}</small></div>
+ <div class="row commitMeta" data-history-hash="${esc(c.hash)}"><code class="sha" title="${esc(c.hash)}">${short(c.hash)}</code>${historyChips(state,c,'detail')}<small class="spacer" title="${esc(c.date)}">${esc(c.age)}</small></div>
  <h2 title="${esc(c.title)}">${esc(c.title)}</h2><div class="row authorInfo">${avatar(c.by)}<div><bdi>${esc(c.by)}</bdi>${c.email ? `<small dir="ltr">${esc(c.email)}</small>` : ''}</div></div>
  <div class="row parents"><small>${c.parents.length ? t('ui.parents') : t('ui.initialCommit')}</small>${c.parents.map((hash) => btn('locate:' + hash, '<code>' + short(hash) + '</code>')).join('')}</div>
- <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? t('ui.unmark') : !state.pair.length ? t('ui.selectA') : state.pair.length === 1 ? t('ui.selectB') : t('ui.replaceB'), 'split', 'outline')}${btn('pick', state.pro ? 'Cherry-pick' : t('ui.cherryPick'), 'branch', 'outline')}${symbol('rewrite',t('ops.editCommit'),'edit')}</div></div>${pairBar()}</div>
+ <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? t('ui.unmark') : !state.pair.length ? t('ui.selectA') : state.pair.length === 1 ? t('ui.selectB') : t('ui.replaceB'), 'split', 'outline')}<button class="outline" data-do="pick" data-tip="${esc(commitPickTip(c))}">${icon('copy',14)}${state.pro?'Cherry-pick':t('ui.cherryPick')}</button>${symbol('rewrite',t('ops.editCommit'),'edit')}</div></div>${pairBar()}</div>
  <div class="block" id="changed">${t('ui.loading')}</div>`;
   const token = ++detailToken;
   if (state.pair.length === 2) {
