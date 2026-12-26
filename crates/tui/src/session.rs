@@ -48,6 +48,12 @@ impl Navigation {
             app.cursor[1] = i;
             app.page[1] = saved.page.min(i);
         }
+        if app.history.total > repo.commits.len()
+            && !saved.sha.is_empty()
+            && !repo.commits.iter().any(|c| c.hash == saved.sha)
+        {
+            app.history.seek = Some(saved.sha.clone());
+        }
         let file = repo
             .files
             .iter()
@@ -79,6 +85,9 @@ impl Navigation {
             }
         }
         let Some(repo) = &app.repo else { return };
+        if app.history.seek.is_some() {
+            return;
+        }
         let file = repo.files.get(if app.comparison.active() {
             app.working_file
         } else {
