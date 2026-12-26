@@ -481,7 +481,19 @@ fn row(
                 .unwrap_or_else(|_| c.date.clone());
             let suffix = match w {
                 120.. if !c.email.is_empty() => {
-                    format!(" {} {} {}", fit(&c.author, 18), fit(&c.email, 28), date)
+                    format!(
+                        " {} {} {}",
+                        fit(&c.author, 18),
+                        fit(
+                            if c.original_email.is_empty() {
+                                &c.email
+                            } else {
+                                &c.original_email
+                            },
+                            28
+                        ),
+                        date
+                    )
                 }
                 75.. => format!(" {} {}", fit(&c.author, 11), date),
                 60.. => format!(" {date}"),

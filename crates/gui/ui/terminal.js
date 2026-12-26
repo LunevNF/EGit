@@ -73,7 +73,7 @@ const matchesQuery = (c) => historyAuditMatch(repo,c) &&
       .toLowerCase()
       .trim()
       .split(/\s+/)
-      .every((t) => [c.title, c.hash, c.ref, c.author, c.email, c.date, ...(repo.pager?.paths?.get(c.hash)||[])].join(' ').toLowerCase().includes(t));
+      .every((t) => [c.title, c.hash, c.ref, c.author, c.email, c.original_author, c.original_email, c.mapped_email, ...(c.linked_emails||[]), c.date, ...(repo.pager?.paths?.get(c.hash)||[])].join(' ').toLowerCase().includes(t));
 const selectedCommits = () => orderedHistory(repo.log.filter(matchesQuery),repo.historySort);
 function terminalMore(scroll=false) {
   const target=repo, pager=target.pager;
@@ -261,7 +261,7 @@ function renderHistory() {
         const name = escapeText(c.title);
         return `<div data-history-hash="${esc(c.hash)}" class="historyRow${i === repo.commit ? ' selected' : ''}">
  <button type="button" class="marker ${marker === 'A' ? 'from' : marker === 'B' ? 'to' : ''}" aria-label="${escapeText(t('term.compareHash', { hash }))}" aria-pressed="${marker !== ' '}" title="${escapeText(t('term.choosePair'))}" data-action="pin-${i}"><span class="termBox">${marker}</span></button>
- <button class="commit" data-action="commit-${i}">${graph(i,edges)}<span class="hash">${hash}</span>${tag}<span class="clip" data-tip="${name}">${name}</span><small class="author" data-tip="${escapeText(c.author)}" data-tip-detail="${escapeText(c.email || '')}">${avatar(c.author,c)}${escapeText(c.author)}</small><small class="age">${escapeText(shortCommitDate(c.date))}</small></button></div>`;
+ <button class="commit" data-action="commit-${i}">${graph(i,edges)}<span class="hash">${hash}</span>${tag}<span class="clip" data-tip="${name}">${name}</span><small class="author" data-tip="${escapeText(c.author)}" data-tip-detail="${escapeText(authorInfoText(c))}">${avatar(c.author,c)}${escapeText(c.author)}</small><small class="age">${escapeText(shortCommitDate(c.date))}</small></button></div>`;
       })
       .join('') ||
     '<p class="empty">' + t('term.emptyLog') + ' ' + (repo.query ? button('resetQuery', t('term.resetFilter')) : '') + '</p>';

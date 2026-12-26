@@ -1,0 +1,54 @@
+dialog.authorBook {
+  width:min(550px,calc(100vw - 24px)); height:min(630px,94dvh);
+  padding:0; border:1px solid var(--line); border-radius:12px;
+  color:var(--text,var(--fg)); background:var(--nav,var(--bg));
+  white-space:normal; font-size:14px; line-height:1.4;
+}
+.authorBook[open] {display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+.authorBook::backdrop {background:#080b1399}
+.authorBook :is(header,.primaryAuthor,.extraAuthor,.profileActions),
+.authorBook .people > :is(button,label):not([hidden]) {
+  display:flex;align-items:center;gap:10px;min-width:0;
+}
+.authorBook header {padding:14px 18px;border-bottom:1px solid var(--line);justify-content:space-between}
+.authorBook h2 {margin:0;font:inherit;font-weight:700;font-size:17px}
+.authorBook header div,.authorBook .people span:not(.avatar),.authorBook .primaryAuthor span:not(.avatar) {min-width:0;flex:1}
+.authorBook :is(bdi,small) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.authorBook small,.authorBook footer {color:var(--muted);font-size:12px}
+.authorBook .people small[dir],.authorBook .primaryAuthor small {text-align:start}
+.authorBook section {padding:14px 18px;display:flex;flex-direction:column;gap:10px;overflow:auto;min-width:0}
+.authorBook footer {padding:10px 18px;border-top:1px solid var(--line)}
+.authorBook input:not([type=checkbox]) {box-sizing:border-box;min-width:0;width:100%;height:34px;flex-shrink:0;padding:0 10px;border:1px solid var(--line);border-radius:6px;color:inherit;background:var(--bg);font:inherit}
+.authorBook .people {overflow:auto;min-height:75px;flex:1;border:1px solid var(--line);background:var(--bg);border-radius:6px}
+.authorBook .people > :is(button,label) {width:100%;min-height:52px;height:auto;padding:6px 10px;box-sizing:border-box;text-align:start;border:0;border-bottom:1px solid var(--line);border-radius:0;color:inherit;background:none;font:inherit;cursor:pointer}
+.authorBook .people > :is(button,label):hover {background:color-mix(in srgb,var(--control-accent) 9%,transparent)}
+.authorBook .people label:has(:checked) {background:color-mix(in srgb,var(--control-accent) 16%,transparent)}
+.authorBook input[type=checkbox] {margin:0;flex:none;width:15px;height:15px;accent-color:var(--control-accent)}
+.authorBook .avatar {display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;font-size:11px;background:color-mix(in srgb,var(--c,var(--hot)) 16%,transparent);color:var(--c,var(--hot))}
+.authorBook .avatar.loaded {color:transparent}
+.authorBook .profileActions {flex-wrap:wrap;justify-content:flex-end}
+.authorBook [role=alert] {color:var(--control-danger);font-size:12px;flex:1;overflow-wrap:anywhere}
+.authorBook .extraAuthor input {flex:1}
+.authorBook .extraAuthor button {flex:none}
+.authorBook button.symbol,.authorInfo [data-author-edit] {flex:none;width:30px;height:30px;padding:0;display:grid;place-items:center;color:var(--muted);border:0;background:transparent}
+.authorBook button.symbol:hover,.authorInfo [data-author-edit]:hover {color:var(--a,var(--hot))}
+.authorInfo [data-author-edit] {margin-inline-start:auto}
+.authorBook .noPeople:not([hidden]) {white-space:normal}
+.authorBook :focus-visible {outline:2px solid var(--control-accent);outline-offset:-2px}
+html[data-theme] .authorBook,html[data-theme] .authorBook :is(input,button,.people) {border-radius:0}
+@media(max-width:480px) {
+  .authorBook section {padding:10px}
+  .authorBook .people > :is(button,label) > small {display:none}
+  .authorBook .extraAuthor button {font-size:12px}
+}
+
+.authorBook .authorScope {display:flex;margin:8px 18px 0;border-bottom:1px solid var(--line)}
+.authorBook .authorScope button {
+  flex:1;min-width:0;height:auto;min-height:34px;padding:4px;
+  color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;
+  border-radius:0;font:inherit;white-space:normal;
+}
+.authorBook .authorScope button:is([aria-pressed=true],:enabled:hover){color:inherit}
+.authorBook .authorScope button[aria-pressed=true] {border-bottom-color:var(--control-accent);font-weight:600}
+.authorBook footer {min-height:54px;box-sizing:border-box}
+@media(max-width:480px){.authorBook .authorScope{margin-inline:10px;font-size:12px}}

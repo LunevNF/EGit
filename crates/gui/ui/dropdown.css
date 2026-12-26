@@ -63,7 +63,6 @@ dialog[aria-labelledby=setup-title] .egSelect:hover { background:var(--tint); }
 dialog[aria-labelledby=setup-title]:not(.terminal) [data-cmd=cancel] {
   display:grid; place-items:center; min-height:32px; width:32px; height:32px; padding:0;
 }
-dialog.shell-options .density button.egSelect { width:auto; padding-inline:10px; }
 .filePickerField button.egSelect, .line-review .lrbar button.egSelect { flex:1; min-width:0; }
 #workspace .operation .egSelect { width:auto; flex:1 1 12rem; }
 #historyBar .egSelect { margin:0; }

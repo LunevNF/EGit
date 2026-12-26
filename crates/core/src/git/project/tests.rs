@@ -48,6 +48,40 @@ fn commit(dir: &Path, value: &str) {
 }
 
 #[test]
+fn mailmap_updates_cached_history_and_keeps_raw_identity() {
+    let temp = fixture();
+    let dir = temp.path();
+    let path = dir.to_str().unwrap();
+    let before = crate::history(path).unwrap().remove(0);
+    fs::write(
+        dir.join(".mailmap"),
+        "Main Author <main@example.invalid> EGit <test@example.invalid>\n",
+    )
+    .unwrap();
+    let row = crate::history_page(path, "", 0, "", false)
+        .unwrap()
+        .rows
+        .remove(0);
+    assert_eq!(row.author, "Main Author");
+    assert_eq!(row.email, "main@example.invalid");
+    assert_eq!(row.original_author, before.author);
+    assert_eq!(row.original_email, before.email);
+    assert_eq!(
+        crate::commit_details(path, &before.hash).unwrap().author,
+        row.author
+    );
+    assert_eq!(
+        crate::author_book(path, true).unwrap().authors[0].1,
+        row.email
+    );
+    fs::remove_file(dir.join(".mailmap")).unwrap();
+    assert_eq!(
+        crate::file_history(path, "example.txt").unwrap()[0].author,
+        before.author
+    );
+}
+
+#[test]
 fn fetch_changes_only_tracking_refs_and_returns_new_confirmation() {
     let server = fixture();
     let client = tempdir().unwrap();

@@ -23,7 +23,9 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
     }
 }
 mod hosting;
-pub use hosting::{commit_avatar, hosting, remote_catalog, RemoteCatalog, RemoteRepo};
+pub use hosting::{
+    cached_avatar, commit_avatar, hosting, remote_catalog, RemoteCatalog, RemoteRepo,
+};
 mod workflow;
 pub use workflow::seed;
 mod oauth;

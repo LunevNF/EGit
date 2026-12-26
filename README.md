@@ -37,7 +37,7 @@ Open the folder that holds your projects and choose **Find nested**. If two proj
 
 Commit times use your local time zone and include seconds. The screenshots and GIFs are regenerated from each release using sample data.
 
-[16 screenshots](docs/media/README.md) | [Animated tour](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/tour.gif) | [Project tree](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects.jpg) | [Branches](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/branches.jpg) | [File menu](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/menu.jpg) | [Portrait layout](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/portrait.jpg)
+[18 screenshots](docs/media/README.md) | [Animated tour](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/tour.gif) | [Project tree](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects.jpg) | [Branches](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/branches.jpg) | [File menu](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/menu.jpg) | [Portrait layout](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/portrait.jpg)
 
 [![Built-in console with sample data](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console.jpg)
 
@@ -58,7 +58,9 @@ The builds are unsigned. Compare the package hash with `SHA256SUMS`. Avoid versi
 
 History loads 300 commits at a time as you scroll. The counter shows how many are loaded out of the total. Search and column sorting cover the entire history. Click **Graph** to restore Git date order and branch connections.
 
-**Author photos.** The desktop app and built-in console look up visible authors by commit SHA on GitHub, GitLab or Forgejo. If no photo is available, EGit sends a SHA-256 hash of the author’s email to Gravatar by default, including for private repositories. Turn off **Gravatar** in settings to skip that request. Initials appear when no photo is available.
+**Author profiles.** Git applies `.mailmap` first. In Settings, open **Author profiles**, choose the primary identity and select the other email addresses. To unlink an address, clear its checkbox and save. Profiles apply to all repositories on this device by default. Choose **This repository** for a local override. Commit details show the original email. Hover over the author to see linked addresses. EGit checks for a photo for the original address before trying linked addresses. Search also matches the original name and email.
+
+**Author photos.** The desktop app and built-in console look up visible authors by commit SHA on GitHub, GitLab or Forgejo. If no photo is available, EGit sends a SHA-256 hash of the author’s email to Gravatar by default, including for private repositories. Turn off **Gravatar** in settings to skip that request. Photos are cached on disk for seven days. When you view an author again after that, EGit refreshes the photo in the background and keeps the previous one available offline. Without a photo, you see initials.
 
 In Projects, sort within folders by name, hosting provider, branch, changes, incoming or outgoing commits, or recent activity.
 
@@ -198,7 +200,7 @@ Try the [desktop](prototype/index.html), [console](prototype/terminal.html) or [
 
 Время коммитов отображается в вашем часовом поясе с точностью до секунды. При каждом выпуске снимки и GIF создаются заново на демонстрационных данных.
 
-[16 снимков](docs/media/ru/README.md) | [Демонстрация в GIF](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/tour.gif) | [Дерево проектов](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects.jpg) | [Выбор ветки](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/branches.jpg) | [Меню файла](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/menu.jpg) | [Вертикальный экран](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/portrait.jpg)
+[18 снимков](docs/media/ru/README.md) | [Демонстрация в GIF](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/tour.gif) | [Дерево проектов](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects.jpg) | [Выбор ветки](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/branches.jpg) | [Меню файла](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/menu.jpg) | [Вертикальный экран](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/portrait.jpg)
 
 [![Граф коммитов на демонстрационных данных](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/history-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/history.jpg)
 
@@ -219,7 +221,9 @@ Try the [desktop](prototype/index.html), [console](prototype/terminal.html) or [
 
 История подгружается по 300 коммитов при прокрутке. Счётчик показывает, сколько коммитов загружено из общего количества. Поиск и сортировка по столбцам охватывают всю историю. Нажмите **«Граф»**, чтобы вернуть порядок по дате с учётом связей между коммитами.
 
-**Аватары авторов.** В графическом клиенте и встроенной консоли EGit запрашивает фото у GitHub, GitLab или Forgejo по SHA коммита. Если фото нет, по умолчанию EGit отправляет в Gravatar хеш SHA-256 почты автора, в том числе для приватных репозиториев. Чтобы пропустить этот запрос, отключите **Gravatar** в настройках. Если фото получить не удалось, остаются инициалы.
+**Профили авторов.** Git сначала применяет `.mailmap`. В настройках откройте «Профили авторов», выберите основную запись и отметьте другие адреса. Чтобы отвязать адрес, снимите галочку и сохраните. По умолчанию профиль действует во всех репозиториях на этом устройстве. Для исключений выберите «Этот репозиторий». В карточке видна почта из коммита, при наведении на автора — связанные адреса. EGit сначала ищет фото по исходной почте, затем по связанным адресам. Поиск учитывает исходное имя и все адреса профиля.
+
+**Аватары авторов.** В графическом клиенте и встроенной консоли EGit запрашивает фото у GitHub, GitLab или Forgejo по SHA коммита. Если фото нет, по умолчанию EGit отправляет в Gravatar хеш SHA-256 почты автора, в том числе для приватных репозиториев. Чтобы пропустить этот запрос, отключите **Gravatar** в настройках. Фото кешируются на диске на семь дней. При следующем просмотре после этого срока EGit обновляет фото в фоне. Без сети остаётся прежнее фото, а если его нет, видны инициалы.
 
 В проектах доступны сортировки внутри папок по имени, типу сервера, ветке, правкам, входящим и исходящим коммитам и последней активности.
 
