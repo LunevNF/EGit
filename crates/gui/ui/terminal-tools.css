@@ -649,3 +649,6 @@ button:hover .termBox { color:var(--hot); }
   border:1px solid var(--line);
   background:linear-gradient(110deg,var(--sample) 60%,var(--tone) 60%);
 }
+
+#compareBar .egSelect[data-field=logOrder] { width:clamp(82px,12vw,185px); height:var(--term-control); flex:none; }
+#compareBar #commitQuery { min-width:0; }

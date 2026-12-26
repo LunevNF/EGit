@@ -412,7 +412,7 @@ fn row(
             } else {
                 "[ ] ".fg(t.dim)
             });
-            if app.queries[1].is_empty() {
+            if app.queries[1].is_empty() && app.history.order == 0 {
                 parts.extend(graph(c, t, lanes));
             } else {
                 parts.push("● ".fg(t.key));
@@ -588,7 +588,10 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
             };
             (
                 L::Graph.get(),
-                format!("{len}/{}{suffix}", r.map_or(0, |r| r.commits.len())),
+                format!(
+                    "{}{suffix}",
+                    app.history.count(r.map_or(0, |r| r.commits.len()), len)
+                ),
             )
         }
         Files if c.active() => (
@@ -691,6 +694,18 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
                     .areas(search);
             frame.render_widget(label.fg(t.key).bg(t.selection).bold(), menu);
             app.targets.push((menu, Target::HistoryMenu));
+            rest
+        } else {
+            search
+        };
+        let search = if p == History && search.width >= 52 {
+            let name = app.history.label();
+            let [rest, sort] =
+                Layout::horizontal([Min(0), Length(Span::raw(&name).width() as u16)])
+                    .spacing(1)
+                    .areas(search);
+            frame.render_widget(name.fg(t.key).bg(t.selection), sort);
+            app.targets.push((sort, Target::HistoryOrder));
             rest
         } else {
             search

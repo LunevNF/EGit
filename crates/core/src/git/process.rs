@@ -105,7 +105,15 @@ fn capture(
         .args(
             matches!(
                 args[0],
-                "add" | "reset" | "rm" | "log" | "ls-files" | "diff" | "diff-tree" | "blame"
+                "add"
+                    | "reset"
+                    | "rm"
+                    | "log"
+                    | "rev-list"
+                    | "ls-files"
+                    | "diff"
+                    | "diff-tree"
+                    | "blame"
             )
             .then_some("--literal-pathspecs"),
         )

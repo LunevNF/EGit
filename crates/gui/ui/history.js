@@ -7,20 +7,20 @@ async function loadHistory(id, returnToGraph = false) {
   const { path, historyFile: file } = state;
   if (!state.commits) {
     main.innerHTML = '<div class="empty">' + t('ui.loadingHistory') + '</div>';
-    const commits = file ? await invoke('file_history', { path, file }) : await invoke('history', { path });
+    const page = await historyRequest(path,file);
     if (id !== revision) return;
-    state.commits = commits.map((c) => ({
-      ...c,
-      by: c.author,
-      ref: c.refs,
-      age: shortCommitDate(c.date),
-    }));
+    state.pager = pageState(page);
+    const commits = state.commits = page.rows.map(desktopCommit);
+    if (page.total>commits.length && state.selected && !commits.some(c=>c.hash===state.selected)) {
+      state.pager.seek=state.selected;
+      state.pager.restore=state.graphScroll;
+    }
     state.commit = Math.max(
       0,
       commits.findIndex((c) => c.hash === state.selected),
     );
     if (state.selected && !commits.some(c=>c.hash===state.selected)) state.graphScroll = 0;
-    if (state.scope) {
+    if (state.scope && !state.pager.seek && commits.length===page.total) {
       const match = state.scopeRef
         ? commits.find(c=>c.refs.split(', ').includes(state.scopeRef))
         : commits.find(c=>c.hash===state.scope && c.refs);
@@ -39,9 +39,51 @@ async function loadHistory(id, returnToGraph = false) {
   }
   const target = state;
   scroll.onscroll = () => {
-    if (scroll.isConnected) target.graphScroll = scroll.scrollTop;
+    if (!scroll.isConnected) return;
+    target.graphScroll = scroll.scrollTop;
+    if (nearHistoryEnd(scroll)) nextHistory(true);
   };
   if (!file && !state.paths && state.filter) loadPaths(id);
+}
+function desktopCommit(c) {
+  return {...c,by:c.author,ref:c.refs,age:shortCommitDate(c.date)};
+}
+function nextHistory(scroll=false) {
+  const target=state, pager=target.pager, rows=entries(), id=revision;
+  if (!pager || pager.busy) return;
+  if (scroll && pager.limit < (pager.matches || 0)) {
+    pager.limit+=historyBatch;
+    drawRows();
+    return;
+  }
+  const full=()=>Boolean(target.filter?.trim() || target.historySort || target.scope || target.outsideFilter || pager.seek);
+  if (!scroll && !full()) return;
+  return extendHistory(target,rows,()=>target===state && revision===id,full,desktopCommit,()=>{
+    if (pager.seek) {
+      const found=rows.findIndex(c=>c.hash===pager.seek);
+      if (found>=0) target.commit=found;
+      pager.seek=null;
+    }
+    if (target.scope) {
+      const match=rows.find(c=>target.scopeRef ? c.refs.split(', ').includes(target.scopeRef) : c.hash===target.scope && c.refs);
+      target.scope=match?.hash || '';
+    }
+    const select=$('#scope');
+    if(select) {
+      select.innerHTML=scopeOptions(rows);
+      select.value=target.scope;
+    }
+    if (!full()) pager.limit=rows.length;
+    drawRows();
+    if (pager.restore!=null) {
+      $('.timeline .scroll').scrollTop=pager.restore;
+      delete pager.restore;
+    }
+  },()=>openRepo(target.path,false,{view:'history',historyFile:target.historyFile}));
+}
+function scopeOptions(rows) {
+  return '<option value="">'+t('ui.allBranches')+'</option>'+rows.filter(c=>c.ref)
+    .map(c=>'<option value="'+esc(c.hash)+'">'+esc(c.ref)+'</option>').join('');
 }
 async function loadPaths(id) {
   if (state.paths || state.searchBusy === id) return;
@@ -50,15 +92,7 @@ async function loadPaths(id) {
   try {
     const raw = await action('paths');
     if (id !== revision || target !== state) return;
-    const paths = new Map();
-    let sha;
-    for (const line of raw.split(/\r?\n/)) {
-      if (validHash(line)) {
-        sha = line;
-        paths.set(sha, []);
-      } else if (sha && line) paths.get(sha).push(line);
-    }
-    target.paths = paths;
+    target.paths = parseHistoryPaths(raw);
     if (id === revision && state.filter) drawRows();
   } catch (e) {
     if (id === revision) message(String(e));
@@ -271,7 +305,7 @@ function rails(rows) {
   const bend = dense ? 6 : 13;
   const drawings = rows.map(() => '');
   const indices = new Map(rows.map((c, i) => [c.hash, i]));
-  const maxLane = Math.max(1, ...rows.map((c) => c.lane));
+  const maxLane = rows.reduce((max,c)=>Math.max(max,c.lane),1);
   const x = (lane) => 13 + lane * Math.min(22, 70 / maxLane);
   const path = (lane, to, y, end, color) =>
     `<path d="M${x(lane)} ${y} C${x(lane)} ${y + bend} ${x(to)} ${end - bend} ${x(to)} ${end}" stroke="var(--${colors[color % colors.length]})" fill="none" stroke-width="${dense ? 1.7 : 2.4}"/>`;
@@ -380,15 +414,7 @@ function historyHeader(key, label) {
   return `<span><button class="sortColumn" data-history-sort="${key}" data-tip="${label}">${label}${count}<i></i></button></span>`;
 }
 
-function sortCommits(rows, sort) {
-  if (!sort) return;
-  const {key,desc} = sort;
-  const collator = new Intl.Collator(uiLanguage(), {sensitivity:'base',numeric:key !== 'hash'});
-  rows.sort((a,b) => {
-    const delta = key === 'date' ? Date.parse(a.date)-Date.parse(b.date) : collator.compare(a[key],b[key]);
-    return desc ? -delta : delta;
-  });
-}
+function sortCommits(rows, sort) { return orderedHistory(rows,sort); }
 
 function drawRows() {
   const active = document.activeElement;
@@ -398,7 +424,7 @@ function drawRows() {
     visible = state.scope ? ancestors(all, state.scope) : null;
   const words = filter.trim().toLowerCase().split(/\s+/);
   const indices = new Map();
-  const rows = all.filter((c, index) => {
+  let rows = all.filter((c, index) => {
     indices.set(c, index);
     if (!historyAuditMatch(state,c) || (visible && !visible.has(c.hash))) return false;
     if (!filter) return true;
@@ -407,8 +433,22 @@ function drawRows() {
       .toLowerCase();
     return words.every((w) => text.includes(w));
   });
-  $('#matches').textContent = rows.length;
+  const pager=state.pager;
+  if (pager) {
+    const key=JSON.stringify([state.scope,state.filter,state.historySort,state.outsideFilter?.hash]);
+    if (pager.key!==key) {
+      pager.key=key;
+      pager.limit=historyBatch;
+    }
+    pager.matches=rows.length;
+    if (all.length<pager.total && !pager.busy && !pager.failed) nextHistory();
+  }
+  $('#matches').textContent=historyCount(pager,all.length,rows.length);
   sortCommits(rows, state.historySort);
+  if (pager && rows.length>pager.limit) {
+    if (!state.historySort && !state.filter && !state.scope) pager.limit=Math.max(pager.limit,state.commit+1);
+    rows=rows.slice(0,pager.limit);
+  }
   for (const button of document.querySelectorAll('.logHead [data-history-sort]')) {
     const active = button.dataset.historySort === (state.historySort?.key || 'graph');
     button.setAttribute('aria-pressed',active);
@@ -437,7 +477,7 @@ function drawRows() {
       '</div>';
   mountOutsideFilter(state,$('#rows'),drawRows);
   if (focused) ($('#rows [data-do="' + focused + '"]') || $('#rows .on'))?.focus({ preventScroll: true });
-  detail();
+  if (!pager?.seek) detail();
 }
 function detail() {
   const c = entries()[state.commit];

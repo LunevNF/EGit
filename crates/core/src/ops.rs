@@ -445,18 +445,7 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
                 Err(text(NO_ORIGIN).into())
             }
         }
-        "paths" => run(
-            path,
-            &[
-                "log",
-                "--exclude=refs/egit/undo/*",
-                "--all",
-                "--date-order",
-                "-300",
-                "--pretty=%H",
-                "--name-only",
-            ],
-        ),
+        "paths" => crate::git::history_paths(path),
         "rebase-plan" => rebase::preview(path, value),
         "rebase-apply" => rebase::apply(path, value),
         "rebase-amend" => rebase::amend(path, value),

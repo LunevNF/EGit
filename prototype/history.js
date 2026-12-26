@@ -26,7 +26,7 @@ function rails(rows) {
   const bend = dense ? 6 : 13;
   const drawings = rows.map(() => '');
   const indices = new Map(rows.map((c, i) => [c.hash, i]));
-  const maxLane = Math.max(1, ...rows.map((c) => c.lane));
+  const maxLane = rows.reduce((max,c)=>Math.max(max,c.lane),1);
   const x = (lane) => 13 + lane * Math.min(22, 70 / maxLane);
   const path = (lane, to, y, end, color) =>
     `<path d="M${x(lane)} ${y} C${x(lane)} ${y + bend} ${x(to)} ${end - bend} ${x(to)} ${end}" stroke="var(--${colors[color % colors.length]})" fill="none" stroke-width="${dense ? 1.7 : 2.4}"/>`;

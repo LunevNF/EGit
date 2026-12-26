@@ -73,32 +73,79 @@ const matchesQuery = (c) => historyAuditMatch(repo,c) &&
       .toLowerCase()
       .trim()
       .split(/\s+/)
-      .every((t) => [c.title, c.hash, c.ref, c.author, c.email, c.date].join(' ').toLowerCase().includes(t));
-const selectedCommits = () => repo.log.filter(matchesQuery);
+      .every((t) => [c.title, c.hash, c.ref, c.author, c.email, c.date, ...(repo.pager?.paths?.get(c.hash)||[])].join(' ').toLowerCase().includes(t));
+const selectedCommits = () => orderedHistory(repo.log.filter(matchesQuery),repo.historySort);
+function terminalMore(scroll=false) {
+  const target=repo, pager=target.pager;
+  if (!pager || pager.busy) return;
+  if (scroll && pager.limit<pager.matches) {
+    pager.limit+=historyBatch;
+    return renderHistory();
+  }
+  const full=()=>Boolean(target.query.trim() || target.historySort || target.outsideFilter || pager.seek);
+  if (!scroll && !full()) return;
+  return extendHistory(target,target.log,()=>repo===target,full,(row,i)=>{
+    target.indices.set(row.hash,i);
+    row.ref=row.refs;
+    return row;
+  },()=>{
+    if (pager.seek && target.indices.has(pager.seek)) target.commit=target.indices.get(pager.seek);
+    pager.seek=null;
+    target.laneWidth=Math.min(19,63/target.log.reduce((n,c)=>Math.max(n,c.lane),1));
+    if (!full()) pager.limit=target.log.length;
+    alignHistorySelection();
+    renderHistory();
+    if (pager.restore!=null) {
+      $('#commits').scrollTop=pager.restore;
+      delete pager.restore;
+    }
+    if (target.source==='log') renderDiff();
+  },()=>load(target.path,{historyFile:target.historyFile}));
+}
+async function terminalPaths(target) {
+  const pager=target.pager;
+  if (!pager || pager.paths || pager.searching || target.historyFile) return;
+  pager.searching=true;
+  try {
+    const raw=await action('paths','',target.path);
+    if (repo!==target || pager!==target.pager) return;
+    pager.paths=parseHistoryPaths(raw);
+    alignHistorySelection();
+    renderHistory();
+    if(target.source==='log') renderDiff();
+  } catch(e) { if(repo===target) message(String(e)); }
+  finally {pager.searching=false;}
+}
 function alignHistorySelection() {
   if (currentCommit()) return;
   const first = repo.log.findIndex(matchesQuery);
   if (first >= 0) repo.commit = first;
   if (!comparing()) repo.patch = 0;
 }
-function graph(row) {
+// Sweep each visible rail once instead of rescanning every earlier commit.
+function graphEdges(limit) {
+  const edges = Array.from({length:limit},()=>[]);
+  if (repo.query.trim() || repo.historySort || repo.outsideFilter) return edges;
+  for (let index=0; index<limit; index++) {
+    const source=repo.log[index];
+    source.parents.forEach((hash,parentIndex)=>{
+      const target=repo.indices.get(hash);
+      if (target == null) return;
+      const a=source.lane, b=repo.log[target].lane;
+      const edge={index,target,a,b,lane:parentIndex===0?a:b};
+      for (let i=index; i<=target && i<limit; i++) edges[i].push(edge);
+    });
+  }
+  return edges;
+}
+function graph(row,edges=graphEdges(row+1)) {
   const dense = compactHistory();
   const mid = dense ? 11 : 16;
   const bend = dense ? 6 : 9;
   const x = (lane) => 10 + lane * repo.laneWidth;
   const c = repo.log[row];
   let svg = '';
-  if (!repo.query.trim()) {
-    for (const [index, source] of repo.log.entries()) {
-      if (index > row) break;
-      for (const [parentIndex, hash] of source.parents.entries()) {
-        const target = repo.indices.get(hash) ?? -1;
-        if (target < row) continue;
-        const a = source.lane,
-          b = repo.log[target].lane;
-        // A first-parent edge stays on the child rail until its parent.
-        // A merge's additional edge opens the incoming rail immediately.
-        const lane = parentIndex === 0 ? a : b;
+  for (const {index,target,a,b,lane} of edges[row] || []) {
         const start = index === row,
           end = target === row;
         const x1 = x(start ? a : lane),
@@ -125,8 +172,6 @@ function graph(row) {
           '" stroke="var(--' +
           laneColors[lane % 4] +
           ')" stroke-width="2.3" fill="none"/>';
-      }
-    }
   }
   const color = 'var(--' + laneColors[c.lane % 4] + ')';
   return `<svg viewBox="0 0 78 ${mid * 2}" preserveAspectRatio="none" aria-hidden="true">${svg}<circle cx="${x(c.lane)}" cy="${mid}" r="${c.parents.length > 1 ? (dense ? 5 : 6) : (dense ? 3.5 : 5)}" fill="${c.parents.length > 1 ? 'var(--bg)' : color}" stroke="${color}" stroke-width="2"/></svg>`;
@@ -165,15 +210,25 @@ window.compareCommits = async (a, b, from = '', to = '') => {
 };
 function renderHistory() {
   const filtered = selectedCommits();
+  const pager=repo.pager;
+  if (pager) {
+    const key=JSON.stringify([repo.query,repo.historySort]);
+    if (pager.key!==key) { pager.key=key; pager.limit=historyBatch; }
+    pager.matches=filtered.length;
+    if (!pager.failed && repo.log.length<pager.total) terminalMore();
+    const selected=filtered.indexOf(repo.log[repo.commit]);
+    if (selected>=pager.limit) pager.limit=selected+1;
+    $('#commits').onscroll=()=>{if(nearHistoryEnd($('#commits'))) terminalMore(true);};
+  }
+  const edges=graphEdges(Math.min(filtered.length,pager?.limit ?? historyBatch));
+  $('#logOrder').value=repo.historySort ? repo.historySort.key+(repo.historySort.desc?'-desc':'-asc') : 'graph';
   $('#commitQuery').value = repo.query;
   $('#remote').textContent =
     (repo.upstream_gone ? t('term.gone') : repo.upstream || (repo.remote ? t('term.untracked') : t('term.local'))) +
     ': ' +
-    filtered.length +
-    '/' +
-    repo.log.length;
+    historyCount(pager,repo.log.length,filtered.length);
   $('#remote').title = repo.historyFile || repo.upstream || repo.remote || '';
-  if (repo.historyFile) $('#remote').innerHTML = button('fullHistory', icon('close',15) + escapeText(repo.historyFile));
+  if (repo.historyFile) $('#remote').innerHTML = button('fullHistory', icon('close',15) + escapeText(repo.historyFile)+' '+historyCount(pager,repo.log.length,filtered.length));
   $('#pair').innerHTML =
     button('pinA', 'A ' + escapeText(repo.a?.hash.slice(0, 7) ?? t('term.start')), repo.a ? 'from' : '') +
     button('swap', icon('swap',17), 'swap') +
@@ -197,16 +252,16 @@ function renderHistory() {
   $('#pair [data-action=pinA]').title = t('term.startTitle');
   $('#pair [data-action=pinB]').title = t('term.endTitle');
   $('#commits').innerHTML =
-    filtered
+    filtered.slice(0,pager?.limit ?? historyBatch)
       .map((c) => {
-        const i = repo.log.indexOf(c);
+        const i = repo.indices.get(c.hash);
         const tag = historyChips(repo,c,'terminal');
         const marker = repo.a === c ? 'A' : repo.b === c ? 'B' : ' ';
         const hash = escapeText(c.hash.slice(0, 7));
         const name = escapeText(c.title);
         return `<div data-history-hash="${esc(c.hash)}" class="historyRow${i === repo.commit ? ' selected' : ''}">
  <button type="button" class="marker ${marker === 'A' ? 'from' : marker === 'B' ? 'to' : ''}" aria-label="${escapeText(t('term.compareHash', { hash }))}" aria-pressed="${marker !== ' '}" title="${escapeText(t('term.choosePair'))}" data-action="pin-${i}"><span class="termBox">${marker}</span></button>
- <button class="commit" data-action="commit-${i}">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip" data-tip="${name}">${name}</span><small class="author" data-tip="${escapeText(c.author)}" data-tip-detail="${escapeText(c.email || '')}">${escapeText(c.author)}</small><small class="age">${escapeText(shortCommitDate(c.date))}</small></button></div>`;
+ <button class="commit" data-action="commit-${i}">${graph(i,edges)}<span class="hash">${hash}</span>${tag}<span class="clip" data-tip="${name}">${name}</span><small class="author" data-tip="${escapeText(c.author)}" data-tip-detail="${escapeText(c.email || '')}">${escapeText(c.author)}</small><small class="age">${escapeText(shortCommitDate(c.date))}</small></button></div>`;
       })
       .join('') ||
     '<p class="empty">' + t('term.emptyLog') + ' ' + (repo.query ? button('resetQuery', t('term.resetFilter')) : '') + '</p>';
@@ -500,15 +555,21 @@ async function load(path, options = {}) {
   if (path!==repo.path) terminalSession.save();
   const token = ++request;
   const historyFile = options.historyFile ?? (options.view === 'history' && options.file ? options.file : memory.get(path)?.historyFile || '');
-  const [status, log, remote, branchIndex] = await Promise.all([
+  const [status, page, remote, branchIndex] = await Promise.all([
     invoke('status', { path }),
-    historyFile ? invoke('file_history', { path, file: historyFile }) : invoke('history', { path }),
+    historyRequest(path,historyFile),
     invoke('action', { path, op: 'remotes', value: '' }).catch(() => ''),
     readBranchIndex(path),
   ]);
   if (token !== request) return;
   repo = memory.get(path) || empty(path);
+  const log=page.rows;
   const old = repo.log[repo.commit]?.hash;
+  repo.pager=pageState(page);
+  if (log.length<page.total && (options.selectedSha || old) && !log.some(c=>c.hash===(options.selectedSha || old))) {
+    repo.pager.seek=options.selectedSha || old;
+    repo.pager.restore=options.scroll;
+  }
   const previous = repo.files[repo.file];
   const previousFile = options.file || previous?.path;
   const rows = workingRows(status.files);
@@ -945,6 +1006,8 @@ $('#commitQuery').onfocus = () => mark(2);
 $('#commitQuery').oninput = (e) => {
   const previous = currentCommit();
   repo.query = e.target.value;
+  $('#commits').scrollTop=0;
+  if (repo.query.trim()) terminalPaths(repo);
   alignHistorySelection();
   if (!comparing() && (previous !== currentCommit() || repo.source !== 'log')) {
     repo.source = 'log';
@@ -1104,6 +1167,16 @@ async function start() {
   for (const [action, glyph] of [['palette','commands'],['settings','settings']]) {
     $('header [data-action="'+action+'"]').innerHTML = icon(glyph,18);
   }
+  const order=$('#logOrder');
+  const fields={title:t('ui.commit'),author:t('ui.author'),hash:'SHA',date:t('ui.date')};
+  order.innerHTML='<option value="graph">'+t('ui.graph')+'</option>'+Object.entries(fields).map(([field,label])=>
+    ['asc','desc'].map(dir=>'<option value="'+field+'-'+dir+'">'+label+' ('+t(dir==='asc'?'sort.asc':'sort.desc')+')</option>').join('')).join('');
+  order.onchange=()=>{
+    const [key,dir]=order.value.split('-');
+    repo.historySort=key==='graph'?null:{key,desc:dir==='desc'};
+    $('#commits').scrollTop=0;
+    renderHistory();
+  };
   const picker = $('#theme');
   picker.innerHTML += window.egitPalettes.map(([id, name]) =>
     '<option value="' + id + '">' + name + '</option>').join('');
