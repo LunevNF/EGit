@@ -9,7 +9,7 @@ from PIL import Image
 
 from capture import ROOT, SCENES, capture
 
-TOUR = ["projects", "history", "branches", "changes", "menu", "compare",
+TOUR = ["projects", "history", "frames/actions", "frames/search", "branches", "changes", "menu", "compare",
         "edit", "server", "console", "console-compare"]
 BASE = "https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/"
 
@@ -48,6 +48,9 @@ def build(folder, locale):
     with Image.open(folder/"tour.gif") as gif:
         if gif.n_frames != len(TOUR):
             raise ValueError("Incomplete tour")
+    for frame in ('actions', 'search'):
+        (folder/'frames'/(frame+'.jpg')).unlink()
+    (folder/'frames').rmdir()
     # Keep a browsable, self-contained gallery at each media commit.
     page = text.replace(prefix, "").replace("](explorer.svg)", "](https://github.com/LunevNF/EGit/blob/main/docs/media/"+("ru/" if locale else "")+"explorer.svg)")
     page = re.sub(r"\]\((?:\.\./)+(?=README.md#|shell.md)", "](https://github.com/LunevNF/EGit/blob/main/", page)

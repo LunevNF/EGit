@@ -13,6 +13,21 @@
     historyDensity:scene === 'original' ? 'original' : 'compact', fileLayout:'tree',
   });
   const now = Date.now();
+  // A connected demo history spanning three pages. The search frame finds
+  // a real record beyond the initially visible 300 commits.
+  const oldest = data.history.pop();
+  const topics = lang==='ru'
+    ? ['Обновить переводы','Уточнить подсказки','Проверить сборку','Добавить тесты']
+    : ['Update translations','Clarify tooltips','Verify build','Add tests'];
+  const tail = Array.from({length:625-data.history.length-1},(_,i)=>{
+    const hash = Math.imul(i+1, 0x9e3779b1) >>> 0;
+    const title = i===420 ? (lang==='ru'?'Исправить импорт патча':'Fix patch import')
+      : topics[i%topics.length]+' #'+(600-i);
+    return {hash:hash.toString(16).padStart(8,'0').repeat(5),[lang]:title,refs:'',lane:0};
+  });
+  const chain=[data.history.at(-1),...tail,oldest];
+  chain.slice(0,-1).forEach((c,i)=>{c.parents=[chain[i+1].hash];c.edges=[[0,0]];});
+  data.history.push(...tail,oldest);
   data.history.forEach((c,i) => {
     c.title = c[lang];
     c.author = ['Alex Kim','Maya Lee','Leon Park','Anna Fox','Alex Kim'][i%5];
@@ -20,6 +35,11 @@
     c.date = new Date(now - 3600000 - i*42341000).toISOString();
   });
   const catalog = data.folders.map((path,i) => ({
+    provider:path==='EGit'?'github':['gitlab','github','forgejo'][i%3],
+    other_branches:i%3===0 ? [
+      {name:'origin/develop',local:'develop',author:'Maya Lee',behind:2,ahead:0,time:Math.floor(now/1000)-7200},
+      {name:'origin/feature/review',author:'Leon Park',time:Math.floor(now/1000)-10800},
+    ] : [],
     name:path.split('/').pop(), path:'D:/Demo/'+path,
     branch:path==='EGit'?'main':['develop','main','feature/checkout','release/2.5','fix/cache','main'][i%6],
     files:data.status.files.slice(0,i%3===0?i%5+1:0), ahead:i%4===0?2:0,
@@ -45,12 +65,17 @@
   window.__TAURI__={event:{listen:async()=>()=>{}}};
   window.invoke=async(cmd,p={})=>{
     switch(cmd) {
+      case 'history': {
+        const offset=p.offset||0;
+        return {offset,version:'demo',total:data.history.length,
+          rows:data.history.slice(offset,offset+(p.bulk?3000:300))};
+      }
       case 'commit_details': return data.history.find(c=>c.hash===p.hash);
       case 'branch_refs': return data.history.flatMap(c => {
         if (!c.refs || c.refs.startsWith('tag: ')) return [];
         const name = c.refs.replace(/^HEAD -> /,'');
-        return [{name,hash:c.hash,remote:name.startsWith('origin/'),upstream:name==='main'?'origin/main':'',
-          ahead:name==='main'?data.status.ahead:0,behind:name==='main'?data.status.behind:0}];
+        return [{name,hash:c.hash,remote:name.startsWith('origin/'),upstream:['main','develop'].includes(name)?'origin/'+name:'',
+          ahead:name==='main'?data.status.ahead:0,behind:name==='main'?data.status.behind:name==='develop'?2:0}];
       });
       case 'window_control': return false;
       case 'language': return lang;
