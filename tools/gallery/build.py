@@ -8,11 +8,12 @@ import tempfile
 from PIL import Image
 
 from capture import ROOT, SCENES, capture
+from links import RAW, revision
 
 IMAGES = (*SCENES, "actions", "search")
 TOUR = ["projects", "activity", "history", "actions", "search", "branches", "changes", "menu", "compare",
         "edit", "flow", "settings", "authors", "themes", "server", "console", "console-themes", "console-compare"]
-BASE = "https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/"
+BASE = f"{RAW}{revision()}/docs/media/"
 
 
 def ffmpeg(*args):
@@ -58,6 +59,10 @@ def build(folder, locale):
 
 def check_readme(output):
     text = (ROOT / "README.md").read_text("utf8")
+    guide = (ROOT / "docs/workflows.md").read_text("utf8")
+    for name in re.findall(re.escape(BASE) + r'([^)" ]+)', guide):
+        if not (output / name).is_file():
+            raise ValueError(f"Missing guide media {name}")
     en, ru = text.split('<a id="russian"></a>')
     previews = []
     for section, locale in [(en, ""), (ru, "ru/")]:
