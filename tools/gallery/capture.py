@@ -75,6 +75,11 @@ class Chrome:
         page = "terminal" if terminal else "index"
         self.send("Page.navigate", url=f"{url}/{page}.html?lang={lang}&scene={scene}")
         self.ready(SCENES[scene])
+        if scene == 'history':
+            self.ready('.authorInfo .avatar.loaded')
+            self.ready('.logRow .avatar.loaded')
+        elif scene == 'console':
+            self.ready('#commits .avatar.loaded')
         if scene in ACTIONS:
             action, selector = ACTIONS[scene]
             self.evaluate(action)
@@ -96,6 +101,37 @@ class Chrome:
         image = self.send("Page.captureScreenshot", format="jpeg", quality=94, fromSurface=True)
         (output / (scene + ".jpg")).write_bytes(base64.b64decode(image["data"]))
         print(lang, scene, flush=True)
+        if scene in ('history','console'):
+            count = self.evaluate("document.querySelector('#matches,#remote').textContent")
+            if '300 / 625' not in count:
+                raise RuntimeError(f"Unexpected history count {count}")
+        if scene == 'history':
+            self.history_frames(output, lang)
+
+    def history_frames(self, output, lang):
+        frames = output/"frames"
+        frames.mkdir(exist_ok=True)
+        def save(name):
+            self.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))')
+            image = self.send("Page.captureScreenshot", format="jpeg", quality=94, fromSurface=True)
+            (frames/(name+".jpg")).write_bytes(base64.b64decode(image["data"]))
+
+        self.evaluate('''document.querySelector('[data-ref-name="develop"]').dispatchEvent(
+          new MouseEvent('contextmenu',{bubbles:true,clientX:440,clientY:142}))''')
+        self.ready('.commitMenu button')
+        save('actions')
+        self.evaluate('''closeHistoryMenu();
+          document.querySelector('.timeline .scroll').scrollTop=1e7''')
+        self.ready('#rows .logRow:nth-of-type(500)')
+        if '600 / 625' not in self.evaluate("document.querySelector('#matches').textContent"):
+            raise RuntimeError('Second page not loaded')
+        query = 'импорт патча' if lang=='ru' else 'patch import'
+        self.evaluate('''const field=document.querySelector('#needle');
+          field.value='''+json.dumps(query)+''';field.dispatchEvent(new Event('input'))''')
+        self.ready('#rows .logRow.current .entry')
+        if '1 (625 / 625)' not in self.evaluate("document.querySelector('#matches').textContent"):
+            raise RuntimeError('Expected exactly one match on the last page')
+        save('search')
 
 
 def capture(output):
@@ -104,7 +140,10 @@ def capture(output):
         profile = Path(work)/"profile"
         shutil.copytree(ROOT/"crates/gui/ui", ui)
         fixture = (HERE/"demo.json").read_text("utf8")
-        (ui/"bridge.js").write_text("window.galleryData="+fixture+";\n"+(HERE/"bridge.js").read_text("utf8"), "utf8")
+        logo = base64.b64encode((ROOT/"crates/gui/icons/icon.png").read_bytes()).decode("ascii")
+        (ui/"bridge.js").write_text(
+            "window.galleryData="+fixture+";\nwindow.demoAvatar='data:image/png;base64,"+logo+"';\n"
+            +(HERE/"bridge.js").read_text("utf8"), "utf8")
         handler = functools.partial(StaticUI, directory=str(ui))
         with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -112,6 +151,7 @@ def capture(output):
             chrome = os.environ.get("CHROME_BIN", "google-chrome")
             with subprocess.Popen([chrome, "--remote-debugging-port=0", f"--user-data-dir={profile}",
                                    "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
+                                   "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding",
                                    "about:blank"]) as process:
                 try:
                     port_file = profile/"DevToolsActivePort"
@@ -124,6 +164,7 @@ def capture(output):
                         page = next(p for p in json.load(response) if p["type"]=="page")
                     socket = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=25, suppress_origin=True)
                     client = Chrome(socket)
+                    client.send("Page.bringToFront")
                     for lang in ("en", "ru"):
                         folder = output/"ru" if lang=="ru" else output
                         folder.mkdir(parents=True, exist_ok=True)
