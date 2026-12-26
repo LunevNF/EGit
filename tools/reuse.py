@@ -56,7 +56,7 @@ def restore(platform, tree, version):
             archive = Path(tmp) / "artifact.zip"
             with archive.open("wb") as stream:
                 subprocess.run(["gh", "api", f"repos/{REPO}/actions/artifacts/{item['id']}/zip"],
-                               stdout=stream, timeout=90, check=True)
+                               stdout=stream, timeout=240, check=True)
             out = Path(tmp) / "packages"
             unpack(archive, item["digest"], expected, out)
             out.rename("dist")

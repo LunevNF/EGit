@@ -29,8 +29,10 @@ def next_version(base, tags):
 
 def version():
     base = json.loads(Path("crates/gui/tauri.conf.json").read_text("utf8"))["version"]
-    # Exclude this merge's own tag so reruns produce the same version.
-    tags = subprocess.check_output(["git", "tag", "--merged", "HEAD^1", "--list",
+    # Squashed dev and main have separate histories. PRs target the next main
+    # release. On push exclude this merge's own tag so reruns are stable.
+    base_ref = "refs/remotes/origin/main" if os.environ.get("GITHUB_EVENT_NAME") == "pull_request" else "HEAD^1"
+    tags = subprocess.check_output(["git", "tag", "--merged", base_ref, "--list",
                                     "v" + base.rsplit(".", 1)[0] + ".*"], text=True)
     return next_version(base, tags.splitlines())
 
