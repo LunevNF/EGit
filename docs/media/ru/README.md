@@ -14,6 +14,10 @@
 |---|---|
 | [![Граф и рабочая копия](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/history-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/history.jpg) | [![Встроенная консоль](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console.jpg) |
 
+| Настройки | Профили авторов |
+|---|---|
+| [![Настройки](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/settings-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/settings.jpg) | [![Профили авторов](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/authors-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/authors.jpg) |
+
 | Проекты, репозитории и избранное | Сервер и синхронизация |
 |---|---|
 | [![Проекты, репозитории и избранное](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects.jpg) | [![Сервер и синхронизация](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/server-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/server.jpg) |

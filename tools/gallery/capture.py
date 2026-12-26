@@ -17,6 +17,7 @@ import websocket
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SCENES = {
+    "settings": ".authorInfo", "authors": ".authorInfo",
     "history": ".commitMeta", "console": "#commits .age", "projects": ".repoTitle",
     "server": ".commitMeta", "changes": ".line[data-block]", "menu": ".line[data-block]",
     "compare": ".line[data-block]", "edit": ".commitMeta", "conflicts": ".fileTree .item",
@@ -25,6 +26,8 @@ SCENES = {
     "light": ".repoTitle", "portrait": ".commitMeta", "terminal-portrait": "#commits .age",
 }
 ACTIONS = {
+    "settings": ("shellPreferences()", ".shell-options .pStatus:not([hidden])"),
+    "authors": ("authorProfiles(authorPath(),'alex@example.org')", ".authorBook .primaryAuthor"),
     "server": ("render('server')", ".hubLog .commit"),
     "conflicts": ("advanced('conflict',{file:'src/history.rs'})", "#remaining"),
     "edit": ("document.querySelector('[data-do=rewrite]').click()", ".rewriteForm"),

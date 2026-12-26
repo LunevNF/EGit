@@ -68,30 +68,52 @@ const authorPhotos = (() => {
   const records = new WeakMap();
   let active = 0;
   function paint(node,src) {
-    if (!node.isConnected || node.querySelector('img')) return;
+    if (!node.isConnected) return;
+    const previous = node.querySelector('img');
+    if (previous?.src === src) return;
     const img = document.createElement('img');
     img.alt = '';
-    img.onload = () => node.classList.add('loaded');
+    img.onload = () => {
+      if (previous) previous.replaceWith(img);
+      node.classList.add('loaded');
+    };
     img.onerror = () => img.remove();
     img.src = src;
-    node.append(img);
+    if (!previous) node.append(img);
+  }
+  function valid(src) {
+    return typeof src==='string' && /^data:image\/(jpeg|png|gif|webp);base64,/.test(src);
+  }
+  function remember(key,src,until) {
+    cache.delete(key);
+    if (cache.size>=Math.max(128,visible.size)) cache.delete(cache.keys().next().value);
+    cache.set(key,{src,until});
   }
   function update() {
     for (const node of visible) {
       if (!node.isConnected) { visible.delete(node); continue; }
-      const {key,path,hash,gravatar} = records.get(node);
+      const {key,path,hash,gravatar,email} = records.get(node);
+      if (gravatar !== (localStorage.gravatar !== 'off')) continue;
       const entry = cache.get(key);
-      if (entry && entry.until > Date.now()) {
-        if (entry.src) paint(node,entry.src);
+      if (entry?.src) paint(node,entry.src);
+      if (pending.has(key) || entry?.until > Date.now()) continue;
+      // Disk hits must not wait behind slow network requests for other authors.
+      if (!entry || entry.until !== 0) {
+        pending.add(key);
+        invoke('cached_avatar',{path,hash,gravatar,email}).catch(()=>null).then(hit=>{
+          const src = valid(hit?.[0]) ? hit[0] : null;
+          remember(key,src || entry?.src,src && !hit[1] ? Date.now()+1800000 : 0);
+          pending.delete(key);
+          update();
+        });
         continue;
       }
-      if (active >= 3 || pending.has(key) || gravatar !== (localStorage.gravatar !== 'off')) continue;
+      if (active >= 3) continue;
       active++;
       pending.add(key);
       invoke('commit_avatar',{path,hash,gravatar}).catch(()=>null).then(src=>{
-        if (typeof src!=='string' || !/^data:image\/(jpeg|png|gif|webp);base64,/.test(src)) src=null;
-        if (cache.size>=128) cache.delete(cache.keys().next().value);
-        cache.set(key,{src,until:Date.now()+(src?1800000:60000)});
+        const fresh = valid(src);
+        remember(key,fresh ? src : entry.src,Date.now()+(fresh?1800000:60000));
         pending.delete(key);
         active--;
         update();
@@ -113,8 +135,9 @@ const authorPhotos = (() => {
     for (const node of root.querySelectorAll('[data-avatar]')) {
       const hash=node.dataset.avatar, c=commits.get(hash);
       if (!c) continue;
-      const key=JSON.stringify([path,gravatar,c.email?.trim().toLowerCase() || hash]);
-      records.set(node,{key,path,hash,gravatar});
+      const email=c.original_email || c.email || '';
+      const key=JSON.stringify([path,gravatar,email.trim().toLowerCase() || hash,c.linked_emails]);
+      records.set(node,{key,path,hash,gravatar,email});
       const entry=cache.get(key);
       if(entry?.src && entry.until>Date.now()) paint(node,entry.src);
       observer.observe(node);
