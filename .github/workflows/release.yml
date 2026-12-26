@@ -126,7 +126,7 @@ jobs:
       - name: Build Linux packages with a persistent Cargo cache
         if: runner.os == 'Linux' && steps.reuse.outputs.hit != 'true'
         run: |
-          docker build --target source --platform linux/amd64 -t egit-source -f scripts/linux.Dockerfile .
+          docker build --build-arg BUILD_UID="$(id -u)" --target source --platform linux/amd64 -t egit-source -f scripts/linux.Dockerfile .
           mkdir -p dist target "$HOME/.cargo/registry" "$RUNNER_TEMP/cargo"
           docker run --rm --user "$(id -u):$(id -g)" -e EGIT_RELEASE_VERSION -e CARGO_HOME=/cargo -e HOME=/tmp \
             -v "$RUNNER_TEMP/cargo:/cargo" -v "$HOME/.cargo/registry:/cargo/registry" -v "$PWD/target:/egit/target" -v "$PWD/dist:/egit/dist" \

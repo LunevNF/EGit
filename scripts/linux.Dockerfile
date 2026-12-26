@@ -21,6 +21,9 @@ COPY scripts/menu-icons/*.svg scripts/menu-icons/
 COPY docs/build.md docs/native.md docs/linux.md docs/linux-install.md docs/
 COPY scripts/linux-build.sh scripts/
 
+ARG BUILD_UID=0
+RUN chown -R "$BUILD_UID" /egit
+
 FROM source AS build
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/egit/target,sharing=locked \
