@@ -428,7 +428,7 @@ function drawRows() {
     indices.set(c, index);
     if (!historyAuditMatch(state,c) || (visible && !visible.has(c.hash))) return false;
     if (!filter) return true;
-    const text = [c.ref, c.title, c.hash, c.by, c.email, c.date, c.age, ...(state.paths?.get(c.hash) || [])]
+    const text = [c.ref, c.title, c.hash, c.by, c.email, c.original_author, c.original_email, c.mapped_email, ...(c.linked_emails||[]), c.date, c.age, ...(state.paths?.get(c.hash) || [])]
       .join(' ')
       .toLowerCase();
     return words.every((w) => text.includes(w));
@@ -468,7 +468,7 @@ function drawRows() {
  <button class="choose" data-do="pin:${n}" aria-pressed="${slot >= 0}" aria-label="${t('ui.choose')} ${esc(c.hash)} ${t('ui.forComparison')}" title="${t('ui.selectForComparison')}"><span>${slot < 0 ? '' : slot ? 'B' : 'A'}</span></button>
  <button class="entry ${state.commit === n ? 'on' : ''}" data-do="commit:${n}">
  ${graph[index]}<span class="subject"><span class="ell" title="${esc(c.title)}">${esc(c.title)}</span>${historyChips(state,c)}</span>
- <span class="who" data-tip="${esc(name)}" data-tip-detail="${esc(c.email || '')}">${avatar(name,c)}<span class="ell">${esc(name)}</span></span><code>${short(c.hash)}</code><small>${esc(c.age)}</small></button></div>`;
+ <span class="who" data-tip="${esc(name)}" data-tip-detail="${esc(authorInfoText(c))}">${avatar(name,c)}<span class="ell">${esc(name)}</span></span><code>${short(c.hash)}</code><small>${esc(c.age)}</small></button></div>`;
       })
       .join('');
   $('#rows').innerHTML = workingRow() + commits ||
@@ -491,10 +491,12 @@ function detail() {
   $('#details').innerHTML =
     `<div class="commitSummary"><div class="block">
  <div class="row commitMeta" data-history-hash="${esc(c.hash)}"><code class="sha" title="${esc(c.hash)}">${short(c.hash)}</code>${historyChips(state,c,'detail')}<small class="spacer" title="${esc(c.date)}">${esc(c.age)}</small></div>
- <h2 title="${esc(c.title)}">${esc(c.title)}</h2><div class="row authorInfo">${avatar(c.by,c)}<div><bdi>${esc(c.by)}</bdi>${c.email ? `<small dir="ltr">${esc(c.email)}</small>` : ''}</div></div>
+ <h2 title="${esc(c.title)}">${esc(c.title)}</h2><div class="row authorInfo">${avatar(c.by,c)}<div data-tip="${esc(c.by)}" data-tip-detail="${esc(authorInfoText(c))}"><bdi>${esc(c.by)}</bdi>${c.email ? `<small dir="ltr">${esc(c.original_email||c.email)}</small>` : ''}</div>
+ <button class="symbol" data-author-edit aria-label="${t('authors.profiles')}" data-tip="${t('authors.profiles')}">${icon('edit',16)}</button></div>
  <div class="row parents"><small>${c.parents.length ? t('ui.parents') : t('ui.initialCommit')}</small>${c.parents.map((hash) => btn('locate:' + hash, '<code>' + short(hash) + '</code>')).join('')}</div>
  <div class="bar">${btn('pin:' + state.commit, state.pair.includes(c.hash) ? t('ui.unmark') : !state.pair.length ? t('ui.selectA') : state.pair.length === 1 ? t('ui.selectB') : t('ui.replaceB'), 'split', 'outline')}<button class="outline" data-do="pick" data-tip="${esc(commitPickTip(c))}">${icon('copy',14)}${state.pro?'Cherry-pick':t('ui.cherryPick')}</button>${symbol('rewrite',t('ops.editCommit'),'edit')}</div></div>${pairBar()}</div>
  <div class="block" id="changed">${t('ui.loading')}</div>`;
+  $('#details [data-author-edit]').onclick=()=>authorProfiles(state.path,c.email);
   authorPhotos($('#details'),state.path,[c]);
   const token = ++detailToken;
   if (state.pair.length === 2) {

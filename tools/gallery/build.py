@@ -10,7 +10,7 @@ from PIL import Image
 from capture import ROOT, SCENES, capture
 
 TOUR = ["projects", "history", "frames/actions", "frames/search", "branches", "changes", "menu", "compare",
-        "edit", "server", "console", "console-compare"]
+        "edit", "settings", "authors", "server", "console", "console-compare"]
 BASE = "https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/"
 
 

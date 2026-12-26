@@ -14,6 +14,10 @@ The demo repository has 625 commits. History opens with 300 and loads more as yo
 |---|---|
 | [![Commit graph and working tree](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/history-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/history.jpg) | [![Built-in console](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console.jpg) |
 
+| Settings | Author profiles |
+|---|---|
+| [![Settings](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/settings-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/settings.jpg) | [![Author profiles](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/authors-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/authors.jpg) |
+
 | Projects, repositories and favorites | Remote and synchronization |
 |---|---|
 | [![Projects, repositories and favorites](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects.jpg) | [![Remote and synchronization](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/server-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/server.jpg) |

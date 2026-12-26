@@ -162,6 +162,7 @@ impl<'a> Snapshot<'a> {
                 break;
             }
         }
+        super::authors::apply(self.path, &mut result)?;
         Ok(result)
     }
 }

@@ -1,0 +1,79 @@
+dialog.shell-options { outline:none; overflow:hidden; width:min(664px,calc(100vw - 24px)); padding:0; max-height:calc(100dvh - 28px); border:1px solid var(--line); border-radius:12px; background:var(--nav); color:var(--text); font:inherit; box-shadow:0 24px 70px #0005; --field-size:34px }
+.shell-options[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto }
+.shell-options::backdrop { background:#080b1399; backdrop-filter:blur(3px) }
+.shell-options :is(.pHead,.pFoot,.pRow,h2,h3,.pSeg,.pSeg button,.pSide,.pLink,.pStatus) { display:flex; align-items:center; gap:8px }
+.shell-options .pHead,.shell-options .pFoot { padding:14px 22px; justify-content:space-between }
+.shell-options .pHead { border-bottom:1px solid var(--line) }
+.shell-options h2 { margin:0; font-size:18px; gap:10px; font-weight:650 }
+.shell-options h2 svg { color:var(--purple) }
+.shell-options h3 { margin:0 0 10px; font-size:14px; font-weight:650 }
+.shell-options h3 svg { color:var(--blue) }
+.shell-options .pSide { gap:9px }
+.shell-options .pLink { padding:0 4px; gap:6px; color:var(--muted); background:none; border:0; height:30px; font-size:13px }
+.shell-options .pLink:hover { color:var(--blue) }
+.shell-options .pBody { padding:0 22px; overflow:auto; min-width:0 }
+.shell-options .pBlock { padding:16px 0 }
+.shell-options .pBlock+.pBlock { border-top:1px solid var(--line) }
+.shell-options .pRow { justify-content:space-between; gap:14px; min-height:34px }
+.shell-options .pRow+.pRow { margin-top:9px }
+.shell-options .pRow>div { min-width:0 }
+.shell-options .pSeg,.shell-options button.egSelect { width:274px; flex-shrink:0; height:34px; min-height:34px }
+.shell-options .pSeg { border:1px solid var(--line); border-radius:7px; background:var(--bg); padding:3px; gap:3px }
+.shell-options .pSeg button { border:0; justify-content:center; flex:1; background:none; min-width:0; height:100%; font-size:13px; color:var(--muted); padding:0 5px; border-radius:4px; gap:6px }
+.shell-options .pSeg button:hover { color:var(--text) }
+.shell-options .pSeg button[aria-pressed=true] { color:var(--text); background:var(--active); font-weight:600 }
+.shell-options .pSeg button[aria-pressed=true] svg { color:var(--purple) }
+.shell-options small { font-size:12px; color:var(--muted); line-height:1.45; display:block; margin-top:3px; white-space:normal }
+.shell-options .pBlock .dialog-action { font-size:13px }
+.shell-options .pToggle { height:20px; width:36px; border-radius:20px; background:var(--muted); padding:3px; display:flex; flex:none; justify-content:flex-start; border:0 }
+.shell-options .pToggle::before { content:''; border-radius:50%; width:14px; height:14px; background:var(--btn-ink) }
+.shell-options .pToggle[aria-checked=true] { background:var(--btn-main); justify-content:flex-end }
+.shell-options .pStatus svg { color:inherit }
+.shell-options .pStatus { color:var(--a); font-size:12px; font-weight:500; gap:4px; margin-inline-start:auto }
+.shell-options .pPath { display:block; color:var(--muted); font:12px Consolas,monospace; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; margin-top:4px }
+.shell-options .pFoot button.pLink { width:auto; min-width:0; max-width:none; white-space:nowrap; overflow:visible }
+.shell-options .pFoot button.pLink span { width:auto; max-width:none; overflow:visible }
+.shell-options .pFoot { background:color-mix(in srgb,var(--bg) 38%,var(--nav)); border-top:1px solid var(--line) }
+.shell-options button:focus-visible { outline:2px solid var(--blue); outline-offset:1px }
+.shell-options .pBlock:last-child { padding-bottom:20px }
+.shell-options [hidden] { display:none !important; }
+.shell-options .pBlock fieldset { padding:0; border:0; margin:0; min-width:0; }
+.shell-options .pBody small { max-width:490px; white-space:pre-line; }
+.shell-options .pRow .pSide { flex:none; }
+.shell-options .pRow .pSide button { white-space:nowrap; }
+.shell-options #git-path { width:100%; min-width:0; height:34px; background:var(--bg); border:1px solid var(--line); padding-inline:9px; border-radius:var(--btn-radius); }
+.shell-options #git-editor { gap:8px; align-items:center; display:flex; flex-wrap:wrap; }
+.shell-options #git-editor input { flex:1 1 200px; }
+.shell-options #git-status:empty { display:none; }
+.shell-options #git-status,.shell-options [role=alert],.shell-options #menu-info { font-size:12px; white-space:pre-line; overflow-wrap:anywhere; margin:8px 0 0; color:var(--muted); }
+.shell-options [role=alert] { margin:0 22px 10px; color:var(--red); }
+.shell-options #menu-info { margin:0 22px 14px; }
+.shell-options :is(#menu-info,[role=alert]) { max-height:16dvh; overflow:auto; }
+.shell-options #git-source { overflow-wrap:anywhere; }
+.shell-options .pToggle:focus-visible { outline-offset:3px; }
+.shell-options .pSeg button { overflow:hidden; }
+.shell-options .pSeg button svg { flex:none; }
+.shell-options .pSeg button span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.shell-options .pPath { direction:ltr; text-align:start; }
+.shell-options .pHead h2,.shell-options .pFoot button { white-space:nowrap; }
+.shell-options :is(.pHead,.pFoot) { flex-wrap:wrap; gap:4px; }
+.shell-options .pFoot .pSide { margin-inline-start:auto; }
+.shell-options .pLink[aria-expanded=true] { color:var(--blue); }
+html[data-theme] dialog.shell-options {
+  --text:var(--fg); --nav:var(--bg); --a:var(--ok); --red:var(--del);
+  --purple:var(--hot); --blue:var(--hot); --btn-main:var(--hot); --btn-ink:var(--ink);
+  --active:color-mix(in srgb,var(--hot) 18%,var(--bg)); --btn-radius:0px;
+  font:14px/1.45 'Cascadia Mono',Consolas,monospace;
+}
+html[data-theme] .shell-options .pSeg { border-radius:0; }
+html[data-theme] .shell-options .pToggle { border-radius:20px; }
+html[data-theme] .shell-options .pBody small { max-width:495px; }
+@media (max-width:570px) {
+  .shell-options :is(.pHead,.pFoot) { padding:10px 12px }
+  .shell-options .pBody { padding:0 14px }
+  .shell-options .pRow.pWide { display:grid; grid-template-columns:100%; gap:6px }
+  .shell-options .pSeg,.shell-options button.egSelect { width:100% }
+  .shell-options .pBlock { padding:12px 0 }
+  .shell-options .pFoot button.pLink span { display:none }
+  .shell-options .pRow .pSide { flex-wrap:wrap; }
+}

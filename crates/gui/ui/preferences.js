@@ -20,9 +20,27 @@ function gitPreferences(panel, save) {
   const error = find('[role=alert]');
   let edited = false;
   let locked = false;
-  const describe = info => 'Git ' + info.version + ' (' + ({
-    auto:t('ui.automatic'), custom:t('ui.manual'), env:'EGIT_GIT',
-  })[info.source] + ')\n' + info.path;
+  const editor = find('#git-editor');
+  const toggle = find('#git-edit');
+  function showEditor(open) {
+    editor.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  }
+  toggle.onclick = () => {
+    showEditor(editor.hidden);
+    if (!editor.hidden) {
+      input.focus();
+      editor.scrollIntoView({block:'nearest'});
+    }
+  };
+  function display(info) {
+    find('.pStatus').hidden = false;
+    find('#git-current').textContent = info.version;
+    find('#git-source').textContent = info.source === 'env' ? 'EGIT_GIT' :
+      t(info.source === 'auto' ? 'prefs.detect' : 'prefs.custom');
+    find('#git-location').textContent = info.path;
+    find('#git-location').setAttribute('data-tip', info.path);
+  }
   const message = text => {
     error.hidden = !text;
     error.textContent = text;
@@ -42,6 +60,7 @@ function gitPreferences(panel, save) {
   }
   input.oninput = () => {
     edited = true;
+    find('.pStatus').hidden = true;
     message('');
     status.textContent = input.value ? t('ui.checkingOrSavingRunsThis') :
       t('ui.savingEnablesAutomaticGitDetection');
@@ -54,10 +73,12 @@ function gitPreferences(panel, save) {
     }
   });
   const verify = async () => {
+    find('.pStatus').hidden = true;
     status.textContent = t('ui.checkingGit');
     try {
       const info = await invoke('git_check', {path:input.value});
-      status.textContent = t('ui.verified') + ' ' + describe(info);
+      display(info);
+      status.textContent = t('ui.verified');
     } catch (e) {
       status.textContent = t('ui.settingsUnchanged');
       throw e;
@@ -76,10 +97,11 @@ function gitPreferences(panel, save) {
         const info = await invoke('git_info');
         locked = info.source === 'env';
         input.value = info.source === 'auto' ? '' : info.path;
-        find('#git-current').textContent = describe(info);
+        display(info);
       } catch (e) {
         locked = String(e).includes('EGIT_GIT');
-        find('#git-current').textContent = String(e);
+        find('#git-source').textContent = String(e);
+        showEditor(!locked);
       }
       if (locked) status.textContent = t('ui.updateOrRemoveEgitGit');
     }),
@@ -87,11 +109,91 @@ function gitPreferences(panel, save) {
       if (locked || !edited) return;
       const info = await invoke('git_save', {path:input.value});
       edited = false;
-      find('#git-current').textContent = describe(info);
+      display(info);
       status.textContent = t('ui.gitPathSaved');
       return true;
     },
   };
+}
+
+function preferenceChoice(id, title, options) {
+  return `<div id="${id}" class="pSeg" role="group" aria-label="${esc(title)}">${options.map(([value,glyph,label,tip]) =>
+    `<button value="${value}" data-tip="${esc(tip || label)}">${icon(glyph,15)}<span>${esc(label)}</span></button>`).join('')}</div>`;
+}
+
+function bindChoice(group, value) {
+  const select = button => {
+    group.value = button.value;
+    for (const item of group.children) item.setAttribute('aria-pressed',String(item===button));
+  };
+  for (const item of group.children) item.onclick = () => select(item);
+  select(group.querySelector('[value="'+value+'"]'));
+  return group;
+}
+
+function preferencesMarkup() {
+  const density=preferenceChoice('history-density',t('ui.listDensity'),[
+    ['compact','lines',t('prefs.densityCompact'),t('ui.compact22Px')],
+    ['original','list',t('prefs.normal'),t('ui.original')],
+  ]);
+  const shell=preferenceChoice('startup-shell',t('prefs.launch'),[
+    ['gui','window',t('prefs.gui'),t('ui.workspaceWithSideNavigation')],
+    ['console','terminal',t('prefs.console'),t('ui.fourPanelsThemesAndKeyboard')],
+  ]);
+  return `
+    <div class="pHead">
+      <h2 id="shell-title">${icon('settings',20)}${t('ui.settings')}</h2>
+      <div class="pSide">
+        <button class="pLink" data-about aria-haspopup="dialog">${icon('info',16)}${t('about.title')}</button>
+        <button class="pLink" id="settings-close" aria-label="${t('ui.close')}">${icon('close',18)}</button>
+      </div>
+    </div>
+    <div class="pBody">
+      <div class="pBlock">
+        <h3>${icon('panels-top-left',17)}${t('prefs.interface')}</h3>
+        <div class="pRow pWide"><span>${t('ui.language')}</span>
+          <select id="language" aria-label="${t('ui.language')}">
+            <option value="auto">${t('ui.systemLanguage')}</option>${Array.from(languages, ([code, name]) =>
+              `<option value="${code}" lang="${code}">${name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="pRow pWide"><span>${t('ui.listDensity')}</span>${density}</div>
+        <div class="pRow pWide"><div data-tip="${esc(t('ui.openInTerminalAlwaysLaunches'))}">${t('prefs.launch')}<small>${t('prefs.next')}</small></div>${shell}</div>
+      </div>
+      <div class="pBlock">
+        <h3>${icon('layers',17)}${t('prefs.authors')}</h3>
+        ${authorPath()?`<div class="pRow"><div>${t('authors.profiles')}<small>${t('prefs.profiles')}</small></div>
+          <button class="dialog-action" data-authors aria-haspopup="dialog" data-tip="${t('authors.profiles')}">${t('prefs.manage')}${icon('right',14)}</button></div>`:''}
+        <div class="pRow"><div>Gravatar<small id="gravatar-info">${t('ui.gravatarHint')}</small></div>
+          <button id="gravatar" role="switch" aria-label="Gravatar" aria-describedby="gravatar-info" class="pToggle"></button></div>
+      </div>
+      <div class="pBlock">
+        <h3>${icon('repository',17)}Git<span class="pStatus" aria-live="polite" hidden>${icon('check',15)}<span id="git-current"></span></span></h3>
+        <fieldset>
+          <div class="pRow pWide">
+            <div><span id="git-source">${t('ui.detectingGitVersion')}</span><span class="pPath" id="git-location"></span></div>
+            <div class="pSide">
+              <button id="git-check" class="dialog-action">${icon('sync',15)}${t('ui.check')}</button>
+              <button id="git-edit" class="dialog-action" aria-controls="git-editor" aria-expanded="false">${icon('folder',15)}${t('prefs.change')}</button>
+            </div>
+          </div>
+          <div id="git-editor" class="pRow" hidden>
+            <input id="git-path" type="text" spellcheck="false" autocomplete="off" dir="ltr" aria-label="${t('ui.absoluteGitPath')}" placeholder="${t('ui.autoDetectOrFullPath')}">
+            <button id="git-browse" class="dialog-action">${t('ui.chooseFile')}</button>
+            <button id="git-auto" class="dialog-action">${t('ui.autoDetect')}</button>
+          </div>
+        </fieldset>
+        <p id="git-status" role="status"></p>
+      </div>
+    </div>
+    <div>
+      <p role="alert" hidden></p>
+      <p id="menu-info" hidden>${t('ui.windowsInstallerOrContextMenu')}</p>
+      <div class="pFoot">
+        <button class="pLink" aria-label="${t('prefs.menu')}" data-tip="${t('ui.enableTheContextMenu')}" aria-controls="menu-info" aria-expanded="false">${icon('mouse',15)}<span>${t('prefs.menu')}</span></button>
+        <div class="pSide shell-actions">${dialogAction('cancel',t('ui.cancel'))}${dialogAction('save',t('ui.save'),'check',true)}</div>
+      </div>
+    </div>`;
 }
 
 window.shellPreferences = async function () {
@@ -100,69 +202,19 @@ window.shellPreferences = async function () {
   const panel = document.createElement('dialog');
   panel.className = 'shell-options';
   panel.setAttribute('aria-labelledby', 'shell-title');
-  panel.innerHTML = `
-    <style>
-      dialog.shell-options {width:min(640px,94vw);padding:22px;color:var(--text,var(--fg));background:var(--nav,var(--bg));border:1px solid var(--line);border-radius:12px;max-height:92vh;overflow:auto;white-space:normal}
-      .shell-options::backdrop {background:#080b1399}
-      .shell-options h2 {margin:0 0 8px;font-size:1.2em}
-      .shell-options p,.shell-options small {color:var(--muted);line-height:1.5;overflow-wrap:anywhere;white-space:pre-line;margin:6px 0}
-      .shell-options label {display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;margin:8px 0}
-      .shell-options input[type=radio] {width:17px;height:17px;accent-color:var(--a,var(--hot))}
-      .shell-options label:has(:checked) {border-color:var(--a,var(--hot))}
-      .shell-options small {display:block;margin:0}
-      .shell-options fieldset {border:0;border-bottom:1px solid var(--line);padding:0 0 14px;margin:12px 0 16px;min-width:0}
-      .shell-options .git-row,.shell-options .shell-actions {display:flex;gap:8px;flex-wrap:wrap}
-      .shell-options .git-row + .git-row {margin-top:8px}
-      .shell-options #git-path {flex:1 1 190px;min-width:0;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:inherit}
-      .shell-options .shell-actions {justify-content:flex-end;margin-top:16px}
-      .shell-options button,.shell-options #git-path {height:var(--term-control,36px);border-radius:6px}
-      .shell-options button {padding:0 14px;border:1px solid var(--line)}
-      .shell-options .density {justify-content:space-between;flex-wrap:wrap;padding:0;border:0;margin-bottom:16px}
-      .shell-options .density select {height:var(--term-control,36px);background:var(--bg);color:inherit;border:1px solid var(--line);padding:0 10px;width:auto;max-width:100%}
-      .shell-options button:hover:enabled {border-color:var(--a,var(--hot))}
-      .shell-options .shell-actions button:last-child {color:var(--ink,#0b1318);background:var(--a,var(--hot))}
-      .shell-options [role=alert] {color:var(--red,var(--bad,currentColor))}
-      .shell-options #git-status:empty {display:none}
-    </style>
-    <div class="settings-heading">
-      <h2 id="shell-title">${t('ui.gitSettings')}</h2>
-      <button type="button" data-about aria-haspopup="dialog">${t('about.title')}</button>
-    </div>
-    <label class="density">${t('ui.language')}
-      <select id="language"><option value="auto">${t('ui.systemLanguage')}</option>${Array.from(languages, ([code, name]) =>
-        `<option value="${code}" lang="${code}">${name}</option>`).join('')}</select>
-    </label>
-    <p id="git-current" aria-live="polite">${t('ui.detectingGitVersion')}</p>
-    <fieldset>
-      <div class="git-row">
-        <input id="git-path" type="text" spellcheck="false" autocomplete="off" aria-label="${t('ui.absoluteGitPath')}" placeholder="${t('ui.autoDetectOrFullPath')}">
-        <button id="git-browse" type="button">${t('ui.chooseFile')}</button>
-      </div>
-      <div class="git-row">
-        <button id="git-check" type="button">${t('ui.check')}</button>
-        <button id="git-auto" type="button">${t('ui.autoDetect')}</button>
-      </div>
-      <p id="git-status" role="status"></p>
-    </fieldset>
-    <label class="density">${t('ui.listDensity')}
-      <select id="history-density">
-        <option value="compact">${t('ui.compact22Px')}</option>
-        <option value="original">${t('ui.original')}</option>
-      </select>
-    </label>
-    <label><input id="gravatar" type="checkbox"><span><b>Gravatar</b><small>${t('ui.gravatarHint')}</small></span></label>
-    <h2>${t('ui.defaultInterface')}</h2>
-    <p>${t('ui.appliesToTheNextLaunch')}</p>
-    <label><input type="radio" name="shell" value="gui"><span><b>${t('ui.desktopGui')}</b><small>${t('ui.workspaceWithSideNavigation')}</small></span></label>
-    <label><input type="radio" name="shell" value="console"><span><b>${t('ui.builtInConsole')}</b><small>${t('ui.fourPanelsThemesAndKeyboard')}</small></span></label>
-    <small>${t('ui.openInTerminalAlwaysLaunches')}</small>
-    <details><summary>${t('ui.enableTheContextMenu')}</summary><p>${t('ui.windowsInstallerOrContextMenu')}</p></details>
-    <p role="alert" hidden></p>
-    <div class="shell-actions"><button type="button">${t('ui.cancel')}</button><button type="button">${t('ui.save')}</button></div>`;
+  panel.innerHTML = preferencesMarkup();
   const [cancel, save] = panel.querySelectorAll('.shell-actions button');
+  panel.querySelector('[data-authors]')?.addEventListener('click',()=>authorProfiles(authorPath()));
   const git = gitPreferences(panel, save);
   const error = panel.querySelector('[role=alert]');
   cancel.onclick = () => panel.close();
+  panel.querySelector('#settings-close').onclick = () => cancel.click();
+  const help = panel.querySelector('[aria-controls="menu-info"]');
+  const info = panel.querySelector('#menu-info');
+  help.onclick = () => {
+    info.hidden = !info.hidden;
+    help.setAttribute('aria-expanded', String(!info.hidden));
+  };
   panel.onclose = () => panel.remove();
   panel.onkeydown = e => {
     e.stopPropagation();
@@ -179,28 +231,28 @@ window.shellPreferences = async function () {
   if (document.querySelector('.shell-options[open]')) return;
   document.body.append(panel);
   panel.showModal();
-  const selected = panel.querySelector(current === 'console' ? '[value=console]' : '[value=gui]');
   const language = panel.querySelector('#language');
   language.value = choice;
-  const density = panel.querySelector('#history-density');
-  density.value = compactHistory() ? 'compact' : 'original';
+  const density = bindChoice(panel.querySelector('#history-density'), compactHistory() ? 'compact' : 'original');
+  const startup = bindChoice(panel.querySelector('#startup-shell'), current === 'console' ? 'console' : 'gui');
   const gravatar = panel.querySelector('#gravatar');
-  gravatar.checked = localStorage.gravatar !== 'off';
-  selected.checked = true;
-  selected.focus();
+  const enabled = () => gravatar.getAttribute('aria-checked') === 'true';
+  gravatar.setAttribute('aria-checked', String(localStorage.gravatar !== 'off'));
+  gravatar.onclick = () => gravatar.setAttribute('aria-checked', String(!enabled()));
+  panel.focus();
   save.onclick = async () => {
     if (save.disabled) return;
-    cancel.disabled = save.disabled = true;
+    panel.querySelector('.pBody').inert = cancel.disabled = save.disabled = true;
     panel.oncancel = e => e.preventDefault();
     panel.querySelector('fieldset').disabled = true;
-    const shell = panel.querySelector('input[name=shell]:checked').value;
+    const shell = startup.value;
     try {
       const changed = await git.save();
       if (native && current !== shell) await invoke('shell_save', {shell});
       else if (!native) localStorage.defaultShell = shell;
       const switchLanguage = language.value !== choice && await saveLanguage(language.value);
-      const redraw = gravatar.checked !== (localStorage.gravatar !== 'off') || compactHistory() !== (density.value === 'compact');
-      localStorage.gravatar = gravatar.checked ? 'on' : 'off';
+      const redraw = enabled() !== (localStorage.gravatar !== 'off') || compactHistory() !== (density.value === 'compact');
+      localStorage.gravatar = enabled() ? 'on' : 'off';
       localStorage.historyDensity = density.value;
       applyHistoryDensity();
       panel.close();
@@ -218,7 +270,7 @@ window.shellPreferences = async function () {
       error.hidden = false;
       error.textContent = String(e);
     } finally {
-      cancel.disabled = save.disabled = false;
+      panel.querySelector('.pBody').inert = cancel.disabled = save.disabled = false;
       panel.oncancel = null;
       panel.querySelector('fieldset').disabled = git.locked;
     }

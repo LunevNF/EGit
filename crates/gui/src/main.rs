@@ -148,6 +148,9 @@ command!(shell_save(shell:String)->(),core::shell::set_default(&shell));
 command!(folders(parent:String)->(Vec<String>,Vec<catalog::Project>),catalog::folder_listing(&parent));
 command!(create_folder(parent:String,name:String)->String,catalog::create_folder(&parent,&name));
 command!(bind_account(path:String,provider:String)->(),core::bind_account(&path,&provider));
+command!(author_book(path:String,global:bool)->core::AuthorBook,core::author_book(&path,global));
+command!(save_authors(path:String,global:bool,version:i64,profiles:Vec<core::AuthorProfile>)->(),core::save_authors(&path,global,version,profiles));
+command!(cached_avatar(path:String,email:String,hash:String,gravatar:bool)->Option<(String,bool)>,Ok(core::cached_avatar(&path,&email,&hash,gravatar)));
 command!(commit_avatar(path:String,hash:String,gravatar:bool)->Option<String>,Ok(core::commit_avatar(&path,&hash,gravatar)));
 command!(repo_profile(path:String)->core::RepoProfile,core::repo_profile(&path));
 command!(remote_catalog(provider:String,page:u32)->core::RemoteCatalog,core::remote_catalog(&provider,page));
@@ -302,6 +305,9 @@ fn main() {
             folders,
             create_folder,
             bind_account,
+            author_book,
+            save_authors,
+            cached_avatar,
             commit_avatar,
             repo_profile,
             remote_catalog,
