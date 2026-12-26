@@ -96,6 +96,37 @@ class Chrome:
         image = self.send("Page.captureScreenshot", format="jpeg", quality=94, fromSurface=True)
         (output / (scene + ".jpg")).write_bytes(base64.b64decode(image["data"]))
         print(lang, scene, flush=True)
+        if scene in ('history','console'):
+            count = self.evaluate("document.querySelector('#matches,#remote').textContent")
+            if '300 / 625' not in count:
+                raise RuntimeError(f"Unexpected history count {count}")
+        if scene == 'history':
+            self.history_frames(output, lang)
+
+    def history_frames(self, output, lang):
+        frames = output/"frames"
+        frames.mkdir(exist_ok=True)
+        def save(name):
+            self.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))')
+            image = self.send("Page.captureScreenshot", format="jpeg", quality=94, fromSurface=True)
+            (frames/(name+".jpg")).write_bytes(base64.b64decode(image["data"]))
+
+        self.evaluate('''document.querySelector('[data-ref-name="develop"]').dispatchEvent(
+          new MouseEvent('contextmenu',{bubbles:true,clientX:440,clientY:142}))''')
+        self.ready('.commitMenu button')
+        save('actions')
+        self.evaluate('''closeHistoryMenu();
+          document.querySelector('.timeline .scroll').scrollTop=1e7''')
+        self.ready('#rows .logRow:nth-of-type(500)')
+        if '600 / 625' not in self.evaluate("document.querySelector('#matches').textContent"):
+            raise RuntimeError('Second page not loaded')
+        query = 'импорт патча' if lang=='ru' else 'patch import'
+        self.evaluate('''const field=document.querySelector('#needle');
+          field.value='''+json.dumps(query)+''';field.dispatchEvent(new Event('input'))''')
+        self.ready('#rows .logRow.current .entry')
+        if '1 (625 / 625)' not in self.evaluate("document.querySelector('#matches').textContent"):
+            raise RuntimeError('Expected exactly one match on the last page')
+        save('search')
 
 
 def capture(output):
