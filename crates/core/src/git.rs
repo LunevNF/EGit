@@ -1,3 +1,6 @@
+mod pages;
+pub(crate) use pages::history_paths;
+pub use pages::{history_page, HistoryPage};
 mod installation;
 pub use installation::{git_check, git_info, git_save, GitInfo};
 mod process;
@@ -163,26 +166,16 @@ pub fn commit_details(path: &str, hash: &str) -> Result<Commit, String> {
 }
 
 fn read_commits(path: &str, file: &str, revision: Option<&str>) -> Result<Vec<Commit>, String> {
-    let mut args = vec![
-        "log",
-        "-z",
-        "--format=%H%x00%P%x00%an%x00%aI%x00%s%x00%D%x00%ae",
-    ];
-    if let Some(hash) = revision {
-        args.extend(["-1", hash, "--"]);
-    } else {
-        args.extend([
-            "--exclude=refs/egit/undo/*",
-            "--all",
-            "--date-order",
-            "-300",
-        ]);
-        if !file.is_empty() {
-            args.extend(["--", file]);
-        }
-    }
-    let log = run(path, &args)?;
-    let mut lanes: Vec<&str> = vec![];
+    let Some(hash) = revision else {
+        return pages::all(path, file);
+    };
+    let log = run(path, &["log", "-z", LOG_FORMAT, "-1", hash, "--"])?;
+    Ok(parse_commits(&log, file, &mut vec![]))
+}
+
+const LOG_FORMAT: &str = "--format=%H%x00%P%x00%an%x00%aI%x00%s%x00%D%x00%ae";
+fn parse_commits(log: &str, file: &str, carry: &mut Vec<String>) -> Vec<Commit> {
+    let mut lanes: Vec<&str> = carry.iter().map(String::as_str).collect();
     let mut rows = vec![];
     let fields = log.split_terminator('\0').collect::<Vec<_>>();
     for row in fields.chunks_exact(7) {
@@ -235,7 +228,8 @@ fn read_commits(path: &str, file: &str, revision: Option<&str>) -> Result<Vec<Co
             edges,
         });
     }
-    Ok(rows)
+    *carry = lanes.into_iter().map(str::to_owned).collect();
+    rows
 }
 
 /// Match status and single-file diffs: a rename has separate deleted and added

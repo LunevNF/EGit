@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="terminal-tools.css" />
   <script defer src="common.js"></script>
     <script defer src="session.js"></script>
+    <script defer src="history-pages.js"></script>
   <script defer src="history-branches.js"></script>
   <link rel="stylesheet" href="about.css">
   <script defer src="about.js"></script>
@@ -119,6 +120,7 @@
           data-i18n-placeholder="term.searchHint" placeholder="Commit, branch, author (H)"
           data-i18n-aria-label="term.searchHistory" aria-label="Search history"
         />
+        <select id="logOrder" data-i18n-aria-label="term.graph" aria-label="Graph"></select>
         <div id="pair"></div>
       </div>
       <div class="rows" id="commits"></div>

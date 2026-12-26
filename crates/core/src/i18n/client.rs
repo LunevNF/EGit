@@ -542,3 +542,13 @@ pub const PROJECT_SYNC: Message = [
     "تعذر تحديث الفرع بأمان. حدّث المشروع وتحقق من الفرع المتتبع.",
     "No se pudo actualizar la rama de forma segura. Actualiza el proyecto y comprueba la rama de seguimiento.",
 ];
+
+pub(crate) const HISTORY_CHANGED: [&str; 7] = [
+    "History changed. Refresh and retry.",
+    "История изменилась. Обновите список и повторите.",
+    "历史记录已更改，请刷新重试。",
+    "Verlauf geändert. Bitte aktualisieren.",
+    "Historique modifié. Actualisez la liste.",
+    "تغيّر السجل. حدّث القائمة.",
+    "El historial ha cambiado. Actualiza la lista.",
+];

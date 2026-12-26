@@ -3,6 +3,7 @@ mod app;
 mod commands;
 mod conflict;
 mod diff;
+mod history;
 mod hub;
 mod i18n;
 mod patch;
@@ -182,9 +183,10 @@ fn main() -> io::Result<()> {
             h.poll()
         }
         app.poll_patch();
+        app.poll_history();
         navigation.observe(&mut app);
         term.draw(|frame| view::draw(frame, &mut app))?;
-        let wait = if app.diff.loading() {
+        let wait = if app.diff.loading() || app.history.busy() {
             40
         } else if app.scanning()
             || app.tree.loading_status()

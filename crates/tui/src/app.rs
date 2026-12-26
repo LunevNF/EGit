@@ -81,6 +81,7 @@ pub enum Target {
     Pin(usize),
     HistoryTag(usize, usize),
     HistoryMenu,
+    HistoryOrder,
     ProjectScope(usize),
     Themes,
     Languages,
@@ -130,7 +131,8 @@ pub struct App {
     pub root: String,
     pub init_path: String,
     drafts: HashMap<String, String>,
-    paths: Option<HashMap<String, String>>,
+    pub(crate) paths: Option<HashMap<String, String>>,
+    pub(crate) history: crate::history::Pages,
     pub editor: Option<crate::conflict::Editor>,
     pub origin: bool,
     pub activity: String,
@@ -172,6 +174,7 @@ impl App {
             init_path: root.clone(),
             drafts: Default::default(),
             paths: None,
+            history: Default::default(),
             root,
             editor: None,
             origin: false,
@@ -237,6 +240,7 @@ impl App {
         self.tree.snapshots.clear();
         self.projects.clear();
         self.repo = None;
+        self.history = Default::default();
         self.history_file.clear();
         self.queries = Default::default();
         self.indices = Default::default();
@@ -323,6 +327,7 @@ impl App {
                         &c.email,
                         &c.title,
                         &c.refs,
+                        &c.date,
                         paths,
                         &self.history_file,
                     ])
@@ -331,6 +336,9 @@ impl App {
                 .collect()
         };
         self.cursor[idx] = 0;
+        if panel == History {
+            self.order_history();
+        }
         if panel == Projects {
             self.tree
                 .build(&self.root, &self.projects, &self.indices[0], query.trim());
@@ -390,7 +398,8 @@ impl App {
         files.sort_by(|a, b| a.name.cmp(&b.name));
         self.history_file.clear();
         self.paths = None;
-        let commits = git::history(&path).unwrap_or_else(|e| {
+        self.history = Default::default();
+        let commits = self.history.first(&path, "").unwrap_or_else(|e| {
             self.notice = e;
             vec![]
         });
@@ -427,13 +436,11 @@ impl App {
     pub fn show_history(&mut self, file: String) {
         let Some(repo) = &mut self.repo else { return };
         self.branch_deltas = branch_deltas(&repo.path);
-        let result = if file.is_empty() {
-            git::history(&repo.path)
-        } else {
-            git::file_history(&repo.path, &file)
-        };
-        match result {
+        let mut pages = crate::history::Pages::default();
+        match pages.first(&repo.path, &file) {
             Ok(commits) => {
+                self.history = pages;
+                self.paths = None;
                 repo.commits = commits;
                 self.history_file = file;
                 self.queries[1].clear();
@@ -663,29 +670,6 @@ impl App {
     }
     pub(crate) fn ask(&mut self, prompt: Prompt) {
         self.prompt = Some(prompt);
-        if prompt == HistorySearch && self.paths.is_none() {
-            if let Some(repo) = &self.repo {
-                match git::action(&repo.path, "paths", "") {
-                    Ok(output) => {
-                        let mut index: HashMap<String, String> = HashMap::new();
-                        let mut hash = None;
-                        for item in output.lines().filter(|s| !s.is_empty()) {
-                            if matches!(item.len(), 40 | 64)
-                                && item.bytes().all(|c| c.is_ascii_hexdigit())
-                            {
-                                hash = Some(item);
-                            } else if let Some(commit) = hash {
-                                let files = index.entry(commit.into()).or_default();
-                                files.push_str(item);
-                                files.push('\n');
-                            }
-                        }
-                        self.paths = Some(index);
-                    }
-                    Err(e) => self.notice = format!("{}: {e}", L::NoNames),
-                }
-            }
-        }
         if matches!(prompt, Project | HistorySearch) {
             self.focus = if prompt == Project { Projects } else { History };
         }
@@ -1012,6 +996,9 @@ impl App {
                     }
                     _ => self.history_actions(),
                 }
+            }
+            Char('[' | ']') if self.focus == History && self.repo.is_some() => {
+                self.cycle_order(code == Char(']'))
             }
             Char('e') => self.history_actions(),
             F(2) => self.shortcut(false, "fetch"),
@@ -1383,6 +1370,7 @@ impl App {
                 | Target::Provider(_)
                 | Target::Confirm
                 | Target::SelectLine(_) => {}
+                Target::HistoryOrder => self.cycle_order(true),
                 Target::HistoryMenu => {
                     self.focus = History;
                     self.history_actions();

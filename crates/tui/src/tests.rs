@@ -2200,3 +2200,67 @@ fn restores_terminal_selection_by_identity_after_reordering() {
     assert_eq!(next.working_file, 0);
     assert_eq!(next.repo.unwrap().branch, "other");
 }
+
+#[test]
+fn history_order_and_counts_preserve_graph() {
+    let mut app = history_app();
+    app.history.total = 625;
+    assert_eq!(app.history.count(300, 300), "300/625");
+    assert_eq!(app.history.count(625, 1), "1 (625/625)");
+    app.cycle_order(false);
+    assert_eq!(app.indices[1], vec![2, 1, 0]);
+    app.cycle_order(true);
+    assert_eq!(app.indices[1], vec![0, 1, 2]);
+}
+
+#[test]
+fn history_background_scroll_search_and_sort() {
+    use std::{
+        io::Write,
+        process::{Command, Stdio},
+        time::{Duration, Instant},
+    };
+    let dir = env::temp_dir().join(format!("egit-history-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    git(&dir, &["init", "-b", "main"]);
+    let mut child = Command::new("git")
+        .current_dir(&dir)
+        .args(["fast-import", "--quiet"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    for i in 0..605 {
+        let title = format!("Revision-{i:03}");
+        writeln!(input,"commit refs/heads/main\ncommitter Demo <demo@example.com> {} +0000\ndata {}\n{title}\n",1700000000+i,title.len()).unwrap();
+    }
+    drop(input);
+    assert!(child.wait().unwrap().success());
+    let mut app = history_app();
+    app.repo.as_mut().unwrap().path = dir.to_str().unwrap().into();
+    let wait = |app: &mut App| {
+        let start = Instant::now();
+        app.poll_history();
+        while app.history.busy() {
+            assert!(start.elapsed() < Duration::from_secs(30));
+            std::thread::sleep(Duration::from_millis(10));
+            app.poll_history();
+        }
+    };
+    app.show_history(String::new());
+    assert_eq!(app.indices[1].len(), 300);
+    app.cursor[1] = 298;
+    wait(&mut app);
+    assert_eq!(app.indices[1].len(), 600);
+    assert_eq!(app.cursor[1], 298);
+    app.queries[1] = "Revision-000".into();
+    app.filter(Panel::History);
+    wait(&mut app);
+    assert_eq!(app.indices[1], vec![604]);
+    app.show_history(String::new());
+    app.history.order = 5;
+    app.filter(Panel::History);
+    wait(&mut app);
+    assert_eq!(app.indices[1][0], 604);
+    fs::remove_dir_all(dir).unwrap();
+}
