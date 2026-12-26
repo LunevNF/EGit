@@ -102,7 +102,7 @@ jobs:
       - name: Linux tests and unsigned packages
         if: runner.os == 'Linux'
         run: |
-          docker build --platform linux/amd64 -f scripts/linux.Dockerfile --output type=local,dest=dist .
+          docker build --build-arg EGIT_RELEASE_VERSION --platform linux/amd64 -f scripts/linux.Dockerfile --output type=local,dest=dist .
           for deb in dist/*.deb; do
             dpkg-deb --info "$deb"
             test "$(dpkg-deb --field "$deb" Version)" = "$EGIT_RELEASE_VERSION"
