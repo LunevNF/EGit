@@ -1,0 +1,5 @@
+registerMessages({
+  'audit.publish':['Publishing {tag} makes the release visible to repository readers.','После публикации релиз {tag} увидят все, у кого есть доступ к репозиторию.','发布后，仓库的读者将看到版本 {tag}。','Nach der Veröffentlichung ist {tag} für alle mit Lesezugriff sichtbar.','La version {tag} sera visible par tous les lecteurs du dépôt.','سيظهر الإصدار {tag} لكل من يملك حق قراءة المستودع.','La versión {tag} será visible para quienes tengan acceso de lectura.'],
+  'audit.tagTrigger':['Pushing a tag may start a release workflow.','Отправка тега может запустить публикацию релиза.','推送标签可能会触发发布流程。','Ein Tag-Push kann eine Veröffentlichung starten.','Envoyer un tag peut déclencher une publication.','قد يؤدي دفع الوسم إلى بدء النشر.','Enviar una etiqueta puede iniciar una publicación.'],
+  'audit.autoMerge':['Approval may trigger an automatic merge.','Одобрение может запустить автоматическое слияние.','批准可能会触发自动合并。','Die Freigabe kann einen automatischen Merge auslösen.','L’approbation peut déclencher une fusion automatique.','قد تؤدي الموافقة إلى دمج تلقائي.','La aprobación puede activar la fusión automática.']
+});

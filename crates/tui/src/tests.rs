@@ -194,7 +194,7 @@ fn comparison_swaps_and_returns() {
     let mut app = history_app();
     type_keys(&mut app, "2ajjbxz");
     let text = snapshot(&mut app, 128, 36).unwrap();
-    assert!(text.contains("ccccccc3 -> aaaaaaa1") && !text.contains("ПРОЕКТЫ"));
+    assert!(text.contains("ccccccc3 → aaaaaaa1") && !text.contains("ПРОЕКТЫ"));
     press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Esc);
     assert!(!app.comparison.active() && app.focus == Panel::History);
@@ -342,8 +342,11 @@ fn hub_keyboard_tabs_guarded_commands_and_resizes() {
         "{screen}"
     );
     type_keys(&mut app, "l");
-    assert!(app.commands.step == Step::Confirm);
-    press(&mut app, KeyCode::Esc);
+    assert!(app.commands.step == Step::Busy);
+    wait_command(&mut app);
+    if app.commands.step == Step::Result {
+        press(&mut app, KeyCode::Esc);
+    }
     assert!(app.commands.step == Step::Closed);
     type_keys(&mut app, "4x");
     assert!(app.commands.step == Step::Closed);
@@ -386,13 +389,12 @@ fn command_palette_guards_writes_and_returns_to_context() {
     type_keys(&mut app, "3gj");
     press(&mut app, KeyCode::Enter);
     type_keys(&mut app, "develop");
-    press(&mut app, KeyCode::Enter);
-    assert!(app.commands.step == Step::Confirm);
+    assert!(app.commands.step == Step::Form);
     let text = snapshot(&mut app, 128, 36).unwrap();
-    for label in ["develop", "workspace/project", "подтвердить"] {
+    for label in ["develop", "выполнить"] {
         assert!(text.contains(label));
     }
-    for _ in 0..3 {
+    for _ in 0..2 {
         press(&mut app, KeyCode::Esc);
     }
     assert!(app.commands.step == Step::Closed);
@@ -532,7 +534,7 @@ fn patch_alignment_and_file_navigation() {
     app.comparison.b = "bbbbbbb2".into();
     app.patch = data;
     let first = snapshot(&mut app, 128, 36).unwrap();
-    assert!(first.contains("aaaaaaa1 -> bbbbbbb2") && !first.contains("привет"));
+    assert!(first.contains("aaaaaaa1 → bbbbbbb2") && !first.contains("привет"));
     press(&mut app, KeyCode::Right);
     let next = snapshot(&mut app, 128, 36).unwrap();
     assert!(next.contains("привет") && !next.contains("+new"));
@@ -599,6 +601,29 @@ fn server_login_without_repository_keeps_provider_and_shows_consent() {
     let text = snapshot(&mut app, 80, 20).unwrap();
     assert!(app.commands.step == Step::Confirm);
     assert!(text.contains("https://git.example") && text.contains("public-123"));
+}
+
+#[test]
+fn private_repository_form_names_server_once_and_submits_directly() {
+    let mut app = russian_app("workspace".into());
+    app.shortcut(true, "repo");
+    assert!(app.commands.submits("repo") && !app.commands.submits("public-repo"));
+    app.commands.profiles = vec![commands::Profile {
+        id: "github".into(),
+        host: "https://github.com".into(),
+        connected: true,
+    }];
+    app.commands.select_provider(0);
+    press(&mut app, KeyCode::Enter);
+    type_keys(&mut app, "Demo");
+    let screen = snapshot(&mut app, 100, 24).unwrap();
+    assert_eq!(
+        screen.to_lowercase().matches("github").count(),
+        1,
+        "{screen}"
+    );
+    assert!(screen.contains("выполнить"), "{screen}");
+    press(&mut app, KeyCode::Esc);
 }
 
 #[test]
@@ -689,22 +714,14 @@ fn wait_command(app: &mut App) {
 }
 
 #[test]
-fn failed_merge_preview_needs_risk_acknowledgement_and_separate_confirmation() {
+fn failed_merge_preview_keeps_the_form_without_running_git_merge() {
     let mut app = history_app();
     app.shortcut(false, "merge");
     type_keys(&mut app, "feature");
     press(&mut app, KeyCode::Enter);
     wait_command(&mut app);
-    assert!(app.commands.step == commands::Step::Preview && app.commands.warning);
-    assert!(snapshot(&mut app, 80, 24)
-        .unwrap()
-        .contains("Проверка не выполнена"));
-    press(&mut app, KeyCode::Enter);
-    assert!(app.commands.step == commands::Step::Preview);
-    press(&mut app, KeyCode::F(10));
-    assert!(app.commands.step == commands::Step::Confirm);
-    press(&mut app, KeyCode::Esc);
     assert!(app.commands.step == commands::Step::Form);
+    assert!(app.notice.contains("Проверка не выполнена"));
     assert_eq!(app.commands.fields[0], "feature");
     app.pro = false;
     app.shortcut(false, "merge-preview");
@@ -942,10 +959,9 @@ fn review_tracks_file_side_and_draft_without_a_write() {
     press(&mut app, KeyCode::Up);
     press(&mut app, KeyCode::Enter);
     assert!(snapshot(&mut app, 96, 20).unwrap().contains("Проверить"));
-    press(&mut app, KeyCode::Enter);
-    assert!(app.commands.step == Step::Confirm);
+    assert!(snapshot(&mut app, 96, 20).unwrap().contains("опубликовать"));
     press(&mut app, KeyCode::Esc);
-    assert!(app.commands.step == Step::Comment);
+    assert!(app.commands.step == Step::Choose);
 }
 
 #[test]
@@ -1197,7 +1213,7 @@ fn sync_counts_follow_the_tracking_branch_and_keep_directions_separate() {
 }
 
 #[test]
-fn sync_buttons_and_keys_confirm_the_same_destination_in_both_modes() {
+fn sync_buttons_and_keys_use_the_same_destination_without_a_second_prompt() {
     for simple in [true, false] {
         for (key, label, op, context) in [
             (2, "Извлечь", "fetch", "main"),
@@ -1216,17 +1232,21 @@ fn sync_buttons_and_keys_confirm_the_same_destination_in_both_modes() {
                 row: 1,
                 modifiers: KeyModifiers::empty(),
             });
-            for _ in 0..2 {
+            for keyboard in [false, true] {
+                if keyboard {
+                    app = history_app();
+                    app.pro = !simple;
+                    app.repo.as_mut().unwrap().upstream = Some("fork/topic".into());
+                    press(&mut app, KeyCode::F(key));
+                }
                 let cmd = &app.commands;
-                assert!(cmd.step == commands::Step::Confirm, "{op}");
+                assert!(cmd.step == commands::Step::Busy, "{op}");
                 assert_eq!(cmd.items(app.pro)[cmd.cursor].0, op);
                 assert!(cmd.context.contains(context));
                 if key != 2 {
                     assert_eq!(cmd.fields[0], "fork/topic");
                 }
-                press(&mut app, KeyCode::Esc);
-                press(&mut app, KeyCode::Esc);
-                press(&mut app, KeyCode::F(key));
+                wait_command(&mut app);
             }
         }
     }
@@ -1234,6 +1254,7 @@ fn sync_buttons_and_keys_confirm_the_same_destination_in_both_modes() {
     app.origin = true;
     type_keys(&mut app, "p");
     assert_eq!(app.commands.fields[0], "origin/main");
+    assert!(app.commands.step == commands::Step::Confirm);
 }
 
 #[test]
@@ -1523,28 +1544,8 @@ fn nested_project_groups_preserve_selection_and_namesakes() {
 }
 
 #[test]
-fn summary_checks_only_selected_group_and_requires_fetch_confirmation() {
-    use std::{path::Path, process::Command, time::Instant};
-    fn git(folder: &Path, args: &[&str]) {
-        let out = Command::new("git")
-            .current_dir(folder)
-            .args([
-                "-c",
-                "user.name=EGit test",
-                "-c",
-                "user.email=egit@example.invalid",
-                "-c",
-                "commit.gpgsign=false",
-            ])
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            out.status.success(),
-            "{}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-    }
+fn summary_fetches_group_without_confirmation() {
+    use std::{path::Path, time::Instant};
     fn finish(app: &mut App) {
         let start = Instant::now();
         while app.summary.as_ref().unwrap().busy() {
@@ -1666,6 +1667,8 @@ fn summary_checks_only_selected_group_and_requires_fetch_confirmation() {
     }
     press(&mut app, KeyCode::F(2));
     assert!(!app.summary.as_ref().unwrap().confirming);
+    assert!(app.summary.as_ref().unwrap().busy());
+    finish(&mut app);
     let mut previous = app.summary.as_ref().unwrap().items[0]
         .status
         .clone()
@@ -1719,28 +1722,9 @@ fn summary_checks_only_selected_group_and_requires_fetch_confirmation() {
     type_keys(&mut app, "a");
     assert_eq!(app.summary.as_ref().unwrap().selected(), 2);
     press(&mut app, KeyCode::F(2));
-    assert!(app.summary.as_ref().unwrap().confirming);
-    assert_eq!(app.summary.as_ref().unwrap().count(), 1);
+    assert!(!app.summary.as_ref().unwrap().confirming);
+    assert!(app.summary.as_ref().unwrap().busy());
     assert_eq!(app.summary.as_ref().unwrap().skipped, 1);
-    let plan = snapshot(&mut app, 130, 36).unwrap();
-    assert!(
-        plan.contains("origin") && plan.contains("Подтвердить"),
-        "{plan}"
-    );
-    press(&mut app, KeyCode::Esc);
-    assert!(snapshot(&mut app, 130, 36)
-        .unwrap()
-        .contains("Операция отменена"));
-    assert_eq!(
-        app.summary.as_ref().unwrap().items[0]
-            .status
-            .as_ref()
-            .unwrap()
-            .behind,
-        0
-    );
-    press(&mut app, KeyCode::F(2));
-    press(&mut app, KeyCode::Enter);
     finish(&mut app);
     let result = snapshot(&mut app, 130, 36).unwrap();
     assert!(result.contains("↓ 1"), "{result}");
@@ -1875,6 +1859,7 @@ fn summary_fits_its_rows_while_resizing_and_loading() {
         if loaded {
             for row in &mut report.items {
                 row.status = Some(egit_core::ProjectStatus {
+                    other_branches: vec![],
                     cached_at: None,
                     activity: 0,
                     branch: "main".into(),
@@ -1956,7 +1941,7 @@ fn explorer_filters_order_tree_lines_and_summary_share_selection() {
         .collect();
     app.scanned(Ok(projects));
     let frame = snapshot(&mut app, 128, 36).unwrap();
-    assert!(frame.contains("├─") && frame.contains("└─"), "{frame}");
+    assert!(frame.contains("├╌") && frame.contains("└╌"), "{frame}");
     fn choose(app: &mut App, label: &str) {
         type_keys(app, "e");
         let text = snapshot(app, 78, 24).unwrap();
@@ -1985,4 +1970,233 @@ fn explorer_filters_order_tree_lines_and_summary_share_selection() {
     }
     press(&mut app, KeyCode::Esc);
     assert!(app.tree.menu.is_none());
+}
+
+#[test]
+fn graph_tag_and_actions_menu_are_reachable_and_keep_selection() {
+    use app::Target;
+    use commands::Step;
+    let mut app = history_app();
+    app.focus = Panel::History;
+    app.repo.as_mut().unwrap().commits[1].refs = "origin/dev, tag: v2.0.0, tag: test".into();
+    let screen = snapshot(&mut app, 150, 40).unwrap();
+    assert!(screen.contains("#v2.0.0") && screen.contains("#test"));
+    let (hit, _) = app
+        .targets
+        .iter()
+        .find(|(_, target)| matches!(target, Target::HistoryTag(1, 1)))
+        .unwrap();
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: hit.x,
+        row: hit.y,
+        modifiers: KeyModifiers::empty(),
+    });
+    let screen = snapshot(&mut app, 110, 30).unwrap();
+    assert!(
+        screen.contains("test  bbbbbbb2") && screen.contains("Сравнить с предыдущей версией"),
+        "{screen}"
+    );
+    press(&mut app, KeyCode::Esc);
+    assert!(snapshot(&mut app, 110, 30)
+        .unwrap()
+        .contains("Сохранить патч"));
+    press(&mut app, KeyCode::Esc);
+    assert!(app.commands.step == Step::Closed);
+    assert_eq!(app.cursor[1], 1);
+    type_keys(&mut app, "e");
+    for (w, h) in [(25, 9), (45, 16), (128, 32)] {
+        snapshot(&mut app, w, h).unwrap();
+    }
+    let i = app
+        .commands
+        .items(true)
+        .iter()
+        .position(|v| v.0 == "tag")
+        .unwrap();
+    app.commands.cursor = i;
+    press(&mut app, KeyCode::Enter);
+    assert!(app.commands.step == Step::Form);
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.cursor[1], 1);
+}
+
+fn git(folder: &std::path::Path, args: &[&str]) {
+    let out = std::process::Command::new("git")
+        .current_dir(folder)
+        .args([
+            "-c",
+            "user.name=EGit test",
+            "-c",
+            "user.email=egit@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+        ])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn local_git_actions_skip_repeated_prompts_but_protect_dirty_branches() {
+    use commands::Step;
+    let dir = env::temp_dir().join(format!("egit-direct-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    git(&dir, &["init", "-b", "main"]);
+    for (name, value) in [
+        ("user.name", "EGit"),
+        ("user.email", "egit@example.invalid"),
+        ("commit.gpgsign", "false"),
+    ] {
+        git(&dir, &["config", "--local", name, value]);
+    }
+    fs::write(dir.join("a"), "before").unwrap();
+    git(&dir, &["add", "a"]);
+    git(&dir, &["commit", "-m", "base"]);
+    let path = dir.to_str().unwrap();
+    let mut app = russian_app(path.into());
+    app.load(path.into());
+    app.pro = true;
+    let submit = |app: &mut App, op: &str, name: &str| {
+        app.shortcut(false, op);
+        type_keys(app, name);
+        press(app, KeyCode::Enter);
+        wait_command(app);
+    };
+    submit(&mut app, "branch", "topic");
+    assert!(app.commands.step == Step::Closed, "{}", app.commands.output);
+    fs::write(dir.join("a"), "after").unwrap();
+    submit(&mut app, "switch", "main");
+    assert!(app.commands.step == Step::Confirm);
+    assert_eq!(app.repo.as_ref().unwrap().branch, "topic");
+    press(&mut app, KeyCode::Esc);
+    git(&dir, &["commit", "-am", "topic"]);
+    submit(&mut app, "switch", "main");
+    assert!(app.commands.step == Step::Closed);
+    submit(&mut app, "merge", "topic");
+    assert!(app.commands.step == Step::Closed, "{}", app.commands.output);
+    assert_eq!(fs::read_to_string(dir.join("a")).unwrap(), "after");
+    fs::write(dir.join("a"), "local").unwrap();
+    submit(&mut app, "stash", "local");
+    assert!(app.commands.step == Step::Closed);
+    app.shortcut(false, "stash-apply");
+    wait_command(&mut app);
+    assert!(app.commands.step == Step::Closed, "{}", app.commands.output);
+    assert_eq!(fs::read_to_string(dir.join("a")).unwrap(), "local");
+    assert!(egit_core::action(path, "stashes", "")
+        .unwrap()
+        .contains("local"));
+    app.focus = Panel::Files;
+    press(&mut app, KeyCode::Menu);
+    assert!(app.commands.contextual());
+    for (w, h) in [(28, 10), (80, 25), (140, 45)] {
+        snapshot(&mut app, w, h).unwrap();
+    }
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.focus, Panel::Files);
+    drop(app);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn graph_actions_anchor_tags_and_comparisons_to_selected_sha() {
+    use commands::Step;
+    fn choose(app: &mut App, op: &str) {
+        app.commands.cursor = app
+            .commands
+            .items(app.pro)
+            .iter()
+            .position(|v| v.0 == op)
+            .unwrap();
+        press(app, KeyCode::Enter);
+        wait_command(app);
+    }
+    let dir = env::temp_dir().join(format!(
+        "egit-graph-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    git(&dir, &["init", "-b", "main"]);
+    for i in 1..=3 {
+        fs::write(dir.join("test.txt"), i.to_string()).unwrap();
+        git(&dir, &["add", "test.txt"]);
+        git(&dir, &["commit", "-m", &format!("Изменение {i}")]);
+        if i == 1 {
+            git(&dir, &["tag", "v1.0.0"])
+        }
+    }
+    let path = dir.to_str().unwrap().to_string();
+    let mut app = russian_app(path.clone());
+    app.load(path);
+    app.focus = Panel::History;
+    app.select(1);
+    let hash = app.selected_commit().unwrap().hash.clone();
+    app.history_actions();
+    choose(&mut app, "tag");
+    type_keys(&mut app, "v2.0.0");
+    press(&mut app, KeyCode::Enter);
+    wait_command(&mut app);
+    assert!(app.commands.step == Step::Closed, "{}", app.commands.output);
+    assert_eq!(app.selected_commit().unwrap().hash, hash);
+    assert!(app.selected_commit().unwrap().refs.contains("tag: v2.0.0"));
+    app.tag_actions(1, 0);
+    choose(&mut app, "previous-tag");
+    assert_eq!(app.comparison.b, hash);
+    assert_eq!(app.comparison.a, app.repo.as_ref().unwrap().commits[2].hash);
+    press(&mut app, KeyCode::Esc);
+    app.tag_actions(1, 0);
+    choose(&mut app, "remove-tag");
+    assert!(app.commands.step == Step::Closed);
+    assert!(!app.selected_commit().unwrap().refs.contains("v2.0.0"));
+    app.history_actions();
+    choose(&mut app, "restore-list");
+    assert!(app.commands.step == Step::Menu, "{}", app.commands.output);
+    press(&mut app, KeyCode::Char(' '));
+    choose(&mut app, "restore");
+    assert!(app.commands.step == Step::Confirm);
+    press(&mut app, KeyCode::Enter);
+    wait_command(&mut app);
+    assert_eq!(fs::read_to_string(dir.join("test.txt")).unwrap(), "2");
+    app.snapshot_patch();
+    drop(app);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn restores_terminal_selection_by_identity_after_reordering() {
+    let mut previous = history_app();
+    previous.repo.as_mut().unwrap().files = ["first", "second"]
+        .map(|name| app::File {
+            name: name.into(),
+            mode: "worktree",
+            code: "M".into(),
+        })
+        .into();
+    type_keys(&mut previous, "3j2j");
+    let mut nav = crate::session::Navigation::default();
+    nav.attach(&previous);
+    nav.observe(&mut previous);
+    let mut next = history_app();
+    let repo = next.repo.as_mut().unwrap();
+    repo.branch = "other".into();
+    repo.files = previous.repo.take().unwrap().files;
+    repo.files.reverse();
+    repo.commits.swap(1, 2);
+    next.filter(Panel::History);
+    next.focus = Panel::History;
+    nav.attach(&App::new(String::new()));
+    nav.observe(&mut next);
+    assert_eq!(next.cursor[1], 2);
+    assert_eq!(next.working_file, 0);
+    assert_eq!(next.repo.unwrap().branch, "other");
 }

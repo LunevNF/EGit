@@ -18,7 +18,7 @@ function shell(terminal, respond, checkout) {
       isConnected: true, value: '', dataset: {}, style: {}, classList: {add(){}, toggle(){}},
       querySelector: node, querySelectorAll: s => s === '[data-service]' ? providers : [],
       showModal() { this.open = true; }, close() { this.open = false; },
-      focus(){}, reset(){}, elements: {server:{value:"",focus(){}},client:{value:""},alias:{focus(){}}},
+      focus(){}, reset(){}, elements: {server:{value:"",focus(){}},client:{value:""},alias:{value:"",focus(){}}},
       addEventListener(type, cb, options) {
         if (type !== 'close') return;
         const once = () => { handlers.delete(once); cb(); };
@@ -47,12 +47,13 @@ function shell(terminal, respond, checkout) {
       if(args.op==='profiles')return JSON.stringify([{provider:args.provider,host:'https://git.example',connected:false}]);
       calls.push(args);
       if (args.op === 'profile') return JSON.stringify({
-        host: 'https://git.example', configured: true, managed: false, connected: false, externalToken:false,
+        host: 'https://git.example', applicationsPath: '/settings/applications', configured: true, managed: false, connected: false, externalToken:false,
         ...respond(args),
       });
       return respond(args);
     }}},
   });
+  for(const input of Object.values(node('form').elements)) input.setAttribute = (key,v)=>input[key]=v;
   ctx.window = ctx;
   const html = read(terminal ? 'terminal.html' : 'index.html');
   for (const [,file] of html.matchAll(/<script (?:defer )?src="([^"]+)"/g)) {
@@ -84,6 +85,9 @@ async function verify(terminal) {
     if (op === 'oauth-wait') return new Promise((_,reject) => { deny = reject; });
     if (op === 'oauth-cancel') deny('Вход отменён');
   });
+  assert.equal(auth.run("serverLabel({provider:'github',host:'https://github.com/'},'org/repo')"),'github.com/org/repo');
+  assert.equal(auth.run("serverLabel({provider:'gitlab:work',host:'https://code.example/gitlab'},'a/b/c')"),'code.example/gitlab/a/b/c (work)');
+  assert.equal(auth.run("serverLabel({provider:'forgejo'})"),'Forgejo');
   await auth.open();
   assert.match(auth.node('.scope').textContent,/repo/);
   auth.dispatchClose(); // delayed close from the previous command palette
@@ -135,12 +139,26 @@ async function verify(terminal) {
   assert.match(client.node('.accountList').innerHTML,/data-op="edit"/);
   await client.click({op:'edit'});
   const form = client.node('form');
+  form.elements.server.value = 'https://git.example:8443/work/';
+  form.elements.server.oninput();
+  assert.equal(client.node('.applicationLink bdi').textContent,'https://git.example:8443/work/settings/applications');
+  await client.node('.applicationLink').onclick();
+  assert.equal(client.calls.at(-1).op,'open-applications');
+  assert.equal(client.calls.at(-1).value,'https://git.example:8443/work');
   form.elements.server.value = 'http://git.example';
+  form.elements.server.oninput();
+  assert.equal(client.node('.applicationLink').hidden,true);
+  assert.equal(client.node('.applicationLink bdi').textContent,'');
   form.elements.client.value = 'public-id';
   form.onsubmit({preventDefault(){}});
   await tick();
+  assert.match(client.node('#serverError').textContent,/HTTPS/);
+  assert.notEqual(client.calls.at(-1).op,'configure');
+  form.elements.server.value='https://git.example';
+  form.onsubmit({preventDefault(){}});
+  await tick();
   const {provider,op,value,base} = client.calls.at(-1);
-  assert.deepEqual([provider,op,value,base],['forgejo','configure','http://git.example','public-id']);
+  assert.deepEqual([provider,op,value,base],['forgejo','configure','https://git.example','public-id']);
   assert.equal(form.elements.client.value,'public-id');
   assert.match(client.node('[role=status]').textContent,/Неверный адрес/);
 
@@ -156,6 +174,12 @@ async function verify(terminal) {
   await added.click({op:'add'});
   const aliasForm=added.node('form');
   assert.equal(added.node('.accountServer').hidden,true);
+  aliasForm.elements.alias.value='My Git Server';
+  aliasForm.elements.alias.oninput();
+  assert.match(added.node('#aliasError').textContent,/пробелы/);
+  await added.click({op:'fix-alias'});
+  assert.equal(aliasForm.elements.alias.value,'My-Git-Server');
+  assert.equal(added.node('#aliasError').textContent,'');
   aliasForm.elements.alias.value='Work';
   aliasForm.onsubmit({preventDefault(){}});
   await tick();

@@ -170,7 +170,8 @@ async function verifyQuietStaging() {
     assert.equal(run('state.log.length'), 100);
     assert.deepEqual(refreshes, Array(100).fill('changes'));
     await sandbox.mutate('commit', {path:'/repo'}, 'OK', 'history');
-    assert.deepEqual(notices, ['OK']);
+    assert.deepEqual(notices, []);
+    assert.equal(run('state.log[0]'),'OK');
     sandbox.invoke = async () => { throw Error('index.lock'); };
     await sandbox.stageRow(0);
     assert.deepEqual(errors, ['index.lock']);
@@ -295,6 +296,7 @@ async function verifyHistoryNavigation() {
   }
   current.status.files = [];
   assert.equal(sandbox.workingRow(), '');
+  current.commits = [{hash:a,title:'Parent',refs:'main'},{hash:b,title:'Selected',refs:'origin/topic'}];
   run('state').pair = [a, b];
   const count = sandbox.pairFiles(a, b);
   const opening = sandbox.openPair();
@@ -518,7 +520,7 @@ async function verifyRemoteHub() {
     return nodes.get(selector);
   }
   const context = vm.createContext({
-    TextEncoder,TextDecoder,innerWidth:1366,localStorage:{language:'ru'},addEventListener(){},
+    setTimeout,clearTimeout,TextEncoder,TextDecoder,innerWidth:1366,localStorage:{language:'ru'},addEventListener(){},
     document:{
       body:element('body'),documentElement:element('html'),querySelector:element,querySelectorAll:()=>[],
       addEventListener(type, cb){if(script==='hub.js')events[type]=cb;},
@@ -593,6 +595,52 @@ async function verifyRemoteHub() {
   assert.doesNotMatch(hub(),/Stale|data-hub="filter1"/);
 }
 
-verifyRemoteHub().then(verifyQuietStaging).then(verifyPendingRead).then(verifyLazyDiff).then(verifyHistoryNavigation).then(verifyMergePreview).then(verifyGitSettings).then(verifyFileLayouts).then(verifyAssistantHint).then(() => {
+async function verifyBranchPicker() {
+  const run = text => vm.runInContext(text,sandbox);
+  const {lock,openRepo,invoke,dialog} = sandbox;
+  const key = 'branchFolds:/repo';
+  const fold = JSON.stringify(['branch.paired','feature']);
+  sandbox.localStorage[key] = JSON.stringify([fold]);
+  const tree = (search,repo=key) => sandbox.pickerTree('branch.paired',
+    [{name:'feature/one',remote:true,index:0}],search,sandbox.readBranchFolds(repo));
+  assert.match(tree(false), /aria-expanded="false"/);
+  assert.match(tree(true), /aria-expanded="true"/);
+  assert.match(tree(false), /branchKids" hidden/);
+  assert.match(tree(false,'branchFolds:/other'), /aria-expanded="true"/);
+  sandbox.localStorage[key] = 'invalid';
+  assert.match(tree(false), /aria-expanded="true"/);
+  delete sandbox.localStorage[key];
+  const actions = [], prompts = [];
+  let files = [], accept = false;
+  try {
+    run("state = {path:'/repo',branch:'main',view:'history',status:{branch:'main',files:[{}]},log:[]}");
+    sandbox.lock = busy => run('pending = ' + busy);
+    sandbox.openRepo = async () => {};
+    sandbox.dialog = async title => { prompts.push(title); return accept; };
+    sandbox.invoke = async (command,args) => {
+      if (command === 'status') return {branch:'main',files};
+      actions.push(args.value);
+      return 'OK';
+    };
+    await sandbox.perform('switch','dev');
+    assert.deepEqual(prompts,[]);
+    assert.deepEqual(actions,['dev']);
+    run('state.status.files=[]');
+    for (const index of ['M','?',' ']) {
+      files = [{index,worktree:'M'}];
+      await sandbox.perform('switch','other');
+    }
+    assert.equal(prompts.length,3);
+    assert.deepEqual(actions,['dev']);
+    accept = true;
+    await sandbox.perform('switch','other');
+    assert.deepEqual(actions,['dev','other']);
+    sandbox.invoke = async () => { throw Error('status failed'); };
+    await assert.rejects(sandbox.perform('switch','other'),/status failed/);
+    assert.equal(run('pending'),false);
+  } finally { Object.assign(sandbox,{lock,openRepo,invoke,dialog}); }
+}
+
+verifyRemoteHub().then(verifyBranchPicker).then(verifyQuietStaging).then(verifyPendingRead).then(verifyLazyDiff).then(verifyHistoryNavigation).then(verifyMergePreview).then(verifyGitSettings).then(verifyFileLayouts).then(verifyAssistantHint).then(() => {
   console.log('EGit GUI - styles, IPC, diff, staging, blame, graph, search, pending reads OK');
 }).catch(error => { console.error(error); process.exitCode = 1; });

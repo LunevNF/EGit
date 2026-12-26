@@ -79,6 +79,8 @@ pub enum Target {
     FileView(bool),
     Sync(u8),
     Pin(usize),
+    HistoryTag(usize, usize),
+    HistoryMenu,
     ProjectScope(usize),
     Themes,
     Languages,
@@ -95,6 +97,33 @@ pub enum Target {
     Confirm,
     Row(Panel, usize),
     Focus(Panel),
+}
+
+fn branch_deltas(path: &str) -> HashMap<String, (String, usize, usize)> {
+    let refs = git::branch_refs(path).unwrap_or_default();
+    let remotes: HashMap<_, _> = refs
+        .iter()
+        .filter(|r| r.remote)
+        .map(|r| (&r.name, &r.hash))
+        .collect();
+    let mut result = HashMap::new();
+    for row in refs
+        .iter()
+        .filter(|r| !r.remote && (r.ahead > 0 || r.behind > 0))
+    {
+        let Some(remote) = row.upstream.as_ref() else {
+            continue;
+        };
+        if let Some(hash) = remotes.get(remote).filter(|_| row.behind > 0) {
+            result
+                .entry((*hash).clone())
+                .or_insert((remote.clone(), row.behind, 0));
+        }
+        if row.ahead > 0 {
+            result.insert(row.hash.clone(), (row.name.clone(), 0, row.ahead));
+        }
+    }
+    result
 }
 
 pub struct App {
@@ -114,13 +143,14 @@ pub struct App {
     pub repo: Option<Repo>,
     pub comparison: Comparison,
     pub history_file: String,
+    pub branch_deltas: HashMap<String, (String, usize, usize)>,
     pub patch: PatchData,
     pub(crate) diff: Loader,
     pub queries: [String; 2],
     pub indices: [Vec<usize>; 2],
     pub focus: Panel,
     pub cursor: [usize; 4],
-    working_file: usize,
+    pub(crate) working_file: usize,
     pub page: [usize; 4],
     pub zoom: bool,
     pub file_tree: bool,
@@ -155,6 +185,7 @@ impl App {
             repo: None,
             comparison: Comparison::default(),
             history_file: String::new(),
+            branch_deltas: HashMap::new(),
             patch: PatchData::default(),
             diff: Loader::default(),
             queries: Default::default(),
@@ -365,6 +396,7 @@ impl App {
         });
         self.origin =
             git::action(&path, "remotes", "").is_ok_and(|s| s.lines().any(|r| r == "origin"));
+        self.branch_deltas = branch_deltas(&path);
         self.activity = crate::view::activity(&commits);
         self.repo = Some(Repo {
             path,
@@ -394,6 +426,7 @@ impl App {
     }
     pub fn show_history(&mut self, file: String) {
         let Some(repo) = &mut self.repo else { return };
+        self.branch_deltas = branch_deltas(&repo.path);
         let result = if file.is_empty() {
             git::history(&repo.path)
         } else {
@@ -967,7 +1000,20 @@ impl App {
         };
         match code {
             Char('q') => return true,
+            Char('e') if self.focus == Projects => self.explorer(),
             Char('g') => self.commands.open(false),
+            KeyCode::Menu | F(10)
+                if code == KeyCode::Menu || key.modifiers.contains(KeyModifiers::SHIFT) =>
+            {
+                match self.focus {
+                    Projects => self.explorer(),
+                    Files | Patch if !self.comparison.active() => {
+                        self.commands.file_actions(self.pro)
+                    }
+                    _ => self.history_actions(),
+                }
+            }
+            Char('e') => self.history_actions(),
             F(2) => self.shortcut(false, "fetch"),
             F(3) => self.shortcut(false, "pull"),
             F(6) => self.shortcut(false, "default-ui"),
@@ -983,7 +1029,7 @@ impl App {
             Char('*') if !self.comparison.active() && self.count(Files) > 0 => self.toggle_all(),
             Char('n') => self.next_patch(),
             Char('v') if self.pro && self.focus == Files => self.blame(),
-            Char('e') if self.focus == Projects => self.explorer(),
+
             Char('u') if self.focus == Projects => self.open_summary(),
             Char('[' | ']' | 'u') if self.focus == Patch => {
                 if let Some(index) = self.hunk_index() {
@@ -1293,6 +1339,27 @@ impl App {
             return;
         };
         match event.kind {
+            MouseEventKind::Down(MouseButton::Right) => {
+                if let Target::Row(Projects, row) | Target::ProjectScope(row) = target {
+                    self.focus = Projects;
+                    self.select(row);
+                    self.explorer();
+                } else if let Target::Row(Files, row) = target {
+                    if self.comparison.active() {
+                        self.history_actions();
+                        return;
+                    }
+                    self.focus = Files;
+                    self.select(row);
+                    self.commands.file_actions(self.pro);
+                } else if let Target::HistoryTag(row, i) = target {
+                    self.tag_actions(row, i);
+                } else if let Target::Row(History, row) | Target::Pin(row) = target {
+                    self.focus = History;
+                    self.select(row);
+                    self.history_actions();
+                }
+            }
             MouseEventKind::Down(MouseButton::Left) => match target {
                 Target::SummaryKey(_) => self.open_summary(),
                 Target::About => {
@@ -1316,6 +1383,11 @@ impl App {
                 | Target::Provider(_)
                 | Target::Confirm
                 | Target::SelectLine(_) => {}
+                Target::HistoryMenu => {
+                    self.focus = History;
+                    self.history_actions();
+                }
+                Target::HistoryTag(row, i) => self.tag_actions(row, i),
                 Target::Pin(n) => self.pin(n),
                 Target::ProjectScope(n) => {
                     self.focus = Projects;
@@ -1357,6 +1429,7 @@ impl App {
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
                 let target = match target {
                     Target::ProjectScope(_) => Target::Focus(Projects),
+                    Target::HistoryTag(..) => Target::Focus(History),
                     other => other,
                 };
                 if let Target::Focus(panel) | Target::Row(panel, _) = target {

@@ -60,13 +60,17 @@
   window.openLineReview = async ({provider, project, head, invoke}) => {
     const api = (op, value='', base='') => invoke('hosting',{provider, project, head:String(head), op, value, base});
     const opener = document.activeElement;
-    const box = document.createElement('dialog');
+    const box = document.createElement('section');
+    const scroll=main.scrollTop;
+    const previous=document.createDocumentFragment();
+    const path=state.path, id=revision;
+    const visible=()=>box.isConnected && state.path===path && id===revision;
     box.className = 'line-review';
     box.setAttribute('aria-label',t('ops.lineReview'));
     box.innerHTML = [
       '<style>',
-      'dialog.line-review[open]{width:95vw;height:92vh;padding:14px;display:grid;grid-template-rows:auto auto 1fr auto auto auto;gap:10px;overflow:hidden;--accent:var(--hot,var(--a));--copy:var(--fg,var(--text))}',
-      '.line-review .lrbar{display:flex;align-items:center;gap:8px;min-width:0}',
+      '#body:has(>.line-review){display:block;overflow:auto}#body>.line-review{width:100%;height:100%;min-height:320px;padding:12px;display:grid;grid-template-rows:auto auto 1fr auto auto auto;gap:10px;overflow:hidden;--accent:var(--hot,var(--a));--copy:var(--fg,var(--text))}',
+      '.line-review .lrbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}',
       '.line-review .lrname,.line-review select,.line-review .lrinfo{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.line-review :is(select,button,textarea){background:var(--bg);color:var(--copy);padding:6px 10px;border:1px solid var(--line);font:inherit}',
       '.line-review :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}',
@@ -92,28 +96,34 @@
     const txt = $('textarea'), list = $('.lrpatch'), status = $('.lrinfo'), send = $('.lrsend');
     const notes = $('.lrnotes'), select = $('select'), close = $('.lrclose');
     const prev = $('.lrprev'), next = $('.lrnext');
-    const label = provider + ' ' + project + ' #' + head;
+    const label = project + ' #' + head;
     $('.lrname').textContent = label;
     let pending = false;
     const info = text=>{ status.title = status.textContent = String(text); };
-    box.addEventListener('keydown', e=>e.stopPropagation());
-    box.addEventListener('cancel', e=>{ if(pending)e.preventDefault(); });
-    box.addEventListener('close', ()=>{ box.remove(); opener?.focus(); }, {once:true});
-    close.onclick = ()=>box.close();
+    close.onclick = ()=>{
+      if (pending || !visible())return;
+      main.replaceChildren(previous);
+      main.scrollTop=scroll;
+      opener?.focus({preventScroll:true});
+    };
+    box.addEventListener('keydown', e=>{
+      e.stopPropagation();
+      if(e.key==='Escape'){ e.preventDefault();close.click(); }
+    });
     notes.disabled = select.disabled = prev.disabled = next.disabled = true;
-    document.body.append(box);
-    box.showModal();
+    previous.append(...main.childNodes);
+    main.append(box);
+    close.focus();
     try {
       const [raw,server] = await Promise.all([api('review-context'),api('server')]);
-      if (!box.open) return;
+      if (!visible()) return;
       const ctx = JSON.parse(raw);
       const files = filesOf(ctx.patch);
       $('.lrtarget').textContent = server + ' ' + ctx.sha.slice(0,12);
       if (!files.length) return info(t('ops.noPatch'));
       files.forEach((f,i)=>select.add(new Option(f.path, String(i))));
-      let rows, file, page, chosen, key, confirmed = false, reading = false, version = 0;
+      let rows, file, page, chosen, key, reading = false, version = 0;
       const reset = ()=>{
-        confirmed = false;
         send.textContent = t('ops.publish');
         send.disabled = !chosen || !txt.value.trim() || reading;
       };
@@ -185,7 +195,7 @@
         const id = ++version;
         try {
           const {items,truncated} = JSON.parse(await api('line-comments'));
-          if (id!==version || !box.open) return;
+          if (id!==version || !visible()) return;
           items.forEach(item=>{
             const note = document.createElement('div');
             note.className = 'note';
@@ -196,12 +206,7 @@
         } catch(e) { if(id===version) info(e); }
       };
       send.onclick = async ()=>{
-        if (!confirmed) {
-          info(t('ops.confirmLine', {request: label, file: file.path, side: chosen.side === 'LEFT' ? t('ops.before') : t('ops.after'), line: chosen.line}));
-          send.textContent = t('ops.confirmSend');
-          confirmed = true;
-          return;
-        }
+        if (!visible() || pending || send.disabled) return;
         pending = true;
         box.inert = true;
         info(t('ops.sendingComment'));

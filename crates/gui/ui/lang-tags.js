@@ -1,0 +1,16 @@
+registerMessages({
+  'tags.actions':['Actions for {tag}','Действия с тегом {tag}','标签操作 {tag}','Aktionen für {tag}','Actions sur {tag}','إجراءات {tag}','Acciones de {tag}'],
+  'tags.compare':['Compare with {name}','Сравнить с {name}','与 {name} 比较','Mit {name} vergleichen','Comparer avec {name}','مقارنة مع {name}','Comparar con {name}'],
+  'tags.previous':['Previous release','Предыдущий релиз','上一版本','Vorherige Version','Version précédente','الإصدار السابق','Versión anterior'],
+  'tags.none':['No previous release','Нет предыдущего релиза','没有上一版本','Keine frühere Version','Aucune version précédente','لا يوجد إصدار سابق','Sin versión anterior'],
+  'tags.from':['Create branch here…','Создать ветку отсюда…','从此处创建分支…','Hier Branch erstellen…','Créer une branche ici…','إنشاء فرع من هنا…','Crear rama aquí…'],
+  'tags.copy':['Copy tag name','Скопировать имя тега','复制标签名','Tag-Namen kopieren','Copier le nom du tag','نسخ اسم الوسم','Copiar nombre de etiqueta'],
+  'tags.release':['Open release','Открыть релиз','打开发行版','Release öffnen','Ouvrir la version','فتح الإصدار','Abrir versión'],
+  'tags.archive':['Download source…','Скачать исходники…','下载源码…','Quellcode herunterladen…','Télécharger les sources…','تنزيل المصدر…','Descargar código…'],
+  'tags.push':['Push tag to origin','Отправить тег в origin','推送标签到 origin','Tag an origin senden','Envoyer le tag vers origin','إرسال الوسم إلى origin','Enviar etiqueta a origin'],
+  'tags.sent':['Already in origin','Уже в origin','已在 origin','Bereits in origin','Déjà sur origin','موجود في origin','Ya en origin'],
+  'tags.remove':['Delete local tag…','Удалить локальный тег…','删除本地标签…','Lokales Tag löschen…','Supprimer le tag local…','حذف الوسم المحلي…','Eliminar etiqueta local…'],
+  'tags.keep':['Commit {hash} and remote tags will remain.','Коммит {hash} и теги на сервере сохранятся.','将保留提交 {hash} 和远程标签。','Commit {hash} und Remote-Tags bleiben erhalten.','Le commit {hash} et les tags distants seront conservés.','سيبقى الالتزام {hash} والوسوم البعيدة.','Se conservarán el commit {hash} y las etiquetas remotas.'],
+  'tags.delete':['Delete tag','Удалить тег','删除标签','Tag löschen','Supprimer le tag','حذف الوسم','Eliminar etiqueta'],
+  'tags.same':['Same commit','Один и тот же коммит','相同提交','Gleicher Commit','Même commit','نفس الالتزام','Mismo commit'],
+});

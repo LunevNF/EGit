@@ -294,7 +294,7 @@
       "parents": [
         "e08fb7b966f83cd88fcf71a9043488f502b45c30"
       ],
-      "refs": "v1.1.0",
+      "refs": "tag: v1.1.0",
       "en": "Check for new versions",
       "ru": "Проверить выход новой версии"
     },
@@ -608,7 +608,7 @@
       "parents": [
         "20a5d41ed3b24a35f5a73f3e34dc1da7c4af871e"
       ],
-      "refs": "v1.0.0",
+      "refs": "tag: v1.0.0",
       "en": "Compare any two commits",
       "ru": "Восстановление контекста"
     },
@@ -906,7 +906,7 @@
       "parents": [
         "4aa56745b836ba5a2205fea384ac3822d4a8bcb2"
       ],
-      "refs": "v0.9.0",
+      "refs": "tag: v0.9.0",
       "en": "Highlight untracked files",
       "ru": "Панель быстрого поиска"
     },

@@ -35,7 +35,12 @@
   background:color-mix(in srgb,currentColor 12%,transparent);
   border-radius:4px;
 }
-.syncCount svg { flex:none; stroke-width:2.5; }
+.syncCount svg, .branchDelta svg { flex:none; }
+.branchDelta, .branchDelta > span {
+  display:inline-flex; align-items:center; vertical-align:middle;
+  white-space:nowrap; gap:4px; font-variant-numeric:tabular-nums;
+}
+.branchDelta { gap:10px; }
 .syncCount.incoming { color:var(--blue,var(--hot)); }
 #tree .syncCount { padding:0 3px; gap:2px; margin-left:3px; }
 @media (max-width:1650px) {
@@ -58,3 +63,162 @@
   pointer-events:none;
 }
 .syncAction:is([data-do=pull],[data-action=pull]) .syncBadge { background:var(--blue,var(--hot)); }
+
+#feedback:empty, footer:has(#feedback:not(:empty)) > span:first-child { display:none; }
+#feedback { text-overflow:ellipsis; }
+[data-tone=incoming] { --signal:var(--blue,var(--hot)); }
+[data-tone=outgoing] { --signal:var(--a,var(--ok)); }
+[data-tone=both] { --signal:var(--gold,var(--warn)); }
+[data-tone=remote] { --signal:var(--purple,var(--alt)); }
+.scopeStats .other svg { color:var(--purple); }
+.repoIdentity {
+  display:grid; min-width:0; align-items:center; gap:7px;
+  grid-template-columns:minmax(0,1fr) 42%; padding-inline-start:24px;
+}
+.repoLine .repoIdentity .repoTitle {
+  grid-template-columns:17px minmax(0,1fr); margin-inline-start:-24px;
+}
+.repoIdentity .catalogBranch { padding-inline-end:8px; min-width:0; }
+.catalogBranch > svg { flex:none; }
+.repoLine button.branchSignal {
+  display:inline-flex; align-items:center; flex:none; gap:4px;
+  height:22px; padding-inline:5px; margin-inline-start:3px; border-radius:4px;
+  color:var(--signal); font-size:12px; font-weight:650;
+}
+.explorer .repoLine button.branchSignal:is(:hover,[aria-expanded=true]) {
+  color:var(--signal);
+  background:color-mix(in srgb,var(--signal) 14%,transparent);
+}
+@media (max-width:1140px) {
+  .repoIdentity { grid-template-columns:minmax(0,1fr); gap:0; }
+  .repoLine .repoIdentity .catalogBranch { grid-column:1; }
+  .repoLine button.branchSignal { height:19px; }
+}
+.branchPopup {
+  position:fixed; inset:auto; margin:0; padding:0; z-index:1000;
+  width:min(430px,calc(100vw - 16px)); max-height:360px; overflow:auto;
+  background:var(--nav); color:var(--text); border:1px solid var(--line);
+  box-shadow:0 10px 32px #0004; border-radius:7px; font-size:13px;
+  overscroll-behavior:contain;
+}
+.branchPopup > .branchCaption {
+  display:flex; align-items:center; gap:7px; position:sticky; top:0;
+  padding:9px 12px; font-weight:650; background:var(--nav); white-space:nowrap;
+}
+.branchCaption bdi { margin-inline-start:auto; color:var(--muted); font-weight:400; }
+.branchPopup > div {
+  display:grid; align-items:center; grid-template-columns:16px minmax(0,1fr) minmax(120px,auto);
+  gap:3px 8px; padding:7px 12px; border-top:1px solid var(--line); overflow-wrap:anywhere;
+}
+.branchPopup strong,.branchPopup > div svg { color:var(--signal); }
+.branchPopup strong,.branchPopup time { text-align:end; font-variant-numeric:tabular-nums; }
+.branchPopup small { grid-column:2; }
+.branchPopup time,.branchPopup small { color:var(--muted); font-size:12px; }
+@keyframes syncWork { 50% { opacity:.4; transform:translateY(-2px); } }
+@keyframes syncRotate { to { transform:rotate(360deg); } }
+:is(.catalogSync, #groupReport) button[aria-busy=true] svg,
+body[data-sync-busy=refresh] .syncAction:is([data-do=refresh],[data-action=refresh],[data-hub=refresh]) svg,
+body[data-sync-busy=fetch] .syncAction:is([data-do=fetch],[data-action=fetch],[data-hub=fetch]) svg,
+body[data-sync-busy=pull] .syncAction:is([data-do=pull],[data-action=pull],[data-hub=pull]) svg,
+body[data-sync-busy=push] .syncAction:is([data-do=push],[data-action=push],[data-hub=push]) svg {
+  color:var(--blue,var(--hot));
+  animation:var(--sync-motion,syncWork) .9s ease-in-out infinite;
+}
+:is([data-command=refresh],[data-do=refresh],[data-action=refresh],[data-hub=refresh]) { --sync-motion:syncRotate; }
+@media (prefers-reduced-motion:reduce) {
+  .syncAction svg, [aria-busy=true] svg { animation:none !important; }
+}
+
+.branchSignal .remoteOnly, .historyCounts, .noPair, .remoteOnly {
+  display:inline-flex; flex:none; align-items:center; gap:3px;
+}
+.historyCounts { color:var(--signal); font:600 12px/16px ui-monospace,monospace; }
+.historyCounts .branchDelta { gap:6px; }
+.historyCounts .branchDelta > span { gap:2px; }
+.branchSignal .remoteOnly,.remoteOnly { color:var(--purple,var(--alt)); }
+.noPair { color:var(--muted); }
+.syncedBranch { display:inline-flex; align-items:center; color:var(--a,var(--ok)); }
+.branchSignal .remoteOnly:not(:first-child) { margin-inline-start:4px; }
+.branchPopup .branchCaption.remoteOnly { position:static; border-top:1px solid var(--line); }
+#branchPicker .branchOptions button > .ell { flex:1; min-width:0; }
+#branchPicker .branchOptions button > small { margin-inline-end:4px; }
+.commit .ref:has(.historyCounts,.remoteOnly,.noPair) {
+  display:inline-flex; gap:5px; align-items:center; min-width:0;
+}
+.commit .ref .ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.projectMenu.historyMenu {
+  position:fixed; z-index:1200; inset:auto; margin:0; padding:4px;
+  min-width:min(235px,96vw); max-width:min(380px,96vw); max-height:min(65vh,420px);
+  overflow:auto; overscroll-behavior:contain;
+  background:var(--panel,var(--bg)); color:var(--text,var(--fg));
+  border:1px solid var(--line); border-radius:7px; box-shadow:0 10px 26px #0005;
+  font:13px/1.35 system-ui,sans-serif;
+}
+.projectMenu.historyMenu button {
+  display:flex; gap:8px; padding:0 9px; width:100%; align-items:center; justify-content:start;
+  height:31px; border:0; background:none; color:inherit; font:inherit; border-radius:4px;
+}
+.historyMenu button bdi { flex:1; text-align:start; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.historyMenu button > svg { flex:none; color:var(--muted); }
+.historyMenu .historyCounts svg { color:inherit; }
+.projectMenu.historyMenu button:is(:hover,:focus-visible,[aria-expanded=true]) {
+  background:color-mix(in srgb,var(--blue,var(--hot)) 16%,transparent);
+}
+.historyMenu :is(.branchDestination,small) { display:block; padding:6px 9px; overflow-wrap:anywhere; color:var(--muted); }
+.historyMenu .branchDestination,.historyMenu [data-cmd=copy]:not(:last-child) { border-bottom:1px solid var(--line); }
+
+#commits .ref svg { width:14px; height:14px; flex:none; }
+.refGroup { display:inline-flex; align-items:center; gap:4px; min-width:0; max-width:50%; }
+.subject .refGroup { flex-shrink:0; }
+:root[data-history-density="compact"] .subject .refGroup { order:-1; }
+:root[data-history-density] .subject .refGroup .tag, .commit .refGroup .ref {
+  display:inline-flex; align-items:center; gap:4px; min-width:0; max-width:100%; flex-shrink:1;
+}
+.refGroup .ell { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.refGroup svg,.extraRefs { flex:none; }
+/* Keep the current branch legible next to HEAD. */
+:root[data-history-density] .subject .refGroup.withCurrent { max-width:60%; }
+:root[data-history-density] .subject .refGroup.withCurrent > :nth-child(2),
+.commit .refGroup.withCurrent > :nth-child(2) { flex-shrink:0; max-width:36%; }
+:root[data-history-density] .subject .refGroup.withCurrent.hasHead > :first-child,
+.commit .refGroup.withCurrent.hasHead > :first-child { max-width:38%; }
+:root[data-history-density] .subject .refGroup.hasHead > :first-child,
+.commit .refGroup.hasHead > :first-child { flex-shrink:0; max-width:65%; }
+:root[data-history-density] .subject .refGroup.hasHead > :only-child,
+.commit .refGroup.hasHead > :only-child { max-width:100%; }
+:root[data-history-density] .subject .refGroup .extraRefs,
+.commit .refGroup .extraRefs {
+  flex:none; --c:var(--muted); padding-inline:5px; font-size:11px;
+}
+:root[data-history-density] .subject .refGroup .extraRefs:is(:hover,:focus-visible,[aria-expanded=true]),
+.commit .refGroup .extraRefs:is(:hover,:focus-visible,[aria-expanded=true]) { --c:var(--text,var(--fg)); }
+.commitSummary .commitMeta:has(.refGroup > :nth-child(2)) { flex-wrap:wrap; row-gap:5px; }
+.commitMeta .refGroup:has(> :nth-child(2)) { flex:0 0 100%; max-width:100%; order:1; flex-wrap:wrap; max-height:68px; overflow:auto; }
+.commit .refGroup { max-width:36%; }
+body #branchPicker { width:min(400px,calc(100vw - 16px)); }
+#branchPicker .branchOptions { height:min(46vh,390px); max-height:none; scrollbar-gutter:stable; }
+#branchPicker .pickerGroup { padding:6px 8px; color:var(--muted); font-size:12px; font-weight:600; background:var(--nav); position:sticky; top:0; z-index:1; }
+#branchPicker .branchOptions button { padding-inline:7px; gap:6px; scroll-margin-block-start:32px; }
+#branchPicker .branchOptions .branchLeaf { height:42px; padding-block:4px; }
+#branchPicker .branchOptions .branchDir { height:28px; }
+#branchPicker .branchDir[aria-expanded=true] > svg:first-child { transform:rotate(90deg); }
+#branchPicker .branchDir > svg:nth-child(2) { color:var(--gold); }
+#branchPicker .branchLines { display:grid; grid-template-rows:18px 16px; flex:1; min-width:0; line-height:18px; }
+#branchPicker .branchPair { color:var(--muted); font-size:12px; line-height:16px; }
+#branchPicker .branchOptions button > small { white-space:nowrap; }
+#branchPicker .branchOptions button > svg { flex:none; }
+
+.refGroup .extraRefs {
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:19px; height:17px; padding-inline:2px; cursor:pointer;
+}
+
+.refGroup .refOverflow {
+  position:fixed; inset:auto; margin:0; width:max-content; max-width:min(440px,calc(100vw - 12px));
+  max-height:300px; padding:7px; border:1px solid var(--line); border-radius:6px;
+  background:var(--panel,var(--bg)); box-shadow:0 6px 20px #0004;
+  overflow:auto; overscroll-behavior:contain;
+}
+.refGroup .refOverflow:popover-open { display:flex; flex-direction:column; gap:5px; align-items:flex-start; }
+.refGroup .refOverflow > :is(.tag,.ref) { flex:none !important; cursor:pointer; order:0; }
+.refOverflow > :is(.tag,.ref):is(:hover,:focus-visible) { box-shadow:inset 0 0 0 1px currentColor; }

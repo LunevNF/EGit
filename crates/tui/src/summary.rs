@@ -106,7 +106,12 @@ impl Summary {
         self.items.iter().filter(|row| row.selected).count()
     }
     fn preview(&mut self, action: Operation) {
-        let selected = self.selected();
+        let all = action == Operation::Fetch && self.selected() == 0;
+        let selected = if all {
+            self.items.len()
+        } else {
+            self.selected()
+        };
         if selected == 0 {
             self.message = L::ChooseGroupItems.get().into();
             return;
@@ -115,7 +120,7 @@ impl Summary {
             .items
             .iter()
             .enumerate()
-            .filter(|(_, r)| r.selected)
+            .filter(|(_, r)| all || r.selected)
             .filter_map(|(i, row)| {
                 let status = row.status.as_ref()?;
                 Some((i, status.remote.clone()?, action.ticket(status)?))
@@ -129,8 +134,12 @@ impl Summary {
         self.skipped = selected - self.plan.len();
         self.cursor = 0;
         self.confirming = true;
+        if action == Operation::Fetch {
+            self.begin();
+            return;
+        }
         self.message = match action {
-            Operation::Fetch => L::FetchHint,
+            Operation::Fetch => unreachable!(),
             Operation::Pull => L::GroupPullHint,
             Operation::Push => L::GroupPushHint,
             Operation::Status => unreachable!(),
@@ -146,8 +155,9 @@ impl Summary {
         };
         self.action = action;
         let work: Vec<_> = if self.confirming {
+            let all = action == Operation::Fetch && self.selected() == 0;
             for item in &mut self.items {
-                item.outcome = if item.selected
+                item.outcome = if (item.selected || all)
                     && item
                         .status
                         .as_ref()
@@ -411,7 +421,7 @@ impl App {
                         repo.upstream_gone = status.upstream_gone;
                     }
                     if let Some(project) = self.projects.iter_mut().find(|p| p.path == row.path) {
-                        project.activity = project.activity.max(status.activity);
+                        project.activity = status.activity;
                         project.branch.clone_from(&status.branch);
                     }
                     row.error = None;

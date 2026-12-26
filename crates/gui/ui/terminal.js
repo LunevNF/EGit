@@ -6,12 +6,26 @@ const escapeText = (text) =>
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
-const button = (action, label, cls = '') =>
-  `<button class="${cls}" data-action="${action}" type="button">${label}</button>`;
+const button = (action, label, cls = '', tip = '') =>
+  `<button class="${cls}" data-action="${action}" type="button"${tip ? ' data-tip="' + esc(tip) + '"' : ''}>${label}</button>`;
 
 const session = JSON.parse(sessionStorage.egitTransfer || '{}');
 sessionStorage.removeItem('egitTransfer');
 let root = session.root || localStorage.root || session.path;
+const terminalSession = navigationStore('terminal',()=>{
+  if (!memory.has(repo.path)) return;
+  const file = repo.files[repo.file];
+  return {path:repo.path,root,branch:repo.branch,view:repo.source==='log'?'history':'changes',
+    file:file?.path,fileMode:file?.mode,selectedSha:repo.log[repo.commit]?.hash,
+    restorePanel:panel,scroll:$('#commits').scrollTop};
+});
+if (session.resume) {
+  const saved = terminalSession.restore();
+  if (saved) {
+    Object.assign(session,saved,{historyFile:''});
+    root = saved.root || saved.path;
+  }
+}
 const memory = new Map();
 const empty = (path) => ({
   path,
@@ -54,7 +68,7 @@ function currentCommit() {
 }
 const comparing = () => Boolean(repo.a && repo.b);
 
-const matchesQuery = (c) =>
+const matchesQuery = (c) => historyAuditMatch(repo,c) &&
     repo.query
       .toLowerCase()
       .trim()
@@ -117,6 +131,38 @@ function graph(row) {
   const color = 'var(--' + laneColors[c.lane % 4] + ')';
   return `<svg viewBox="0 0 78 ${mid * 2}" preserveAspectRatio="none" aria-hidden="true">${svg}<circle cx="${x(c.lane)}" cy="${mid}" r="${c.parents.length > 1 ? (dense ? 5 : 6) : (dense ? 3.5 : 5)}" fill="${c.parents.length > 1 ? 'var(--bg)' : color}" stroke="${color}" stroke-width="2"/></svg>`;
 }
+// Shared graph menus use full revisions even when a comparison endpoint is
+// beyond the loaded history page. Keep query, worktree and graph selection.
+window.tagHost = {
+  path: () => repo.path,
+  branch: () => repo.branch,
+  select(hash) {
+    const index = repo.indices.get(hash);
+    if (index == null) return;
+    repo.commit = index;
+    repo.source = 'log';
+    panel = 2;
+    if (!comparing()) repo.patch = 0;
+    mark(2);
+    for (const row of document.querySelectorAll('#commits .historyRow')) {
+      row.classList.toggle('selected', row.dataset.historyHash === hash);
+    }
+    renderDiff();
+  },
+  compare: (a, b) => window.compareCommits(a.hash, b.hash, a.tag, b.tag),
+  refresh: selectedSha => load(repo.path, { view: 'history', selectedSha }),
+};
+window.compareCommits = async (a, b, from = '', to = '') => {
+  const resolve = hash => repo.log.find(c => c.hash === hash) || { hash };
+  repo.a = resolve(a);
+  repo.b = resolve(b);
+  repo.pairTags = new Map([[a, from], [b, to]]);
+  repo.patch = 0;
+  repo.source = 'log';
+  panel = 2;
+  paint();
+  focusPanel(2);
+};
 function renderHistory() {
   const filtered = selectedCommits();
   $('#commitQuery').value = repo.query;
@@ -132,7 +178,18 @@ function renderHistory() {
     button('pinA', 'A ' + escapeText(repo.a?.hash.slice(0, 7) ?? t('term.start')), repo.a ? 'from' : '') +
     button('swap', '⇄', 'swap') +
     button('pinB', 'B ' + escapeText(repo.b?.hash.slice(0, 7) ?? t('term.end')), repo.b ? 'to' : '') +
-    button('clear', t('term.reset'), 'clear');
+    button('clear', t('term.reset'), 'clear') +
+    button('commitActions', icon('more', 15), 'termActions');
+  const menu = $('#pair .termActions');
+  menu.disabled = !currentCommit();
+  menu.dataset.tip = t('commit.actions') + ' (Shift+F10)';
+  menu.setAttribute('aria-label', menu.dataset.tip);
+  menu.setAttribute('aria-haspopup', 'menu');
+  menu.onclick = event => {
+    event.stopPropagation();
+    if (!busy && !pending && currentCommit())
+      openCommitActions({ anchor: menu, hash: currentCommit().hash });
+  };
   $('#pair .swap').disabled = !comparing();
   $('#pair .swap').title = t('term.swapTitle');
   $('#pair .clear').disabled = !repo.a && !repo.b;
@@ -142,19 +199,17 @@ function renderHistory() {
     filtered
       .map((c) => {
         const i = repo.log.indexOf(c);
-        const label = c.ref;
-        const tag = label
-          ? `<span class="ref" data-tip="${escapeText(label)}" style="color:var(--${laneColors[c.lane % 4]})">${escapeText(label)}</span>`
-          : '';
+        const tag = historyChips(repo,c,'terminal');
         const marker = repo.a === c ? 'A' : repo.b === c ? 'B' : ' ';
         const hash = escapeText(c.hash.slice(0, 7));
         const name = escapeText(c.title);
-        return `<div class="historyRow${i === repo.commit ? ' selected' : ''}">
+        return `<div data-history-hash="${esc(c.hash)}" class="historyRow${i === repo.commit ? ' selected' : ''}">
  <button type="button" class="marker ${marker === 'A' ? 'from' : marker === 'B' ? 'to' : ''}" aria-label="${escapeText(t('term.compareHash', { hash }))}" aria-pressed="${marker !== ' '}" title="${escapeText(t('term.choosePair'))}" data-action="pin-${i}">[${marker}]</button>
  <button class="commit" data-action="commit-${i}">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip" data-tip="${name}">${name}</span><small class="author" data-tip="${escapeText(c.author)}" data-tip-detail="${escapeText(c.email || '')}">${escapeText(c.author)}</small><small class="age">${escapeText(shortCommitDate(c.date))}</small></button></div>`;
       })
       .join('') ||
     '<p class="empty">' + t('term.emptyLog') + ' ' + (repo.query ? button('resetQuery', t('term.resetFilter')) : '') + '</p>';
+  mountOutsideFilter(repo,$('#commits'),()=>{alignHistorySelection();mark(2);paint()});
 }
 function selectPair(slot, index = repo.commit) {
   const candidate = repo.log[index];
@@ -179,6 +234,7 @@ function selectPair(slot, index = repo.commit) {
   );
 }
 function clearPair() {
+  repo.pairTags = null;
   repo.a = null;
   repo.b = null;
   repo.patch = 0;
@@ -210,16 +266,18 @@ function fileEntries(files, tree) {
     group.files.push({ file, index, name, directory });
   });
   const result = [];
-  function visit(group, depth, parent) {
+  function visit(group, depth, parent, lines = []) {
+    let left = group.folders.size + group.files.length;
     for (const folder of group.folders.values()) {
       const expanded = !foldedFolders().has(folder.path);
       const action = 'folder-' + result.length;
-      result.push({ action, name: folder.name, path: folder.path, expanded, depth, parent });
-      if (expanded) visit(folder, depth + 1, action);
+      const guides = depth ? [...lines,--left === 0] : [];
+      result.push({ action, name: folder.name, path: folder.path, expanded, depth, parent, guides });
+      if (expanded) visit(folder, depth + 1, action, guides);
     }
     for (const entry of group.files) {
       const action = (comparing() ? 'patch-' : 'file-') + entry.index;
-      result.push({ ...entry, depth, parent, action });
+      result.push({ ...entry, depth, parent, action, guides:depth ? [...lines,--left === 0] : [] });
     }
   }
   visit(root, 0, '');
@@ -233,10 +291,10 @@ function renderFileRows(files, pair) {
   visibleFiles = fileEntries(files, tree);
   const container = $('#files');
   container.dataset.layout = tree ? 'tree' : 'list';
-  container.innerHTML = visibleFiles.map(({file, index, name, directory, path, action, expanded, depth}) => {
-    const indent = `style="--depth:${depth}"`;
+  container.innerHTML = visibleFiles.map(({file, index, name, directory, path, action, expanded, guides}) => {
+    const indent = guides.length ? projectLines(guides) : "";
     if (!file) {
-      return `<button type="button" class="row folder" ${indent} data-action="${action}" aria-expanded="${expanded}" title="${escapeText(path)}">${icon('right',14)}<span dir="auto">${escapeText(name)}</span></button>`;
+      return `<button type="button" class="row folder" data-action="${action}" aria-expanded="${expanded}" title="${escapeText(path)}">${indent}${icon('right',14)}<span dir="auto">${escapeText(name)}</span></button>`;
     }
     const selected = index === (pair ? repo.patch : repo.file) ? ' selected' : '';
     const staged = repo.staged.has(file);
@@ -245,11 +303,11 @@ function renderFileRows(files, pair) {
     const label = `<span class="filename" title="${escapeText(file.path)}"><span dir="auto">${escapeText(name)}</span>${dir}</span>`;
     const status = file.conflict ? '<b class="del">U</b>' : file.created ? '<b class="ok">A</b>' : file.deleted ? '<b class="del">D</b>' : '<b class="warn">M</b>';
     if (pair) {
-      return `<button type="button" class="row file${selected}" ${indent} data-action="${action}">${status}${label}<small class="ok">+${file.added}</small><small class="del">−${file.removed}</small></button>`;
+      return `<button type="button" class="row file${selected}" data-action="${action}">${indent}${status}${label}<small class="ok">+${file.added}</small><small class="del">−${file.removed}</small></button>`;
     }
     const toggleLabel = file.conflict ? t('term.resolve') + ': ' + file.path : t('term.toggleIndex', { path: file.path });
     const toggle = `<button type="button" class="toggle ${staged ? 'ok' : 'muted'}" data-action="stage-${index}" aria-pressed="${staged}" aria-label="${escapeText(toggleLabel)}">${staged ? '[x]' : '[ ]'}</button>`;
-    return `<div class="row file${selected}" ${indent}>${toggle}${status}${button(action, label + part, 'clip')}</div>`;
+    return `<div class="row file${selected}">${indent}${toggle}${status}${button(action, label + part, 'clip')}</div>`;
   }).join('') || '<p class="empty">' + t(pair ? 'term.same' : 'term.clean') + '</p>';
 }
 function renderPairFiles() {
@@ -437,12 +495,14 @@ function synchronize(list = []) {
   if (list !== previous && !dirtyOnly) refreshTreeStatuses(repos).catch(e => message(String(e)));
 }
 async function load(path, options = {}) {
+  if (path!==repo.path) terminalSession.save();
   const token = ++request;
   const historyFile = options.historyFile ?? (options.view === 'history' && options.file ? options.file : memory.get(path)?.historyFile || '');
-  const [status, log, remote] = await Promise.all([
+  const [status, log, remote, branchIndex] = await Promise.all([
     invoke('status', { path }),
     historyFile ? invoke('file_history', { path, file: historyFile }) : invoke('history', { path }),
     invoke('action', { path, op: 'remotes', value: '' }).catch(() => ''),
+    readBranchIndex(path),
   ]);
   if (token !== request) return;
   repo = memory.get(path) || empty(path);
@@ -452,7 +512,7 @@ async function load(path, options = {}) {
   const rows = workingRows(status.files);
   const sameMode = rows.findIndex((r) => r.path === previousFile && r.mode === (options.fileMode ?? previous?.mode));
   Object.assign(repo, {
-    ...status,
+    ...status, branchIndex,
     activity: repos.find(r => projectKey(r.path) === projectKey(path))?.activity || 0,
     provider: repos.find(r => projectKey(r.path) === projectKey(path))?.provider,
     cache: null,
@@ -490,11 +550,13 @@ async function load(path, options = {}) {
   synchronize(repos);
   message(displayPath(repo));
   paint();
+  terminalSession.schedule();
 }
 function parse(raw) {
   return parseGitPatch(raw, true);
 }
-function patchText(patch, label) {
+function patchText(patch, label, actionLabel) {
+  let hunk = 0;
   let left = 0,
     right = 0,
     active = false;
@@ -506,6 +568,7 @@ function patchText(patch, label) {
         active = true;
         left = Number(match[1]);
         right = Number(match[2]);
+        if (actionLabel) return button('hunk-'+hunk++,escapeText(line)+'   '+label,'alt patchAction',actionLabel);
         return '<div class="alt">' + escapeText(line) + '   ' + label + '</div>';
       }
       if (!active) return '';
@@ -566,24 +629,31 @@ async function renderDiff() {
       return;
     }
     $('#path').textContent = pair || single ? patch.path : row.path;
+    const endpoint = commit => {
+      const name = (pair && repo.pairTags?.get(commit.hash)) || commitNames(commit)[0];
+      return (name ? name+' ' : '') + commit.hash.slice(0,7);
+    };
+    const base = single && c.parents[0];
+    const parent = base && (repo.log.find(row=>row.hash===base) || {hash:base});
     const caption = pair
-      ? repo.a.hash.slice(0, 7) + ' -> ' + repo.b.hash.slice(0, 7)
+      ? 'A '+endpoint(repo.a)+' / B '+endpoint(repo.b)
       : single
-        ? c.hash.slice(0, 7)
+        ? (parent ? t('ui.parent')+' '+endpoint(parent) : t('ui.emptyTree'))+' / '+t('ui.commit')+' '+endpoint(c)
         : '';
     const staged = row?.mode === 'staged';
     const status = pair ? caption : single ? c.title : staged ? t('term.staged') :
       row.mode === 'untracked' ? t('term.newFile') : t('term.unstaged');
     diff.innerHTML =
       (caption ? '<div class="alt">' + escapeText(caption) + '</div>' : '') +
-      patchText(patch, caption ? '' : escapeText(status));
+      patchText(patch, caption ? '' : escapeText(status),
+        !caption && pro && !row.conflict && canStageHunk(patch) ? t(staged?'term.unstageHunk':'term.stageHunk') : '');
     hint.innerHTML =
       `<span><b class="ok">+${patch.added}</b> <b class="del">−${patch.removed}</b></span><span class="clip muted">${escapeText(status)}</span>` +
       (patches.length > 1
         ? button('nextPatch', t('term.fileIndex', { number: repo.patch + 1, total: patches.length }))
         : '') +
       (single && c.parents.length > 1 ? button('parent',t('term.parentKey')) : '') +
-      (single && pro ? button('pick', 'Cherry-pick') + button('rewrite',t('ops.editCommit')) : '') +
+      (single && pro ? button('pick', 'Cherry-pick', '', commitPickTip(c)) + button('rewrite',t('ops.editCommit')) : '') +
       (!caption && pro && !row.conflict && canStageHunk(patch) ? button('hunk',t('term.hunkKey')) : '') +
       (!caption
         ? button(
@@ -633,29 +703,10 @@ $('header a').onclick = (e) => {
   e.preventDefault();
   if (!busy && !pending) gui();
 };
-function change(op, value, title, description) {
-  promptTask(
-    title,
-    '<p>' +
-      escapeText(repo.path) +
-      '<br>' +
-      escapeText(repo.branch) +
-      '</p><p>' +
-      escapeText(description) +
-      '</p>',
-    t('term.confirm'),
-    async () => {
-      const result = await invoke('action', { path: repo.path, op, value });
-      repo.cache = null;
-      await load(repo.path);
-      message(result || t('term.done', { action: title }));
-    },
-  );
-}
 async function stage(rows, staged) {
   const path = repo.path;
   try {
-    await stageFiles(path, rows, staged);
+    if (await approveIndexChange(rows,staged)) await stageFiles(path, rows, staged);
   } finally {
     if (repo.path === path) {
       repo.cache = null;
@@ -700,7 +751,7 @@ async function run(key) {
   if (op === 'palette' && taskBox.open) taskBox.close();
   const i = Number(index);
   if (op === 'group' || op === 'scope' || op === 'allGroups') return selectProjectGroup(op,i);
-  if (op === 'refresh') return memory.has(repo.path) ? load(repo.path) : scanProjects(root);
+  if (op === 'refresh') return withRefreshIndicator(() => memory.has(repo.path) ? load(repo.path) : scanProjects(root));
   if (['order','mode','collapse','expand','rootMark','starMark','starRepo','branches'].includes(op)) return explorerAction(op,index);
   if (op === 'folderMenu') return terminalFolderMenu(i);
   if (op === 'report') return openGroupReport(projectGroups[i]);
@@ -749,7 +800,7 @@ async function run(key) {
     case 'palette':
       return palette();
     case 'hunk':
-      return selectHunk();
+      return selectHunk(index===undefined ? undefined : i);
     case 'ai':
       return suggest();
     case 'fetch':
@@ -791,10 +842,12 @@ async function run(key) {
     case 'repo': {
       const path = repos[i].path;
       const hidden = !visibleProjectRows.some(row => row.repo?.path === path);
-      panel = 1;
-      await load(path);
+      const saved = terminalSession.restore(path);
+      await load(path,saved ? {...saved,historyFile:''} : {});
       if (hidden && path === repo.path) revealProject(path);
-      return focusPanel(1);
+      focusPanel(saved?.restorePanel || 1);
+      if (saved && repo.indices.has(saved.selectedSha)) $('#commits').scrollTop = saved.scroll;
+      return;
     }
     case 'swap':
       if (!comparing()) return;
@@ -809,6 +862,7 @@ async function run(key) {
       $('#commitQuery').focus();
       return $('#commitQuery').select();
     case 'resetQuery':
+      delete repo.outsideFilter;
       repo.query = '';
       panel = 2;
       break;
@@ -897,6 +951,7 @@ $('#commitQuery').oninput = (e) => {
   renderHistory();
 };
 document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.target.closest('[popover]')) return;
   if (e.key === 'F5') {
     e.preventDefault();
     if (!pending && !busy && memory.has(repo.path) && !document.getElementById('egit-setup') &&
@@ -910,6 +965,11 @@ document.addEventListener('keydown', (e) => {
     e.target.matches('select,textarea')
   )
     return;
+  if (panel === 2 && e.key === 'F10' && e.shiftKey && !e.target.matches('input')) {
+    e.preventDefault();
+    $('#pair .termActions').click();
+    return;
+  }
   if (e.ctrlKey || e.metaKey) {
     if (e.code === 'KeyK') {
       e.preventDefault();

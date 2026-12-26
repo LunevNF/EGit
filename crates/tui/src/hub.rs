@@ -132,7 +132,7 @@ fn load(path: &str, page: Page, filter: usize, number: u32) -> Data {
                 } else {
                     L::Disconnected
                 };
-                Row::new(&p.id, &p.id, &p.host, status.get())
+                Row::new(&p.id, p.caption(), &p.host, status.get())
             })
             .collect()),
         Reviews | Releases => {

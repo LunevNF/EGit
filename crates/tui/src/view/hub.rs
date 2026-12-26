@@ -161,7 +161,7 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, t: Palette) {
     } else if !h.query.is_empty() {
         format!(" / {}", h.query)
     } else {
-        format!(" {}  {}", clean(project), clean(&h.data.provider))
+        String::new()
     };
     frame.render_widget(
         message.fg(if app.notice.is_empty() && h.data.error.is_empty() {
@@ -285,7 +285,7 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, t: Palette) {
             let rem = w.saturating_sub(Span::raw(&id).width() + 1);
             let meta = match page {
                 Server if rem > 36 => format!("{} {}", fit(&r.info, 10), r.body),
-                Accounts if rem > 28 => fit(&r.info, rem / 2),
+                Accounts if rem > 28 => fit(&r.body, rem / 2),
                 _ => String::new(),
             };
             spans.push(format!("{id} ").fg(t.key));
@@ -307,10 +307,7 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, t: Palette) {
                 Length(if right.height >= 14 { 6 } else { 0 }),
             ])
             .areas(right);
-            let text = format!(
-                "origin  {}\n{}\n{}",
-                h.data.provider, h.data.origin, h.data.project
-            );
+            let text = format!("origin  {}", h.data.origin);
             note(frame, connection, t, L::HubConnect.get(), &text, 0);
             note(frame, author, t, L::HubAuthor.get(), &h.data.author, 0);
             note(frame, recent, t, L::HubRecent.get(), &h.log.join("\n"), 0);
@@ -331,6 +328,12 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, t: Palette) {
                 &format!("{}\nB  {}", h.data.project, L::HubBuilds),
                 0,
             )
+        }
+        Accounts => {
+            if let Some(row) = rows.get(h.cursor) {
+                let content = format!("{}\n{}", row.info, row.body);
+                note(frame, right, t, L::HubAccounts.get(), &content, h.offset)
+            }
         }
         _ => {
             if let Some(row) = rows.get(h.cursor) {

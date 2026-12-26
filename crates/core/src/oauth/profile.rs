@@ -35,6 +35,30 @@ pub(crate) struct Account<'a> {
 }
 
 impl<'a> Account<'a> {
+    pub fn applications_path(&self) -> &'static str {
+        match self.provider {
+            "github" => "/settings/developers",
+            "gitlab" => "/-/user_settings/applications",
+            "forgejo" => "/user/settings/applications",
+            _ => unreachable!("validated provider"),
+        }
+    }
+
+    pub fn applications_url(&self, server: &str) -> Result<String, String> {
+        let server = server.trim();
+        if !server.to_ascii_lowercase().starts_with("https://")
+            || server.chars().any(char::is_whitespace)
+            || server[8..].starts_with('/')
+            || server[8..]
+                .split('/')
+                .next()
+                .is_some_and(|host| host.contains('@'))
+        {
+            return Err(text(CLEAN_URL).into());
+        }
+        Ok(format!("{}{}", validate(server)?, self.applications_path()))
+    }
+
     pub fn parse(name: &'a str) -> Result<Self, String> {
         let provider = if let Some((provider, alias)) = name.split_once(':') {
             if alias.is_empty()
@@ -334,4 +358,32 @@ fn gitlab_alias_uses_builtin_client_only_for_its_public_host() {
         )
         .is_err());
     assert_eq!(load().host, "https://gitlab.com");
+}
+
+#[test]
+fn application_settings_keep_prefix_and_reject_credentials() {
+    let a = Account::parse("gitlab:work").unwrap();
+    assert_eq!(
+        a.applications_url("https://git.example:8443/team/")
+            .unwrap(),
+        "https://git.example:8443/team/-/user_settings/applications"
+    );
+    for bad in [
+        "http://git.example",
+        "https://user@git.example",
+        "https://git.example?token=x",
+        "https:///path",
+        "https://git.example/#x",
+        "https://git.example/a b",
+    ] {
+        assert!(a.applications_url(bad).is_err());
+    }
+    assert_eq!(
+        Account::parse("github").unwrap().applications_path(),
+        "/settings/developers"
+    );
+    assert_eq!(
+        Account::parse("forgejo").unwrap().applications_path(),
+        "/user/settings/applications"
+    );
 }

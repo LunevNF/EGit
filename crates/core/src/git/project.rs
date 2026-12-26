@@ -17,7 +17,9 @@ use std::{
     },
     time::{Duration, Instant},
 };
-pub use sync::project_sync;
+pub use sync::{branch_sync, project_sync};
+mod branches;
+pub use branches::{branch_refs, BranchRef};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct ProjectStatus {
@@ -26,6 +28,7 @@ pub struct ProjectStatus {
     pub branch: String,
     pub changed: usize,
     pub activity: u64,
+    pub other_branches: Vec<BranchActivity>,
     pub conflicts: usize,
     pub ahead: usize,
     pub behind: usize,
@@ -261,6 +264,112 @@ impl Destination {
     }
 }
 
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub struct BranchActivity {
+    pub name: String,
+    pub author: String,
+    pub time: u64,
+    pub behind: Option<usize>,
+    #[serde(default)]
+    pub ahead: usize,
+    pub local: Option<String>,
+}
+
+// Compare each upstream with its own local branch. Without a local pair,
+// show remote tips not yet merged into HEAD. Never sum across branches.
+fn branch_activity(
+    path: &str,
+    current: &str,
+    deadline: Instant,
+) -> Option<(u64, Vec<BranchActivity>)> {
+    let output = run(path, &["for-each-ref", "--sort=-committerdate",
+        "--format=%(refname)%00%(symref)%00%(committerdate:unix)%00%(authorname)%00%(upstream)%00%(upstream:track,nobracket)",
+        "refs/heads", "refs/remotes"], deadline, false).ok()?;
+    let text = String::from_utf8_lossy(&output);
+    let mut pairs = BTreeSet::new();
+    let mut branches = Vec::new();
+    let mut tips = Vec::new();
+    let mut latest = 0;
+    for line in text.lines() {
+        let mut fields = line.split('\0');
+        let name = fields.next()?;
+        if !fields.next()?.is_empty() {
+            continue;
+        }
+        let Ok(time) = fields.next()?.parse::<u64>() else {
+            continue;
+        };
+        latest = latest.max(time);
+        let author = fields.next()?;
+        if let Some(remote) = name.strip_prefix("refs/remotes/") {
+            tips.push((remote, author, time));
+        } else if let Some(remote) = fields.next()?.strip_prefix("refs/remotes/") {
+            pairs.insert(remote);
+            let local = name.strip_prefix("refs/heads/")?;
+            if local == current {
+                continue;
+            }
+            let track = fields.next()?;
+            let (ahead, behind) = branches::counts(track);
+            if ahead + behind > 0 {
+                branches.push(BranchActivity {
+                    name: remote.to_owned(),
+                    local: Some(local.to_owned()),
+                    author: author.to_owned(),
+                    time,
+                    behind: Some(behind),
+                    ahead,
+                });
+            }
+        }
+    }
+    if latest == 0 {
+        return None;
+    }
+    let mut unmerged = BTreeSet::new();
+    if tips.iter().any(|(name, _, _)| !pairs.contains(name)) {
+        if let Ok(raw) = run(
+            path,
+            &[
+                "for-each-ref",
+                "--no-merged=HEAD",
+                "--format=%(refname:strip=2)",
+                "refs/remotes",
+            ],
+            deadline,
+            false,
+        ) {
+            unmerged.extend(String::from_utf8_lossy(&raw).lines().map(String::from));
+        }
+    }
+    let refs: HashMap<_, _> = tips
+        .into_iter()
+        .map(|(name, author, time)| (name, (author, time)))
+        .collect();
+    for branch in &mut branches {
+        if branch.behind != Some(0) {
+            if let Some(&(author, time)) = refs.get(branch.name.as_str()) {
+                branch.time = time;
+                branch.author = author.to_owned();
+            }
+        }
+    }
+    for (name, (author, time)) in refs {
+        if !pairs.contains(name) && unmerged.contains(name) {
+            branches.push(BranchActivity {
+                name: name.to_owned(),
+                local: None,
+                author: author.to_owned(),
+                time,
+                behind: None,
+                ahead: 0,
+            });
+        }
+    }
+    branches.sort_by(|a, b| b.time.cmp(&a.time).then_with(|| a.name.cmp(&b.name)));
+    Some((latest, branches))
+}
+
 fn inspect(path: &str, deadline: Instant) -> Result<(ProjectStatus, Option<Destination>), String> {
     let root = Path::new(path);
     let is_bare = bare(root);
@@ -313,7 +422,13 @@ fn inspect(path: &str, deadline: Instant) -> Result<(ProjectStatus, Option<Desti
             .ok_or(text(client::STATUS_FORMAT))?
     };
     let status = parse_status(header, vec![]);
-    let mut activity = crate::catalog::repository_activity(root, is_bare);
+    let (mut activity, other_branches) = branch_activity(path, &status.branch, deadline)
+        .unwrap_or_else(|| {
+            (
+                crate::catalog::repository_activity(root, is_bare),
+                Vec::new(),
+            )
+        });
     let metadata_deadline = deadline.min(Instant::now() + std::time::Duration::from_millis(100));
     let mut changed = 0;
     let mut conflicts = 0;
@@ -343,6 +458,7 @@ fn inspect(path: &str, deadline: Instant) -> Result<(ProjectStatus, Option<Desti
         branch: status.branch,
         changed,
         activity,
+        other_branches,
         conflicts,
         ahead: status.ahead,
         behind: status.behind,
@@ -359,7 +475,7 @@ fn inspect(path: &str, deadline: Instant) -> Result<(ProjectStatus, Option<Desti
         let nonce = NEXT.fetch_add(1, Ordering::Relaxed);
         result.fetch_id = Some(dest.ticket(path, &result, nonce, "fetch"));
         if !is_bare {
-            dest.plan = sync::Plan::prepare(path, &result, dest, &settings, deadline);
+            dest.plan = sync::Plan::prepare(path, &result, dest, &settings, deadline, true);
             if let Some(plan) = &dest.plan {
                 let ticket = Some(dest.ticket(path, &result, nonce, plan.action));
                 if plan.action == "pull" {

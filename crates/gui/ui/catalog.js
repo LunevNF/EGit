@@ -75,7 +75,7 @@ function catalog() {
     leftScroll:workspace.leftScroll, active:state.path,
     onSynced(project,updated) {
       project.branch = updated.branch;
-      if (updated.activity) project.activity = Math.max(project.activity || 0,updated.activity);
+      if (updated.activity) project.activity = updated.activity;
       if (!state.path || window.projectKey(project.path) !== window.projectKey(state.path)) return;
       const {ahead,behind,upstream,upstream_gone} = updated;
       Object.assign(state.status,{ahead,behind,upstream,upstream_gone});
@@ -88,7 +88,7 @@ function catalog() {
       if (this.root === state.root) workspace.leftScroll = top;
       else workspace.scroll = 0;
     },
-    onOpen(project,view) { if (!pending) openRepo(project.path,false,{view}).catch(failure); },
+    onOpen(project,view,resume) { if (!pending) openRepo(project.path,false,{view,resume}).catch(failure); },
   });
   showScanProgress();
   $('.catalogRows').scrollTop = workspace.scroll || 0;

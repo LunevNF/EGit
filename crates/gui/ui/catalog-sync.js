@@ -23,10 +23,10 @@ window.catalogSync = (container, model, redraw) => {
     {dateStyle:'short',timeStyle:'short'});
   let scope, job, filter = '', lastScope, timer;
   const tracked = s => s?.upstream && !s.upstream_gone;
-  const counter = (s, field) => field === 'changed' ? s?.changed : tracked(s) ? s[field] : 0;
-  const symbol = field => icon(field === 'changed' ? 'file' : field,14);
+  const counter = (s, field) => field === 'other' ? s?.other_branches?.length || 0 : field === 'changed' ? s?.changed : tracked(s) ? s[field] : 0;
+  const symbol = field => icon(field === 'other' ? 'branch' : field === 'changed' ? 'file' : field,14);
   const label = field => t(`batch.${field}`);
-  const fields = ['changed','behind','ahead'];
+  const fields = ['changed','behind','ahead','other'];
   function row(p) {
     const s = get(p);
     if (!s || (s.error && !cached(s))) {
@@ -69,7 +69,8 @@ window.catalogSync = (container, model, redraw) => {
     all.checked = selected.size > 0 && selected.size === visibleRows.length;
     all.indeterminate = selected.size > 0 && !all.checked;
     toolbar.querySelector('.scopeSelection span').textContent = label('selected') + ': ' + selected.size + '/' + visibleRows.length;
-    for (const action of actions) button(action).disabled = all.disabled || !selected.size;
+    for (const action of actions) button(action).disabled = all.disabled || (action !== 'fetch' && !selected.size);
+    button('fetch').setAttribute?.('data-target-count',String(selected.size || visibleRows.length));
   }
   function toggle(p,value) {
     if (value) selected.add(key(p.path));
@@ -107,6 +108,8 @@ window.catalogSync = (container, model, redraw) => {
     toolbar.querySelector('.scopeStats').innerHTML = `<button data-filter="" aria-pressed="${!filter}">${label('all')} <b>${statuses.length}</b></button>` + counts.join('');
     const loading = !!job;
     button('stop').hidden = !loading;
+    for (const name of ['refresh',...actions])
+      button(name).setAttribute?.('aria-busy',String(loading && (job.action || 'refresh') === name));
     button('refresh').disabled = loading || !statuses.length || model.busy;
     selection();
     const info = loading ? [label('pending') + ': ' + job.finished + '/' + job.total] :
@@ -146,7 +149,8 @@ window.catalogSync = (container, model, redraw) => {
     if (job?.action || !scope.items.length || model.busy) return;
     const rootScope = key(scope.path) === key(model.root || '');
     if (automatic && rootScope && model.indexState === 'loading') return;
-    const batch = {path:scope.path === '@outside' ? scope.name : scope.path, scopePath:scope.path, items:action ? visibleRows.filter(checked) : scope.items.slice()};
+    const batch = {path:scope.path === '@outside' ? scope.name : scope.path, scopePath:scope.path, items:!action ? scope.items.slice() :
+      action === 'fetch' && !selected.size ? visibleRows.slice() : visibleRows.filter(checked)};
     if (!batch.items.length) return;
     // User actions take precedence over a background pass. In-flight reads
     // from the previous generation are ignored even for the same repository.
@@ -165,13 +169,24 @@ window.catalogSync = (container, model, redraw) => {
       token.total = batch.items.length;
       if (token.total) redraw();
     }
-    await window.runProjectQueue(batch.items, 4, token, async p => {
+    await window.runProjectQueue(batch.items, action === 'fetch' ? 2 : action ? 1 : 4, token, async p => {
       if (!container.isConnected) { token.stopped = true; return; }
       let status;
       try { status = await model.readStatus(p); }
       catch (error) { status = {error:String(error)}; }
       if (token !== job || !container.isConnected) return;
       if (!status || status.cached_at != null) status = {error:label('unknown')};
+      if (action && !token.stopped && !status.error && status.remote && status[action + '_id'] &&
+          (action === 'fetch' || (scope.path === batch.scopePath && checked(p)))) {
+        try {
+          status = action === 'fetch' ? await model.fetchProject(p,status) :
+            await model.syncProject(p,action,status[action + '_id']);
+          model.onSynced?.(p,status);
+        } catch (error) {
+          status = {...status,error:String(error)};
+        }
+        if (token !== job || !container.isConnected) return;
+      }
       // An unavailable disk must not erase the last successful observation.
       const prior = get(p);
       if (status.error && cached(prior)) status = {...prior,error:status.error};
@@ -184,10 +199,6 @@ window.catalogSync = (container, model, redraw) => {
     timer = undefined;
     job = null;
     redraw();
-    if (action && !token.stopped && scope.path === batch.scopePath) {
-      batch.items = batch.items.filter(checked);
-      if (batch.items.length) confirmAction(batch,action);
-    }
   }
   function stop() {
     if (job) job.stopped = true;
@@ -201,105 +212,13 @@ window.catalogSync = (container, model, redraw) => {
     if (scope?.path !== '@outside' && !model.busy) return refresh(undefined,true);
     else paint(scope,searchRows);
   }
-  function confirmAction(batch,action) {
-    const title = actionName(action);
-    const id = action + '_id';
-    const fetch = action === 'fetch';
-    const eligible = s => s?.cached_at == null && !s?.error && s?.remote && s[id];
-    function reason(s) {
-      if (s?.error) return s.error;
-      if (eligible(s)) return '';
-      if (!s?.remote) return label('skip');
-      if (!tracked(s)) return label(s.upstream_gone ? 'gone' : 'untracked');
-      if (s.conflicts) return label('conflicts');
-      if (action === 'pull' && s.changed) return label('changed');
-      if (action === 'push' && s.behind) return label('behind');
-      if (action === 'pull' && s.ahead) return label('ahead');
-      if (action === 'pull' && !s.behind) return label('noPull');
-      if (action === 'push' && !s.ahead) return label('noPush');
-      return label('unavailable');
-    }
-    function details(s) {
-      if (!s?.branch) return '';
-      const dest = fetch ? s.remote : s.upstream;
-      const count = action === 'push' ? s.ahead : s.behind;
-      return `<small>${t('ui.branchName')}: <bdi>${esc(s.branch)}</bdi></small>` +
-        (dest ? `<small>${t('ui.server')}: <bdi>${esc(dest)}</bdi></small>` : '') +
-        (!fetch && eligible(s) ? `<small>${label(action === 'push' ? 'ahead' : 'behind')}: ${count}</small>` : '');
-    }
-    const dialog = document.createElement('dialog');
-    dialog.className = 'batchDialog';
-    dialog.setAttribute('aria-label', title);
-    const entries = batch.items.map(project => ({project, status:get(project)}));
-    const targets = entries.filter(e => eligible(e.status));
-    dialog.innerHTML = `<div class="block">
-      <h2>${title} (${targets.length}/${entries.length})</h2>
-      <bdi>${esc(batch.path)}</bdi>
-      <p>${label(fetch ? 'confirm' : action+'Confirm')}</p>
-      <div class="batchList">${entries.map(({project:p,status:s}) => `<div>
-        <span><bdi>${esc(p.name)}</bdi> ${details(s)}<small dir="auto">${esc(p.path)}</small></span>
-        <output>${eligible(s) ? '' : esc(t('catalog.skipped') + ': ' + reason(s))}</output>
-      </div>`).join('')}</div>
-      <div class="row"><span role="status"></span><div class="spacer"></div>
-        <button class="outline" autofocus>${label('cancel')}</button>
-        <button class="primary" ${targets.length ? '' : 'disabled'}>${title}</button></div></div>`;
-    const cancel = dialog.querySelector('button'), run = dialog.querySelector('.primary');
-    const info = dialog.querySelector('[role=status]');
-    const outputs = dialog.querySelectorAll('output');
-    entries.forEach((entry,i) => { entry.output = outputs[i]; });
-    let active = null;
-    dialog.onkeydown = e => e.stopPropagation();
-    dialog.oncancel = e => {
-      if (active) { e.preventDefault(); cancel.click(); }
-    };
-    dialog.onclose = () => dialog.remove();
-    cancel.onclick = () => {
-      if (!active) return dialog.close();
-      active.stopped = true;
-      cancel.disabled = true;
-    };
-    run.onclick = async () => {
-      run.hidden = true;
-      cancel.textContent = label('stop');
-      const queue = active = {};
-      let done = 0, failed = 0;
-      const progress = () => { info.textContent = done + '/' + targets.length + (failed ? ', ' + label('error') + ': ' + failed : ''); };
-      progress();
-      await window.runProjectQueue(targets, fetch ? 2 : 1, queue, async ({project, status, output}) => {
-        output.textContent = title;
-        try {
-          const updated = fetch ? await model.fetchProject(project,status) :
-            await model.syncProject(project,action,status[id]);
-          data.set(key(project.path), updated);
-          model.onSynced?.(project,updated);
-          output.textContent = label(fetch ? 'ok' : 'done');
-          output.className = 'success';
-        } catch (error) {
-          failed++;
-          data.set(key(project.path),{error:String(error)});
-          output.textContent = label('error') + ': ' + String(error);
-          output.className = 'error';
-        }
-        done++;
-        progress();
-      });
-      if (queue.stopped) for (const {output} of targets) if (!output.textContent) output.textContent = label('stopped');
-      active = null;
-      cancel.disabled = false;
-      cancel.textContent = label('close');
-      cancel.focus();
-      if (container.isConnected) redraw();
-    };
-    document.body.append(dialog);
-    dialog.showModal();
-  }
   toolbar.onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.filter !== undefined) {
       filter = b.dataset.filter === filter ? '' : b.dataset.filter;
       redraw();
-      toolbar.querySelector('[data-filter="' + filter + '"]')?.focus({preventScroll:true});
+      if(!e.detail) toolbar.querySelector('[data-filter="' + filter + '"]')?.focus({preventScroll:true});
     } else if (b.dataset.command === 'stop') { stop(); redraw(); }
     else refresh(actions.includes(b.dataset.command) ? b.dataset.command : undefined);
   };
@@ -313,7 +232,8 @@ window.catalogSync = (container, model, redraw) => {
       const status=get(p);
       return status && !status.error && (field==='changed' || tracked(status)) ? status[field] : null;
     },
-    activity: p => Math.max(get(p)?.activity || 0,p.activity || 0),
+    activity: p => get(p)?.activity || p.activity || 0,
+    branches: p => get(p)?.other_branches || [],
     branch: p => get(p)?.branch || p.branch,
     filtered: () => Boolean(filter),
     match: p => !filter || counter(get(p),filter) > 0,

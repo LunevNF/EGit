@@ -19,6 +19,8 @@ const catalogMessages = {
   "batch.refresh": "Обновить статус",
   "batch.changed": "С изменениями",
   "batch.files": "Изменённые файлы",
+  "batch.other": "Другие ветки",
+  "batch.unmerged": "Не влита в HEAD",
   "batch.behind": "Входящие",
   "batch.ahead": "Исходящие",
   "batch.clean": "Без изменений",

@@ -29,25 +29,27 @@ window.openAccounts = async function (initial) {
   modal(t('ops.accounts'), `<div class="accounts">
     <div class="providers">${Object.entries(services).map(([id,[name]]) =>
       `<button type="button" data-service="${id}">${icon(id,16)}${name}</button>`).join('')}</div>
+    <div class="accountBody">
     <small id="apiBinding" dir="auto" hidden></small>
     <div class="accountList"></div>
     <div class="row accountCommands" hidden>${dialogAction('add',t('ops.addAccount'),'plus')}
       ${dialogAction('custom',t('ops.customServer'),'server')}</div>
-    <form hidden>
+    <form hidden novalidate>
       <strong></strong>
-      <label id="newAlias">${t('ops.profileName')}<input name="alias" maxlength="48" autocomplete="off" placeholder="work">
-        <small>${t('account.alias')}</small></label>
+      <label id="newAlias">${t('ops.profileName')}<input name="alias" aria-describedby="aliasHint aliasError" maxlength="48" autocomplete="off" placeholder="work">
+        <small id="aliasHint">${t('account.alias')}</small>
+        <small class="fieldError" role="alert" id="aliasError"></small></label>
+      <div class="fixAlias" hidden><button type="button" class="dialog-action" data-op="fix-alias"></button></div>
       <div class="accountServer">
-        <label>${t('ops.https')}<input type="url" name="server" placeholder="https://git.example.org"></label>
-        <label>${t('ops.client')}<input name="client" autocomplete="off" placeholder="${esc(t('ops.clientId'))}"></label>
-        <small class="accountRedirect"></small>
+        <label>${t('ops.https')}<input type="url" name="server" aria-describedby="serverError" placeholder="https://git.example.org"><small class="fieldError" role="alert" id="serverError"></small></label>
+        <label>${t('ops.client')}<input name="client" aria-describedby="clientError" autocomplete="off" placeholder="${esc(t('ops.clientId'))}"><small class="fieldError" role="alert" id="clientError"></small></label>
       </div>
       <div class="row">
         <button type="button" data-op="reset-profile"></button>
         ${dialogAction('back',t('term.cancel'))}<button class="primary"></button>
       </div>
     </form>
-    <div class="scope"></div>
+
     <div class="deviceLogin" hidden>
       <div><span>${t('account.code')}</span><code dir="ltr"></code>${copyIcon('copy-code',t('account.copyCode'))}</div>
       <div><bdi dir="ltr"></bdi>${copyIcon('copy-url',t('account.copyUrl'))}</div>
@@ -55,7 +57,12 @@ window.openAccounts = async function (initial) {
     </div>
     <div role="status" aria-live="polite"></div>
     <button data-op="cancel" hidden>${t('ops.cancelLogin')}</button>
-    <small>${t('ops.apiOnly')}</small></div>`);
+    <div class="accountGuide">
+      <strong></strong>
+      <button type="button" class="applicationLink" role="link" hidden><bdi dir="ltr"></bdi>${window.hubIcon('external-link')}</button>
+      <ol></ol>
+      <div class="scope"></div>
+    </div></div></div>`);
 
   const close=box.querySelector('[data-do=close]');
   close.setAttribute('aria-label',t('ui.close'));
@@ -121,6 +128,75 @@ window.openAccounts = async function (initial) {
       <div class="accountLine"><code>${esc(name?'@'+name+' ('+alias+')':alias)}</code>
       <div class="accountButtons">${actions.join('')}</div></div></article>`;
   }
+  const settings = get('.applicationLink');
+  function settingsServer() {
+    const profile = profiles.get(provider) || profiles.get(kind());
+    const fromForm = !form.hidden && !get('.accountServer').hidden;
+    const host = (fromForm ? form.elements.server.value : profile?.host || '').trim();
+    if (!profile?.applicationsPath || !/^https:\/\/[^/]/i.test(host) || /[\s\\?#]/.test(host)
+        || host.split('/')[2].includes('@')) return '';
+    try {
+      const url = new URL(host);
+      if (!url.hostname || url.username || url.password) return '';
+      return url.href.replace(/\/+$/, '');
+    } catch { return ''; }
+  }
+  function updateLink() {
+    const server = settingsServer();
+    const profile = profiles.get(provider) || profiles.get(kind());
+    settings.hidden = !server;
+    get('.applicationLink bdi').textContent = server ? server + profile.applicationsPath : '';
+  }
+  function fieldIssue(key) {
+    const value = form.elements[key].value.trim();
+    if (key === 'server') return settingsServer() ? '' : t('account.badServer');
+    if (key === 'client') return /^[a-zA-Z0-9._-]{1,256}$/.test(value) ? '' : t('account.badClient');
+    if (!value) return t('account.noName');
+    if (/\s/.test(value)) return t('account.spaces');
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/.test(value)) return t('account.alias');
+    return profiles.has(kind()+':'+value.toLowerCase()) ? t('account.duplicate') : '';
+  }
+  function showIssue(key, message) {
+    const input = form.elements[key];
+    input.setAttribute('aria-invalid', String(!!message));
+    get('#'+key+'Error').textContent = message;
+    if (key !== 'alias') return;
+    get('#aliasHint').hidden = !!message;
+    const value = input.value.trim(), fix = value.replace(/\s+/g,'-');
+    const offer = message && fix !== value && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/.test(fix)
+      && !profiles.has(kind()+':'+fix.toLowerCase());
+    get('.fixAlias').hidden = !offer;
+    control('fix-alias').textContent = offer ? t('account.useName',{name:fix}) : '';
+  }
+  for (const key of ['alias','server','client']) {
+    const input = form.elements[key];
+    input.oninput = () => {
+      if (key === 'server') updateLink();
+      if (get('#'+key+'Error').textContent || (key === 'alias' && /\s/.test(input.value.trim())))
+        showIssue(key,fieldIssue(key));
+    };
+    input.onblur = () => { if (input.value.trim()) showIssue(key,fieldIssue(key)); };
+  }
+  settings.onclick = async () => {
+    const server = settingsServer();
+    if (!server || settings.hidden || settings.disabled) return;
+    try { await api('open-applications', server); }
+    catch (e) { if (visible() && server === settingsServer()) status.textContent = String(e); }
+  };
+  function guide(custom) {
+    const service = kind();
+    const prefix = custom ? 'setup' : 'login';
+    get('.accountGuide strong').textContent = t(custom ? 'account.setupTitle' : 'account.loginTitle', {service:services[service][0]});
+    const steps = t(`account.${prefix}.${service}`).split('\n');
+    get('.accountGuide ol').innerHTML = steps.map((step,i) => {
+      const redirect = custom && i === 1 && service !== 'github'
+        ? `<div class="accountRedirect"><code dir="ltr">${callback}</code>${copyIcon('copy',t('account.copy'))}</div>` : '';
+      return `<li>${esc(step)}${redirect}</li>`;
+    }).join('');
+    get('.scope').textContent = services[service][1];
+    updateLink();
+    get('.accountBody').scrollTop = 0;
+  }
   function showForm(mode) {
     adding = mode !== 'edit';
     const p = mode === 'add' ? profiles.get(kind()) : profiles.get(provider);
@@ -129,6 +205,7 @@ window.openAccounts = async function (initial) {
     commands.hidden = list.hidden = true;
     form.hidden = false;
     form.reset();
+    for (const key of ['alias','server','client']) showIssue(key,'');
     get('form strong').textContent = adding ? t(custom?'ops.customServer':'ops.addAccount') : t('account.edit');
     get('#newAlias').hidden = !adding;
     const {alias,server,client} = form.elements;
@@ -137,8 +214,7 @@ window.openAccounts = async function (initial) {
     server.required = client.required = custom;
     server.value = !custom ? '' : mode==='custom' ? 'https://' : p.host;
     if (!custom) get('form strong').textContent += ' ('+p.host+')';
-    get('.accountRedirect').innerHTML = kind()==='github' ? esc(t('ops.deviceFlow')) :
-      `<span>${esc(t('ops.callback',{url:callback}))}</span>${copyIcon('copy',t('account.copy'))}`;
+    guide(custom);
     control('reset-profile').hidden = adding || !p.custom;
     control('reset-profile').textContent = t(provider.includes(':')?'ops.removeAccount':'ops.resetServer');
     get('form .primary').textContent = t(adding?'ops.login':'ops.save');
@@ -168,7 +244,7 @@ window.openAccounts = async function (initial) {
       }
       get('#apiBinding').hidden=!path;
       get('#apiBinding').textContent=bound?.project || path || '';
-      get('.scope').textContent=services[selected][1];
+      guide(false);
       const accounts=await window.accountList(selected);
       if(version!==sequence || !visible())return;
       const entries=await Promise.all(accounts.map(async ({provider:id}) =>
@@ -180,6 +256,7 @@ window.openAccounts = async function (initial) {
       commands.hidden=false;
       const p=profiles.get(provider);
       control('add').hidden=selected==='forgejo' && !profiles.get(selected)?.configured;
+      guide(!p?.configured && !p?.managed);
       status.textContent=note || (p?.managed && !p.configured?t('ops.envProfile'):'');
     } catch (e) { status.textContent=String(e); }
     finally {
@@ -225,7 +302,10 @@ window.openAccounts = async function (initial) {
     active = op === 'login';
     cancellation = undefined;
     busy(true);
-    if (active) control('cancel').focus();
+    if (active) {
+      guide(false);
+      control('cancel').focus();
+    }
     status.textContent = active ? t('ops.browser') : t('ops.waiting');
     let note;
     try {
@@ -242,6 +322,7 @@ window.openAccounts = async function (initial) {
         form.hidden=true;
         op='login';
         active=true;
+        guide(false);
         busy(true);
         control('cancel').focus();
         status.textContent=t('ops.browser');
@@ -285,23 +366,28 @@ window.openAccounts = async function (initial) {
   form.onsubmit = e => {
     e.preventDefault();
     const {alias,server,client}=form.elements;
-    if(adding){
-      const name=alias.value.trim().toLowerCase();
-      if(!/^[a-z0-9][a-z0-9_-]{0,47}$/.test(name)){
-        status.textContent=t('account.alias');
-        alias.focus();
-        return;
-      }
-      const id=kind()+':'+name;
-      if(profiles.has(id)){status.textContent=t('account.duplicate');return;}
-      provider=id;
+    const fields = [...(adding ? ['alias'] : []), ...(server.required ? ['server','client'] : [])];
+    let first;
+    for (const key of fields) {
+      const error = fieldIssue(key);
+      showIssue(key,error);
+      if (error) first ??= form.elements[key];
     }
+    if (first) return first.focus();
+    if (adding) provider=kind()+':'+alias.value.trim().toLowerCase();
     run('configure',server.value,client.value);
   };
   root.onclick = async e => {
     const button=e.target.closest?.('button') || e.target;
     const {service,op}=button.dataset;
     const id=button.closest?.('[data-profile]')?.dataset.profile;
+    if(button===settings)return;
+    if(op==='fix-alias'){
+      const input=form.elements.alias;
+      input.value=input.value.trim().replace(/\s+/g,'-');
+      input.oninput();
+      return input.focus();
+    }
     if(op==='copy-code')return copyDevice(code);
     if(op==='copy-url')return copyDevice(url);
     if(id)provider=id;

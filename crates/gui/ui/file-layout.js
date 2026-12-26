@@ -75,6 +75,7 @@ function attachFilePicker(select) {
       const {html} = fileRows(files.map((_, i) => i), row, i => files[i], select.selectedIndex);
       picker.innerHTML = `<div><strong>${t('ui.fileCount', { count: files.length })}</strong>${fileLayoutSwitch()}
         <button data-close>${t('ops.close')}</button></div><section>${html}</section>`;
+      if (picker.search) { picker.prepend(picker.search); picker.search.oninput(); }
       picker.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'});
     }
     picker.onclick = async e => {
@@ -101,6 +102,7 @@ function attachFilePicker(select) {
     };
     picker.onclose = () => {
       picker.remove();
+      trigger.focus({preventScroll:true});
       if (previous !== localStorage.fileLayout) {
         if (document.querySelector('#fileToolbar')) renderFiles();
         else if (document.querySelector('.fileTree')) openEditor();
@@ -108,8 +110,29 @@ function attachFilePicker(select) {
       }
     };
     document.body.append(picker);
-    picker.showModal();
+    picker.popover = 'auto';
+    picker.ontoggle = event=>{if(event.newState==='closed') picker.onclose();};
+    picker.close = ()=>picker.hidePopover();
+    picker.showPopover();
+    const rect = trigger.getBoundingClientRect();
+    picker.style.margin = '0';
+    picker.style.left = Math.max(6,Math.min(innerWidth-picker.offsetWidth-6,rect.left))+'px';
+    picker.style.top = Math.max(6,Math.min(innerHeight*.28-8,rect.bottom+4))+'px';
     paint();
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.placeholder = t('ui.search');
+    search.setAttribute('aria-label',search.placeholder);
+    picker.prepend(search);
+    search.oninput=()=>{
+      const q=search.value.trim().toLowerCase();
+      for (const item of picker.querySelectorAll('[data-index]')) item.hidden=!files[item.dataset.index].toLowerCase().includes(q);
+      for (const group of picker.querySelectorAll('details')) {
+        group.hidden=!group.querySelector('[data-index]:not([hidden])');
+        if (q && !group.hidden) group.open=true;
+      }
+    };
+    picker.search=search;
     picker.querySelector('[aria-current=true]')?.focus();
   };
 }

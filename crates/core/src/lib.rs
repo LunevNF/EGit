@@ -12,7 +12,7 @@ pub const APP_VERSION: &str = match env!("CARGO_PKG_VERSION_PATCH").as_bytes() {
 };
 
 mod ops;
-pub use ops::validate_remote;
+pub use ops::{history_action, validate_remote};
 mod accounts;
 pub use accounts::{bind_account, repo_account, repo_profile, RepoProfile};
 mod ai;
