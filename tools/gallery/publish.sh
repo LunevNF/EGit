@@ -14,8 +14,8 @@ cd gallery
 for lang in docs/media docs/media/ru; do
   test -s "$lang/README.md"
   test -s "$lang/tour.gif"
-  test "$(find "$lang" -maxdepth 1 -name '*.jpg' | wc -l)" = 18
-  test "$(find "$lang" -maxdepth 1 -name '*.webp' | wc -l)" = 20
+  test "$(find "$lang" -maxdepth 1 -name '*.jpg' | wc -l)" = 22
+  test "$(find "$lang" -maxdepth 1 -name '*.webp' | wc -l)" = 25
 done
 git init -q -b gallery
 git config user.name 'github-actions[bot]'

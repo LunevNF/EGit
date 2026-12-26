@@ -62,6 +62,7 @@
   box-shadow:0 0 0 1px var(--bg);
   pointer-events:none;
 }
+#termSync .syncBadge { transform:translateY(-50%); }
 .syncAction:is([data-do=pull],[data-action=pull]) .syncBadge { background:var(--blue,var(--hot)); }
 
 #feedback:empty, footer:has(#feedback:not(:empty)) > span:first-child { display:none; }

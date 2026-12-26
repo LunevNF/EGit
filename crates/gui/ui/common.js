@@ -272,3 +272,41 @@ async function withRefreshIndicator(work) {
   try { return await work(); }
   finally { delete document.body.dataset.syncBusy; }
 }
+
+// Group only the displayed choices. Keep saved IDs and native select indices stable.
+function groupThemes(entries, id) {
+  const dark = [], light = [];
+  for (const entry of entries) (window.lightPaletteIds.has(id(entry)) ? light : dark).push(entry);
+  return { entries:dark.concat(light), split:dark.length };
+}
+
+function labelThemeGroups(items, split) {
+  for (const [start,end,key] of [[0,split,'ui.darkThemes'],[split,items.length,'ui.lightThemes']]) {
+    if (start === end) continue;
+    const label = document.createElement('div');
+    label.className = 'paletteHeading';
+    label.textContent = t(key) + ' (' + (end - start) + ')';
+    items[start].before(label);
+  }
+}
+
+// The last row of either section can be shorter than the others.
+function themeDestination(items, index, key) {
+  if (key === 'Home') return 0;
+  if (key === 'End') return items.length - 1;
+  const from = items[index];
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    const right = getComputedStyle(from).direction === 'rtl' ? -1 : 1;
+    const next = index + (key === 'ArrowRight' ? right : -right);
+    return items[next] ? next : index;
+  }
+  const step = key === 'ArrowDown' ? 1 : -1;
+  let next = index;
+  while (items[next] && items[next].offsetTop === from.offsetTop) next += step;
+  if (!items[next]) return index;
+  let best = next;
+  for (let i = next; items[i]?.offsetTop === items[next].offsetTop; i += step) {
+    if (Math.abs(items[i].offsetLeft - from.offsetLeft) < Math.abs(items[best].offsetLeft - from.offsetLeft)) best = i;
+  }
+  return best;
+}

@@ -10,7 +10,7 @@ from PIL import Image
 from capture import ROOT, SCENES, capture
 
 TOUR = ["projects", "history", "frames/actions", "frames/search", "branches", "changes", "menu", "compare",
-        "edit", "settings", "authors", "server", "console", "console-compare"]
+        "edit", "settings", "authors", "themes", "server", "console", "console-themes", "console-compare"]
 BASE = "https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/"
 
 
@@ -33,7 +33,7 @@ def build(folder, locale):
                 raise ValueError(f"Unexpected capture {source}")
             image.load()
         sizes = {"thumb": 400 if portrait else 640}
-        if scene in ("history", "console"):
+        if scene in ("history", "console", "projects"):
             sizes["preview"] = 1120
         for suffix, width in sizes.items():
             ffmpeg("-i", source, "-vf", f"scale={width}:-2:flags=lanczos",
@@ -58,8 +58,22 @@ def build(folder, locale):
     (folder/"README.md").write_text(page, "utf8")
 
 
+def check_readme(output):
+    text = (ROOT / "README.md").read_text("utf8")
+    en, ru = text.split('<a id="russian"></a>')
+    previews = []
+    for section, locale in [(en, ""), (ru, "ru/")]:
+        files = re.findall(re.escape(BASE) + r'([^)" ]+)', section)
+        if not files or any(not name.startswith(locale) or not (output / name).is_file() for name in files):
+            raise ValueError(f"Missing README media for {locale or 'en'}")
+        previews.append([name.removeprefix(locale) for name in files if name.endswith(".webp")])
+    if previews[0] != previews[1] or previews[0][:2] != ["projects-preview.webp", "history-preview.webp"]:
+        raise ValueError("Both README sections must show the same previews, starting with projects and history")
+
+
 if __name__ == "__main__":
     output = Path(sys.argv[1])
     capture(output)
     for lang in ("", "ru"):
         build(output/lang, lang)
+    check_readme(output)
