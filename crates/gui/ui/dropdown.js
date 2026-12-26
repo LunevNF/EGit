@@ -68,12 +68,15 @@
       }
     };
     function open(key) {
-      const options = Array.from(field.options).filter(opt => !opt.hidden && !opt.matches(':disabled'));
+      let options = Array.from(field.options).filter(opt => !opt.hidden && !opt.matches(':disabled'));
       if (!options.length || field.disabled || active?.field === field) return;
       active?.close();
       const host = field.closest('dialog') || document.body;
       const menu = document.createElement('div');
-      menu.className = 'egOptions';
+      const palettes = field.id === 'theme';
+      const groups = palettes && groupThemes(options, opt => opt.dataset.palette);
+      if (groups) options = groups.entries;
+      menu.className = palettes ? 'egOptions paletteGrid' : 'egOptions';
       menu.id = 'choices-' + ++serial;
       if (topLayer) menu.popover = 'auto';
       menu.tabIndex = -1;
@@ -102,6 +105,14 @@
         menu.append(item);
         return item;
       });
+      let current;
+      if (palettes) {
+        labelThemeGroups(items, groups.split);
+        current = document.createElement('div');
+        current.className = 'paletteCurrent';
+        current.textContent = t('ui.currentTheme') + ' ' + field.selectedOptions[0].label;
+        menu.prepend(current);
+      }
       const rect = trigger.getBoundingClientRect();
       host.append(menu);
       trigger.setAttribute('aria-expanded', 'true');
@@ -143,7 +154,7 @@
       menu.style.minWidth = Math.min(innerWidth - 16, Math.max(rect.width, 146)) + 'px';
       const below = innerHeight - rect.bottom - 12, above = rect.top - 12;
       const upward = menu.offsetHeight > below && above > below;
-      menu.style.maxHeight = Math.min(320, Math.max(above, below)) + 'px';
+      menu.style.maxHeight = Math.min(palettes ? 700 : 320, Math.max(above, below)) + 'px';
       const start = getComputedStyle(trigger).direction === 'rtl' ? rect.right - menu.offsetWidth : rect.left;
       menu.style.left = Math.max(8, Math.min(start, innerWidth - menu.offsetWidth - 8)) + 'px';
       menu.style.top = (upward ? rect.top - 5 - menu.offsetHeight : rect.bottom + 5) + 'px';
@@ -157,7 +168,8 @@
         menu.setAttribute('aria-activedescendant', items[cursor].id);
         if (intoView) {
           const item = items[cursor];
-          if (item.offsetTop < menu.scrollTop) menu.scrollTop = item.offsetTop;
+          const top = item.offsetTop - (current?.offsetHeight || 0);
+          if (top < menu.scrollTop) menu.scrollTop = index === 0 ? 0 : top;
           else if (item.offsetTop + item.offsetHeight > menu.scrollTop + menu.clientHeight)
             menu.scrollTop = item.offsetTop + item.offsetHeight - menu.clientHeight;
         }
@@ -186,6 +198,10 @@
           return;
         }
         if (event.key === 'Enter' || event.key === ' ') return choose(cursor);
+        if (palettes && event.key.startsWith('Arrow')) {
+          highlight(themeDestination(items, cursor, event.key));
+          return;
+        }
         if (event.key === 'ArrowDown') return highlight(cursor + 1);
         if (event.key === 'ArrowUp') return highlight(cursor - 1);
         if (event.key === 'Home') return highlight(0);

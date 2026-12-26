@@ -5,10 +5,10 @@ pub mod shell;
 pub mod themes;
 pub use git::*;
 
-// Release builds replace the workspace patch number with the positive CI run number.
-pub const APP_VERSION: &str = match env!("CARGO_PKG_VERSION_PATCH").as_bytes() {
-    b"0" => concat!(env!("CARGO_PKG_VERSION"), "-dev"),
-    _ => env!("CARGO_PKG_VERSION"),
+// A zero patch is valid for releases. Only CI supplies the release marker.
+pub const APP_VERSION: &str = match option_env!("EGIT_RELEASE_VERSION") {
+    Some(_) => env!("CARGO_PKG_VERSION"),
+    None => concat!(env!("CARGO_PKG_VERSION"), "-dev"),
 };
 
 mod ops;

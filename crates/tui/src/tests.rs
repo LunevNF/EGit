@@ -1111,26 +1111,35 @@ fn theme_picker_previews_cancel_and_keyboard_commit() {
     app.cursor[1] = 7;
     press(&mut app, KeyCode::F(7));
     let full = snapshot(&mut app, 128, 36).unwrap();
-    assert_eq!(THEME_COUNT, 24);
+    assert_eq!(THEME_COUNT, 54);
     for (_, name, _) in EXTRA_THEMES {
         assert!(full.contains(name), "Missing theme {name}");
     }
     press(&mut app, KeyCode::Right);
-    assert_eq!(app.picker.as_ref().unwrap().selected, 8);
+    assert_eq!(app.picker.as_ref().unwrap().selected, 1);
+    assert!(full.contains("Тёмные (34)") && full.contains("Светлые (20)"));
+    assert!(full.contains("*01 Кибер"));
+    type_keys(&mut app, "34");
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.picker.as_ref().unwrap().selected, 3);
+    let preview = snapshot(&mut app, 128, 36).unwrap();
+    assert!(preview.contains("*01 Кибер") && preview.contains("35 Бело-чёрная"));
+    press(&mut app, KeyCode::Up);
+    assert_eq!(app.picker.as_ref().unwrap().selected, 42);
     press(&mut app, KeyCode::End);
     assert_eq!(app.theme, 0);
     for (w, h) in [(26, 8), (52, 15), (80, 20), (128, 36)] {
         let small = snapshot(&mut app, w, h).unwrap();
-        assert!(small.contains("Темы 24/24") && small.contains("Esc отмена"));
+        assert!(small.contains("Темы 54/54") && small.contains("Esc отмена"));
         assert!(small.contains(EXTRA_THEMES.last().unwrap().1));
     }
     press(&mut app, KeyCode::Esc);
     assert!(app.picker.is_none());
     assert_eq!(app.theme, 0);
     press(&mut app, KeyCode::F(7));
-    type_keys(&mut app, "24");
+    type_keys(&mut app, "54");
     press(&mut app, KeyCode::Enter);
-    assert_eq!(app.theme, 23);
+    assert_eq!(app.theme, 53);
     assert!(app.picker.is_none());
     assert_eq!(app.focus, Panel::History);
     assert_eq!(app.cursor[1], 7);

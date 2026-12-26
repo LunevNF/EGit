@@ -18,6 +18,14 @@ The demo repository has 625 commits. History opens with 300 and loads more as yo
 |---|---|
 | [![Settings](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/settings-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/settings.jpg) | [![Author profiles](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/authors-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/authors.jpg) |
 
+| Desktop themes | Console themes |
+|---|---|
+| [![Desktop themes](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/themes.jpg) | [![Console themes](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-themes.jpg) |
+
+| Black background, muted graph colors | White background in the console |
+|---|---|
+| [![Black background, muted graph colors](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/mono-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/mono.jpg) | [![White background in the console](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-paper-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/console-paper.jpg) |
+
 | Projects, repositories and favorites | Remote and synchronization |
 |---|---|
 | [![Projects, repositories and favorites](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/projects.jpg) | [![Remote and synchronization](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/server-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/server.jpg) |

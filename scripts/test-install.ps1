@@ -163,7 +163,7 @@ $osColumn = [Math]::Max(0, [Array]::IndexOf($names, (Get-UICulture).TwoLetterISO
 Assert-MenuLabels $osColumn
 Assert-RootMenu ''
 $expected = $env:EGIT_RELEASE_VERSION
-if ($expected -notmatch '^\d+\.\d+\.[1-9]\d*$' -or
+if ($expected -notmatch '^\d+\.\d+\.\d+$' -or
     (Get-Content crates/gui/tauri.conf.json -Raw | ConvertFrom-Json).version -ne $expected -or
     (Get-ItemPropertyValue $registration DisplayVersion) -ne $expected) {
     throw "Expected release version $expected in Tauri and in the installed app"

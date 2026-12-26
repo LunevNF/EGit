@@ -463,12 +463,15 @@ function applyTheme(name) {
   document.querySelector('[data-do="theme"]').title = t('ui.currentTheme') + ' ' + themes.get(selected);
 }
 function chooseTheme() {
-  const panel = auditPanel(t('ui.theme'), '<div class="themeChoices">' +
-    Array.from(themes, ([id, name]) =>
+  const {entries, split} = groupThemes(themes, ([id]) => id);
+  const before = document.documentElement.className;
+  const panel = auditPanel(t('ui.currentTheme') + ' ' + themes.get(before), '<div class="themeChoices">' +
+    entries.map(([id, name]) =>
       '<button data-palette="' + id + '" aria-pressed="' + (document.documentElement.className === id) +
       '"><span aria-hidden="true"></span>' + name + (document.documentElement.className===id?icon('check',16):'') + '</button>').join('') + '</div>', $('[data-do=theme]'));
   const list = panel.querySelector('.themeChoices');
-  const before = document.documentElement.className;
+  const buttons = Array.from(list.children);
+  labelThemeGroups(buttons, split);
   panel.onDismiss = () => applyTheme(before);
   list.onmouseover = list.onfocusin = e => {
     const button = e.target.closest('[data-palette]');
@@ -477,12 +480,9 @@ function chooseTheme() {
   const current = list.querySelector('[aria-pressed=true]');
   current.focus();
   list.onkeydown = event => {
-    const buttons = Array.from(list.children);
-    const columns = buttons.filter(el => el.offsetTop === buttons[0].offsetTop).length;
-    const delta = {ArrowDown:columns,ArrowUp:-columns,ArrowLeft:-1,ArrowRight:1}[event.key];
-    if (!delta) return;
+    if (!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
     event.preventDefault();
-    buttons[buttons.indexOf(event.target) + delta]?.focus();
+    buttons[themeDestination(buttons, buttons.indexOf(event.target), event.key)].focus();
   };
   list.onclick = e => {
     const button = e.target.closest('[data-palette]');

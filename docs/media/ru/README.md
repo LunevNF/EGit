@@ -18,6 +18,14 @@
 |---|---|
 | [![Настройки](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/settings-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/settings.jpg) | [![Профили авторов](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/authors-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/authors.jpg) |
 
+| Темы графического клиента | Темы консоли |
+|---|---|
+| [![Темы графического клиента](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/themes.jpg) | [![Темы консоли](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-themes.jpg) |
+
+| Чёрный фон и приглушённый граф | Белый фон в консоли |
+|---|---|
+| [![Чёрный фон и приглушённый граф](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/mono-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/mono.jpg) | [![Белый фон в консоли](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-paper-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/console-paper.jpg) |
+
 | Проекты, репозитории и избранное | Сервер и синхронизация |
 |---|---|
 | [![Проекты, репозитории и избранное](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects.jpg) | [![Сервер и синхронизация](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/server-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/server.jpg) |

@@ -11,10 +11,11 @@
   --del: #ff879d;
   --warn: #ffd284;
   font:
-    clamp(14px, 1vw, 18px) / 1.45 'Cascadia Mono',
+    clamp(14px, 1vw, 16px) / 1.45 'Cascadia Mono',
     Consolas,
     monospace;
 }
+:root[data-history-density="compact"] { font-size:14px; }
 [data-theme='Матрица'] {
   --bg: #030d08;
   --ink: #031108;
@@ -33,6 +34,11 @@
   --ink: black;
   --muted: #bbb;
   --line: #666;
+  --hot: #89a9cf;
+  --alt: #af9ac8;
+  --ok: #82b9a2;
+  --del: #d08f98;
+  --warn: #ccac7e;
 }
 [data-theme='Бело-чёрная'] {
   color-scheme: light;
@@ -41,14 +47,11 @@
   --ink: white;
   --muted: #555;
   --line: #888;
-}
-[data-theme='Чёрно-белая'],
-[data-theme='Бело-чёрная'] {
-  --hot: var(--fg);
-  --ok: var(--fg);
-  --del: var(--fg);
-  --alt: var(--fg);
-  --warn: var(--fg);
+  --hot: #395b80;
+  --alt: #695080;
+  --ok: #31664e;
+  --del: #8a404d;
+  --warn: #775021;
 }
 * {
   box-sizing: border-box;

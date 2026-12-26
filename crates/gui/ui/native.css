@@ -22,7 +22,6 @@ dialog:has(#resolution) [role=alert]:empty { display:none; }
 [data-palette=mono] { --sample:#000; --tone:white; }
 [data-palette=paper] { --sample:white; --tone:#000; }
 :root.matrix .primary { background:#65ff97; color:#021008; }
-:root.paper dialog, :root.mono dialog { filter:grayscale(1); }
 :root.matrix {
   --bg: #021008;
   --rail: #03160a;
@@ -49,7 +48,11 @@ dialog:has(#resolution) [role=alert]:empty { display:none; }
   --active: #ddd;
   --hover: #e6e6e6;
   --code: #111;
-  --a: #111;
+  --blue: #395b80;
+  --purple: #695080;
+  --a: #31664e;
+  --red: #8a404d;
+  --gold: #775021;
   --accent: #111;
   --plus: #eee;
   --minus: #ddd;
@@ -65,14 +68,20 @@ dialog:has(#resolution) [role=alert]:empty { display:none; }
   --active: #333;
   --hover: #222;
   --code: white;
-  --a: white;
+  --blue: #89a9cf;
+  --purple: #af9ac8;
+  --a: #82b9a2;
+  --red: #d08f98;
+  --gold: #ccac7e;
   --accent: white;
   --plus: #232323;
   --minus: #2c2c2c;
 }
-:root:is(.paper,.mono) body:not(:has(> .auditPanel .themeChoices)),
-:root:is(.paper,.mono) body:has(> .auditPanel .themeChoices) > :is(header,#workspace,footer) {
-  filter: grayscale(1);
+:root:is(.paper,.mono) {
+  --btn-main:var(--text);
+  --btn-ink:var(--bg);
+  --btn-main-hover:color-mix(in srgb,var(--text) 88%,var(--bg));
+  --btn-main-down:color-mix(in srgb,var(--text) 80%,var(--bg));
 }
 body:not(.pro) .advanced {
   display: none;
