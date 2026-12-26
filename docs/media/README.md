@@ -6,6 +6,8 @@
 
 Explore a sample workspace in the desktop app and its built-in console. Select a thumbnail for the original 1920 x 1080 or 1080 x 1920 screenshot.
 
+The demo repository has 625 commits. History opens with 300 and loads more as you scroll. The tour shows the commit actions menu and a search for “patch import” beyond the first page.
+
 ## Workspace
 
 | Commit graph and working tree | Built-in console |
