@@ -14,6 +14,10 @@
 |---|---|
 | [![Граф и рабочая копия](history-thumb.webp)](history.jpg) | [![Встроенная консоль](console-thumb.webp)](console.jpg) |
 
+| Настройки | Профили авторов |
+|---|---|
+| [![Настройки](settings-thumb.webp)](settings.jpg) | [![Профили авторов](authors-thumb.webp)](authors.jpg) |
+
 | Проекты, репозитории и избранное | Сервер и синхронизация |
 |---|---|
 | [![Проекты, репозитории и избранное](projects-thumb.webp)](projects.jpg) | [![Сервер и синхронизация](server-thumb.webp)](server.jpg) |

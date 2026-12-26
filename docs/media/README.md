@@ -14,6 +14,10 @@ The demo repository has 625 commits. History opens with 300 and loads more as yo
 |---|---|
 | [![Commit graph and working tree](history-thumb.webp)](history.jpg) | [![Built-in console](console-thumb.webp)](console.jpg) |
 
+| Settings | Author profiles |
+|---|---|
+| [![Settings](settings-thumb.webp)](settings.jpg) | [![Author profiles](authors-thumb.webp)](authors.jpg) |
+
 | Projects, repositories and favorites | Remote and synchronization |
 |---|---|
 | [![Projects, repositories and favorites](projects-thumb.webp)](projects.jpg) | [![Remote and synchronization](server-thumb.webp)](server.jpg) |
