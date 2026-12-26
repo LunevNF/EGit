@@ -31,7 +31,7 @@ jobs:
           EXPECTED_SHA: ${{ github.sha }}
         run: |
           node tools/check_distribution.cjs
-          python3 -m unittest tools.test_discover tools.test_release
+          python3 -m unittest tools.test_discover tools.test_release tools.test_reuse
       - id: find
         name: Match main to an approved merge
         env:
@@ -66,6 +66,9 @@ jobs:
           retention-days: 7
 
   package:
+    permissions:
+      contents: read
+      actions: read
     needs: plan
     env:
       EGIT_RELEASE_VERSION: ${{ needs.plan.outputs.version }}
@@ -79,30 +82,58 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Look for tested packages matching this tree and version
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m tools.reuse "${{ matrix.os }}"
+      - name: Cache Cargo downloads and compilation
+        if: steps.reuse.outputs.hit != 'true'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            target
+            !target/**/incremental
+          key: cargo-v1-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'scripts/linux.Dockerfile', '**/Cargo.toml') }}
       - name: Set the package version
         run: python tools/release.py stamp "${{ needs.plan.outputs.version }}"
-      - name: Windows tests and unsigned packages
-        if: runner.os == 'Windows'
+      - name: Build Windows packages
+        if: runner.os == 'Windows' && steps.reuse.outputs.hit != 'true'
         shell: pwsh
-        env:
-          EGIT_RUNNER: ${{ runner.environment }}
         run: |
           if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
             choco install nsis -y --no-progress
             if ($LASTEXITCODE) { exit 1 }
           }
+          cargo clean -p egit-core -p egit-gui -p egit-tui
+          if ($LASTEXITCODE) { exit 1 }
           cargo test --workspace --locked
           if ($LASTEXITCODE) { exit 1 }
           ./scripts/package.ps1 -Installer
+      - name: Verify Windows packages and installation
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          EGIT_RUNNER: ${{ runner.environment }}
+        run: |
           7z t (Get-Item dist/*setup.exe).FullName
           if ($LASTEXITCODE) { exit 1 }
           7z t (Get-Item dist/*.zip).FullName
           if ($LASTEXITCODE) { exit 1 }
           ./scripts/test-install.ps1
-      - name: Linux tests and unsigned packages
+      - name: Build Linux packages with a persistent Cargo cache
+        if: runner.os == 'Linux' && steps.reuse.outputs.hit != 'true'
+        run: |
+          docker build --build-arg BUILD_UID="$(id -u)" --target source --platform linux/amd64 -t egit-source -f scripts/linux.Dockerfile .
+          mkdir -p dist target "$HOME/.cargo/registry" "$RUNNER_TEMP/cargo"
+          docker run --rm --user "$(id -u):$(id -g)" -e EGIT_RELEASE_VERSION -e CARGO_HOME=/cargo -e HOME=/tmp \
+            -v "$RUNNER_TEMP/cargo:/cargo" -v "$HOME/.cargo/registry:/cargo/registry" -v "$PWD/target:/egit/target" -v "$PWD/dist:/egit/dist" \
+            egit-source sh -ec 'cargo clean -p egit-core -p egit-gui -p egit-tui && sh scripts/linux-build.sh'
+      - name: Verify Linux packages and installation
         if: runner.os == 'Linux'
         run: |
-          docker build --build-arg EGIT_RELEASE_VERSION --platform linux/amd64 -f scripts/linux.Dockerfile --output type=local,dest=dist .
           for deb in dist/*.deb; do
             dpkg-deb --info "$deb"
             test "$(dpkg-deb --field "$deb" Version)" = "$EGIT_RELEASE_VERSION"
@@ -138,9 +169,10 @@ jobs:
           '
           tar -xOf dist/*.tar.gz THIRD_PARTY_NOTICES.txt | cmp - dist/THIRD_PARTY_NOTICES.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: needs.plan.outputs.merged != ''
+        if: needs.plan.outputs.merged != '' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.reuse.outputs.hit != 'true')
         with:
-          name: EGit-${{ matrix.os }}-${{ github.sha }}
+          name: verified-${{ matrix.os }}-${{ steps.reuse.outputs.tree }}-${{ needs.plan.outputs.version }}
+          overwrite: true
           path: |
             dist/*.exe
             dist/*.zip
@@ -165,7 +197,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           path: dist
-          pattern: EGit-*-${{ github.sha }}
+          pattern: verified-*
           merge-multiple: true
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
