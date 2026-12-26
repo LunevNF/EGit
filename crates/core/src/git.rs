@@ -1,3 +1,5 @@
+mod authors;
+pub use authors::{author_book, save_authors, AuthorBook, AuthorProfile};
 mod pages;
 pub(crate) use pages::history_paths;
 pub use pages::{history_page, HistoryPage};
@@ -37,6 +39,16 @@ pub struct Commit {
     pub parents: Vec<String>,
     pub author: String,
     pub email: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub original_author: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub original_email: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub mapped_email: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub linked_emails: Vec<String>,
+    #[serde(skip)]
+    pub global_profile: bool,
     pub date: String,
     pub title: String,
     pub refs: String,
@@ -170,7 +182,9 @@ fn read_commits(path: &str, file: &str, revision: Option<&str>) -> Result<Vec<Co
         return pages::all(path, file);
     };
     let log = run(path, &["log", "-z", LOG_FORMAT, "-1", hash, "--"])?;
-    Ok(parse_commits(&log, file, &mut vec![]))
+    let mut rows = parse_commits(&log, file, &mut vec![]);
+    authors::apply(path, &mut rows)?;
+    Ok(rows)
 }
 
 const LOG_FORMAT: &str = "--format=%H%x00%P%x00%an%x00%aI%x00%s%x00%D%x00%ae";
@@ -221,6 +235,11 @@ fn parse_commits(log: &str, file: &str, carry: &mut Vec<String>) -> Vec<Commit> 
             parents: row[1].split_whitespace().map(str::to_owned).collect(),
             author: row[2].into(),
             email: row[6].into(),
+            original_author: String::new(),
+            original_email: String::new(),
+            mapped_email: String::new(),
+            linked_emails: Vec::new(),
+            global_profile: false,
             date: row[3].into(),
             title: row[4].into(),
             refs: row[5].into(),

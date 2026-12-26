@@ -6,15 +6,14 @@ header h1 button[data-about] {
   letter-spacing: inherit;
   padding: 0;
 }
-.shell-options .settings-heading, .egit-about .about-top {
+.egit-about .about-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
 }
-.shell-options .settings-heading { margin-bottom: 16px; }
-.shell-options .settings-heading h2, .egit-about :is(h2,h3,p) { margin: 0; }
+.egit-about :is(h2,h3,p) { margin: 0; }
 dialog.egit-about {
   --about-accent: var(--a, var(--hot));
   width: min(644px, 94vw);

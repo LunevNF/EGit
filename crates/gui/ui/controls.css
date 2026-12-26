@@ -166,13 +166,14 @@ body>header #sync button:enabled:active,.catalogView .syncIcons button.outline:e
 body>header #sync:empty {display:none}
 
 #branchPicker { position:fixed; margin:0; inset:auto; padding:8px; width:min(360px,calc(100vw - 16px)); border:var(--edge); background:var(--nav); color:var(--text); border-radius:10px; box-shadow:0 12px 42px #0005; }
-#branchPicker:popover-open { display:grid; gap:6px; }
+#branchPicker:popover-open { display:grid; }
+#branchPicker > :is(input,button:not(:last-child)) { margin-bottom:6px; }
 #branchPicker input { width:100%; height:32px; }
-#branchPicker .branchOptions { max-height:min(42vh,340px); overflow:auto; }
+#branchPicker .branchOptions { border-bottom:var(--edge); max-height:min(42vh,340px); overflow:auto; }
 #branchPicker button { width:100%; padding:0 8px; height:32px; justify-content:flex-start; text-align:left; font-size:13px; }
 #branchPicker button[aria-current=true] { color:var(--a); background:color-mix(in srgb,var(--a) 10%,transparent); }
 #branchPicker small { margin-inline-start:auto; }
-#branchPicker .branchAdd { border-top:var(--edge); color:var(--blue); }
+#branchPicker .branchAdd { color:var(--blue); }
 
 @media (min-width:1131px) {
   body>header #context { max-width:27vw; }
@@ -182,7 +183,7 @@ body>header #context .repoGit, .badge .repoGit { color:var(--a); }
 body>header #context .host-github,.badge .host-github { color:var(--purple); }
 body>header #context .host-gitlab,.badge .host-gitlab { color:var(--gold); }
 #branchPicker { max-height:calc(100dvh - 16px); overflow:auto; }
-#branchPicker.floating { display:grid; gap:6px; z-index:1000; }
+#branchPicker.floating { display:grid; z-index:1000; }
 
 /* Only the A/B square reacts inside the full-height hit target. */
 .logRow button.choose:is(:hover,:active,:focus-visible) {

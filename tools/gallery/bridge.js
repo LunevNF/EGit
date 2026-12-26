@@ -70,6 +70,7 @@
         return {offset,version:'demo',total:data.history.length,
           rows:data.history.slice(offset,offset+(p.bulk?3000:300))};
       }
+      case 'cached_avatar': return null;
       case 'commit_avatar':
         return data.history.find(c=>c.hash===p.hash)?.author==='EGit Bot' ? window.demoAvatar : null;
       case 'commit_details': return data.history.find(c=>c.hash===p.hash);
@@ -81,6 +82,13 @@
       });
       case 'window_control': return false;
       case 'language': return lang;
+      case 'git_info': return {source:'auto',path:'C:\\Program Files\\Git\\cmd\\git.exe',version:'2.56.0.windows.4'};
+      case 'author_book': return {
+        version:'demo',
+        authors:[['Alex Kim','alex@example.org',184],['Alex','alex@work.example.org',31],
+          ['Maya Lee','maya@example.org',121],['Leon Park','leon@example.org',84],['Ana Fox','ana@example.org',63]],
+        profiles:[{name:'Alex Kim',email:'alex@example.org',aliases:['alex@work.example.org']}],
+      };
       case 'shell_default': return 'gui';
       case 'file_view': return 'tree';
       case 'diff': return ['pair','commit'].includes(p.mode)?data.pair:data.diff;
