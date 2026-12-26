@@ -4,10 +4,7 @@ on:
     branches: [main, dev]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main]
-    paths-ignore:
-      - 'README.md'
-      - 'docs/media/**'
+    branches: [main, 'release/**']
 
 permissions:
   contents: read
@@ -19,6 +16,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      docs_only: ${{ steps.find.outputs.docs_only }}
       merged: ${{ steps.find.outputs.merged }}
       version: ${{ steps.find.outputs.version }}
     steps:
@@ -31,17 +29,26 @@ jobs:
           EXPECTED_SHA: ${{ github.sha }}
         run: |
           node tools/check_distribution.cjs
-          python3 -m unittest tools.test_discover tools.test_release
+          python3 -m unittest tools.gallery.test_links tools.test_discover tools.test_release
       - id: find
         name: Match main to an approved merge
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 tools/release.py version >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            python3 tools/gallery/links.py plan "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            python3 tools/gallery/links.py plan "${{ github.event.before }}" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
             gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
               python3 tools/release.py merged "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Verify the pinned release gallery
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && startsWith(github.head_ref, 'release/')
+        run: python3 tools/gallery/links.py verify
 
   gallery:
     needs: plan
@@ -65,7 +72,25 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  prepare_gallery:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/') && github.repository == 'LunevNF/EGit' && github.actor == 'LunevNF'
+    needs: gallery
+    runs-on: ubuntu-latest
+    concurrency: egit-gallery
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: gallery-${{ github.sha }}
+          path: gallery/docs/media
+      - run: bash tools/gallery/publish.sh
+
   package:
+    if: needs.plan.outputs.docs_only != 'true' && !startsWith(github.ref, 'refs/heads/release/')
     needs: plan
     env:
       EGIT_RELEASE_VERSION: ${{ needs.plan.outputs.version }}
@@ -167,19 +192,11 @@ jobs:
           path: dist
           pattern: EGit-*-${{ github.sha }}
           merge-multiple: true
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: gallery-${{ github.sha }}
-          path: gallery/docs/media
       - name: Verify files and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}
           PR: ${{ needs.plan.outputs.merged }}
         run: |
+          python3 tools/gallery/links.py verify
           python3 tools/release.py publish "$VERSION" "$PR"
-      - name: Update the gallery for the latest release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.plan.outputs.version }}
-        run: bash tools/gallery/publish.sh

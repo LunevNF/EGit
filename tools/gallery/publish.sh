@@ -2,32 +2,34 @@
 set -euo pipefail
 
 test "$GITHUB_REPOSITORY" = LunevNF/EGit
-test "$GITHUB_REF" = refs/heads/main
+[[ "$GITHUB_REF" == refs/heads/release/?* ]]
 test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-if [[ "$latest" != "v$VERSION" ]]; then
-  echo "Keeping the gallery for $latest"
-  exit 0
-fi
 
-cd gallery
-for lang in docs/media docs/media/ru; do
+for lang in gallery/docs/media gallery/docs/media/ru; do
   test -s "$lang/README.md"
   test -s "$lang/tour.gif"
-  test "$(find "$lang" -maxdepth 1 -name '*.jpg' | wc -l)" = 26
-  test "$(find "$lang" -maxdepth 1 -name '*.webp' | wc -l)" = 29
+  jpg=("$lang"/*.jpg)
+  webp=("$lang"/*.webp)
+  test "${#jpg[@]}" = 26
+  test "${#webp[@]}" = 29
 done
-git init -q -b gallery
+
 git config user.name 'github-actions[bot]'
 git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-git config credential.helper '!gh auth git-credential'
-git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-if [[ -n "$(git ls-remote --heads origin refs/heads/gallery)" ]]; then
-  git fetch --depth=1 origin refs/heads/gallery
-  git update-ref refs/heads/gallery FETCH_HEAD
-fi
-git add -- docs/media
-if ! git diff --cached --quiet; then
-  git commit -qm "docs: обновили галерею EGit v$VERSION ($GITHUB_SHA)"
-  git push origin HEAD:refs/heads/gallery
-fi
+git fetch origin refs/heads/gallery:refs/remotes/origin/gallery
+# Build the independent gallery tree without staging any source files.
+tree=$(
+  set -e
+  export GIT_INDEX_FILE="$RUNNER_TEMP/gallery-$GITHUB_SHA.index"
+  git read-tree --empty
+  git --work-tree="$PWD/gallery" add -f -- docs/media
+  git write-tree
+)
+inputs=$(python3 tools/gallery/links.py inputs)
+media=$(git commit-tree "$tree" -p refs/remotes/origin/gallery \
+  -m "docs: пересняли галерею для $GITHUB_SHA" -m "$inputs")
+python3 tools/gallery/links.py pin "$media"
+git add -- README.md docs/workflows.md docs/media/README.md docs/media/ru/README.md
+git commit -m 'docs: закрепили снимки и GIF за коммитом галереи'
+# Both updates are fast-forwards or neither is published.
+git push --atomic origin "$media:refs/heads/gallery" "HEAD:$GITHUB_REF"
