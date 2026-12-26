@@ -231,3 +231,44 @@ fn batch_index_is_literal_and_keeps_unselected_files() {
         "modified"
     );
 }
+
+#[test]
+fn paged_history_includes_old_commits_and_invalidates_after_ref_changes() {
+    use std::{io::Write, process::Stdio};
+    let temp = tempfile::tempdir().unwrap();
+    let p = temp.path().to_str().unwrap();
+    setup(p);
+    let mut child = Command::new("git")
+        .current_dir(p)
+        .args(["fast-import", "--quiet"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut pipe = child.stdin.take().unwrap();
+    for i in 0..625 {
+        let title = format!("Revision {i}");
+        writeln!(pipe,"commit refs/heads/main\ncommitter Demo <demo@example.com> {} +0000\ndata {}\n{title}\nM 100644 inline demo.txt\ndata 3\n{i:03}\n",1700000000+i,title.len()).unwrap();
+    }
+    drop(pipe);
+    assert!(child.wait().unwrap().success());
+    for file in ["", "demo.txt"] {
+        let a = history_page(p, file, 0, "", false).unwrap();
+        assert_eq!((a.rows.len(), a.total), (300, 625));
+        let b = history_page(p, file, 300, &a.version, false).unwrap();
+        assert_eq!(a.rows[299].parents[0], b.rows[0].hash);
+        let c = history_page(p, file, 600, &a.version, false).unwrap();
+        assert_eq!(c.rows.len(), 25);
+        assert_eq!(c.rows[24].title, "Revision 0");
+        let all = history_page(p, file, 0, "", true).unwrap();
+        assert_eq!(all.rows.len(), 625);
+        assert_eq!(all.rows[300].hash, b.rows[0].hash);
+        git(p, &["tag", if file.is_empty() { "one" } else { "two" }]);
+        let changed = history_page(p, file, 300, &a.version, false).unwrap();
+        assert_eq!(changed.offset, 0);
+        assert_ne!(changed.version, a.version);
+    }
+    assert_eq!(
+        action(p, "paths", "").unwrap().matches("demo.txt").count(),
+        625
+    );
+}

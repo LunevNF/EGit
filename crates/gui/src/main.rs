@@ -164,7 +164,7 @@ command!(status(path:String)->Status,core::status(&path).map_err(|error| {
 command!(working_stats(path:String,staged:bool)->Vec<(String, usize, usize)>,core::working_stats(&path,staged));
 command!(history_action(path:String,op:String,hash:String,value:String)->String,core::history_action(&path,&op,&hash,&value));
 command!(commit_details(path:String,hash:String)->Commit,core::commit_details(&path,&hash));
-command!(history(path:String)->Vec<Commit>,core::history(&path));
+command!(history(path:String,offset:Option<usize>,version:Option<String>,bulk:Option<bool>)->core::HistoryPage,core::history_page(&path,"",offset.unwrap_or(0),version.as_deref().unwrap_or(""),bulk.unwrap_or(false)));
 command!(diff(path:String,mode:String,a:String,b:String,file:String)->String,core::diff(&path,&mode,&a,&b,&file));
 command!(init(path:String,branch:String)->(),core::init(&path,&branch));
 command!(stage_files(path:String,files:Vec<String>,staged:bool)->(),core::stage_files(&path,&files,staged));
@@ -173,7 +173,7 @@ command!(commit(path:String,message:String)->(),core::commit(&path,&message));
 command!(action(path:String,op:String,value:String)->String,core::action(&path,&op,&value));
 
 command!(hosting(provider:String,project:String,op:String,value:String,base:String,head:String)->String,core::hosting(&provider,&project,&op,&value,&base,&head));
-command!(file_history(path:String,file:String)->Vec<Commit>,core::file_history(&path,&file));
+command!(file_history(path:String,file:String,offset:Option<usize>,version:Option<String>,bulk:Option<bool>)->core::HistoryPage,core::history_page(&path,&file,offset.unwrap_or(0),version.as_deref().unwrap_or(""),bulk.unwrap_or(false)));
 command!(hunk(path:String,file:String,staged:bool,patch:String,index:usize)->(),core::hunk(&path,&file,staged,&patch,index));
 command!(seed(path:String,ignore:String)->String,core::seed(&path,&ignore));
 #[tauri::command]
