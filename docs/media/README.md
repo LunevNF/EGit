@@ -18,6 +18,14 @@ The demo repository has 625 commits. History opens with 300 and loads more as yo
 |---|---|
 | [![Settings](settings-thumb.webp)](settings.jpg) | [![Author profiles](authors-thumb.webp)](authors.jpg) |
 
+| Desktop themes | Console themes |
+|---|---|
+| [![Desktop themes](themes-thumb.webp)](themes.jpg) | [![Console themes](console-themes-thumb.webp)](console-themes.jpg) |
+
+| Black background, muted graph colors | White background in the console |
+|---|---|
+| [![Black background, muted graph colors](mono-thumb.webp)](mono.jpg) | [![White background in the console](console-paper-thumb.webp)](console-paper.jpg) |
+
 | Projects, repositories and favorites | Remote and synchronization |
 |---|---|
 | [![Projects, repositories and favorites](projects-thumb.webp)](projects.jpg) | [![Remote and synchronization](server-thumb.webp)](server.jpg) |

@@ -18,6 +18,14 @@
 |---|---|
 | [![Настройки](settings-thumb.webp)](settings.jpg) | [![Профили авторов](authors-thumb.webp)](authors.jpg) |
 
+| Темы графического клиента | Темы консоли |
+|---|---|
+| [![Темы графического клиента](themes-thumb.webp)](themes.jpg) | [![Темы консоли](console-themes-thumb.webp)](console-themes.jpg) |
+
+| Чёрный фон и приглушённый граф | Белый фон в консоли |
+|---|---|
+| [![Чёрный фон и приглушённый граф](mono-thumb.webp)](mono.jpg) | [![Белый фон в консоли](console-paper-thumb.webp)](console-paper.jpg) |
+
 | Проекты, репозитории и избранное | Сервер и синхронизация |
 |---|---|
 | [![Проекты, репозитории и избранное](projects-thumb.webp)](projects.jpg) | [![Сервер и синхронизация](server-thumb.webp)](server.jpg) |
