@@ -1,0 +1,50 @@
+body > header #commitActions {
+  flex:none;
+  padding:0 7px;
+  gap:5px;
+  height:var(--control-height,32px);
+}
+body:has(#commitActions):not(:has(#rows .current)) #commitActions {
+  opacity:.5;
+  pointer-events:none;
+}
+@media (max-width:1280px) {
+  body > header #commitActions {width:32px; justify-content:center;}
+  #commitActions :is(span,svg:last-child) {display:none;}
+}
+.projectMenu.historyMenu.commitMenu {
+  width:min(344px,96vw);
+  max-height:calc(100vh - 16px);
+  padding:5px;
+}
+.projectMenu.historyMenu.commitSubmenu {width:min(306px,96vw);}
+.commitMenu .commitRoute {
+  padding:7px 10px 9px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:var(--muted);
+}
+.commitRoute svg,.commitRoute code {flex:none;}
+.commitRoute svg:nth-of-type(2) {transform:rotate(180deg);}
+.commitRoute bdi {font-weight:600; color:var(--text,var(--fg)); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.commitRoute bdi:last-of-type {color:var(--a,var(--hot));}
+.commitRoute code {margin-inline-start:auto;}
+.commitMenu [role=separator] {height:1px; background:var(--line); margin:4px 6px;}
+.commitMenu button:disabled {opacity:.55;}
+.commitMenu button bdi {min-width:0;}
+.commitForm .restoreList {max-height:42vh; overflow:auto; border-block:1px solid var(--line);}
+dialog .commitForm label:has(input[type=checkbox]) {display:flex;flex-flow:row;align-items:center;gap:8px;min-height:28px;overflow-wrap:anywhere;cursor:pointer;}
+dialog .commitForm input[type=checkbox] {width:15px;height:15px;flex:none;}
+dialog .commitForm input[name=path] {width:100%;margin-block-start:6px;}
+.commitForm [role=alert] {color:var(--red);}
+.commitForm [role=alert]:empty {display:none;}
+body .compactTools.operations {height:auto; padding:0; display:grid; gap:6px; min-width:0;}
+body .compactTools summary {cursor:pointer; padding-block:8px; border-top:1px solid var(--line); font-weight:600;}
+body .compactTools .operation {display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:6px 0;}
+body .compactTools .operation .grow {flex-basis:100%;}
+body .compactTools .operation input {flex:1; min-width:100px;}
+body .compactTools pre {max-height:180px;overflow:auto; overflow-wrap:anywhere;}
+body .toolBranches {max-height:34vh; overflow:auto;}
+body .toolBranches .toolBranch {display:flex;align-items:center;width:100%;gap:8px;min-height:28px;}
+.toolBranch bdi {flex:1; text-align:start;}

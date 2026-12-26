@@ -18,7 +18,7 @@ async function previewMerge(path, base, head, remote = false, expected = '') {
       throw Error(t('ops.staleOrigin'));
     const clean = result.clean && result.files.length === 0;
     const status = clean ? t('ops.clean') : t('ops.risk');
-    return { clean, text: [status, ...context, ...result.files].join('\n') };
+    return { clean, base:result.base, head:result.head, files:result.files, fastForward:clean && result.fast_forward===true, text: [status, ...context, ...result.files].join('\n') };
   } catch (error) {
     return { clean: false, text: [t('ops.unchecked'), ...context, String(error)].join('\n') };
   }
@@ -47,35 +47,57 @@ async function confirmMerge(title, detail, label, checks) {
     clean ? label : t('ops.acceptRisk', {action: label}));
 }
 
-async function inspectMerge() {
-  const { path, branch } = state;
-  const id = revision;
-  const branches = (await action('branches')).split(/\r?\n/).filter(Boolean);
-  if (revision !== id || path !== state.path) return;
-  const field = (name, label, value) =>
-    '<label>' + label + '<input required autocomplete="off" name="' + name +
-    '" list="mergeRefs" value="' + esc(value) + '"></label>';
-  const target = ['main', 'develop', ...branches].find(name => branches.includes(name) && name !== branch);
-  modal(t('ops.checkMerge'),
-    '<form id="mergeCheck">' +
-    field('head', t('ops.sourceRef'), 'HEAD') +
-    field('base', t('ops.targetRef'), target || '') +
-    '<datalist id="mergeRefs">' + branches.map(name => '<option>' + esc(name) + '</option>').join('') +
-    '</datalist><small>' + t('ops.previewHint') + '</small>' +
-    '<button class="primary">' + t('ops.check') + '</button><pre role="status"></pre></form>');
-  const form = $('#mergeCheck');
-  const output = form.querySelector('pre');
-  let token = 0;
-  form.oninput = () => {
+function inspectMerge(ctx) {
+  const {path,branch}=state, id=revision;
+  const pair=window.tagHost ? [repo.a?.hash,repo.b?.hash] : state.pair || [];
+  const selected=window.tagHost ? currentCommit() : entries()[state.commit];
+  const anchor=document.querySelector('.pair [data-do="mergePreview"]');
+  const field=(name,label,value)=>'<label>'+esc(t(label))+
+    '<input required autocomplete="off" name="'+name+'" value="'+esc(value)+'" spellcheck="false"></label>';
+  const hash=ctx?.hash || pair[1] || pair[0] || selected?.hash;
+  const base=!ctx && pair[1] ? pair[0] : 'HEAD';
+  const sourceRow=(window.tagHost ? repo.log : entries()).find(row=>row.hash===hash);
+  const from=ctx?.from || (sourceRow && commitNames(sourceRow)[0]) || hash?.slice(0,8) || '';
+  const targetRow=(window.tagHost ? repo.log : entries()).find(row=>row.hash===base);
+  const to=base==='HEAD' ? branch : (targetRow && commitNames(targetRow)[0]) || base.slice(0,8);
+  const panel=auditPanel(t('ops.checkMerge'),
+    '<form id="mergeCheck">'+field('head','ops.sourceRef',from)+field('base','ops.targetRef',to)+
+    '<button class="outline">'+icon('check',14)+esc(t('ops.check'))+'</button>'+
+    '<pre role="status"></pre><div class="mergeFiles"></div></form>',anchor);
+  const form=panel.querySelector('form'), output=form.querySelector('pre');
+  const files=form.querySelector('.mergeFiles');
+  let token=0;
+  form.oninput=()=>{
     ++token;
-    output.textContent = '';
+    output.textContent='';
+    files.replaceChildren();
   };
-  form.onsubmit = async event => {
+  form.onsubmit=async event=>{
     event.preventDefault();
-    const current = ++token;
-    const fields = new FormData(form);
-    output.textContent = t('ops.checking');
-    const report = await previewMerge(path, fields.get('base').trim(), fields.get('head').trim());
-    if (current === token && form.isConnected) output.textContent = report.text;
+    const current=++token;
+    const source=form.elements.head.value.trim(), target=form.elements.base.value.trim();
+    if (!source || !target || path!==state.path || revision!==id) return;
+    files.replaceChildren();
+    output.textContent=t('ops.checking');
+    const report=await previewMerge(path,target===to?base:target,source===from?hash:source);
+    if (current!==token || !panel.isConnected || path!==state.path || revision!==id) return;
+    if (!report.files) {output.textContent=report.text;return;}
+    output.textContent=[t(report.clean?'ops.clean':'ops.risk'),
+      t('ops.route',{from:report.head.slice(0,10),to:report.base.slice(0,10)}),t('ops.localPreview')].join('\n');
+    for (const file of report.files) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='outline';
+      button.innerHTML=icon('file',14)+'<bdi>'+esc(file)+'</bdi>';
+      button.dataset.tip=t('ui.compare')+' / '+file;
+      button.onclick=()=>{
+        if (path!==state.path || revision!==id || pending) return;
+        panel.dismiss();
+        if (window.tagHost) repo.requested=file;
+        tagContext().compare({hash:report.base,tag:target},{hash:report.head,tag:source},file).catch(failure);
+      };
+      files.append(button);
+    }
   };
+  if (hash) form.requestSubmit();
 }

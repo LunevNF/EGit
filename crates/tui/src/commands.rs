@@ -3,6 +3,7 @@ use crate::i18n::Label as L;
 use crossterm::event::KeyCode;
 use egit_core as git;
 mod account;
+mod history;
 mod preview;
 pub use account::{profiles, Profile, PROVIDERS};
 pub mod session;
@@ -45,7 +46,7 @@ const GIT: &[Item] = &[
     ("pick-into", L::PickInto, &[L::Sha, L::TargetLocal]),
     ("stash", L::Stash, &[L::Description]),
     ("stashes", L::Stashes, &[]),
-    ("pop", L::Pop, &[]),
+    ("stash-apply", L::Pop, &[]),
     ("abort", L::Abort, &[]),
     ("continue", L::Continue, &[]),
     ("blame", L::Blame, &[L::RelativePath]),
@@ -164,7 +165,10 @@ pub enum Step {
 pub struct Commands {
     pub step: Step,
     pub host: bool,
+    pub history: Option<history::HistoryActions>,
     pub flow: bool,
+    contextual: Vec<Item>,
+    merge_plan: Option<preview::MergePlan>,
     pub cursor: usize,
     pub field: usize,
     pub fields: [String; 6],
@@ -184,8 +188,12 @@ pub struct Commands {
     rx: Option<Receiver<Result<String, String>>>,
 }
 impl Commands {
-    pub fn items(&self, pro: bool) -> &'static [Item] {
-        if self.flow {
+    pub fn items(&self, pro: bool) -> &[Item] {
+        if let Some(history) = &self.history {
+            &history.items
+        } else if !self.contextual.is_empty() {
+            &self.contextual
+        } else if self.flow {
             FLOW
         } else if self.host {
             HOST
@@ -193,6 +201,55 @@ impl Commands {
             GIT
         } else {
             &GIT[..23]
+        }
+    }
+    pub fn contextual(&self) -> bool {
+        !self.contextual.is_empty()
+    }
+    pub fn file_actions(&mut self, pro: bool) {
+        self.open(false);
+        self.contextual = self
+            .items(pro)
+            .iter()
+            .copied()
+            .filter(|(op, _, _)| {
+                matches!(
+                    *op,
+                    "stash"
+                        | "stashes"
+                        | "stash-apply"
+                        | "conflicts"
+                        | "conflict"
+                        | "blame"
+                        | "continue"
+                        | "abort"
+                        | "suggest"
+                )
+            })
+            .collect();
+    }
+    pub fn submits(&self, op: &str) -> bool {
+        if self.host {
+            matches!(op, "repo" | "comment" | "create" | "bind-account")
+        } else {
+            matches!(
+                op,
+                "branch"
+                    | "switch"
+                    | "feature"
+                    | "release"
+                    | "hotfix"
+                    | "identity"
+                    | "clone"
+                    | "remote"
+                    | "tag"
+                    | "worktree"
+                    | "stash"
+                    | "cherry-pick"
+                    | "pick-into"
+                    | "revert"
+                    | "push-tag"
+            )
         }
     }
     pub fn open(&mut self, host: bool) {
@@ -363,6 +420,9 @@ impl App {
             BackTab, Backspace, Char, Down, Enter, Esc, Left, PageDown, PageUp, Right, Tab, Up,
         };
         use Step::*;
+        if self.commands.history.is_some() && self.history_key(key) {
+            return;
+        }
         if key == Esc && self.commands.step == Form && self.tree.returning.is_some() {
             self.commands.step = Closed;
             self.tree.menu = self.tree.returning.take();
@@ -530,9 +590,16 @@ impl App {
                         cmd.step = Form;
                     } else if op == "finish" {
                         self.preview_merge(op);
-                    } else if readonly(op) {
+                    } else if readonly(op)
+                        || matches!(op, "fetch" | "pull" | "continue" | "builds" | "stash-apply")
+                        || (op == "push"
+                            && self.repo.as_ref().is_some_and(|r| r.upstream.is_some()))
+                    {
                         self.run_command();
                     } else {
+                        if matches!(op, "abort" | "rebase-skip") {
+                            cmd.context.push_str(&format!("  {}", L::LoseProgress));
+                        }
                         cmd.step = Confirm;
                     }
                 }
@@ -619,9 +686,27 @@ impl App {
                             }
                         }
                     }
-                    if matches!(op, "merge-preview" | "merge" | "create") {
+                    if matches!(op, "merge-preview" | "merge") {
                         self.preview_merge(op);
-                    } else if readonly(op) {
+                    } else if matches!(op, "switch" | "branch" | "feature" | "release" | "hotfix")
+                        && !cmd.host
+                    {
+                        let Some(repo) = &self.repo else { return };
+                        match git::status(&repo.path) {
+                            Ok(status) if status.files.is_empty() => self.run_command(),
+                            Ok(status) => {
+                                cmd.context = format!(
+                                    "{}  {} ({})  {}",
+                                    L::Carry,
+                                    status.files.len(),
+                                    status.branch,
+                                    repo.path
+                                );
+                                cmd.step = Confirm;
+                            }
+                            Err(error) => self.notice = error,
+                        }
+                    } else if readonly(op) || cmd.submits(op) {
                         self.run_command();
                     } else {
                         cmd.step = Confirm;
@@ -655,14 +740,18 @@ impl App {
                     Enter if session.draft.trim().is_empty() => {
                         self.notice = L::EnterComment.get().into()
                     }
-                    Enter => cmd.step = Confirm,
+                    Enter => self.run_command(),
                     _ => {}
                 }
             }
             Confirm if key == Enter => self.run_command(),
             Preview if key == KeyCode::F(10) || (key == Enter && !cmd.warning) => {
-                cmd.step = Confirm;
-                cmd.scroll = 0;
+                if cmd.history.is_some() {
+                    cmd.step = Confirm;
+                    self.history_key(Enter);
+                } else {
+                    self.run_command();
+                }
             }
             Preview if key == Enter => {
                 self.notice = L::RiskConfirm.get().into();
@@ -695,7 +784,12 @@ impl App {
         cmd.rx = Some(rx);
         cmd.step = Step::Previewing;
         crate::i18n::spawn(move || {
-            let _ = tx.send(preview::run(&path, &branch, host, op, &fields));
+            let result = if !host && op == "merge" {
+                preview::predict(&path, host, op, &fields)
+            } else {
+                preview::run(&path, &branch, host, op, &fields)
+            };
+            let _ = tx.send(result);
         });
     }
 
@@ -704,6 +798,7 @@ impl App {
         let host = cmd.host;
         let (op, _, _) = cmd.items(self.pro)[cmd.cursor];
         let [first, second, title, base, head, description] = cmd.fields.clone();
+        let merge_plan = cmd.merge_plan.take();
         let request = if let Some(session) = &cmd.session {
             match session.request() {
                 Ok(body) => Some((
@@ -795,6 +890,8 @@ impl App {
                         &first
                     },
                 )
+            } else if op == "merge" {
+                preview::MergePlan::apply(merge_plan, &path)
             } else if op == "pick-into" {
                 git::action(
                     &path,
@@ -825,6 +922,10 @@ impl App {
         cmd.cancelling = false;
         cmd.scroll = 0;
         cmd.left = 0;
+        if cmd.history.is_some() {
+            self.history_done(op, result);
+            return;
+        }
         if cmd.step == Step::GitInfo {
             cmd.context = result.unwrap_or_else(|error| format!("{}: {error}", L::GitMissing));
             if std::env::var_os("EGIT_GIT").is_some_and(|s| !s.is_empty()) {
@@ -849,8 +950,45 @@ impl App {
             return;
         }
         if cmd.step == Step::Previewing {
+            let result = if !cmd.host && op == "merge" {
+                let report = result
+                    .as_ref()
+                    .ok()
+                    .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok())
+                    .unwrap_or_default();
+                let result = preview::describe(result, false);
+                if let Some(plan) = self
+                    .repo
+                    .as_ref()
+                    .and_then(|r| preview::MergePlan::from_report(&report, &r.branch))
+                {
+                    let direct = plan.fast_forward;
+                    cmd.merge_plan = Some(plan);
+                    if direct {
+                        self.run_command();
+                        return;
+                    }
+                } else {
+                    cmd.step = Step::Form;
+                    self.notice = result.unwrap_or_else(|e| e);
+                    return;
+                }
+                result
+            } else {
+                result
+            };
             cmd.warning = result.is_err();
             cmd.output = result.unwrap_or_else(|s| s);
+            if op != "merge-preview" {
+                let details = if cmd.host {
+                    format!("{} / {} #{}", cmd.context, cmd.fields[1], cmd.fields[3])
+                } else if op == "merge" {
+                    format!("{} → {}", cmd.fields[0], cmd.context)
+                } else {
+                    cmd.context.clone()
+                };
+                cmd.output = format!("{details}\n{}", cmd.output);
+            }
             cmd.step = if op == "merge-preview" {
                 Step::Result
             } else {
@@ -874,6 +1012,25 @@ impl App {
                 h.reload(repo.path.clone());
             }
         }
+        let mut quiet = success
+            && (cmd.submits(op)
+                || matches!(
+                    op,
+                    "fetch"
+                        | "pull"
+                        | "push"
+                        | "continue"
+                        | "stash-apply"
+                        | "builds"
+                        | "merge"
+                        | "finish"
+                        | "abort"
+                        | "rebase"
+                        | "rebase-autosquash"
+                        | "rebase-merges"
+                        | "rebase-amend"
+                        | "rebase-skip"
+                ));
         let submitted = cmd.session.is_some();
         cmd.output = match result {
             Ok(v) if v.trim().is_empty() && readonly(op) && !submitted => L::Empty.get().into(),
@@ -924,6 +1081,7 @@ impl App {
                     if let Some((id, url)) = cmd.clone_account.take() {
                         if url == cmd.fields[0] {
                             if let Err(e) = git::bind_account(&path, &id) {
+                                quiet = false;
                                 cmd.output.push_str(&format!("\n{}: {e}", L::BindProfile));
                             }
                         }
@@ -941,6 +1099,9 @@ impl App {
             } else if let Some(repo) = &self.repo {
                 self.load(repo.path.clone());
             }
+        }
+        if quiet && self.commands.step == Step::Result {
+            self.commands.step = Step::Closed;
         }
     }
 }

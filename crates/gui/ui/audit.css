@@ -1,0 +1,54 @@
+/* Shared contextual inspector, independent of the current view's grid. */
+.auditPanel:popover-open {
+  position:fixed; inset:54px 10px auto auto; margin:0;
+  display:flex; flex-direction:column; gap:10px; padding:12px;
+  max-height:calc(100dvh - 68px); width:min(440px,96vw); overflow:auto;
+  color:var(--text,var(--fg)); background:var(--nav,var(--bg)); font-size:13px;
+  border:1px solid var(--line); border-radius:var(--btn-radius,6px);
+  box-shadow:0 10px 32px #0005;
+}
+.auditPanel .auditTop { display:flex; align-items:center; justify-content:space-between; }
+.auditPanel [data-dismiss] { display:grid; place-items:center; width:26px; height:26px; }
+.auditPanel:is(.repoTool,:has(.themeChoices)) { width:min(380px,96vw); }
+.auditPanel .themeChoices { grid-template-columns:repeat(2,minmax(0,1fr)); margin:0; }
+.auditPanel .themeChoices button { font-size:12px; padding:5px; gap:6px; min-height:32px; }
+.auditPanel .operation { display:flex; align-items:stretch; flex-direction:column; gap:8px; padding:0; }
+.auditPanel .operation button,.auditDraft button,.auditItems button,.auditPanel > button {
+  border:1px solid var(--line); background:var(--btn-surface,var(--bg)); padding:6px 10px; min-height:30px;
+}
+.auditPanel button:hover,.auditDraft button:hover { color:var(--blue,var(--hot)); background:var(--btn-over,var(--bg)); }
+.auditPanel pre,.auditDraft pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:0; font:inherit; user-select:text; line-height:1.55; }
+.auditItems,.auditBranches { overflow:auto; min-height:36px; }
+.auditItems button.inlineIcon { float:inline-end; }
+.auditItems pre { margin-inline-end:24px; }
+.auditItems > div { padding:8px 0; border-top:1px solid var(--line); }
+.auditBranches button { width:100%; min-height:28px; justify-content:flex-start; gap:8px; }
+.auditDraft { max-height:150px; overflow:auto; border:1px solid var(--line); padding:6px; }
+.auditDraft button { margin:4px 6px 0 0; }
+.auditPanel input { min-width:0; width:100%; height:32px; }
+#newFolder { display:grid; grid-template-columns:1fr auto; gap:6px; padding:8px; background:var(--nav,var(--bg)); border-bottom:1px solid var(--line); }
+#newFolder :is(small,[role=alert]) { grid-column:1/-1; overflow-wrap:anywhere; }
+#newFolder [role=alert]:empty { display:none; }
+#newFolder button { border:1px solid var(--line); padding:4px 8px; }
+.conflictWorkspace { position:absolute; inset:0; z-index:4; background:var(--bg); padding:12px; overflow:auto; color:var(--text,var(--fg)); }
+.conflictWorkspace .block { display:grid; gap:10px; min-width:0; }
+.conflictWorkspace textarea { width:100%; min-width:0; }
+.conflictWorkspace .row {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.conflictWorkspace button {border:1px solid var(--line); padding:5px 8px}
+.conflictWorkspace [data-dismiss] { margin-inline-start:auto; }
+#body:has(> .conflictWorkspace), #diff:has(> .conflictWorkspace) {position:relative;overflow:hidden}
+.auditPanel:has(.auditHunks) {width:min(580px,95vw)}
+.auditHunks {display:grid;gap:4px;overflow:auto}
+.auditHunks button {text-align:start;white-space:pre-wrap;border:1px solid var(--line);padding:8px;overflow-wrap:anywhere;}
+
+
+.compose > .row:first-child { gap:4px; flex-wrap:nowrap; }
+.compose #picked { white-space:nowrap; }
+body .compose .row .symbol { min-width:24px; width:24px; height:24px; }
+.auditPanel .operation { border:0; }
+.auditPanel [data-op="stash-apply"] .grow { display:none; }
+.auditPanel:popover-open:has(.auditBranches) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.auditPanel:has(.auditBranches) :is(.auditTop,.auditBranches) { grid-column:1/-1; }
+.auditBranches button { display:flex; align-items:center; overflow-wrap:anywhere; text-align:start; }
+#diff .patchAction { display:block; font:inherit; width:100%; text-align:start; white-space:pre; }
+#diff .patchAction:hover { color:var(--hot); text-decoration:underline; }

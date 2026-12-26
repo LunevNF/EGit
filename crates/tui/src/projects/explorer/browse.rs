@@ -212,7 +212,7 @@ impl Menu {
                 L::Disconnected
             };
             self.add(
-                format!("{}  {}  {state}", profile.id, profile.host),
+                format!("{}  {state}  {}", profile.caption(), profile.server_hint()),
                 Choice::Provider(profile.id),
             );
         }
@@ -616,9 +616,8 @@ mod tests {
         assert_eq!(PathBuf::from(&app.commands.fields[1]), target);
         app.commands.fields[0] = "https://example.org/group/repo.git".into();
         app.key(Enter.into());
-        app.key(Enter.into());
-        assert!(app.commands.step == Step::Confirm);
-        app.key(Esc.into());
+        assert!(app.commands.step == Step::Form);
+        assert!(app.commands.submits("clone"));
         app.key(Esc.into());
         app.key(Left.into());
         choose(&mut app, "Каталог/");

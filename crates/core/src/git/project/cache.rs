@@ -61,13 +61,17 @@ fn store(dir: &Path, path: &str, s: &ProjectStatus, started: SystemTime) -> Opti
     ) WITHOUT ROWID;",
     )
     .ok()?;
+    if db.prepare("SELECT branches FROM summary LIMIT 0").is_err() {
+        db.execute_batch("ALTER TABLE summary ADD COLUMN branches TEXT")
+            .ok()?;
+    }
     // A slow check from another window must not overwrite a newer result.
     db.execute(
-        "INSERT INTO summary VALUES (?,?,?,?,?,?,?,?,?,?,?)
+        "INSERT INTO summary VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(path) DO UPDATE SET checked=excluded.checked, branch=excluded.branch,
         changed=excluded.changed, activity=excluded.activity, conflicts=excluded.conflicts,
         ahead=excluded.ahead, behind=excluded.behind, upstream=excluded.upstream,
-        gone=excluded.gone, filters=excluded.filters WHERE excluded.checked >= summary.checked",
+        gone=excluded.gone, filters=excluded.filters, branches=excluded.branches WHERE excluded.checked >= summary.checked",
         params![
             id,
             timestamp,
@@ -79,7 +83,7 @@ fn store(dir: &Path, path: &str, s: &ProjectStatus, started: SystemTime) -> Opti
             s.behind as i64,
             s.upstream,
             s.upstream_gone,
-            s.filters_disabled
+            s.filters_disabled, serde_json::to_string(&s.other_branches).ok()?
         ],
     )
     .ok()?;
@@ -96,11 +100,16 @@ pub fn cached_statuses(paths: &[String]) -> Vec<Option<ProjectStatus>> {
 fn load(dir: &Path, paths: &[String]) -> Option<Vec<Option<ProjectStatus>>> {
     let db = open(dir, false)?;
     let tx = db.unchecked_transaction().ok()?;
+    let branches = if tx.prepare("SELECT branches FROM summary LIMIT 0").is_ok() {
+        "branches"
+    } else {
+        "NULL"
+    };
     let mut query = tx
-        .prepare(
+        .prepare(&format!(
             "SELECT checked,branch,changed,activity,conflicts,ahead,
-        behind,upstream,gone,filters FROM summary WHERE path=?",
-        )
+        behind,upstream,gone,filters,{branches} FROM summary WHERE path=?"
+        ))
         .ok()?;
     Some(
         paths
@@ -112,6 +121,10 @@ fn load(dir: &Path, paths: &[String]) -> Option<Vec<Option<ProjectStatus>>> {
                             cached_at: Some(row.get::<_, i64>(0)?.max(0) as u64 / 1_000_000),
                             branch: row.get(1)?,
                             changed: row.get::<_, u32>(2)? as usize,
+                            other_branches: row
+                                .get::<_, Option<String>>(10)?
+                                .and_then(|v| serde_json::from_str(&v).ok())
+                                .unwrap_or_default(),
                             activity: row.get::<_, i64>(3)?.max(0) as u64,
                             conflicts: row.get::<_, u32>(4)? as usize,
                             ahead: row.get::<_, u32>(5)? as usize,
@@ -141,6 +154,7 @@ fn offline_status_is_ordered_display_only_and_never_regresses() {
         branch: "feature/a".into(),
         changed: 3,
         activity: 100,
+        other_branches: vec![],
         conflicts: 1,
         ahead: 2,
         behind: 4,

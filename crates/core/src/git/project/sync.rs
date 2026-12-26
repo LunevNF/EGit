@@ -129,6 +129,7 @@ impl Plan {
         dest: &Destination,
         settings: &Settings,
         deadline: Instant,
+        current: bool,
     ) -> Option<Self> {
         let safety = &settings.safety;
         if safety.blocked
@@ -173,17 +174,23 @@ impl Plan {
         {
             return None;
         }
+        let local = format!("refs/heads/{}", status.branch);
+        let (source, target) = if current {
+            ("HEAD", "@{upstream}")
+        } else {
+            (local.as_str(), tracking.as_str())
+        };
         let refs = run(
             path,
             &[
                 "rev-parse",
                 "--absolute-git-dir",
                 "--git-common-dir",
-                "HEAD",
-                "@{upstream}",
+                source,
+                target,
                 "--symbolic-full-name",
-                "HEAD",
-                "@{upstream}",
+                source,
+                target,
             ],
             deadline,
             false,
@@ -473,4 +480,159 @@ pub fn project_sync(path: &str, action: &str, sync_id: &str) -> Result<ProjectSt
         push(path, &dest, &plan, deadline)?;
     }
     super::check_and_remember(path, deadline)
+}
+
+/// Refresh one configured upstream. Never switch branches or push a different
+/// commit than the one the user approved in the history menu.
+pub fn branch_sync(
+    path: &str,
+    branch: &str,
+    upstream: &str,
+    head: &str,
+    action: &str,
+) -> Result<(), String> {
+    if action == "track" {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let settings = Settings::read(path, deadline)?;
+        let valid = settings
+            .remotes
+            .keys()
+            .any(|name| name_ok(name) && upstream == format!("{name}/{branch}"));
+        if !valid
+            || !name_ok(branch)
+            || settings.blocked
+            || settings.safety.blocked
+            || !super::branch_refs(path)?
+                .iter()
+                .any(|r| r.remote && r.name == upstream && r.hash == head)
+        {
+            return Err(refused());
+        }
+        run(
+            path,
+            &[
+                "branch",
+                "--track",
+                "--",
+                branch,
+                &format!("refs/remotes/{upstream}"),
+            ],
+            deadline,
+            false,
+        )?;
+        return Ok(());
+    }
+    if !matches!(action, "sync" | "pull" | "push")
+        || !name_ok(branch)
+        || super::bare(Path::new(path))
+    {
+        return Err(refused());
+    }
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let resolve = || {
+        let settings = Settings::read(path, deadline)?;
+        let dest = settings
+            .destination(path, branch, deadline)
+            .ok_or_else(refused)?;
+        let name = upstream
+            .strip_prefix(&format!("{}/", dest.name))
+            .filter(|n| name_ok(n))
+            .ok_or_else(refused)?;
+        let server = format!("refs/heads/{name}");
+        if settings.branches.get(branch) != Some(&dest.name)
+            || settings.safety.merges.get(branch).map(Vec::as_slice)
+                != Some(std::slice::from_ref(&server))
+        {
+            return Err(refused());
+        }
+        Ok((settings, dest, server))
+    };
+    let (_, original, server) = resolve()?;
+    let spec = format!("{server}:refs/remotes/{upstream}");
+    run(
+        path,
+        &[
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "--no-prune",
+            "--no-prune-tags",
+            "--no-auto-gc",
+            "--no-recurse-submodules",
+            "--refmap=",
+            "--",
+            &original.url,
+            &spec,
+        ],
+        deadline,
+        true,
+    )?;
+    let (settings, dest, _) = resolve()?;
+    if dest.url != original.url || dest.specs != original.specs {
+        return Err(refused());
+    }
+    let (mut status, _) = inspect(path, deadline)?;
+    let current = status.branch == branch;
+    let row = super::branch_refs(path)?
+        .into_iter()
+        .find(|r| {
+            !r.remote
+                && r.name == branch
+                && r.hash == head
+                && r.upstream.as_deref() == Some(upstream)
+                && !r.gone
+        })
+        .ok_or_else(refused)?;
+    if row.behind == 0 && row.ahead == 0 {
+        return Ok(());
+    }
+    if !current {
+        status.branch = branch.into();
+        status.upstream = Some(upstream.into());
+        status.upstream_gone = false;
+        status.changed = 0;
+    }
+    status.ahead = row.ahead;
+    status.behind = row.behind;
+    let plan =
+        Plan::prepare(path, &status, &dest, &settings, deadline, current).ok_or_else(refused)?;
+    if plan.head != head || (action != "sync" && action != plan.action) {
+        return Err(refused());
+    }
+    if plan.action == "push" {
+        push(path, &dest, &plan, deadline)?;
+    } else if current {
+        let mut target = dest;
+        target.plan = Some(plan);
+        let id = target.ticket(path, &status, 0, "pull");
+        project_sync(path, "pull", &id)?;
+    } else {
+        if settings
+            .rewrites
+            .iter()
+            .any(|prefix| ".".starts_with(prefix))
+        {
+            return Err(refused());
+        }
+        // Git refuses non-fast-forwards and branches checked out in any worktree.
+        let spec = format!("{}:refs/heads/{branch}", plan.upstream);
+        run(
+            path,
+            &[
+                "fetch",
+                "--no-write-fetch-head",
+                "--no-tags",
+                "--no-prune",
+                "--no-prune-tags",
+                "--no-recurse-submodules",
+                "--refmap=",
+                "--",
+                ".",
+                &spec,
+            ],
+            deadline,
+            false,
+        )?;
+    }
+    Ok(())
 }

@@ -6,8 +6,25 @@ async function advanced(kind, opts = {}) {
   const button = (key, label, primary = false) =>
     '<button type="button" class="' + (primary ? 'primary' : '') + '" data-adv="' + key + '">' + label + '</button>';
   function show(title, html, handler) {
-    modal(title, html);
-    const block = box.querySelector('.block');
+    let block;
+    if (kind==='conflict') {
+      const parent = window.tagHost ? ($('#workspace').open ? main : $('#diff')) : main;
+      parent.querySelector('.conflictWorkspace')?.remove();
+      const pane = document.createElement('section');
+      pane.className = 'conflictWorkspace';
+      pane.innerHTML = '<div class="block"><div class="row"><strong>'+esc(title)+'</strong><button data-dismiss aria-label="'+
+        esc(t('ui.close'))+'">'+icon('close')+'</button></div>'+html+'</div>';
+      parent.append(pane);
+      pane.querySelector('[data-dismiss]').onclick = ()=>pane.remove();
+      pane.onkeydown = e=>{
+        e.stopPropagation();
+        if (e.key==='Escape') { e.preventDefault(); pane.remove(); }
+      };
+      block = pane.querySelector('.block');
+    } else {
+      modal(title, html);
+      block = box.querySelector('.block');
+    }
     block.onclick = async (e) => {
       const key = e.target.closest('[data-adv]')?.dataset.adv;
       if (!key || block.inert) return;
@@ -37,7 +54,7 @@ async function advanced(kind, opts = {}) {
     catch (error) { return failure(explain(error)); }
     finally { lock(false); }
     if (path !== state.path) return;
-    const impact = t('ops.rewriteImpact',{n:plan.count});
+    const impact = t('ops.rewriteImpact',{n:plan.count}) + (plan.upstream ? ' '+t('ops.rewriteWarn') : '');
     const files = plan.index ? '<label><input type="checkbox" id="includeIndex"> ' +
       t('ops.editIndex') + ' (' + plan.staged.length + ')</label><pre>' + esc(plan.staged.join('\n')) + '</pre>' : '';
     show(title, '<section class="rewriteForm"><code>' + esc(plan.branch + ' / ' + plan.target.slice(0,10)) +
@@ -50,17 +67,17 @@ async function advanced(kind, opts = {}) {
       try { receipt = JSON.parse(await call('rewrite-apply',JSON.stringify(change))); }
       catch (error) { throw explain(error); }
       const u = receipt.upstream;
-      const saved = receipt.branch + '  ' + receipt.old.slice(0,10) + ' -> ' + receipt.head.slice(0,10) + '\n' + receipt.backup;
+      const saved = receipt.branch + '  ' + t('ops.route',{from:receipt.old.slice(0,10),to:receipt.head.slice(0,10)}) + '\n' + receipt.backup;
       state.log.unshift(saved);
       box.close();
       lock(true);
       try {
         if (u && await dialog(t('ops.savedLocal'), saved + '\n\n' + u.remote + '/' + u.branch +
-          '  ' + u.expected.slice(0,10) + ' -> ' + receipt.head.slice(0,10) + '\n' + t('ops.rewriteWarn'),t('ops.rewriteRemote'))) {
+          '  ' + t('ops.route',{from:u.expected.slice(0,10),to:receipt.head.slice(0,10)}) + '\n' + t('ops.rewriteWarn'),t('ops.rewriteRemote'))) {
           await call('rewrite-publish',JSON.stringify(receipt));
           message(t('ui.push') + ': ' + u.remote + '/' + u.branch);
-        } else if (!u) await dialog(t('ops.savedLocal'),saved);
-      } catch (error) { await dialog(t('ui.operationFailed'), t('ops.savedLocal') + '\n' + saved + '\n' + explain(error)); }
+        } else if (!u) message(t('ops.savedLocal'));
+      } catch (error) { failure(t('ops.savedLocal') + '\n' + saved + '\n' + explain(error)); }
       finally {
         lock(false);
         if (state.pair) state.pair = [];
@@ -101,7 +118,7 @@ async function advanced(kind, opts = {}) {
         await call('resolve', JSON.stringify({file, original: data.result, result}));
         editor.disabled=true;
         resolutionDrafts.delete(draftKey);
-        box.close();
+        editor.closest('.conflictWorkspace').remove();
         await openRepo(path, false, {view:'changes'});
         if (files.length > 1) return advanced('conflict');
         message(t('ops.resolved'));
@@ -116,17 +133,13 @@ async function advanced(kind, opts = {}) {
       else resolutionDrafts.set(draftKey, {original:data.result,result:editor.value});
     }
     choose = resolutionEditor(editor, data, rememberDraft);
-    box.addEventListener('close', () => {
-      if (editor.isConnected && !box.open && !editor.disabled && editor.value !== original) {
-        message(t('ops.savedDraft'));
-      }
-    }, {once:true});
+    editor.focus();
     $('#conflicted').value = file;
     attachFilePicker($('#conflicted'));
     $('#conflicted').onchange = async (e) => {
       const next = e.target.value;
       rememberDraft();
-      box.close();
+      editor.closest('.conflictWorkspace').remove();
       try { await advanced('conflict',{file:next}); } catch (err) { failure(err); }
     };
     return;
@@ -154,50 +167,93 @@ async function advanced(kind, opts = {}) {
         const to = op === 'rebase-amend' ? $('#amendTitle').value : choices.slice(0,3).some(c=>c[0]===op) ? $('#onto').value : '';
         const title = $('#strategy').selectedOptions[0].textContent;
         box.close();
-        if (await dialog(title + '?', [path,state.branch,to,op==='rebase-amend'?t('ops.includeIndex'):''].filter(Boolean).join('\n'), t('ops.confirm')))
+        if (op==='continue' || await dialog(title + '?', [path,state.branch,to,
+          op==='rebase-skip'?t('audit.skip'):op==='abort'?t('audit.abort'):op==='rebase-amend'?t('ops.includeIndex'):t('ops.rebaseHint')
+        ].filter(Boolean).join('\n'), title))
           await mutate('action',{path,op,value:to},title,'branches');
       });
+    if (branches.includes(opts.base)) $('#onto').value = opts.base;
     $('#strategy').onchange = e => {
       $('#amendTitle').hidden = e.target.value !== 'rebase-amend';
       $('#onto').disabled = e.target.selectedIndex >= 4;
     };
     return;
   }
-  const provider = opts.provider || state.profile?.provider || 'forgejo';
-  const api = (op, value='', service=provider) => invoke('hosting',{
-    op, value, provider:service, project:opts.project || '', head:String(opts.head || ''), base:''
-  });
   if (kind === 'oauth') return window.openAccounts(opts.provider || state.profile?.provider);
-  const [detail,comments] = await Promise.all([api('detail'),api('comments')]);
-  if (state.path !== path) return;
+  const provider = opts.provider || state.profile?.provider;
+  const profile = {provider,project:opts.project};
+  const head = String(opts.head);
+  const api = (op, value='', ref=head) => invoke('hosting',{...profile,op,value,head:ref,base:''});
+  const inline = document.querySelector('.libDiscussion');
+  const panel = inline || auditPanel(opts.project+' #'+head,'<div class="libDiscussion"></div>').querySelector('.libDiscussion');
+  const token = panel.request = {};
+  const active = () => panel.isConnected && panel.request===token && state.path===path;
+  panel.textContent=t('ops.loading');
+  let detail, comments;
+  try {
+    [detail,comments] = await Promise.all([api('detail'),api('comments')]);
+  } catch(e) { if(active())panel.textContent=String(e);return; }
+  if (!active()) return;
   const sha = detail.split('\n')[1]?.match(/\b([0-9a-f]{40}|[0-9a-f]{64})\b/i)?.[0];
-  show(opts.project + ' #' + opts.head,
-    '<pre style="max-height:32vh;white-space:pre-wrap;overflow:auto">' + esc(detail+'\n\n'+(comments||t('ops.noReplies'))) +
-    '</pre><textarea aria-label="' + t('ops.comment') + '" placeholder="' + t('ops.reply') + '" id="reply"></textarea><div class="row">' +
-    button('comment',t('ops.send'),true)+button('lines',t('ops.lines'))+(sha?button('checks',t('ops.ci'))+button('approve',t('ops.approve'))+button('merge',t('ops.merge')):'')+'</div>'+alert,
-    async (op)=>{
-      if (op === 'lines') return window.openLineReview({provider,project:opts.project,head:String(opts.head),invoke});
-      if (op === 'checks') {
-        const out = box.querySelector('[role=alert]');
-        out.textContent = t('ops.loadingChecks');
-        out.textContent = await invoke('hosting', {op, provider, project:opts.project, head:sha, base:'', value:''}) || t('ops.noChecks');
-        return;
+  const draftKey=JSON.stringify([provider,opts.project,head]);
+  panel.innerHTML='<pre class="libBody">'+esc((inline?'':detail+'\n\n')+(comments||t('ops.noReplies')))+'</pre>'+
+    '<textarea aria-label="'+esc(t('ops.comment'))+'" placeholder="'+esc(t('ops.reply'))+'"></textarea>'+
+    '<div class="libActions">'+button('comment',t('ops.send'),true)+button('lines',t('ops.lines'))+
+    (sha&&!opts.closed?button('approve',t('ops.approve'))+button('merge',t('ops.runMerge')):'')+'</div>'+alert;
+  const reply=panel.querySelector('textarea'), output=panel.querySelector('[role=alert]');
+  reply.value=reviewDrafts.get(draftKey)||'';
+  reply.oninput=()=>reply.value ? reviewDrafts.set(draftKey,reply.value) : reviewDrafts.delete(draftKey);
+  reply.focus({preventScroll:true});
+  if (inline) panel.scrollIntoView({block:'nearest'});
+  panel.onclick=async event=>{
+    const op=event.target.closest('[data-adv]')?.dataset.adv;
+    if (!active() || !op || pending || panel.inert) return;
+    if (op==='lines') return window.openLineReview({...profile,head,invoke});
+    const value=op==='comment'?reply.value.trim():sha;
+    if (!value) return reply.focus();
+    panel.inert=true;
+    output.textContent=t('ops.loading');
+    try {
+      if(op!=='comment'){
+        const review=JSON.parse(await api('review-state'));
+        if(!active())return;
+        if(!review.open || review.sha!==sha || (opts.expected && opts.expected!==sha))throw Error(t('ops.staleCommit'));
+        if(op==='merge' || review.automatic!==false){
+          const destination=await hostingDestination(profile);
+          const title=t(op==='merge'?'ops.runMerge':'ops.approveChanges');
+          const details=[destination+' #'+head,t('ops.route',{from:review.from,to:review.to}),sha];
+          const reports=[];
+          if(op==='merge'){
+            const [preview,checks]=await Promise.all([
+              previewMerge(path,review.to,review.from,true,sha),api('checks','',sha).catch(String)
+            ]);
+            reports.push(preview);
+            details.push(checks||t('ops.noChecks'));
+          }else details.push(t('audit.autoMerge'));
+          output.textContent='';
+          if(!active() || !await confirmMerge(title,details.join('\n'),title,reports) || !active())return;
+          const fresh=JSON.parse(await api('review-state'));
+          if(!fresh.open || fresh.sha!==sha || fresh.to!==review.to || fresh.from!==review.from)throw Error(t('ops.staleCommit'));
+        }
       }
-      const value = op==='comment' ? $('#reply').value.trim() : sha;
-      if(!value) return;
-      const title = {comment:t('ops.post'),approve:t('ops.approveChanges'),merge:t('ops.runMerge')}[op];
-      const server=await api('server');
-      const reports = op === 'merge' ? [await previewRequest(path, {
-        provider, project: opts.project, op, head: opts.head, value,
-      })] : [];
-      if (state.path !== path || !box.open || !$('#reply')) return;
-      box.close();
-      if(!(await confirmMerge(title+'?',server+'\n'+opts.project+' #'+opts.head+'\n'+value,t('ops.confirm'),reports)))return;
+      if(!active())return;
       lock(true);
-      try { message(await api(op,value)); await render('reviews'); }
-      finally { lock(false); }
-    });
+      try {
+        const result=await api(op,value);
+        if(op==='comment')reviewDrafts.delete(draftKey);
+        if(!active())return;
+        if(op==='comment'){
+          reply.value='';
+          panel.querySelector('.libBody').textContent=await api('comments')||value;
+          output.textContent=result||t('ops.done');
+        }else await render('reviews');
+      } finally {lock(false);}
+    } catch (e) { if(active())output.textContent=String(e); }
+    finally {panel.inert=false;}
+  };
 }
+
+const reviewDrafts = new Map();
 
 function editRebasePlan(plan, path) {
   const steps = plan.steps;

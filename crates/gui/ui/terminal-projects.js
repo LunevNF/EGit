@@ -13,8 +13,8 @@ const projectArrow = icon('right',14);
 const projectSnapshots = new Map();
 let treeStatusRevision = 0;
 function snapshotStatus(s, cached = false) {
-  const {branch,changed,conflicts,ahead,behind,upstream,upstream_gone,remote,filters_disabled,activity} = s;
-  return {branch,changed,conflicts,ahead,behind,upstream,upstream_gone,remote,filters_disabled,activity,
+  const {branch,changed,conflicts,ahead,behind,upstream,upstream_gone,remote,filters_disabled,other_branches,activity} = s;
+  return {branch,changed,conflicts,ahead,behind,upstream,upstream_gone,remote,filters_disabled,other_branches,activity,
     cached_at:cached ? s.cached_at ?? Math.floor(Date.now()/1000) : null};
 }
 function cachedCaption(s) {
@@ -26,13 +26,15 @@ function projectCounters(r) {
   const status = r.files ? r : snapshot;
   if (!status) return '';
   const count = r.files?.length ?? status.changed;
+  const others = snapshot?.other_branches || [];
+  const hint = others.length ? '<small title="' + esc(others.map(b=>b.name + ' (' + b.author + ')').join('\n')) + '">' + icon('branch',12) + others.length + '</small>' : '';
   if (status.cached_at != null) {
     return '<small class="warn" title="' + esc(cachedCaption(status)) + '">' +
       esc(t('term.cachedStatus')) + ' ' + count + '</small><small class="snapshotSync">' +
-      syncCount(status,true) + syncCount(status,false) + '</small>';
+      syncCount(status,true) + syncCount(status,false) + '</small>' + hint;
   }
-  return '<small class="' + (count ? 'warn' : 'ok') + '">' + (count ? '± ' + count : '✓') +
-    '</small><small>' + syncCount(status,true) + syncCount(status,false) + '</small>';
+  return '<small class="' + (count ? 'warn' : 'ok') + '">' + (count ? icon('file',14) + count : icon('check',15)) +
+    '</small><small>' + syncCount(status,true) + syncCount(status,false) + '</small>' + hint;
 }
 // Row order can change as the reader discovers recent edits. A folder action
 // uses a numeric index, so recover it by path before restoring keyboard focus.
@@ -72,7 +74,7 @@ async function refreshTreeStatuses(list) {
     if (item?.path !== path || item.files) return;
     if (counter) counter.innerHTML = projectCounters(item);
     if (status.cached_at != null) return;
-    const activity = Math.max(status.activity || 0,item.activity || 0);
+    const activity = status.activity || item.activity || 0;
     if (item.branch === status.branch && item.activity === activity) return;
     item.branch = status.branch;
     item.activity = activity;
@@ -322,8 +324,6 @@ async function cancelProjectScan() {
 }
 
 async function scanProjects(directory, dirty = false, background = false) {
-  if (dirty && !(await dialog(t('term.scanConfirm'),
-    t('term.scanWarning') + '\n' + directory, t('term.check')))) return;
   if (activeScan) await cancelProjectScan();
   const status = $('#scanStatus span');
   const token = request;

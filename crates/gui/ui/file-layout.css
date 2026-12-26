@@ -35,15 +35,6 @@
   line-height: 13px;
   color: var(--muted);
 }
-[data-depth="1"] { --indent: 12px; }
-[data-depth="2"] { --indent: 24px; }
-[data-depth="3"] { --indent: 36px; }
-[data-depth="4"] { --indent: 48px; }
-[data-depth="5"] { --indent: 60px; }
-[data-depth="6"] { --indent: 72px; }
-.item[data-depth], summary.folder[data-depth] {
-  margin-inline-start: var(--indent, 0px);
-}
 .commitSummary h2 {
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -59,9 +50,10 @@ button.browseFiles {
   height: 36px;
   padding: 0;
 }
-dialog.filePicker[open] {
+dialog.filePicker [hidden] {display:none;}
+dialog.filePicker:popover-open {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   width: min(520px, 85vw);
   max-height: 72vh;
   padding: 14px;
@@ -79,12 +71,11 @@ dialog.filePicker[open] {
 .filePicker [data-close] { margin-inline-start: auto; }
 .filePicker section { overflow: auto; }
 .filePicker summary, .filePicker [data-index] {
-  margin-inline-start: var(--indent, 0px);
   cursor: pointer;
 }
 .filePicker [data-index] {
   display: grid;
-  width: calc(100% - var(--indent, 0px));
+  width: 100%;
   height: auto;
   padding: 6px 12px;
   justify-content: start;

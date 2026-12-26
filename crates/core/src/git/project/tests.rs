@@ -383,3 +383,87 @@ fn unsafe_push_options_do_not_issue_tickets() {
     }
     assert!(project_status(path).unwrap().push_id.is_some());
 }
+
+#[test]
+fn remote_activity_includes_colleagues_without_moving_main() {
+    let server = fixture();
+    let client = tempdir().unwrap();
+    let root = client.path();
+    let path = root.to_str().unwrap();
+    git(root, &["clone", server.path().to_str().unwrap(), "."]);
+    git(server.path(), &["checkout", "-b", "team/topic"]);
+    commit(server.path(), "other");
+    let ticket = project_status(path).unwrap().fetch_id.unwrap();
+    let fresh = project_fetch(path, "origin", &ticket).unwrap();
+    assert_eq!(fresh.behind, 0);
+    assert_eq!(fresh.other_branches.len(), 1);
+    assert_eq!(fresh.other_branches[0].name, "origin/team/topic");
+    assert_eq!(fresh.other_branches[0].behind, None);
+    assert_eq!(
+        fresh.activity,
+        git(server.path(), &["log", "-1", "--format=%ct"])
+            .parse::<u64>()
+            .unwrap()
+    );
+    git(root, &["branch", "topic", "main"]);
+    git(
+        root,
+        &["branch", "--set-upstream-to=origin/team/topic", "topic"],
+    );
+    assert_eq!(
+        project_status(path).unwrap().other_branches[0].behind,
+        Some(1)
+    );
+    git(root, &["branch", "-f", "topic", "origin/team/topic"]);
+    assert!(project_status(path).unwrap().other_branches.is_empty());
+    git(root, &["checkout", "topic"]);
+    commit(root, "local ahead");
+    git(root, &["checkout", "main"]);
+    let outgoing = project_status(path).unwrap();
+    assert_eq!(outgoing.other_branches[0].ahead, 1);
+    commit(server.path(), "remote ahead");
+    let both = project_fetch(path, "origin", &outgoing.fetch_id.unwrap()).unwrap();
+    assert_eq!(
+        (both.other_branches[0].ahead, both.other_branches[0].behind),
+        (1, Some(1))
+    );
+}
+
+#[test]
+fn history_sync_only_moves_selected_tracking_branch() {
+    let server = fixture();
+    let client = tempdir().unwrap();
+    let root = client.path();
+    let path = root.to_str().unwrap();
+    git(server.path(), &["branch", "team/topic"]);
+    git(root, &["clone", server.path().to_str().unwrap(), "."]);
+    let old = git(root, &["rev-parse", "HEAD"]);
+    branch_sync(path, "team/topic", "origin/team/topic", &old, "track").unwrap();
+    git(root, &["branch", "-m", "team/topic", "topic"]);
+    git(server.path(), &["checkout", "team/topic"]);
+    commit(server.path(), "other");
+    git(server.path(), &["checkout", "main"]);
+    let sync = |head, action| branch_sync(path, "topic", "origin/team/topic", head, action);
+    assert!(sync(&old, "push").is_err());
+    let refs = branch_refs(path).unwrap();
+    assert_eq!(refs.iter().find(|r| r.name == "topic").unwrap().behind, 1);
+    sync(&old, "sync").unwrap();
+    assert_eq!(git(root, &["rev-parse", "HEAD"]), old);
+    assert_eq!(
+        git(root, &["rev-parse", "topic"]),
+        git(server.path(), &["rev-parse", "team/topic"])
+    );
+    assert!(sync(&old, "sync").is_err());
+    git(root, &["checkout", "topic"]);
+    commit(root, "outgoing");
+    let new = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["checkout", "main"]);
+    sync(&new, "sync").unwrap();
+    assert_eq!(git(server.path(), &["rev-parse", "team/topic"]), new);
+    commit(server.path(), "main update");
+    branch_sync(path, "main", "origin/main", &old, "pull").unwrap();
+    assert_eq!(
+        git(root, &["rev-parse", "HEAD"]),
+        git(server.path(), &["rev-parse", "main"])
+    );
+}

@@ -74,10 +74,10 @@ impl Tree {
             }
             let last = self.rows[i].last;
             lines.push(match (lines.is_empty(), last) {
-                (true, true) => "└─",
-                (true, false) => "├─",
+                (true, true) => "└╌",
+                (true, false) => "├╌",
                 (false, true) => "  ",
-                (false, false) => "│ ",
+                (false, false) => "╎ ",
             });
             i = parent;
         }
@@ -98,6 +98,7 @@ enum Action {
     Fold(bool),
     Summary,
     Branches,
+    Command(&'static str),
     Switch(String),
     View(Panel),
     Scope,
@@ -186,6 +187,10 @@ impl App {
             menu.push(L::Branches, false, Action::Branches);
             menu.push(L::History, false, Action::View(Panel::History));
             menu.push(L::Files, false, Action::View(Panel::Files));
+            if self.pro {
+                menu.push(L::Worktrees, false, Action::Command("worktrees"));
+                menu.push(L::NewTree, false, Action::Command("worktree"));
+            }
         } else if menu.folder {
             menu.push(
                 if self.tree.scope.is_some() {
@@ -287,11 +292,14 @@ impl App {
                     self.scope_group()
                 };
             }
-            Action::View(_) | Action::Branches => {
+            Action::View(_) | Action::Branches | Action::Command(_) => {
                 self.load(path.clone());
                 let Some(repo) = self.repo.as_ref().filter(|r| r.path == path) else {
                     return;
                 };
+                if let Action::Command(op) = action {
+                    return self.shortcut(false, op);
+                }
                 if let Action::View(panel) = action {
                     self.focus = panel;
                     return;
@@ -324,7 +332,10 @@ impl App {
                     .is_some_and(|r| r.path == path && r.branch != name)
                 {
                     self.shortcut(false, "switch");
-                    self.commands.fields[0] = name;
+                    if self.commands.step == crate::commands::Step::Form {
+                        self.commands.fields[0] = name;
+                        self.command_key(KeyCode::Enter);
+                    }
                 }
                 return;
             }

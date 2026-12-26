@@ -10,6 +10,30 @@ pub struct Profile {
     pub connected: bool,
 }
 
+impl Profile {
+    pub fn caption(&self) -> &str {
+        if self.host.is_empty() {
+            return &self.id;
+        }
+        self.id.split_once(':').map_or_else(
+            || {
+                self.host
+                    .trim_start_matches("https://")
+                    .trim_end_matches('/')
+            },
+            |(_, alias)| alias,
+        )
+    }
+
+    pub fn server_hint(&self) -> &str {
+        if self.id.contains(':') {
+            &self.host
+        } else {
+            ""
+        }
+    }
+}
+
 fn parse_profiles(value: &str, base: &str) -> Vec<Profile> {
     let rows: Vec<serde_json::Value> = serde_json::from_str(value).unwrap_or_default();
     rows.into_iter()

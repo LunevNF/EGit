@@ -50,7 +50,7 @@ function resolutionTools(button) {
 function resolutionEditor(editor, data, remember) {
   let index = 0;
   let undo;
-  const control = key => box.querySelector('[data-adv="' + key + '"]');
+  const control = key => editor.closest('.conflictWorkspace').querySelector('[data-adv="' + key + '"]');
   function update(select = false) {
     const blocks = conflictBlocks(editor.value, data.markerSize ?? 7);
     if (index >= blocks.length) index = 0;

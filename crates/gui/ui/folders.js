@@ -60,11 +60,20 @@ window.folderBrowser = function (root, changed, discovered) {
     }).catch(error=>{ if (!quiet && pending.get(id)===ticket) message(String(error)); });
   }
   function create(parent) {
-    modal(t('explorer.newFolder'), '<form id="newFolder"><p dir="auto" style="overflow-wrap:anywhere">' +
-      esc(parent) + '</p><label>' + t('explorer.folderName') +
-      '<input name="name" required autocomplete="off"></label><p role="alert"></p>' +
-      '<button class="primary" type="submit">' + t('explorer.newFolder') + '</button></form>');
-    const form = $('#newFolder');
+    const host = document.querySelector('.catalogRows');
+    if (!host) return;
+    host.querySelector('#newFolder')?.remove();
+    const form = document.createElement('form');
+    form.id = 'newFolder';
+    form.innerHTML = '<small dir="auto">'+esc(parent)+'</small><input name="name" required autocomplete="off" aria-label="'+
+      esc(t('explorer.folderName'))+'"><button type="submit" class="primary">'+t('explorer.newFolder')+'</button><span role="alert"></span>';
+    host.prepend(form);
+    host.scrollTop=0;
+    form.elements.name.focus();
+    form.onkeydown = e=>{
+      e.stopPropagation();
+      if (e.key==='Escape') { e.preventDefault(); form.remove(); }
+    };
     form.onsubmit = async event=>{
       event.preventDefault();
       const submit = form.querySelector('button');
@@ -72,7 +81,7 @@ window.folderBrowser = function (root, changed, discovered) {
       submit.disabled = true;
       try {
         const path = await invoke('create_folder',{parent,name:form.elements.name.value});
-        if (form.isConnected && box.open) box.close();
+        form.remove();
         const id = key(parent);
         pending.delete(id);
         levels.set(id,[...new Set([...(levels.get(id)||[]),path])]);

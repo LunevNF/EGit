@@ -13,7 +13,7 @@ function openGroupReport(group) {
   groupReport = {rows, version, busy:false, stop:false};
   $('#context').textContent = t('term.groupReport') + ': ' + (group.path || group.name);
   main.innerHTML = '<div id="groupReport"><div class="bar">' +
-    btn('groupCheck',t('term.check')) + btn('groupFetch',t('ui.fetch'),'sync') +
+    btn('groupCheck',t('term.check')) + btn('groupFetch',t('ui.fetch'),'fetch') +
     btn('groupPull',t('ui.pull'),'pull') + btn('groupPush',t('ui.push'),'up') +
     btn('groupStop',t('term.groupStop')) + '</div>' +
     '<div class="bar"><label><input id="groupAll" type="checkbox"> ' + esc(t('ui.selectAll')) +
@@ -63,7 +63,9 @@ function reportCells(row) {
   const {path,status:s,error} = row;
   const muted = '<td class="muted"></td>';
   const wrap = text => esc(text).replace(/[\\/]/g, '$&<wbr>');
-  const branch = '<td dir="auto">' + wrap(s?.branch || row.branch || '') + '</td>';
+  const branch = '<td dir="auto">' + wrap(s?.branch || row.branch || '') +
+    (s?.other_branches || []).map(b=>'<div>' + wrap(b.name) + ' (' + esc(b.author) + ') ' +
+      branchDelta(b) + '</div>').join('') + '</td>';
   const name = '<th scope="row" dir="ltr"><label><input type="checkbox" data-group-item="' + row.index +
     '" aria-label="' + esc(path) + '"' + (row.selected ? ' checked' : '') + '><span>' + wrap(path) + '</span></label>' +
     (s?.cached_at != null ? '<div class="warn">' + esc(cachedCaption(s)) + '</div>' : '') +
@@ -106,9 +108,11 @@ function updateGroupControls(report) {
     syncCount(total,true) + syncCount(total,false) : '';
   $('#groupReport [data-do=groupCheck]').disabled = busy;
   for (const action of ['Fetch','Pull','Push']) {
-    const available = selected.filter(row => groupTicket(row.status,action.toLowerCase())).length;
+    const targets = action === 'Fetch' && !selected.length ? rows : selected;
+    const available = targets.filter(row => groupTicket(row.status,action.toLowerCase())).length;
     const command = $('#groupReport [data-do=group' + action + ']');
     command.disabled = busy || !available;
+    command.setAttribute?.('aria-busy',String(busy && report.action === action.toLowerCase()));
     command.title = t('term.groupEligible') + ': ' + available;
   }
   const cancel = $('#groupReport [data-do=groupStop]');
@@ -134,29 +138,16 @@ async function runGroupReport(action, hydrate = false) {
   const report = groupReport;
   const current = () => report?.version === revision && workspace.open && state.view === 'groupReport';
   if (!current() || report.busy) return;
-  const selected = report.rows.filter(row => !action || row.selected);
+  const fetchAll = action === 'fetch' && !report.rows.some(row => row.selected);
+  const selected = report.rows.filter(row => !action || fetchAll || row.selected);
   const work = selected.map(row => ({row,index:row.index,remote:row.status?.remote,id:groupTicket(row.status,action)}))
     .filter(item => !action || item.id);
   const skipped = selected.length - work.length;
   const label = action ? t({fetch:'ui.fetch',pull:'ui.pull',push:'ui.push'}[action]) : t('term.check');
   if (!work.length) return;
-  if (action) {
-    const paths = work.map(({row,remote}) => {
-      const status = row.status;
-      const count = action === 'fetch' ? '' : action === 'pull'
-        ? '  ' + t('batch.behind') + ': ' + status.behind : '  ' + t('batch.ahead') + ': ' + status.ahead;
-      return row.path + '\n  ' + status.branch + '  (' + (status.upstream || remote) + ')' + count;
-    }).join('\n');
-    const hint = t({fetch:'batch.confirm',pull:'batch.pullConfirm',push:'batch.pushConfirm'}[action]);
-    if (!await dialog(label + ': ' + work.length, hint + '\n' + t('catalog.skipped') + ': ' + skipped + '\n\n' + paths, label)) {
-      if (current()) $('#groupAdvice').textContent = t('term.groupCancelled');
-      return;
-    }
-    if (!current() || report.busy) return;
-  }
-  Object.assign(report,{busy:true,checking:!action,stop:false,total:work.length,done:0,errors:0,skipped,label:action ? label : t('batch.pending')});
+  Object.assign(report,{busy:true,action,checking:!action,stop:false,total:work.length,done:0,errors:0,skipped,label:action ? label : t('batch.pending')});
   for (const row of report.rows) {
-    row.outcome = action && row.selected && !groupTicket(row.status,action) ? t('catalog.skipped') : '';
+    row.outcome = action && (fetchAll || row.selected) && !groupTicket(row.status,action) ? t('catalog.skipped') : '';
     if (!action) {row.status = row.status && snapshotStatus(row.status,true);row.error = '';}
     updateReportRow(row);
   }
@@ -188,7 +179,7 @@ async function runGroupReport(action, hydrate = false) {
         projectSnapshots.set(projectKey(path),snapshotStatus(status));
         const project = repos.find(r => projectKey(r.path) === projectKey(path));
         if (project) {
-          project.activity = Math.max(project.activity || 0,status.activity || 0);
+          project.activity = status.activity || project.activity || 0;
           if (!memory.has(project.path)) project.branch = status.branch;
         }
         row.outcome = action ? t('term.done',{action:label}) : '';

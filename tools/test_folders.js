@@ -9,10 +9,11 @@ async function check() {
   const calls = [];
   const changed = [];
   const form = {
-    elements:{name:{value:'My project'}},querySelector:()=>({}),isConnected:true,
+    remove(){this.isConnected=false;},elements:{name:{value:'My project',focus(){}}},querySelector:()=>({}),isConnected:true,
   };
   const ctx = vm.createContext({
-    window:{}, t:k=>k, esc:String, modal(){}, $:()=>form, box:{open:true,close(){this.open=false;}},
+    window:{}, t:k=>k, esc:String,
+    document:{querySelector:()=>({querySelector:()=>null,prepend(node){assert.equal(node,form);}}),createElement:()=>form},
     message:assert.fail, invoke(cmd,args){
       return new Promise(resolve=>calls.push({cmd,args,resolve}));
     }
@@ -49,7 +50,7 @@ async function check() {
   assert.equal(changed.at(-1),'C:\\Work\\empty\\My project');
   assert.equal(tree().children[0].children[0].name,'My project');
   assert.equal(tree().items[0],repo);
-  assert.equal(ctx.box.open,false);
+  assert.equal(form.isConnected,false);
   calls.at(-1).resolve(['C:/Work/empty/My project']);
   await new Promise(resolve=>setImmediate(resolve));
   const reopened=folderBrowser('C:/Work',()=>{});

@@ -10,12 +10,21 @@ const btn = (id, label, i = '', cl = '') =>
 function dialogAction(op, label, glyph='', primary=false) {
   return `<button type="button" class="dialog-action${primary?' primary':''}" data-op="${esc(op)}">${glyph?icon(glyph,16):''}${esc(label)}</button>`;
 }
+function branchDelta(branch) {
+  if (branch.behind == null) return t('batch.unmerged');
+  const render = (field, label) => {
+    const count = branch[field];
+    if (!count) return '';
+    return `<span aria-label="${esc(t(label))} ${esc(count)}">${icon(field,14)}${esc(count)}</span>`;
+  };
+  return `<span class="branchDelta" dir="ltr">${render('behind','ui.incoming')}${render('ahead','ui.outgoing')}</span>`;
+}
 function syncCount(status, incoming) {
   const count = incoming ? status.behind : status.ahead;
   if (!status.upstream || status.upstream_gone || !count) return '';
   const label = incoming ? t('ui.incoming') : t('ui.outgoing');
   const direction = incoming ? 'incoming' : 'outgoing';
-  return `<small class="syncCount ${direction}" aria-label="${label} ${count}">${icon(incoming ? 'behind' : 'ahead', 15)}${count}</small>`;
+  return `<small class="syncCount ${direction}" aria-label="${label} ${count}">${icon(incoming ? 'behind' : 'ahead', 14)}${count}</small>`;
 }
 
 function syncBar(status, terminal = false) {
@@ -52,8 +61,16 @@ function avatar(name) {
   for (const letter of initials) color = (color * 31 + letter.codePointAt(0)) % colors.length;
   return '<span class="avatar" aria-hidden="true" ' + tone(color) + '>' + esc(initials) + '</span>';
 }
-const tag = (s, i = 0) =>
-  `<span class="tag" ${tone(i)} title="${esc(s)}">${icon('branch', 12)}<span class="ell">${esc(s)}</span></span>`;
+// Decorations are exact tips, never infer a branch from ancestry.
+function commitNames(c) {
+  return (c?.refs || c?.ref || '').split(', ').filter(Boolean)
+    .map(name => name.replace(/^(HEAD -> |tag: )/, ''));
+}
+function refText(s) {
+  return s.startsWith('HEAD -> ') ? 'HEAD <span class="refDirection">'+icon('back',12)+'</span> '+esc(s.slice(8)) : esc(s);
+}
+const tag = (s, i = 0, counts = '', glyph = 'branch') =>
+  `<span class="tag" data-ref-name="${esc(s.replace(/^HEAD -> /,''))}" ${tone(i)} data-tip="${esc(s.replace(/^HEAD -> /,'HEAD / '))}">${icon(glyph, 12)}<span class="ell">${refText(s)}</span>${counts}</span>`;
 
 const dateFormats = new Map();
 function shortCommitDate(date) {
@@ -159,7 +176,15 @@ window.setupSyncButtons = container => {
 };
 window.syncTipDetail = button => {
   if (button.dataset.command === 'refresh') return t('batch.local');
+  if (button.dataset.command === 'fetch' && !button.disabled)
+    return t('ui.refreshRemoteReferencesWithoutChanging') + '\n' + t('catalog.repos') + ': ' + button.dataset.targetCount;
   if (!button.dataset.command) return button.dataset.tipDetail;
   const count = button.closest('.catalogSync')?.querySelector('.scopeSelection label')?.textContent;
   return button.disabled ? t('batch.visible') : count;
 };
+
+async function withRefreshIndicator(work) {
+  document.body.dataset.syncBusy = 'refresh';
+  try { return await work(); }
+  finally { delete document.body.dataset.syncBusy; }
+}

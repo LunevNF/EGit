@@ -1,6 +1,8 @@
 /* Keep theme choices local to the dialog, without rerendering the editor. */
 dialog:has(#resolution) { width:95vw; }
 dialog:has(#sequence) { width:min(900px,95vw); }
+dialog:has(#pick) { width:min(640px,95vw); overflow-wrap:anywhere; }
+dialog:has(#pick) #modalTitle { text-wrap:balance; }
 dialog:has(#resolution) .block { gap:var(--gap-lg); }
 dialog:has(#resolution) [role=alert]:empty { display:none; }
 .resolveTools { flex-wrap:wrap; }
@@ -68,8 +70,8 @@ dialog:has(#resolution) [role=alert]:empty { display:none; }
   --plus: #232323;
   --minus: #2c2c2c;
 }
-:root.paper body,
-:root.mono body {
+:root:is(.paper,.mono) body:not(:has(> .auditPanel .themeChoices)),
+:root:is(.paper,.mono) body:has(> .auditPanel .themeChoices) > :is(header,#workspace,footer) {
   filter: grayscale(1);
 }
 body:not(.pro) .advanced {
@@ -198,10 +200,6 @@ dialog form:not(.row) {
 }
 #top .tools strong {
   max-width: 60%;
-}
-#toast {
-  max-width: 80vw;
-  overflow-wrap: anywhere;
 }
 @media (max-width: 1150px) {
   .editorFoot {

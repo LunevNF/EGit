@@ -81,12 +81,12 @@
 .trunk,.stem,.childRow::before,.childRow::after {
   content:""; position:absolute; pointer-events:none;
   inset-inline-start:calc(var(--offset) - var(--step) + var(--axis));
-  background:var(--guide); width:1px; top:0; bottom:-1px;
+  border-inline-start:1px dashed var(--guide); width:0; top:0; bottom:-1px;
 }
 .trunk { inset-inline-start:calc(var(--column) * var(--step) + var(--axis)); }
 .stem { inset-inline-start:calc(var(--offset) + var(--axis)); top:calc(50% + 7px); }
 .childRow.lastChild::before { bottom:50%; }
-.childRow::after { top:50%; bottom:auto; height:1px; width:calc(var(--step) - 7px); }
+.childRow::after { top:50%; bottom:auto; border-inline-start:0; border-top:1px dashed var(--guide); height:0; width:calc(var(--step) - 7px); }
 .treeLine.childRow:not(:has(.twisty))::after { width:calc(var(--step) + var(--axis) - 4px); }
 .repoLine.childRow::after { width:calc(var(--step) - 10px); }
 .explorer :is(.treeLine,.groupLine,.repoLine):hover { background-color:var(--hover); }

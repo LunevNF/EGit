@@ -1,11 +1,12 @@
 /* Compact account chooser shared by the desktop and terminal command windows. */
-dialog:has(.accounts) { width:min(510px,96vw); padding:0; }
-dialog:has(.accounts) .block { padding:0; gap:0; }
-dialog:has(.accounts) .block > .row:first-child {
+:is(dialog, #workspace, #confirm):has(.accounts) { width:min(600px,96vw); height:min(610px,94dvh); max-height:94dvh; padding:0; overflow:hidden; }
+dialog:has(.accounts) .block { display:grid; height:100%; grid-template-rows:auto minmax(0,1fr); padding:0; gap:0; }
+:is(dialog,#workspace,#confirm):has(.accounts) .block > .row:first-child {
   display:flex;
   align-items:center;
   gap:var(--control-gap);
   padding:8px 16px;
+  margin:0;
   border-bottom:1px solid var(--line);
 }
 dialog:has(.accounts) .block > .row:first-child #modalTitle { margin:0; font-size:15px; }
@@ -13,10 +14,36 @@ dialog:has(.accounts) [data-do=close] { margin-inline-start:auto; width:var(--fi
 dialog .accounts {
   display:grid;
   grid-template-columns:minmax(0,1fr);
-  gap:16px;
-  padding:16px;
+  grid-template-rows:auto minmax(0,1fr);
+  min-height:0;
+  padding:10px 0 0;
+  gap:10px;
+}
+.accounts .accountBody {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  min-height:0;
+  padding:0 16px 14px;
+  overflow:auto;
+  overscroll-behavior:contain;
   overflow-wrap:anywhere;
 }
+.accounts .accountBody > * { flex:none; }
+.accounts .accountBody:has(form:not([hidden])) #apiBinding { display:none; }
+.accounts .accountGuide {
+  display:grid;
+  gap:7px;
+  padding-top:12px;
+  border-top:1px solid var(--line);
+  font-size:13px;
+  line-height:1.45;
+}
+.accounts .accountGuide ol { margin:0; padding-inline-start:22px; }
+.accounts .accountGuide li + li { margin-top:5px; }
+.accounts .accountGuide li::marker { color:var(--control-accent); }
+.accounts .accountRedirect { margin-top:4px; color:var(--control-accent); }
+.accounts .accountRedirect code { user-select:all; min-width:0; }
 dialog .accounts [hidden],dialog .accounts [role=status]:empty { display:none; }
 .accounts .providers,.accounts .accountHeading,.accounts .accountLine,.accounts .accountButtons,
 .accounts .accountHeading strong,.accounts .accountRedirect,.accounts .accountLinked {
@@ -25,7 +52,7 @@ dialog .accounts [hidden],dialog .accounts [role=status]:empty { display:none; }
   flex-wrap:wrap;
   gap:var(--control-gap);
 }
-.accounts .providers { gap:4px; }
+.accounts .providers { gap:4px; margin-inline:16px; }
 dialog .accounts .providers {
   --accent:var(--control-accent);
   --tab-fg:var(--control-fg);
@@ -45,11 +72,6 @@ dialog .accounts .providers button[data-service] {
   grid-template-columns:minmax(0,1fr);
   gap:12px;
 }
-.accounts .accountList {
-  max-block-size:clamp(128px,38vh,420px);
-  overflow:auto;
-  overscroll-behavior:contain;
-}
 .accounts article {
   padding:12px;
   border:1px solid var(--line);
@@ -63,8 +85,17 @@ dialog .accounts .providers button[data-service] {
 .accounts .accountLinked { color:var(--green,var(--add,var(--control-accent))); }
 .accounts .scope,.accounts small { color:var(--muted); line-height:1.5; font-size:13px; }
 .accounts [role=status] { padding:12px; background:var(--bg); color:var(--control-accent); }
-.accounts input { width:100%; min-width:0; }
-.accounts label { gap:6px; }
+.accounts input { width:100%; min-width:0; margin:0; }
+dialog .accounts .accountBody form label { gap:6px; }
+dialog .accounts .accountBody form, dialog .accounts .accountServer { gap:10px; }
+@media (min-width:540px) {
+  dialog .accounts .accountBody form label {
+    display:grid;
+    grid-template-columns:130px minmax(0,1fr);
+    align-items:center;
+  }
+  dialog .accounts .accountBody form label small { grid-column:2; }
+}
 .accounts form .row { justify-content:flex-end; }
 .accounts form [data-op=reset-profile] { margin-inline-end:auto; }
 dialog .accounts button.accountIcon { width:var(--field-size); --control-inset:0; }
@@ -100,5 +131,35 @@ dialog .accounts button[data-op] { white-space:normal; }
   letter-spacing:1px;
   white-space:nowrap;
 }
-.accounts .accountRedirect span { min-width:0; }
+
 .accounts .deviceLogin small:empty { display:none; }
+
+:is(dialog,#workspace,#confirm) .accounts .accountGuide button.applicationLink {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  justify-self:start;
+  background:transparent;
+  border:0;
+  padding:0;
+  min-height:0;
+  height:auto;
+  min-width:0;
+  max-width:100%;
+  white-space:normal;
+  font:inherit;
+  color:var(--control-accent);
+  cursor:pointer;
+}
+:is(dialog,#workspace,#confirm) .accounts .accountGuide button.applicationLink[hidden] { display:none; }
+.applicationLink bdi { text-align:start; overflow-wrap:anywhere; }
+.applicationLink svg { width:14px; height:14px; flex:none; }
+.applicationLink:hover bdi, .applicationLink:focus-visible bdi { text-decoration:underline; }
+
+.accounts form input[aria-invalid=true] { border-color:var(--control-danger); outline-color:var(--control-danger); }
+.accounts form .fieldError { color:var(--control-danger); }
+.accounts form .fieldError:empty { display:none; }
+.accounts .fixAlias { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+@media (min-width:540px) {
+  .accounts .fixAlias { margin-inline-start:136px; }
+}

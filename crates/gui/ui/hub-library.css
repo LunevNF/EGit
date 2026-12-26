@@ -59,3 +59,44 @@
 @media (max-width:970px) {
   #body .remoteHub .libRows {max-height:30vh}
 }
+
+#body .remoteHub .stack[hidden],
+.libDiscussion:empty,
+#hubCompose [role=status]:empty,
+.hubEdit [role=alert]:empty {display:none}
+#body .remoteHub .hubEdit,
+#body .remoteHub .libPush {gap:8px;margin:0}
+#body .remoteHub .hubEdit label {gap:4px}
+#body .remoteHub .libPush .flex {align-items:end}
+#body .remoteHub .libPush label {flex:1;min-width:120px;gap:4px}
+.libDiscussion:not(:empty) {display:grid;grid-template-columns:100%;gap:8px;overflow-wrap:anywhere}
+.libDiscussion textarea {width:100%;min-height:74px;resize:vertical}
+.libDiscussion pre {white-space:pre-wrap;overflow-wrap:anywhere}
+#body .remoteHub .libDiscussion textarea {padding:8px}
+#body .remoteHub .libDiscussion .libBody {max-height:30vh}
+#body .remoteHub .libActions {justify-content:start}
+#hubCompose .libRoute {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#hubCompose .libDraft {display:flex;align-items:center}
+#hubCompose .libDraft input {width:16px;flex:none;margin:0}
+#hubCompose [role=status] {white-space:pre-wrap;max-height:16vh;overflow:auto}
+@media (max-width:520px) {
+  #hubCompose .libRoute {grid-template-columns:100%}
+}
+#body .remoteHub .libDiscussion .libActions {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+#body .remoteHub .libDiscussion .libActions button {
+  white-space:normal;
+  overflow-wrap:anywhere;
+  padding-inline:6px;
+  height:100%;
+}
+#hubCompose .libActions button:not(.primary) {
+  border:1px solid var(--control-edge);
+  background:var(--control-face);
+}
+#hubCompose .libActions button:not(.primary):hover {background:var(--control-hover)}
+#hubCompose .libAccount {display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+#hubCompose .libAccount svg {width:16px;height:16px;flex:none}

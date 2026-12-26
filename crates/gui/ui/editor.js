@@ -76,6 +76,29 @@ function renderPatch(patch, split) {
     )
     .join('');
 }
+function revisionHeading(side, fallback) {
+  const snapshot = state.snapshot;
+  const before = side === 0;
+  const old = before ? ' old' : '';
+  const dot = '<span class="dot'+old+'"></span>';
+  if (!['revision','pair'].includes(state.view))
+    return '<div>'+dot+'<span class="ell" data-tip="'+esc(fallback)+'">'+esc(fallback)+'</span></div>';
+
+  const pair = state.view === 'pair';
+  const hash = pair ? (before ? snapshot.a : snapshot.b) : (before ? snapshot.parent : snapshot.hash);
+  if (!hash) return '<div>'+dot+esc(t('ui.emptyTree'))+'</div>';
+  const c = pair ? snapshot.endpoints?.[side] : before ? snapshot.baseCommit : snapshot;
+  const parent = snapshot.parents?.length > 1 ? ' '+(snapshot.parents.indexOf(hash)+1) : '';
+  const role = pair ? (before ? 'A' : 'B') : before ? t('ui.parent')+parent : t('ui.commit');
+  const names = commitNames(c);
+  const preferred = pair && state.versionPair?.get(hash);
+  const name = preferred || names[0];
+  const tip = [role, ...new Set([name,...names].filter(Boolean)), hash].join(' / ');
+  const info = [c?.title, c?.author, c?.date && shortCommitDate(c.date)].filter(Boolean).join(' — ');
+  return '<div class="revisionHeading" data-tip="'+esc(tip)+'" data-tip-detail="'+esc(info)+'">'+dot+
+    '<strong>'+esc(role)+'</strong>'+(name ? '<bdi class="ell">'+esc(name)+'</bdi>' : '')+
+    '<code>'+esc(short(hash))+'</code>'+(c?.title ? '<span class="ell">'+esc(c.title)+'</span>' : '')+'</div>';
+}
 function editorContext() {
   const snapshot = state.snapshot;
   if (state.view === 'changes') {
@@ -95,8 +118,8 @@ function editorContext() {
     return {
       title: t('ui.comparison'),
       ids,
-      left: 'A - ' + short(snapshot.a),
-      right: 'B - ' + short(snapshot.b),
+      left: pairLabel(snapshot.a,'A'),
+      right: pairLabel(snapshot.b,'B'),
       info: pairInfo(snapshot.a, snapshot.b),
       back: 'history',
       label: t('ui.backToGraph'),
@@ -313,7 +336,7 @@ function cell(number, line, style = '', second) {
 }
 function workingPanel() {
   return `<section class="compose">
- <div class="row"><h3>${t('ui.commit')}</h3><small id="picked">${t('ui.stagedCount',{count:state.staged.size})}</small><div class="spacer"></div>${symbol('ai', t('ui.suggestMessage'), 'spark')}</div>
+ <div class="row"><h3>${t('ui.commit')}</h3><small id="picked">${t('ui.stagedCount',{count:state.staged.size})}</small><div class="spacer"></div>${symbol('stash',t('ops.stashes'),'clock')+symbol('sequence',t('ops.conflicts'),'edit')+symbol('ai', t('ui.suggestMessage'), 'spark')}</div>
  <textarea rows="4" id="draft" aria-label="${t('ui.commitMessage')}" placeholder="${t('ui.commitMessageLabel')}">${esc(state.draft)}</textarea>
  ${btn('save', t('ui.createCommit') + ' <kbd>Ctrl ↵</kbd>', 'check', 'primary')}
  </section>`;
@@ -330,8 +353,8 @@ function openEditor() {
       '<div class="clean">' +
       icon('check', 42) +
       (working
-        ? '<h2>' + t('ui.workingTreeClean') + '</h2>'
-        : '<h2>' + t('ui.noDifferencesBetweenRevisions') + '</h2><p>' + esc(left) + ' -> ' + esc(right) + '</p>') +
+        ? '<h2>' + t('ui.workingTreeClean') + '</h2>' + btn('stash',t('ops.stashes'),'clock','outline') + btn('sequence',t('ops.conflicts'),'edit','outline')
+        : '<h2>' + t('ui.noDifferencesBetweenRevisions') + '</h2><p>' + esc(left) + ' <span class="refDirection">'+icon('back',14)+'</span> ' + esc(right) + '</p>') +
       btn(back || 'history', label || t('ui.viewCommits'), 'clock', 'outline') +
       '</div>';
     return;
@@ -383,8 +406,8 @@ function openEditor() {
  ${symbol('focus', editorOptions.focus ? t('ui.exitFocusEsc') : t('ui.focusF'), 'expand', editorOptions.focus)}
  </div>
  <div class="compare ${split ? 'two' : ''}">
- ${patch.created ? '' : '<div><span class="dot old"></span>' + esc(left) + '</div>'}
- ${patch.deleted ? '' : '<div><span class="dot"></span>' + esc(right) + '</div>'}
+ ${patch.created && !['revision','pair'].includes(view) ? '' : revisionHeading(0,left)}
+ ${patch.deleted && !['revision','pair'].includes(view) ? '' : revisionHeading(1,right)}
  <div class="jumps">
  ${working && !patch.conflict ? indexFile(state.staged.has(f)) : ''}
  <span class="codeZoom">${symbol('zoomOutCode', t('ui.zoomOutCode'), 'zoom-out')}${symbol('zoomInCode', t('ui.zoomInCode'), 'zoom-in')}</span>

@@ -9,6 +9,7 @@ const commands = {
   get 'cherry-pick'() { return [t('ops.cherryPick'), t('ops.cherryHint')]; },
   get revert() { return [t('ops.revert'), t('ops.revertHint')]; },
   get stash() { return [t('ops.stash'), t('ops.stashHint'), t('ops.stashName')]; },
+  get 'stash-apply'() { return [t('audit.apply'), t('ops.stashes')]; },
   get pop() { return [t('ops.pop'), t('ops.popHint')]; },
   get fetch() { return [t('ops.fetch'), t('ops.fetchHint')]; },
   get pull() { return [t('ops.pull'), t('ops.pullHint')]; },
@@ -48,25 +49,49 @@ async function perform(op, value = '', path = state.path) {
     if (op === 'pull' && !state.status.upstream) return message(t('ops.untracked'));
     value = state.status.upstream || 'origin/' + state.status.branch;
   }
+  const sync = ['fetch','pull','push'].includes(op);
   const [label, detail] = commands[op];
   const origin = { view: op === 'clone' ? 'history' : state.view, scroll: $('.operations')?.scrollTop || 0 };
   const context = op === 'clone' ? path : path + '\n' + t('ops.currentBranch', {branch: state.status.branch});
   const destination = op === 'push' ? t('ops.pushTo', {target: value}) : op === 'pull' ? t('ops.pullFrom', {target: value}) : value;
   const prompt = detail + '\n\n' + context + (value ? '\n' + destination : '');
-  if (op === 'merge' || op === 'finish') {
+  let merge;
+  if (['switch','branch','feature','hotfix','release'].includes(op)) {
+    const id = revision;
     lock(true);
     try {
-      const checks = op === 'merge'
-        ? [previewMerge(path, 'HEAD', 'refs/heads/' + value)]
-        : (/^(release|hotfix)\//.test(state.branch) ? ['main', 'develop'] : ['develop'])
-          .map(base => previewMerge(path, 'refs/heads/' + base, 'HEAD'));
-      if (!(await confirmMerge(label + '?', prompt, label, checks))) return;
+      const current = await invoke('status', {path});
+      if (id !== revision || path !== state.path || (op==='switch' && current.branch === value)) return;
+      if (current.files.length) {
+        const warning = t('ops.switchDirty') + ' (' + current.files.length + ')' + '\n\n' + path + '\n' +
+          t('ops.currentBranch', {branch:current.branch}) + '\n' + label + ': ' + value;
+        if (!await dialog(t('ui.uncommitted'), warning, label) || id !== revision || path !== state.path) return;
+      }
     } finally { lock(false); }
-  } else if (op !== 'fetch' && !(await dialog(label + '?', prompt, label))) return;
+  } else if (op === 'merge' || op === 'finish') {
+    lock(true);
+    try {
+      if (op === 'merge') {
+        merge = await previewMerge(path, 'HEAD', 'refs/heads/' + value);
+        if (!(merge.clean && merge.fastForward) &&
+            !await confirmMerge(label + '?',prompt,label,[merge])) return;
+        if (!merge.base || !merge.head || path !== state.path) return failure(merge.text);
+      } else {
+        const checks = (/^(release|hotfix)\//.test(state.branch) ? ['main','develop'] : ['develop'])
+          .map(base => previewMerge(path,'refs/heads/' + base,'HEAD'));
+        if (!await confirmMerge(label+'?',prompt,label,checks)) return;
+      }
+    } finally { lock(false); }
+  } else if (op==='abort' || op==='pop' || (op==='push' && !state.status.upstream)) {
+    const warning = op==='abort' ? t('audit.abort')+'\n'+prompt : prompt;
+    if (!await dialog(label+'?',warning,label) || state.path!==path) return;
+  }
   lock(true);
-  message('Git: ' + label + '…');
+  if (sync) document.body.dataset.syncBusy = op;
   try {
-    const result = await invoke('action', { path, op, value });
+    const result = merge
+      ? await invoke('history_action',{path,op:merge.fastForward && merge.clean?'merge-ff':'merge-checked',hash:merge.head,value:merge.base})
+      : await invoke('action', { path, op, value });
     if (
       op === 'clone' ||
       op === 'switch' ||
@@ -81,17 +106,17 @@ async function perform(op, value = '', path = state.path) {
     if (origin.view === 'history' && !['push','pull','fetch'].includes(op))
       Object.assign(state, { selected: '', filter: '', historyFile: '', graphScroll: 0, scope: '' });
     state.log.unshift(label + (value ? ': ' + (op === 'remote' ? 'origin' : value) : ''));
+    if (!sync && result?.trim()) state.log[0] += '\n' + result;
     await openRepo(path, false, origin);
-    if (!$('dialog').open) message(t('ops.completed', {action: label}));
-    if (result?.trim() && !$('dialog').open) dialog('Git: ' + label, result);
     return true;
   } catch (e) {
     if (op === 'pull') await openRepo(path, false, origin);
-    if (['merge', 'finish', 'cherry-pick', 'revert', 'pop', 'abort'].includes(op)) {
+    if (['merge', 'finish', 'cherry-pick', 'revert', 'pop', 'stash-apply', 'abort'].includes(op)) {
       await openRepo(path);
     }
     failure(e);
   } finally {
+    if (sync) delete document.body.dataset.syncBusy;
     lock(false);
   }
 }
@@ -102,64 +127,73 @@ function operation(op, advanced = false) {
  ${placeholder ? `<input name="value" aria-label="${esc(placeholder)}" placeholder="${esc(placeholder)}" ${op === 'stash' ? '' : 'required'}>` : ''}
  <button class="outline">${label}</button></form>`;
 }
-async function loadWorktrees() {
-  const list = $('#worktrees');
-  if (!list || list.dataset.loaded) return;
-  list.dataset.loaded = 'true';
-  try {
-    const text = await invoke('action', { path: state.path, op: 'worktrees', value: '' });
-    if (list.isConnected) list.textContent = text || t('ops.noWorktrees');
-  } catch (error) {
-    if (list.isConnected) list.textContent = String(error);
-    delete list.dataset.loaded;
-  }
-}
-async function operations(view, scroll = 0) {
-  const id = frame(view);
-  if (view === 'server') return window.openHub(view);
-  main.classList.add('operationsScreen');
+async function operations(view) {
+  if (view === 'server') { frame(view); return window.openHub(view); }
+  if (!window.tagHost) return pickBranch();
   const path = state.path;
-  const read = (op) => invoke('action', { op, path, value: '' });
-  const { branch } = state.status;
-  main.innerHTML = `<div class="bar"><h1>${t('ops.branches')}</h1><span class="branch">${icon('branch')}${esc(branch)}</span></div><div class="operations">${t('ops.loading')}</div>`;
-  const body = $('.operations');
-  try {
-      const [branches, tags, stashes] = await Promise.all(['branches', 'tags', 'stashes'].map(read));
-      if (id !== revision) return;
-      const names = branches.split(/\r?\n/).filter(Boolean);
-      body.innerHTML = `<div class="row"><h2>${t('ops.localBranches')}</h2>${btn('mergePreview', t('ops.checkMerge'), 'branch', 'outline')}</div>${operation('branch')}
- <div class="branches-list">${names
-   .map(
-     (name, i) => `<div class="operation"><span class="grow ell" title="${esc(name)}">${esc(name)}</span>
- ${name === branch ? `<span class="good">${t('ops.current')}</span>` : `<button data-index="${i}" data-op="switch" class="outline">${t('ops.switch')}</button><button class="outline advanced" data-index="${i}" data-op="merge">${t('ops.mergeInto')}</button>`}</div>`,
-   )
-   .join('')}</div>
- <h2>GitFlow</h2>${operation('feature')}${operation('release')}${operation('hotfix')}${operation('finish')}
- <h2>${t('ops.stashes')}</h2>${operation('stash')}
- ${stashes ? `<pre>${esc(stashes)}</pre>${operation('pop')}` : ''}
- <h2>${t('ops.tags')}</h2>${operation('tag')}<pre>${esc(tags || t('ops.noTags'))}</pre>
- <h2>${t('ops.conflicts')}</h2>${btn('conflict', t('ops.editor'), 'edit')}${operation('continue')}${operation('abort')}${btn('rebase', t('ops.rebaseTitle'), 'branch')}
- <section class="advanced"><h2>${t('ops.worktrees')}</h2>${operation('worktree')}<pre id="worktrees">${t('ops.loading')}</pre></section>`;
-      if (state.pro) loadWorktrees();
-      $('.branches-list').onclick = (e) => {
-        const b = e.target.closest('button');
-        if (b) perform(b.dataset.op, names[b.dataset.index]);
-      };
-    body.scrollTop = scroll;
-    body.onsubmit = (e) => {
-      e.preventDefault();
-      perform(e.target.dataset.op, new FormData(e.target).get('value')?.trim() || '');
-    };
-  } catch (e) {
-    if (id === revision) body.textContent = String(e);
-  }
+  const items = await action('branches','',path);
+  if (path!==state.path) return;
+  const html = items.split(/\r?\n/).filter(Boolean).map(name=>
+    '<button data-local="'+esc(name)+'" '+(name===state.branch?'disabled':'')+'>'+icon('branch')+esc(name)+'</button>').join('');
+  const panel = auditPanel(t('ui.branches'),'<div class="auditBranches">'+html+'</div>'+
+    ['branch','stash','tag','worktree','conflict','mergePreview','rebase'].map((key,i)=>
+      '<button data-tool="'+key+'">'+[t('ui.newBranch'),t('ops.stashes'),t('ops.tags'),t('ops.worktrees'),t('ops.conflicts'),t('ops.checkMerge'),'Rebase'][i]+'</button>').join(''));
+  panel.onclick = e => {
+    const {local,tool} = e.target.closest('button')?.dataset || {};
+    if ((!local && !tool) || path!==state.path) return;
+    panel.dismiss();
+    if (local) perform('switch',local,path).catch(failure);
+    else if (['mergePreview','rebase'].includes(tool)) routeTerminal(tool).catch(failure);
+    else repositoryTool(tool).catch(failure);
+  };
 }
+
+async function repositoryTool(op,anchor) {
+  const path = state.path;
+  const meta = {branch:['ui.newBranch'],stash:['ops.stashes','stashes'],tag:['ops.tags','tags'],
+    worktree:['ops.worktrees','worktrees'],conflict:['ops.conflicts']}[op];
+  const sequence = operation('continue')+operation('abort');
+  const content = op==='conflict' ? '<button data-resolve>'+t('ops.editor')+'</button>'+sequence :
+    operation(op)+(op==='stash'?'<small>'+t('audit.newFiles')+'</small>':'')+
+    (meta[1]?'<pre>'+t('ui.loading')+'</pre>':'');
+  const panel = auditPanel(t(meta[0]),content,anchor);
+  panel.classList.add('repoTool');
+  panel.onsubmit = e => {
+    e.preventDefault();
+    if (path!==state.path) return;
+    panel.dismiss();
+    perform(e.target.dataset.op,new FormData(e.target).get('value')?.trim() || '',path).catch(failure);
+  };
+  if (op==='conflict') panel.querySelector('[data-resolve]').onclick=()=>{
+    panel.dismiss();
+    if (state.path===path) advanced('conflict').catch(failure);
+  };
+  if (!meta[1]) return;
+  const data = await action(meta[1],'',path);
+  if (!panel.isConnected || path!==state.path) return;
+  panel.querySelector('pre').textContent = data || t(op==='tag'?'ops.noTags':op==='worktree'?'ops.noWorktrees':'term.emptyList');
+  if (op==='stash' && data.trim()) panel.insertAdjacentHTML('beforeend',operation('stash-apply'));
+}
+
 async function repositoryProfiles(path) {
   const [binding,...sets]=await Promise.all([
     invoke('repo_profile',{path}).catch(()=>null),
     ...['forgejo','github','gitlab'].map(kind=>window.accountList(kind).catch(()=>[{provider:kind}]))
   ]);
   return {binding,profiles:sets.flat()};
+}
+
+// Show the public server and optional account alias, never the internal provider key.
+function serverLabel({provider,host},project='') {
+  const [service,alias] = provider.split(':');
+  const domain = host?.replace(/^https:\/\//i,'').replace(/\/+$/,'') ||
+    ({github:'GitHub',gitlab:'GitLab',forgejo:'Forgejo'})[service];
+  const destination = project ? domain+'/'+project : domain;
+  return alias ? destination+' ('+alias+')' : destination;
+}
+async function hostingDestination(args) {
+  const profile=JSON.parse(await invoke('hosting',{provider:args.provider,project:'',op:'profile',head:'',base:'',value:''}));
+  return serverLabel({provider:args.provider,host:profile.host},args.project);
 }
 
 function hosting(initial = 'list') {
@@ -190,7 +224,7 @@ function hosting(initial = 'list') {
     const {binding:bound,profiles}=await repositoryProfiles(path);
     if(!provider.isConnected || state.path!==path)return;
     binding=bound;
-    provider.innerHTML=profiles.map(p=>'<option value="'+esc(p.provider)+'">'+esc(p.provider)+'</option>').join('');
+    provider.innerHTML=profiles.map(p=>'<option value="'+esc(p.provider)+'">'+esc(serverLabel(p))+'</option>').join('');
     provider.value=bound?.provider || prefs[prefix] || 'forgejo';
     if(!provider.value)provider.selectedIndex=0;
     provider.onchange();
@@ -234,7 +268,7 @@ function hosting(initial = 'list') {
     if (op.value === 'merge')
       $('#hostingHint').textContent =
         t('ops.mergeHintSha');
-    $('#submit').textContent = write ? t('ops.continue') : t('ops.show');
+    $('#submit').textContent = write ? op.selectedOptions[0].textContent : t('ops.show');
     if (create) {
       $('#args [name=value]').value = state.branch;
       $('#args [name=base]').value = /^(release|hotfix)\//.test(state.branch) ? 'main' : 'develop';
@@ -258,7 +292,7 @@ function hosting(initial = 'list') {
       if (service !== provider.value || !label.isConnected) return;
       const profile = JSON.parse(result);
       label.textContent = profile.host
-        ? profile.host + ' (' + (profile.connected ? t('ops.signedIn') : t('ops.signedOut')) + ')'
+        ? (profile.connected ? t('ops.signedIn') : t('ops.signedOut'))
         : t('ops.configureProfile');
     } catch (e) {
       if (service === provider.value) label.textContent = String(e);
@@ -295,7 +329,7 @@ function hosting(initial = 'list') {
       base: form.get('base')?.trim() || '',
       head: form.get('head')?.trim() || '',
     };
-    if (!args.project) return;
+    if (!args.project || pending) return;
     const token = ++generation;
     const active = () => id === revision && generation === token;
     let locked = false;
@@ -303,27 +337,25 @@ function hosting(initial = 'list') {
     output.textContent = t('ops.loading');
     try {
       if (write) {
-        const server = await invoke('hosting', { ...args, op: 'server', base: '', head: '', value: '' });
-        if (!active()) return;
-        const detail = [
-          args.provider,
-          server,
-          args.project,
-          (reviews.has(args.op) ? 'PR / MR #' : '') + (args.base ? t('ops.route', {from: args.head, to: args.base}) : args.head),
-          args.value,
-        ]
-          .filter(Boolean)
-          .join('\n');
-        const title = op.selectedOptions[0].textContent + '?';
-        const reports = ['create', 'merge'].includes(args.op) ? [await previewRequest(state.path, args)] : [];
-        if (!active()) return;
-        if (!(await confirmMerge(title, detail, t('ops.confirm'), reports)) || !active()) {
-          output.textContent = '';
-          return;
-        }
         locked = true;
-        pending = true;
-        $('#workspace').inert = $('header').inert = true;
+        lock(true);
+        if (args.op === 'merge' || args.op === 'release') {
+          const destination = await hostingDestination(args);
+          const title = op.selectedOptions[0].textContent;
+          const details = [destination, args.op==='merge'?'#'+args.head:args.head,args.value];
+          if (args.op === 'merge') {
+            const review = JSON.parse(await invoke('hosting',{...args,op:'review-state',value:''}));
+            if (!review.open || !review.sha || review.sha !== args.value) throw Error(t('ops.staleCommit'));
+            details.push(t('ops.route',{from:review.from,to:review.to}));
+            details.push(await invoke('hosting',{...args,op:'checks',head:args.value,value:''}).catch(String) || t('ops.noChecks'));
+          }
+          const reports = args.op === 'merge' ? [await previewRequest(state.path, args)] : [];
+          if (!active()) return;
+          if (!(await confirmMerge(title, details.join('\n'), title, reports)) || !active()) {
+            output.textContent = '';
+            return;
+          }
+        }
       }
       prefs[prefix] = args.provider;
       if (args.op !== 'repo') prefs[prefix + ':' + args.provider] = args.project;
@@ -332,10 +364,7 @@ function hosting(initial = 'list') {
     } catch (e) {
       if (active()) output.textContent = String(e);
     } finally {
-      if (locked) {
-        pending = false;
-        $('#workspace').inert = $('header').inert = false;
-      }
+      if (locked) lock(false);
     }
   };
 }
@@ -394,77 +423,8 @@ async function showReview(i) {
 }
 
 async function newReview() {
-  const id = revision,
-    path = state.path;
-  const refs = (await action('branches')).split(/\r?\n/).filter((r) => r && r !== state.branch);
-  if (id !== revision) return;
-  const base = /^(release|hotfix)\//.test(state.branch) ? 'main' : 'develop';
-  const prefix = 'host:' + path;
-  const {binding,profiles}=await repositoryProfiles(path);
-  if(id!==revision || path!==state.path)return;
-  const labels = {forgejo:'PR Forgejo',gitlab:'MR GitLab',github:'PR GitHub'};
-  const platforms=profiles.map(({provider,host})=>{
-    const [kind,alias]=provider.split(':');
-    const label=[labels[kind],alias,host].filter(Boolean).join(' ');
-    return '<option value="'+esc(provider)+'">'+esc(label)+'</option>';
-  });
-  modal(
-    t('ops.newRequest'),
-    tag(state.branch) +
-      `<form id="newReview">
-      <select id="type" aria-label="${t('ops.platform')}">${platforms.join('')}</select>
-      <label>${t('ops.project')}<input name="project" placeholder="${t('ops.slug')}" required></label>
-      <label>${t('ops.targetBranch')}<input id="target" list="refs" required value="${esc(refs.includes(base) ? base : refs[0] || base)}"><datalist id="refs">${refs.map((name) => '<option>' + esc(name) + '</option>').join('')}</datalist></label>
-      <label>${t('ops.title')}<input id="subject" required value="${esc(state.branch)}"></label>
-      <small id="preview"></small>
-      <button class="primary">${icon('pr')}${t('ops.createRequest')}</button></form>`,
-  );
-  const form = $('#newReview'),
-    type = $('#type'),
-    target = $('#target');
-  type.value = binding?.provider || prefs[prefix] || 'forgejo';
-  if(!type.value)type.selectedIndex=0;
-  type.onchange = () => {
-    form.elements.project.value = binding?.provider===type.value ? binding.project : prefs[prefix + ':' + type.value] || '';
-  };
-  target.oninput = () =>
-    ($('#preview').textContent =
-      t('ops.route', {from: state.branch, to: target.value}) + '\n' + t('ops.pushSource'));
-  type.onchange();
-  target.oninput();
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    const args = {
-      provider: type.value,
-      project: form.elements.project.value.trim(),
-      op: 'create',
-      value: $('#subject').value.trim(),
-      base: target.value.trim(),
-      head: state.branch,
-    };
-    box.close();
-    lock(true);
-    try {
-      const server = await invoke('hosting', { ...args, op: 'server' });
-      if (
-        !(await confirmMerge(
-          t('ops.confirmRequest'),
-          [server, args.project, t('ops.route', {from: args.head, to: args.base}), args.value].join('\n'),
-          t('ops.submitRequest'),
-          [previewRequest(path, args)],
-        ))
-      )
-        return;
-      const result = await invoke('hosting', args);
-      prefs[prefix] = args.provider;
-      prefs[prefix + ':' + args.provider] = args.project;
-      state.log.unshift(t('ops.requestCreated') + ': ' + args.value);
-      await render('reviews');
-      message(result || t('ops.requestCreated'));
-    } catch (error) {
-      failure(error);
-    } finally {
-      lock(false);
-    }
-  };
+  const id = revision, path = state.path;
+  const {binding,profiles} = await repositoryProfiles(path);
+  if (id !== revision || path !== state.path) return;
+  return window.hubLibrary.create(binding,false,profiles);
 }

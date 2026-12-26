@@ -44,7 +44,7 @@ function dialog(title, text, label) {
 function failure(e) {
   if (String(e) === 'EGIT_NOT_ROOT') e = t('ui.gitRoot');
   message(String(e));
-  return dialog(t('term.failure'), String(e));
+  return auditResult(t('term.failure'),String(e));
 }
 function frame(view) {
   state.view = view;
@@ -175,14 +175,15 @@ async function suggest() {
   if (repo.path !== path || !taskBox.open) return;
   if (!repo.staged.size) return message(t('term.stageFirst'));
   if (!(await dialog(t('term.suggestTitle'), server +
-      '\n' + t('term.sensitive'), t('term.sendPatch')))) return;
+      '\n' + t('term.sensitive') + '\n\n' + [...repo.staged].map(row=>row.path).join('\n'), t('term.sendPatch')))) return;
   lock(true);
   try {
     const text = await action('suggest');
-    if (await dialog(t('term.commitMessage'), text, t('term.appendDraft'))) {
+    if (path!==repo.path || !taskBox.open) return;
+    suggestDraft(taskBox.querySelector('textarea'),text,()=>{
       repo.draft += (repo.draft ? '\n' : '') + text;
       taskBox.querySelector('textarea').value = repo.draft;
-    }
+    });
   } finally { lock(false); }
 }
 function canStageHunk(patch) {
@@ -192,7 +193,7 @@ function hunkChoices(patch) {
   // Match the exact LF-delimited marker used by git.rs::hunk, including CRLF content.
   return patch.raw.split('\n@@ -').slice(1).map((body) => '@@ -' + body);
 }
-function selectHunk() {
+function selectHunk(selected) {
   const patch = repo.cache?.patches[0], row = repo.files[repo.file];
   if (!pro || comparing() || repo.source !== 'files' || !row || row.conflict || !patch || !canStageHunk(patch) ||
       patch.path !== row.path || JSON.parse(repo.cache.key).mode !== row.mode)
@@ -200,18 +201,26 @@ function selectHunk() {
   const path = repo.path;
   const staged = row.mode !== 'staged';
   const hunks = hunkChoices(patch);
-  promptTask(staged ? t('term.stageHunk') : t('term.unstageHunk'),
-    '<p>' + esc(row.path) + '</p><select aria-label="' + esc(t('term.hunk')) + '" name="index">' +
-    hunks.map((h,i) => '<option value="' + i + '">' + (i+1) + ': ' + esc(h.split('\n')[0]) + '</option>').join('') +
-    '</select><pre id="piece" tabindex="0"></pre>', t('term.confirm'), async data => {
-      if (repo.path !== path) throw Error(t('term.chooseAgain'));
-      await invoke('hunk', {path,file:row.path,staged,patch:patch.raw,index:Number(data.get('index'))});
-      await load(path, {working:true});
-      message(t('term.indexUpdated'));
-    });
-  const select = taskBox.querySelector('select');
-  select.onchange = () => $('#piece').textContent = hunks[select.selectedIndex];
-  select.onchange();
+  async function apply(index) {
+    if (!hunks[index] || pending || busy || repo.path!==path || repo.cache?.patches[0]!==patch) return;
+    lock(true);
+    try {
+      await invoke('hunk',{path,file:row.path,staged,patch:patch.raw,index});
+      repo.cache=null;
+      await load(path,{working:true});
+    } catch (error) { failure(error); }
+    finally { lock(false); }
+  }
+  if (selected!==undefined) return apply(selected);
+  const pane = auditPanel(t(staged?'term.stageHunk':'term.unstageHunk'),
+    '<strong>'+esc(row.path)+'</strong><div class="auditHunks">'+
+    hunks.map((h,i)=>'<button data-hunk="'+i+'">'+esc(h)+'</button>').join('')+'</div>');
+  pane.onclick = e=>{
+    const b = e.target.closest('[data-hunk]');
+    if (!b) return;
+    pane.dismiss();
+    return apply(Number(b.dataset.hunk));
+  };
 }
 
 function palette() {
@@ -225,7 +234,7 @@ function palette() {
     ['help',t('term.keys') + ' (?)'],
   ];
   if (memory.has(repo.path)) available.unshift(
-    ['operations',t('term.operations') + ' (G)'],
+    ['operations',t('ui.branches') + ' (G)'],
     ['mergePreview',t('term.preview')],
     ['flow','Git Flow (F)'],
     ['server',t('term.remote') + ' (S)'],
@@ -316,18 +325,23 @@ async function inspectFile(op, file = selectedPath()) {
 function compareParent() {
   const commit = currentCommit();
   if (!commit?.parents.length) return message(t('term.noParent'));
-  promptTask(t('term.compareParent'), '<p>' + esc(commit.title) +
-    '</p><label>' + t('term.parent') + '<select name="parent">' +
-    commit.parents.map((hash, i) => '<option value="' + esc(hash) + '">' + (i + 1) + ': ' + esc(hash) +
-      '</option>').join('') + '</select></label>', t('term.compare'), async data => {
-    const hash = data.get('parent');
+  const compare = hash=>{
+    if (currentCommit()!==commit) return;
     repo.a = repo.log.find(c => c.hash === hash) || {hash};
     repo.b = commit;
     repo.patch = 0;
     repo.source = 'log';
     panel = 2;
     paint();
-  });
+  };
+  if (commit.parents.length===1) return compare(commit.parents[0]);
+  const menu = auditPanel(t('term.compareParent'),commit.parents.map((hash,i)=>
+    '<button data-parent="'+i+'">'+(i+1)+' / '+esc(hash.slice(0,12))+'</button>').join(''),$('[data-action=parent]'));
+  menu.onclick = e=>{
+    if (e.target.dataset.parent===undefined) return;
+    menu.dismiss();
+    compare(commit.parents[Number(e.target.dataset.parent)]);
+  };
 }
 function manualPair() {
   const field = (name, value) => '<label>' + name +
@@ -392,8 +406,8 @@ async function routeTerminal(id) {
     case 'revert':
       if (!currentCommit()) return message(t('term.noSelection'));
       return perform('revert',currentCommit().hash);
-    case 'log': return dialog(t('term.logTitle', { name: repo.name }), state.log.join('\n') || t('term.emptyList'));
-    case 'build': return change('builds','',t('term.openBuilds'),t('term.openCI'));
+    case 'log': return showAuditLog();
+    case 'build': return action('builds');
     default: return run(key);
   }
 }
@@ -426,13 +440,14 @@ async function launchTerminal() {
   }
   if ([1, 2, 3, 4].includes(session.restorePanel)) focusPanel(session.restorePanel);
   else if (view === 'history' || view === 'compare') focusPanel(2);
+  if (session.resume && repo.indices.has(session.selectedSha)) $('#commits').scrollTop = session.scroll;
   if (view === 'head' || view === 'blame') return inspectFile(view, file);
   if ((view === 'stage' || view === 'unstage') && file) {
     const staged = view === 'stage';
     const title = staged ? t('term.add') : t('term.remove');
     const row = repo.files.find(r => r.path === file);
     if (row?.conflict) return advanced('conflict', {file});
-    if (await dialog(title + '?', repo.path + '\n' + file, title))
+    if (await approveIndexChange(repo.files.filter(r=>r.path===file),staged))
       await mutate('stage', {path:repo.path,file,staged}, title);
   }
   if (session.command) return routeTerminal(session.command);

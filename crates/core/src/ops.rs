@@ -3,6 +3,8 @@ use crate::i18n::{format_message, ops::*, text};
 use std::{collections::HashSet, path::Path};
 
 mod files;
+mod history;
+pub use history::history_action;
 mod preview;
 mod rebase;
 mod rewrite;
@@ -587,11 +589,12 @@ pub fn action(path: &str, op: &str, value: &str) -> Result<String, String> {
         }
         "stash" if value.is_empty() => run(path, &["stash", "push", "--include-untracked"]),
         "stash" => run(path, &["stash", "push", "--include-untracked", "-m", value]),
-        "pop" => {
+        "pop" | "stash-apply" => {
             clean(path)?;
             check_patch(path, "refs/stash", false)?;
             check_patch(path, "refs/stash^2", false)?;
-            run(path, &["stash", "pop", "--index"])
+            let action = if op == "pop" { "pop" } else { "apply" };
+            run(path, &["stash", action, "--index"])
         }
         "remote" => {
             validate_remote(value)?;

@@ -10,6 +10,22 @@ mod discovery;
 mod window;
 
 #[tauri::command]
+fn open_downloads() -> Result<(), String> {
+    let dir = std::env::home_dir().ok_or("HOME")?.join("Downloads");
+    #[cfg(target_os = "windows")]
+    let opener = "explorer.exe";
+    #[cfg(target_os = "macos")]
+    let opener = "open";
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let opener = "xdg-open";
+    std::process::Command::new(opener)
+        .arg(dir)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn root() -> String {
     start().0
 }
@@ -26,7 +42,7 @@ fn launch() -> serde_json::Value {
                 .unwrap_or_else(core::shell::default_shell),
         ),
     };
-    serde_json::json!({"view":view,"file":file,"shell":shell,"a":std::env::args().nth(3),"b":std::env::args().nth(4)})
+    serde_json::json!({"resume":std::env::args_os().nth(1).is_none(),"view":view,"file":file,"shell":shell,"a":std::env::args().nth(3),"b":std::env::args().nth(4)})
 }
 fn start() -> (String, String, String) {
     let path = std::env::args_os()
@@ -137,6 +153,8 @@ command!(remote_catalog(provider:String,page:u32)->core::RemoteCatalog,core::rem
 command!(scan(root:String)->Vec<Project>,catalog::indexed_scan(&root));
 command!(cached(root:String)->Vec<Project>,catalog::cached(&root));
 command!(cached_statuses(paths:Vec<String>)->Vec<Option<core::ProjectStatus>>,Ok(core::cached_statuses(&paths)));
+command!(branch_refs(path:String)->Vec<core::BranchRef>,core::branch_refs(&path));
+command!(branch_sync(path:String,branch:String,upstream:String,head:String,action:String)->(),core::branch_sync(&path,&branch,&upstream,&head,&action));
 command!(project_status(path:String)->core::ProjectStatus,core::project_status(&path));
 command!(project_sync(path:String,action:String,sync_id:String)->core::ProjectStatus,core::project_sync(&path,&action,&sync_id));
 command!(project_fetch(path:String,remote:String,fetch_id:String)->core::ProjectStatus,core::project_fetch(&path,&remote,&fetch_id));
@@ -144,6 +162,8 @@ command!(status(path:String)->Status,core::status(&path).map_err(|error| {
     if error == text(client::GIT_ROOT) { "EGIT_NOT_ROOT".to_owned() } else { error }
 }));
 command!(working_stats(path:String,staged:bool)->Vec<(String, usize, usize)>,core::working_stats(&path,staged));
+command!(history_action(path:String,op:String,hash:String,value:String)->String,core::history_action(&path,&op,&hash,&value));
+command!(commit_details(path:String,hash:String)->Commit,core::commit_details(&path,&hash));
 command!(history(path:String)->Vec<Commit>,core::history(&path));
 command!(diff(path:String,mode:String,a:String,b:String,file:String)->String,core::diff(&path,&mode,&a,&b,&file));
 command!(init(path:String,branch:String)->(),core::init(&path,&branch));
@@ -264,6 +284,7 @@ fn main() {
             language_save,
             app_version,
             open_telegram,
+            open_downloads,
             explorer_load,
             explorer_save,
             file_view,
@@ -275,6 +296,7 @@ fn main() {
             git_save,
             shell_save,
             file_history,
+            commit_details,
             choose,
             folders,
             create_folder,
@@ -289,8 +311,11 @@ fn main() {
             project_status,
             project_fetch,
             project_sync,
+            branch_refs,
+            branch_sync,
             status,
             history,
+            history_action,
             diff,
             working_stats,
             init,

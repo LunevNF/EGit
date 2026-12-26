@@ -11,6 +11,9 @@ const read = file => fs.readFileSync(path.join(__dirname, '../crates/gui/ui', fi
 const scripts = [...read('terminal.html').matchAll(/<script (?:defer )?src="([^"]+)"/g)].map(m => m[1]);
 const normalize = text => text.replaceAll('\r\n','\n');
 assert.equal(normalize(read('terminal.css')), normalize(read('../../../prototype/terminal.css')));
+assert.doesNotMatch(read('terminal.html') + read('terminal.js') + read('terminal-projects.js'), /[⌘⚙⇄✓▁└]/);
+assert.match(read('terminal.js'), /icon\('swap',17\)/);
+assert.match(read('terminal.js'), /icon\(glyph,18\)/);
 // Structural checks only. Browser screenshots verify the resulting pixel grid.
 const controls = normalize(read('terminal-tools.css')).replace(/\/\*[\s\S]*?\*\//g, '');
 function sharedRule(selectors) {
@@ -45,8 +48,14 @@ function create(view, conflict = false, terminalPath = '') {
   const hubEvents = {};
   let script = '';
   function element(selector) {
-    if(selector==='dialog[open]:not(#workspace)')return null;
+    if(selector==='dialog[open]:not(#workspace)' || selector==='.pair [data-do="mergePreview"]')return null;
+    if (selector==='dialog[open]#workspace') return element('#workspace').open ? element('#workspace') : null;
+    if (selector==='.auditPanel'||selector==='.conflictWorkspace') return nodes.get(selector) || null;
     if (!nodes.has(selector)) nodes.set(selector, {
+      append(child){child.parentElement=this; if(child.className) nodes.set('.'+child.className,child);},
+      remove(){this.isConnected=false; nodes.delete('.'+this.className);},
+      closest(key){return key===".conflictWorkspace"?element(key):null;}, contains(){return false;}, showPopover(){this.visible=true;},
+      replaceChildren(){}, requestSubmit(){this.submitted=this.onsubmit({preventDefault(){}});},
       value: '', dataset: {}, style:{}, innerHTML: '', isConnected:true, classList: { add(){}, toggle(){}, contains(){return false;} },
       querySelector: element, querySelectorAll: () => [], focus(){}, scrollIntoView(){},
       showModal(){ this.open = true; }, close(){ this.open = false; },
@@ -55,10 +64,11 @@ function create(view, conflict = false, terminalPath = '') {
     return nodes.get(selector);
   }
   const context = vm.createContext({
-    TextEncoder, TextDecoder, innerWidth:1366,
+    TextEncoder, TextDecoder, AbortController, innerWidth:1366,
     localStorage: {language:'ru',root:'/catalog'}, setInterval(){},
     sessionStorage:{terminalPath,egitTransfer:view && JSON.stringify({view,path:'/test',file:'a'}),removeItem(key){delete this[key];}},
     document:{
+      createElement:tag=>element(Symbol(tag)),
       body:element('body'),documentElement:element('html'),querySelector:element,
       querySelectorAll:()=>[],addEventListener(type, cb){
         if(script==='hub.js'||script==='hub-library.js')hubEvents[script+':'+type]=cb;
@@ -66,6 +76,7 @@ function create(view, conflict = false, terminalPath = '') {
     },
   });
   context.window = context;
+  Object.assign(context,{setTimeout,clearTimeout});
   context.addEventListener = () => {};
   const listeners = new Set();
   context.__TAURI__ = {event:{listen:async (key,fn) => {
@@ -103,7 +114,7 @@ function create(view, conflict = false, terminalPath = '') {
           push_id:args.path.includes('/b/')?'push-b':null,
           fetch_id:tracked?'id'+args.path:null,filters_disabled:!tracked};
       }
-      case 'status': return {branch:'main',files:[{path:'a',index:conflict?'U':view === 'partial'?'M':' ',worktree:conflict?'U':'M'}],ahead:0,behind:0};
+      case 'status': return {branch:'main',files:[{path:'a',index:conflict?'U':(view==='partial'||context.partialFile)?'M':' ',worktree:conflict?'U':'M'}],ahead:0,behind:0};
       case 'history': case 'file_history': return ['a','b'].map((token,index) => ({
         hash:token.repeat(40),title:'Title ' + token, refs:'', author:'test',lane:0,date:'2026-01-01',
         parents:index === 0 ? ['b'.repeat(40),'c'.repeat(40)] : [],
@@ -119,6 +130,8 @@ function create(view, conflict = false, terminalPath = '') {
         if (args.op === 'comments') return '<script>';
         throw Error('Unexpected hosting command ' + args.op);
       case 'action':
+        if (args.op === 'merge-preview')
+          return JSON.stringify({head:'a'.repeat(40),base:'b'.repeat(40),clean:true,files:[],fast_forward:true});
         if (args.op === 'remotes') return context.hasRemote?'origin':'';
         if (args.op === 'origin') return 'git@git.example:group/project.git';
         if (args.op === 'author') return 'Alex <test>\nalex@example.org';
@@ -335,20 +348,8 @@ async function verifyGroupReport() {
   assert.match(element('#groupRow3').innerHTML,/Cannot read/);
   assert.doesNotMatch(element('#groupRow3').innerHTML,/<x>/);
   assert.equal(element('#groupAll').checked,false);
-  assert.equal(element('#groupReport [data-do=groupFetch]').disabled,true);
-  await run("selectGroupRows(null,true);dialog = async () => false; routeTerminal('groupFetch')");
-  assert.match(element('#groupAdvice').textContent,/Операция отменена/);
-  assert.equal(calls.filter(c=>c.command==='project_fetch').length,0);
-  await run(`
-    dialog = async (_,text) => {
-      window.preview = text;
-      groupReport.rows[0].status.fetch_id = 'replacement';
-      return true;
-    };
-    routeTerminal('groupFetch')
-  `);
-  assert.match(run('preview'),/team\/a\/test/);
-  assert.doesNotMatch(run('preview'),/broken|local|other\/test/);
+  assert.equal(element('#groupReport [data-do=groupFetch]').disabled,false);
+  await run("dialog = async () => {throw Error('unexpected confirmation')}; routeTerminal('groupFetch')");
   const fetches = calls.filter(c=>c.command==='project_fetch');
   assert.equal(fetches.length,2);
   assert.equal(fetches[0].args.remote,'team');
@@ -359,11 +360,7 @@ async function verifyGroupReport() {
   await run("selectGroupRows(null,false);selectGroupRows(0,true);routeTerminal('groupPush')");
   assert.equal(element('#groupAll').indeterminate,true);
   assert.equal(calls.filter(c=>c.command==='project_sync').length,0);
-  await run("dialog = async () => false; routeTerminal('groupPull')");
-  assert.equal(calls.filter(c=>c.command==='project_sync').length,0);
-  await run("dialog = async (_,text) => {window.preview=text;groupReport.rows[0].status.pull_id='changed';return true;}; routeTerminal('groupPull')");
-  assert.match(run('preview'),/main  \(team\/main\)/);
-  assert.doesNotMatch(run('preview'),/team\/b/);
+  await run("dialog = async () => { throw Error('unexpected confirmation'); }; routeTerminal('groupPull')");
   await run("selectGroupRows(null,true);routeTerminal('groupPush')");
   const syncs = calls.filter(c=>c.command==='project_sync');
   assert.equal(syncs.length,2);
@@ -382,6 +379,18 @@ async function verify() {
   await verifyBackgroundTreeRefresh();
   await verifyCachedStatuses();
   await verifyGroupReport();
+  const graph = create('history');
+  await graph.run('launchTerminal()');
+  graph.run("repo.log[1].ref='tag: v1.2.0, tag: v1.3.0-rc.1'; renderHistory()");
+  assert.match(graph.element('#commits').innerHTML,/data-version="v1.2.0"/);
+  assert.match(graph.element('#commits').innerHTML,/data-version="v1.3.0-rc.1"/);
+  assert.match(graph.element('#pair').innerHTML,/data-action="commitActions"/);
+  graph.run("tagHost.select(repo.log[1].hash)");
+  await graph.run("tagHost.compare({hash:'c'.repeat(40),tag:'v1.0.0'},{hash:repo.log[1].hash,tag:'v1.2.0'})");
+  assert.equal(graph.run("repo.a.hash"),'c'.repeat(40));
+  assert.equal(graph.run("repo.b===repo.log[1]"),true);
+  graph.run('clearPair()');
+  assert.equal(graph.run('repo.commit'),1);
   const files = create('changes');
   await files.run('launchTerminal()');
   files.run(`
@@ -401,7 +410,7 @@ async function verify() {
   await files.run("run('layout-tree')");
   assert.equal(filePanel.dataset.layout,'tree');
   assert.equal(files.run("visibleFiles.map(r => r.action).join(',')"),'folder-0,folder-1,file-1,file-2,folder-4,file-3,file-0');
-  assert.match(filePanel.innerHTML,/row file selected" style="--depth:2"><button[^>]*data-action="stage-2" aria-pressed="true"/);
+  assert.match(filePanel.innerHTML,/row file selected"><i class="treeLines"[^>]*><i[^>]*><\/i><i class="[^"]*bend"><\/i><\/i><button[^>]*data-action="stage-2" aria-pressed="true"/);
   assert.doesNotMatch(filePanel.innerHTML,/dir="ltr">src\/lib/);
   await files.run("run('folder-1')");
   assert.doesNotMatch(filePanel.innerHTML,/stage-2/);
@@ -435,6 +444,56 @@ async function verify() {
   const sync = create('history');
   await sync.run('launchTerminal()');
   assert.match(sync.element('#termSync').innerHTML, /data-action="publish"/);
+  const indexed = await sync.run(`(async()=>{
+    const old=window.invoke;
+    try {
+      window.invoke=async()=>[
+        {name:'local',hash:'a',upstream:'team/topic',behind:24,ahead:0},
+        {name:'team/topic',hash:'b',remote:true},
+        {name:'team/remote',hash:'b',remote:true},
+      ];
+      const branchIndex=await readBranchIndex('/test');
+      return [localDelta({branchIndex},'local'),historyChips({branchIndex},{hash:'b',ref:'team/topic, team/remote',lane:0},'detail'),branchIndex.tips.get('b').size,historyChips({branchIndex},{hash:'a',ref:'local',lane:0})];
+    } finally {window.invoke=old;}
+  })()`);
+  assert.match(indexed[0],/lucide-arrow-down[\s\S]*24/);
+  assert.match(indexed[1],/team\/topic[\s\S]*24/);
+  assert.equal(indexed[2],2);
+  assert.equal(indexed[1].match(/lucide-server/g).length,1);
+  assert.equal(indexed[1].match(/class="tag"/g).length,2);
+  assert.doesNotMatch(indexed[3],/lucide-arrow-down/);
+  for (const mode of ['detail','terminal']) {
+    const chips = sync.run("historyChips({}, {hash:'abc',lane:0,ref:'HEAD -> main, tag: v1.2.3'}, '"+mode+"')");
+    assert.match(chips,/data-version="v1.2.3"/);
+    assert.match(chips,/data-sha="abc"/);
+    assert.match(chips,/refDirection/);
+    assert.doesNotMatch(chips,/HEAD ->|HEAD -&#62;/);
+  }
+  assert.equal(sync.run("versionColor('v1.4.0-rc.1')"),'purple');
+  assert.equal(sync.run("versionColor('v1.4.0')"),'gold');
+  assert.equal(sync.run("versionColor('stable')"),'blue');
+  assert.doesNotMatch(sync.run("versionChip('<img>', 'abc', 'row')"),/<img>/);
+  for (const mode of ['row','terminal']) {
+    const overflow = sync.run("historyChips({}, {hash:'abc',lane:1,ref:'HEAD -> main, origin/main, origin/dev, origin/HEAD, dev'}, '"+mode+"')");
+    assert.match(overflow, /class="extraRefs tag"[^>]+aria-expanded="false"/);
+    assert.doesNotMatch(overflow, /class="extraRefs tag"[^>]+data-tip/);
+    assert.match(overflow, /class="refOverflow"[^>]*>.*data-ref-name="origin\/HEAD".*data-ref-name="dev"/s);
+  }
+  const orderedRefs = branch => {
+    const markup = sync.run(`historyChips({branch:${JSON.stringify(branch)}},
+      {hash:'test',lane:0,ref:'HEAD -> main, origin/main, origin/LunevNF/dev, origin/HEAD, LunevNF/dev, local'})`);
+    return Array.from(markup.matchAll(/data-ref-name="([^"]+)"/g), m=>m[1]);
+  };
+  const gitOrder = ['main','origin/main','origin/LunevNF/dev','origin/HEAD','LunevNF/dev','local'];
+  assert.deepEqual(orderedRefs('absent'),gitOrder);
+  assert.deepEqual(orderedRefs('main'),gitOrder);
+  assert.deepEqual(orderedRefs('LunevNF/dev'),['main','LunevNF/dev','origin/main','origin/LunevNF/dev','origin/HEAD','local']);
+  const withoutHead = sync.run("historyChips({branch:'dev'}, {hash:'test',lane:0,ref:'origin/dev, local, origin/main, dev'})");
+  assert.match(withoutHead,/data-ref-name="dev".*data-ref-name="origin\/dev".*data-ref-name="local"/s);
+  const delta = sync.run("branchDelta({behind:41,ahead:3})");
+  assert.match(delta, /lucide-arrow-down[\s\S]*<\/svg>41[\s\S]*lucide-arrow-up[\s\S]*<\/svg>3/);
+  assert.doesNotMatch(sync.run("branchDelta({behind:0,ahead:3})"), /lucide-arrow-down/);
+  assert.doesNotMatch(sync.run("branchDelta({behind:null})"), /<svg/);
   const bar = sync.run("syncBar({branch:'main', upstream:'team/stable', ahead:12, behind:3})");
   assert.match(bar, /data-do="fetch"/);
   assert.match(bar, /data-do="refresh"/);
@@ -447,9 +506,6 @@ async function verify() {
   assert.doesNotMatch(sync.run("syncBar({branch:'main',upstream:'team/stable',ahead:0,behind:0})"), /syncCount/);
   assert.equal(sync.run("syncBar({branch:'main',upstream:'team/stable',upstream_gone:true}).split(' disabled').length"),3);
   sync.run("Object.assign(repo,{upstream:'team/stable',remote:'team'});dialog=async () => false");
-  await sync.run("run('push')");
-  assert.ok(!sync.calls.some(call => call.args?.op === 'push'));
-  sync.run("dialog=async () => true");
   for (const op of ['push','pull','fetch']) {
     sync.run("repo.upstream='team/stable'");
     await sync.run("run('" + op + "')");
@@ -526,9 +582,18 @@ async function verify() {
   await hubKey('Digit1');
   assert.equal(run('state.view'),'server');
   await run('routeTerminal("operations")');
-  assert.match(element('.operations').innerHTML,/data-op="branch"/);
+  const branches = element('.auditPanel');
+  assert.ok(branches.visible);
+  assert.match(branches.innerHTML,/data-tool="branch"/);
+  assert.match(branches.innerHTML,/data-local="develop"/);
+  await run('routeTerminal("operations")');
+  assert.equal(branches.isConnected,false,'A second panel must replace the first');
+  element('.auditPanel').onkeydown({key:'Escape',stopPropagation(){},preventDefault(){}});
+  assert.equal(element('.auditPanel'),null);
   await run('routeTerminal("conflict")');
-  assert.match(element('#confirm').innerHTML,/Разрешение конфликтов/);
+  assert.match(element('.conflictWorkspace').innerHTML,/Разрешение конфликтов/);
+  element('.conflictWorkspace').onkeydown({key:'Escape',stopPropagation(){},preventDefault(){}});
+  assert.equal(element('.conflictWorkspace'),null);
   await run('routeTerminal("rebase")');
   assert.match(element('#confirm').innerHTML,/Интерактивный/);
   await run('prefs["host:/test"]="gitlab";prefs["host:/test:gitlab"]="group/project";run("review")');
@@ -537,8 +602,8 @@ async function verify() {
   assert.match(hub(),/Fix &#60;x&#62;/);
   assert.match(hub(),/MR !42/);
   await libraryClick('discussion');
-  assert.match(element('#confirm').innerHTML,/По строкам/);
-  assert.doesNotMatch(element('#confirm').innerHTML,/<script>/);
+  assert.match(element('.libDiscussion').innerHTML,/По строкам/);
+  assert.doesNotMatch(element('.libDiscussion').innerHTML,/<script>/);
   await libraryClick('diff');
   assert.equal(run('state.profile.provider'),'gitlab:work');
   assert.match(element('#body').innerHTML,/reviewFile/);
@@ -548,9 +613,15 @@ async function verify() {
   await run('run("palette")');
   assert.match(element('#actions').innerHTML,/Оболочка по умолчанию/);
   assert.match(element('#actions').innerHTML,/Проверить слияние/);
+  element('form').elements = {head:{value:'develop'},base:{value:'main'}};
   await run('routeTerminal("mergePreview")');
-  assert.match(element('#confirm').innerHTML,/mergeCheck/);
-  element('#confirm').close();
+  assert.match(element('.auditPanel').innerHTML,/mergeCheck/);
+  await element('form').submitted;
+  assert.match(element('pre').textContent,/aaaaaaaaaa/);
+  assert.match(element('pre').textContent,/bbbbbbbbbb/);
+  element('form').oninput();
+  assert.equal(element('pre').textContent,'','Changing revisions must invalidate the preview');
+  element('.auditPanel').dismiss();
   element('input').value = 'test main';
   element('input').oninput();
   assert.match(element('#actions').innerHTML,/repo-0/);
@@ -575,12 +646,20 @@ async function verify() {
   for (const view of ['stage','unstage']) {
     const conflict = create(view,true);
     await conflict.run('launchTerminal()');
-    assert.match(conflict.element('#confirm').innerHTML,/Разрешение конфликтов/);
-    assert.match(conflict.element('#confirm').innerHTML,/Оба по порядку/);
+    assert.match(conflict.element('.conflictWorkspace').innerHTML,/Разрешение конфликтов/);
+    assert.match(conflict.element('.conflictWorkspace').innerHTML,/Оба по порядку/);
     assert.equal(conflict.calls.some(c => c.command === 'stage'),false);
+    const ordinary = create(view);
+    await ordinary.run("dialog=async()=>{throw Error('unexpected confirmation')};launchTerminal()");
+    const actions = ordinary.calls.filter(c=>c.command==='stage');
+    assert.equal(actions.length,1);
+    assert.equal(actions[0].args.staged,view==='stage');
+    assert.equal(actions[0].args.file,'a');
     for (const allow of [false,true]) {
       const test = create(view);
-      await test.run('dialog = async () => ' + allow + ';launchTerminal()');
+      test.run('window.partialFile=true;window.prompts=0');
+      await test.run('dialog = async () => {++window.prompts;return ' + allow + '};launchTerminal()');
+      assert.equal(test.run('window.prompts'),1,'Partially staged files require confirmation');
       const writes = test.calls.filter(c => c.command === 'stage');
       assert.equal(writes.length,Number(allow));
       if (allow) assert.equal(writes[0].args.staged,view==='stage');

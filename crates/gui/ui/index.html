@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="file-layout.css" />
     <link rel="stylesheet" href="native.css" />
     <link rel="stylesheet" href="header.css" />
+    <link rel="stylesheet" href="tree-guides.css">
   </head>
   <body>
     <header>
@@ -33,14 +34,13 @@
       </main>
     </div>
     <footer>
-      <span data-icon="box" data-i18n="ui.local">Local</span><button data-do="log" data-icon="clock" data-i18n="ui.log">Activity log</button>
+      <span data-icon="box" data-i18n="ui.local">Local</span><span id="feedback" role="status"></span><button data-do="log" data-icon="clock" data-i18n="ui.log">Activity log</button>
       <div class="spacer"></div>
       <button type="button" class="supportEgit" data-about aria-haspopup="dialog" data-i18n-title="about.support" data-i18n-aria-label="about.support"><span data-icon="heart"></span><span data-i18n="about.support">Support EGit</span></button>
       <a href="#" data-do="shell" data-icon="mouse" data-i18n-title="ui.settings" data-i18n="ui.settings">Settings</a
       ><button data-do="ai" data-icon="spark" data-i18n="ui.aiAssistant">AI assistant</button>
     </footer>
     <dialog aria-labelledby="modalTitle"></dialog>
-    <div role="status" id="toast" hidden></div>
     <link rel="stylesheet" href="i18n.css">
     <script src="i18n.js"></script>
     <script src="lang-ui.js"></script>
@@ -51,6 +51,11 @@
     <script src="lang-accounts.js"></script>
     <script src="lang-hub.js"></script>
     <script src="lang-library.js"></script>
+    <script src="lang-audit.js"></script>
+    <script src="lang-server-audit.js"></script>
+    <script src="lang-history-audit.js"></script>
+    <link rel="stylesheet" href="history-audit.css">
+    <link rel="stylesheet" href="audit.css">
     <script src="explorer-icons.js"></script>
     <script src="bridge.js"></script>
     <link rel="stylesheet" href="about.css">
@@ -59,9 +64,12 @@
     <script src="file-layout.js"></script>
     <script src="review.js"></script>
     <script src="common.js"></script>
+    <script src="session.js"></script>
+    <script src="history-branches.js"></script>
     <script src="history.js"></script>
     <script src="editor.js"></script>
     <script src="merge-preview.js"></script>
+    <script src="audit.js"></script>
     <script src="operations.js"></script>
     <script src="setup.js"></script>
     <script src="app.js"></script>
@@ -101,6 +109,12 @@
     <link rel="stylesheet" href="file-menu.css">
     <script src="lang-files.js"></script>
     <script src="file-menu.js"></script>
+    <link rel="stylesheet" href="tags.css">
+    <link rel="stylesheet" href="commit-actions.css">
+    <script src="lang-tags.js"></script>
+    <script src="lang-commit.js"></script>
+    <script src="tags.js"></script>
+    <script src="commit-actions.js"></script>
     <script src="navigation.js"></script>
   </body>
 </html>

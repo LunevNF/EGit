@@ -44,6 +44,8 @@ window.hubLibrary = (() => {
     const active = document.activeElement;
     const caret = active?.matches('.remoteHub .libFind') ? active.selectionStart : null;
     window.refreshHub();
+    const rows=document.querySelector('.remoteHub .libRows');
+    if(rows && list.scroll)rows.scrollTop=list.scroll;
     if (caret !== null) focusSearch(caret);
   }
 
@@ -52,7 +54,7 @@ window.hubLibrary = (() => {
     const route = pr ? `<span class="route"><code dir="auto">${esc(item.from || '')}</code>${icon('arrow-right')}<code dir="auto">${esc(item.to || '')}</code></span>` : '';
     const actions = pr ? `<div class="flex wrap">${button('diff', t('ops.changes'), 'file')}
       ${button('discussion',t('ops.discussion'),'pr')}
-      ${item.sha ? button('checks', t('ops.ci'), 'check') : ''}</div><pre hidden class="libChecks" role="status"></pre>` : '';
+      ${item.sha ? button('checks', t('ops.ci'), 'check') : ''}</div><pre hidden class="libChecks" role="status"></pre><div class="libDiscussion"></div>` : '';
     const status = pr
       ? (item.status === 'merged' ? t('lib.mergedState') : item.status === 'closed' ? t('lib.closedState') : '')
       : [date(item.date),item.draft ? t('lib.draft') : '', item.prerelease ? t('lib.preview') : ''].filter(Boolean).join(', ');
@@ -69,7 +71,7 @@ window.hubLibrary = (() => {
     if (context?.key !== key) context = {key,lists:new Map(),filter:'reviews'};
     if (!binding?.project || !binding.provider) {
       current = null;
-      return pane(heading, button('accounts', t('ops.accounts'), 'user-round'), '<p>'+esc(t('lib.bind'))+'</p>');
+      return pane(heading, button('accounts', t('ops.accounts'), 'user-round')+(pr?button('create',t('ops.createRequest'),'plus'):''), '<p>'+esc(t('lib.bind'))+'</p>');
     }
     const gl = isGitLab(binding);
     const op = pr ? context.filter : 'release-list';
@@ -103,58 +105,126 @@ window.hubLibrary = (() => {
 
   const field = (name,label,value='') =>
     `<label>${esc(t(label))}<input name="${name}" required value="${esc(value)}"></label>`;
-  function compose(profile, release = false, draft = null) {
-    if (!profile?.project || !profile.provider) return newReview();
-    const path = state.path;
+  async function compose(profile, release = false, profiles = null) {
+    const path = state.path, id = revision;
+    const bound = Boolean(profile?.provider && profile.project);
+    if (!profiles) profiles = (await repositoryProfiles(path)).profiles;
+    if (path !== state.path || id !== revision || box.open) return;
+    if (!profiles.some(p=>p.provider===profile?.provider) && bound) profiles.push(profile);
+    if (!profiles.length) return window.openAccounts();
+    const prefix = 'host:'+path;
     const target = /^(release|hotfix)\//.test(state.branch) ? 'main' : 'develop';
     const title = release ? t('lib.new') : t('ops.newRequest');
-    const submit = release ? t('ops.publish') : createLabel(profile);
-    modal(title, `<form id="hubCompose" class="hubForm"><small>${esc(profile.project)}</small>
-      ${release ? field('head','ops.tagLabel',draft?.head) : field('head','lib.from',draft?.head ?? state.branch)+field('base','lib.to',draft?.base ?? target)}
-      ${field('subject','ops.title',draft?.subject)}<label>${esc(t('lib.body'))}<textarea name="body">${esc(draft?.body ?? '')}</textarea></label>
-      <span role="alert"></span><div class="libActions">${button('cancel',t('ui.cancel'))}<button class="primary">${esc(submit)}</button></div></form>`);
+    const choice = profiles.find(p=>p.provider===(profile?.provider || prefs[prefix])) || profiles[0];
+    const account = bound ? '<small class="libAccount">'+icon(choice.provider.split(':')[0])+'<bdi>'+esc(serverLabel(choice,profile.project))+'</bdi></small>' :
+      '<label>'+t('ops.platform')+'<select name="provider">'+profiles.map(p=>'<option value="'+esc(p.provider)+'"'+(choice===p?' selected':'')+'>'+esc(serverLabel(p))+'</option>').join('')+'</select></label>'+
+      field('project','ops.project',prefs[prefix+':'+choice.provider] || '');
+    modal(title, '<form id="hubCompose" class="hubForm">'+account+
+      (release ? field('head','ops.tagLabel') :
+        '<div class="libRoute">'+field('head','lib.from',state.branch)+field('base','lib.to',target)+'</div>')+
+      field('subject','ops.title',release?'':state.branch)+
+      '<label>'+esc(t('lib.body'))+'<textarea name="body"></textarea></label>'+
+      (release && !isGitLab(choice)?'<label class="libDraft"><input type="checkbox" name="draft" checked>'+t('lib.draft')+'</label>':'')+
+      '<small role="status"></small><span role="alert"></span><div class="libActions">'+
+      button('cancel',t('ui.cancel'))+'<button class="primary" type="submit"></button></div></form>');
     const form = box.querySelector('#hubCompose');
-    form.onsubmit = async e => {
-      e.preventDefault();
-      const values = new FormData(form);
-      const head = values.get('head').trim(), base = values.get('base')?.trim() || '';
-      const subject = values.get('subject').trim(), body = values.get('body');
-      if (!head || !subject || (!release && (!base || base===head))) {
-        form.querySelector('[role=alert]').textContent = t(!release && base===head ? 'lib.same' : 'ops.missing');
+    const submit = form.querySelector('[type=submit]');
+    const status = form.querySelector('[role=status]'), error = form.querySelector('[role=alert]');
+    const fields = form.elements;
+    const getProfile = () => bound ? profile : {provider:fields.provider.value,project:fields.project.value.trim()};
+    let generation=0,timer;
+    const refresh = () => {
+      clearTimeout(timer);
+      error.textContent='';
+      const token=++generation;
+      const selected=getProfile();
+      const head=fields.head.value.trim();
+      if (release) {
+        const draft=fields.draft?.checked;
+        submit.textContent=draft?t('ops.save'):t('ops.publishRelease');
+        status.textContent=draft?'':t('audit.publish',{tag:head || t('ops.tagLabel')});
         return;
       }
-      if (state.path !== path || pending) return;
-      box.close();
+      submit.textContent=createLabel(selected);
+      const base=fields.base.value.trim();
+      status.textContent='';
+      if (!bound) {status.textContent=t('ops.pushSource');return;}
+      if (!base || !head || base===head) return;
+      status.textContent=t('ops.loading');
+      timer=setTimeout(async()=>{
+        if (!form.isConnected || !box.open || state.path!==path) return;
+        const report=await previewRequest(path,{op:'create',head,base});
+        if (token===generation)status.textContent=report.text;
+      },300);
+    };
+    if (!bound) fields.provider.onchange=()=>{
+      fields.project.value=prefs[prefix+':'+fields.provider.value] || '';
+      refresh();
+    };
+    form.oninput=e=>{
+      if (['head','base','draft'].includes(e.target.name)) refresh();
+    };
+    refresh();
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const selected=getProfile(), head=fields.head.value.trim(), base=fields.base?.value.trim() || '';
+      const subject=fields.subject.value.trim(),body=fields.body.value,draft=!!fields.draft?.checked;
+      if (!selected.project || !head || !subject || (!release && (!base || base===head))) {
+        error.textContent=t(!release && base===head ? 'lib.same' : 'ops.missing');
+        return;
+      }
+      if (state.path!==path || id!==revision || pending || form.inert) return;
+      const preventClose=event=>event.preventDefault();
+      box.addEventListener('cancel',preventClose);
+      box.inert=true;
       lock(true);
       try {
-        const server = await api(profile,'server');
-        const detail = [profile.provider,server,profile.project,release?head:t('ops.route',{from:head,to:base}),subject,body].join('\n');
-        const checks = release ? [] : [previewRequest(path,{op:'create',head,base})];
-        if (!await confirmMerge(release?t('ops.publishRelease'):t('ops.confirmRequest'),detail,submit,checks)) {
-          if (state.path === path) compose(profile, release, {head,base,subject,body});
-          return;
-        }
-        const result = await api(profile,release?'release-described':'create-described',JSON.stringify({title:subject,body}),head,base);
-        if (state.path !== path) return;
-        state.log.unshift(submit + ': ' + subject);
-        context = current = null;
+        const payload={title:subject,body};
+        if (release) payload.draft=draft;
+        const result=await api(selected,release?'release-described':'create-described',JSON.stringify(payload),head,base);
+        if (state.path!==path || id!==revision) return;
+        box.close();
+        context=current=null;
+        state.log.unshift(submit.textContent+': '+subject);
+        prefs[prefix]=selected.provider;
+        prefs[prefix+':'+selected.provider]=selected.project;
         if (release) window.refreshHub();
         else await render('reviews');
-        message(result || submit);
-      } catch (error) { failure(error); }
-      finally { lock(false); }
+        message(result || submit.textContent);
+      } catch (e) {
+        if (box.open && form.isConnected) error.textContent=String(e);
+        else failure(e);
+      } finally {
+        box.removeEventListener('cancel',preventClose);
+        box.inert=false;
+        lock(false);
+      }
     };
   }
 
-  function pushTag() {
-    modal(t('ops.pushTag'),`<form id="hubTag" class="hubForm">${field('tag','ops.tagName')}<small>${esc(t('ops.pushTagHint'))}</small>
-      <div class="libActions">${button('cancel',t('ui.cancel'))}<button class="primary">${esc(t('ops.pushTag'))}</button></div></form>`);
-    box.querySelector('#hubTag').onsubmit = event => {
-      event.preventDefault();
-      const value = new FormData(event.target).get('tag').trim();
-      box.close();
-      perform('push-tag',value).catch(failure);
-    };
+  async function pushTag(anchor) {
+    const toolbar=anchor.closest('section').querySelector('.hubHead');
+    const previous=toolbar.parentElement.querySelector('.libPush');
+    if (previous) { previous.remove();return; }
+    const form=document.createElement('form');
+    form.className='libPush pad stack';
+    form.textContent=t('ops.loading');
+    toolbar.after(form);
+    const path=state.path;
+    try {
+      const [tags,url]=await Promise.all([action('tags'),action('origin')]);
+      if (!form.isConnected || path!==state.path) return;
+      const names=tags.split(/\r?\n/).filter(Boolean);
+      if (!names.length) { form.textContent=t('ops.noTags');return; }
+      form.innerHTML='<small dir="ltr">'+esc(url)+'</small><div class="flex wrap"><label>'+t('ops.tagName')+
+        '<select name="tag">'+names.map(tag=>'<option>'+esc(tag)+'</option>').join('')+'</select></label>'+
+        '<button class="primary">'+t('ops.pushTag')+'</button></div><small>'+t('audit.tagTrigger')+'</small>';
+      form.onsubmit=event=>{
+        event.preventDefault();
+        if (state.path===path) perform('push-tag',form.elements.tag.value,path).catch(failure);
+      };
+      form.querySelector('select').focus();
+    } catch (e) { form.textContent=String(e); }
   }
 
   async function choose(target) {
@@ -162,16 +232,18 @@ window.hubLibrary = (() => {
     const list = current;
     if (key === 'cancel') return box.close();
     if (key === 'accounts') return window.openAccounts(list?.profile.provider);
+    if (!list && key==='create' && !pending) return newReview();
     if (!list || pending) return;
     const {profile,choice} = list;
     if (key === 'create' || key === 'publish') return compose(profile,key==='publish');
-    if (key === 'tag') return pushTag();
+    if (key === 'tag') return pushTag(target);
     if (key === 'diff') {
+      list.scroll=document.querySelector('.remoteHub .libRows')?.scrollTop || 0;
       state.reviews = list.items;
       state.profile = {provider:profile.provider, project:profile.project};
       return showReview(list.items.indexOf(choice));
     }
-    if (key === 'discussion') return advanced('review',{...profile,head:String(choice.number)});
+    if (key === 'discussion') return advanced('review',{...profile,head:String(choice.number),expected:choice.sha,closed:list.op!=='reviews'});
     if (key === 'checks') {
       const info = document.querySelector('.remoteHub .libChecks');
       info.hidden = false;
@@ -188,6 +260,7 @@ window.hubLibrary = (() => {
       list.error = '';
     }
     const scroll = target.closest('.libRows')?.scrollTop || 0;
+    if(key==='item') list.scroll=scroll;
     window.refreshHub();
     const rows = document.querySelector('.remoteHub .libRows');
     if (rows) rows.scrollTop = scroll;

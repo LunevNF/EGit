@@ -45,6 +45,13 @@
   window.__TAURI__={event:{listen:async()=>()=>{}}};
   window.invoke=async(cmd,p={})=>{
     switch(cmd) {
+      case 'commit_details': return data.history.find(c=>c.hash===p.hash);
+      case 'branch_refs': return data.history.flatMap(c => {
+        if (!c.refs || c.refs.startsWith('tag: ')) return [];
+        const name = c.refs.replace(/^HEAD -> /,'');
+        return [{name,hash:c.hash,remote:name.startsWith('origin/'),upstream:name==='main'?'origin/main':'',
+          ahead:name==='main'?data.status.ahead:0,behind:name==='main'?data.status.behind:0}];
+      });
       case 'window_control': return false;
       case 'language': return lang;
       case 'shell_default': return 'gui';

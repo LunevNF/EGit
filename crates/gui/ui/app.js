@@ -7,6 +7,14 @@ let revision = 0,
   timer,
   projects = [],
   state = { view: 'catalog', path: '', root: prefs.root || '', pro: prefs.mode !== 'easy', log: [] };
+const desktopSession = navigationStore('desktop',()=>{
+  if (!state.path || !state.working) return;
+  const row = state.working[state.currentFiles.get('changes')];
+  return {path:state.path, root:state.root, scopeRef:state.scope ? state.scopeRef : '',
+    view:['revision','pair','blame'].includes(state.view)?'history':state.view,
+    selectedSha:state.selected, scope:state.scope, scroll:state.graphScroll,
+    file:row?.path,fileMode:row?.mode};
+});
 const tabs = [
   ['history', t('ui.history'), 'clock'],
   ['changes', t('ui.changes'), 'file'],
@@ -18,10 +26,9 @@ const kinds = ['feature', 'release', 'hotfix'];
 const fileName = (path) => path.split(/[\\/]/).filter(Boolean).pop() || path;
 const action = (op, value = '', path = state.path) => invoke('action', { path, op, value });
 function message(text) {
-  $('#toast').textContent = String(text);
-  $('#toast').hidden = false;
+  $('#feedback').textContent = String(text);
   clearTimeout(timer);
-  timer = setTimeout(() => ($('#toast').hidden = true), 3200);
+  timer = setTimeout(() => ($('#feedback').textContent = ''), 3200);
 }
 function modal(title, content) {
   box.innerHTML =
@@ -59,8 +66,7 @@ function dialog(title, text, label) {
 }
 function failure(e) {
   if (String(e) === 'EGIT_NOT_ROOT') e = t('ui.gitRoot');
-  state.log.unshift(t('ui.error') + ' ' + String(e));
-  dialog(t('ui.operationFailed'), String(e));
+  auditResult(t('ui.operationFailed'),String(e));
 }
 function lock(value) {
   pending = value;
@@ -94,6 +100,8 @@ function remember(item) {
   projects = [item, ...projects.filter(other)];
 }
 function frame(view) {
+  document.querySelector('.auditPanel')?.dismiss?.(false);
+  if (typeof closeHistoryMenu === 'function') closeHistoryMenu();
   document.querySelector("#branchPicker")?.closePicker?.();
   // openRepo can replace state before this frame releases the previous catalog.
   if (workspace.view) {
@@ -102,6 +110,7 @@ function frame(view) {
     workspace.view = null;
   }
   state.view = view;
+  desktopSession.schedule();
   document.body.classList.toggle('focus', false);
   document.body.classList.toggle('pro', state.pro);
   $('#top').innerHTML = '';
@@ -129,6 +138,10 @@ function frame(view) {
 }
 async function render(view = state.view) {
   if (!state.path) view = 'catalog';
+  if (view === 'operations') {
+    if (!$('#body').firstElementChild) await render('history');
+    return operations(view);
+  }
   if (view === 'branches') {
     await render('history');
     if (state.view === 'history') return pickBranch();
@@ -163,7 +176,6 @@ async function render(view = state.view) {
       case 'hosting':
         return hosting();
       case 'server':
-      case 'operations':
         return await operations(view);
     }
   } catch (e) {
@@ -174,9 +186,11 @@ async function render(view = state.view) {
   }
 }
 async function openRepo(path, initial = false, launch = {}) {
+  if (state.path!==path) desktopSession.save();
+  const saved = launch.resume ? desktopSession.restore(path) : null;
   const token = ++revision;
   try {
-    const status = await invoke('status', { path });
+    const [status,branchIndex] = await Promise.all([invoke('status',{path}), readBranchIndex(path)]);
     if (!status.upstream) {
       const remotes = await action('remotes', '', path);
       status.hasOrigin = remotes.split(/\r?\n/).includes('origin');
@@ -216,7 +230,7 @@ async function openRepo(path, initial = false, launch = {}) {
       root,
       pro,
       status,
-      branch: status.branch,
+      branch: status.branch, branchIndex,
       working,
       picked: new Set(),
       pickAnchor: null,
@@ -228,6 +242,16 @@ async function openRepo(path, initial = false, launch = {}) {
       paths: null,
     });
     remember({ name: fileName(path), path, branch: status.branch, kind: 'Git' });
+    if (saved) {
+      launch = {...launch,view:saved.view};
+      const index = working.findIndex(row=>row.path===saved.file && row.mode===saved.fileMode);
+      state.currentFiles.set('changes',Math.max(0,index<0 ? working.findIndex(row=>row.path===saved.file) : index));
+      state.selected = saved.selectedSha;
+      state.scope = saved.scope;
+      state.scopeRef = saved.scopeRef;
+      state.graphScroll = saved.scroll;
+      state.filter = state.historyFile = '';
+    }
     const file = launch.file || '';
     if (file) {
       const n = working.findIndex((row) => row.path === file);
@@ -249,7 +273,7 @@ async function openRepo(path, initial = false, launch = {}) {
       if (state.conflicts.has(file)) return advanced('conflict', {file});
       const staged = view==='stage';
       const title=staged?t('ui.stageFile'):t('ui.unstageFile');
-      if (await dialog(title+'?', path+'\n'+file,title)) await mutate('stage',{path,file,staged},title);
+      if (await approveIndexChange(working.filter(row=>row.path===file),staged)) await mutate('stage',{path,file,staged},title);
       return;
     }
     if (view === 'compare') {
@@ -264,10 +288,11 @@ async function openRepo(path, initial = false, launch = {}) {
     if (token !== revision) return;
     if (launch.scanFolder && String(e) === 'EGIT_NOT_ROOT') return scan(path);
     await render('catalog');
+    if (launch.resume && initial) return;
     if (!initial || launch.view === 'compare' || String(e) !== 'EGIT_NOT_ROOT') failure(e);
   }
 }
-async function mutate(command, args, note, next = 'changes', { notify = true } = {}) {
+async function mutate(command, args, note, next = 'changes') {
   if (pending) return;
   lock(true);
   try {
@@ -281,7 +306,6 @@ async function mutate(command, args, note, next = 'changes', { notify = true } =
     }
     state.log.unshift(note);
     await openRepo(args.path, false, { view: next });
-    if (notify) message(note);
   } catch (e) {
     await openRepo(args.path, false, { view: 'changes' });
     failure(e);
@@ -298,12 +322,12 @@ async function stageRow(n) {
     await render('changes');
     return advanced('conflict', { file: row.path });
   }
+  if (!await approveIndexChange([row],staged)) return;
   await mutate(
     'stage',
     { path: state.path, file: row.path, staged },
     (staged ? t('ui.staged') + ' ' : t('ui.unstaged') + ' ') + row.path,
     'changes',
-    { notify: false },
   );
 }
 async function stageBlock(n, index) {
@@ -316,7 +340,6 @@ async function stageBlock(n, index) {
     { path: state.path, file: row.path, staged, patch: row.raw, index },
     t('ui.updatedHunk') + ' ' + (index + 1),
     'changes',
-    { notify: false },
   );
 }
 async function stageAll(add, rows = state.working) {
@@ -325,6 +348,7 @@ async function stageAll(add, rows = state.working) {
   const list = rows.filter((row) => (add ? row.mode !== 'staged' : row.mode === 'staged'));
   if (!list.length) return;
   if (list.some(row => row.conflict)) return message(t('ui.resolveConflictsOneFileAt'));
+  if (!await approveIndexChange(list,add)) return;
   const scroll = $('.fileTree')?.scrollTop;
   const toolbar = $('.fileTools');
   const busy = setTimeout(() => {
@@ -352,18 +376,6 @@ async function stageAll(add, rows = state.working) {
 async function commit() {
   if (state.conflicts.size) return message(t('ui.resolveConflictsBeforeCommitting'));
   if (!state.staged.size || !state.draft.trim()) return message(t('ui.selectFilesAndEnterA'));
-  if (
-    !(await dialog(
-      t('ui.commitTo') + ' ' + state.branch + '?',
-      state.path +
-        '\n\n' +
-        state.draft +
-        '\n\n' +
-        [...state.staged].map((i) => state.working[i].path).join('\n'),
-      t('ui.createCommit'),
-    ))
-  )
-    return;
   return mutate('commit', { path: state.path, message: state.draft }, t('ui.commitCreated'), 'history');
 }
 async function ai() {
@@ -382,7 +394,7 @@ async function ai() {
     !(await dialog(
       t('ui.suggestACommitMessage'),
       server +
-        '\n' + t('ui.theEntireStagedPatchWill'),
+        '\n' + t('ui.theEntireStagedPatchWill') + '\n\n' + [...state.staged].map(i=>state.working[i].path).join('\n'),
       t('ui.sendPatch'),
     ))
   )
@@ -390,10 +402,11 @@ async function ai() {
   lock(true);
   try {
     const suggestion = await action('suggest');
-    if (await dialog(t('ui.commitMessage'), suggestion, t('ui.addToDraft'))) {
+    if (token!==revision) return;
+    suggestDraft($('#draft'),suggestion,()=>{
       state.draft += (state.draft ? '\n' : '') + suggestion;
-      await render('changes');
-    }
+      $('#draft').value = state.draft;
+    });
   } finally {
     lock(false);
   }
@@ -437,13 +450,24 @@ function sidebar() {
     (p.kind
       ? ''
       : btn('branches', '<span class="ell">' + esc(state.branch) + '</span>' + icon('down', 13), 'branch') +
-        symbol('new', t('ui.newBranch'), 'plus'));
+        symbol('new', t('ui.newBranch'), 'plus') +
+        (state.view==='history'?symbol('tag',t('ops.tags'),'tag'):''));
   $('#context [data-do=switchProject]').title = p.path;
   if (!p.kind) $('#context [data-do=branches]').title = state.branch;
   $('header .search').title = t('ui.quickSearch') + ' (Ctrl+K)';
   $('#sync').innerHTML = ['catalog','server','flow','reviews','releases'].includes(state.view) || p.kind
     ? ''
     : syncBar(state.status);
+  $('#commitActions')?.remove?.();
+  if (view === 'history' && path && $('#sync').insertAdjacentHTML) {
+    $('#sync').insertAdjacentHTML('beforebegin',
+      '<button class="outline" type="button" id="commitActions" aria-label="'+esc(t('commit.actions'))+'" data-tip="'+esc(t('commit.hint'))+'" aria-haspopup="menu" aria-expanded="false">'+
+      icon('branch',16)+'<span>'+esc(t('commit.actions'))+'</span>'+icon('down',13)+'</button>');
+    $('#commitActions').onclick = event => {
+      const row = $('#rows .current');
+      if (row && !pending) openCommitActions({anchor:event.currentTarget, hash:row.dataset.historyHash});
+    };
+  }
   $('footer span').textContent = p.path;
 }
 function matches(p, q) {
@@ -465,7 +489,9 @@ function results(q, commands = false, choices = projects) {
     ['theme', t('ui.theme'), 'sun'],
     ['server', t('ui.setUpServer'), 'server'],
     ['refresh', t('ui.refresh'), 'sync'],
-    ['operations', t('ui.operations'), 'branch'],
+    ['stash',t('ops.stashes'),'clock'],
+    ['tag',t('ops.tags'),'tag'],
+    ['worktree',t('ops.worktrees'),'folder'],
     ['mergePreview', t('ui.previewMerge'), 'branch'],
     ['conflict', t('ui.resolveConflicts'), 'edit'],
     ['rebase', 'Rebase', 'branch'],
@@ -512,7 +538,8 @@ function quickSwitch(scoped) {
   paletteProjects = group ? group.items : projects.slice();
   modal(group ? group.path : t('ui.quickSwitch'),
     '<input id="paletteQuery" aria-label="' + t('ui.search') + '" placeholder="' + t('ui.nameBranchPath') +
-    '"><div class="list" id="paletteResults"></div>' + (group ? btn('catalog', t('ui.allProjects'), 'tree', 'dialog-action') : ''));
+    '"><div class="list" id="paletteResults"></div>' + (scoped && state.pro && state.path ? btn('worktree',t('ops.worktrees'),'folder','dialog-action') : '') +
+    (group ? btn('catalog', t('ui.allProjects'), 'tree', 'dialog-action') : ''));
   const input = $('#paletteQuery');
   const paint = () => { $('#paletteResults').innerHTML = results(input.value, !group, paletteProjects); };
   paint();

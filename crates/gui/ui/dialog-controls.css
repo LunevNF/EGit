@@ -98,7 +98,8 @@ dialog .rewriteForm pre {max-height:14vh;overflow:auto}
 dialog .rewriteForm :is(code,p) {overflow-wrap:anywhere;margin:0}
 
 /* Inline actions follow the surrounding text metrics, including in the console. */
-:is(dialog, #body, #workspace, #confirm) :is(.accounts,.about-info,.remoteHub) button.inlineIcon {
+:is(dialog, #body, #workspace, #confirm) :is(.accounts,.about-info,.remoteHub) button.inlineIcon,
+.auditPanel .auditItems button.inlineIcon {
   display:inline-flex;
   align-items:center;
   justify-content:center;

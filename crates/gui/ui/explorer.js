@@ -306,19 +306,86 @@
       const i=rows.push(p)-1;
       const parent=parentPath(p.path);
       const stamp=activity(p);
+      const others=sync.branches?.(p) || [];
+      const paired=others.filter(b=>b.behind!=null).length;
+      const incoming=others.some(b=>b.behind), outgoing=others.some(b=>b.ahead);
+      const tone=others.some(b=>b.ahead && b.behind)?'both':incoming?'incoming':outgoing?'outgoing':'remote';
+      const preview=others.length ? `<button class="branchSignal" data-act="activity" data-tone="${tone}"
+        aria-expanded="false" aria-label="${t('batch.other')} (${paired}), ${t('branch.remoteOnly')} (${others.length-paired})">${paired?mark('branch',14)+paired:''}${others.length>paired?`<span class="remoteOnly">${mark('server',13)}${others.length-paired}</span>`:''}</button>` : '';
       const converted=stamp ? dates.format(stamp*1000) : '';
       return `<div class="repoLine ${model.active&&key(p.path)===key(model.active)?'active':''} ${order==='feed'?'inFeed':''}" data-row="${i}" style="--level:${level}">
         <label><input type="checkbox" aria-label="${esc(t('explorer.select',{path:p.path}))}" ${sync.checked(p)?'checked':''}></label>
-        <button data-act="history" class="repoTitle" data-tip="${esc(p.path)}">
+        <div class="repoIdentity"><button data-act="history" class="repoTitle" data-tip="${esc(p.path)}">
           ${mark(window.repoGlyph(p.provider),16)}<span class="ell">${esc(p.name)}${order==='feed'?`<small class="ell">${esc(parent)}</small>`:''}</span>
-          <span class="catalogBranch" data-tip="${esc(sync.branch(p))}">${mark('branch',14)}<bdi class="ell">${esc(sync.branch(p))}</bdi></span>
         </button>
+          <span class="catalogBranch">${mark('branch',14)}<bdi class="ell" data-tip="${esc(sync.branch(p))}">${esc(sync.branch(p))}</bdi>${preview}</span>
+        </div>
         ${sync.row(p)}
         <time data-tip="${stamp?esc(t('explorer.last',{date:converted})):''}">${age(stamp)}</time>
         ${action('repoStar','star',stars.has(p.path)?t('explorer.unstar'):t('explorer.star'),stars.has(p.path))}
         ${action('history','clock',t('ui.history'))}${action('changes','file',t('ui.changes'))}
       </div>`;
     }
+    function branchPopup(anchor) {
+      if(anchor.getAttribute('aria-expanded')==='true')return;
+      const project=rows[anchor.closest('[data-row]').dataset.row];
+      const branches=sync.branches(project).slice().sort((a,b)=>
+        Number(a.behind==null)-Number(b.behind==null) || b.time-a.time);
+      closeMenu?.();
+      const popup=document.createElement('section');
+      popup.className='branchPopup';
+      popup.popover='auto';
+      popup.tabIndex=0;
+      popup.setAttribute('aria-label',t('batch.other'));
+      const paired=branches.filter(b=>b.behind!=null).length;
+      popup.innerHTML=`<section class="branchCaption">${mark('branch',15)}${t('batch.other')} (${paired})<bdi class="ell">${esc(project.name)}</bdi></section>`+
+        branches.map((b,index)=>{
+          const delta=branchDelta(b);
+          const tone=b.behind==null?'remote':b.ahead&&b.behind?'both':b.behind?'incoming':'outgoing';
+          const pair=b.local && !b.name.endsWith('/'+b.local)?esc(b.local)+' <span class="refDirection">'+mark('back',14)+'</span> '+esc(b.name):esc(b.name);
+          const divider=index===paired?`<section class="branchCaption remoteOnly">${mark('server',14)}${t('branch.remoteOnly')} (${branches.length-paired})</section>`:'';
+          return `${divider}<div data-tone="${tone}">${mark('branch',14)}<bdi>${pair}</bdi><strong>${delta}</strong>
+            <small>${esc(b.author)}</small><time>${esc(dates.format(b.time*1000))}</time></div>`;
+        }).join('');
+      container.append(popup);
+      const events=new AbortController();
+      const listen=(target,type,fn)=>target.addEventListener(type,fn,{signal:events.signal});
+      let timer;
+      function close(){
+        clearTimeout(timer);
+        events.abort();
+        anchor.setAttribute('aria-expanded','false');
+        popup.remove();
+        if(closeMenu===close)closeMenu=null;
+      }
+      closeMenu=close;
+      const delay=()=>{clearTimeout(timer);timer=setTimeout(close,220);};
+      for(const node of [anchor,popup]){
+        listen(node,'pointerenter',()=>clearTimeout(timer));
+        listen(node,'pointerleave',delay);
+      }
+      listen(window,'keydown',e=>{
+        if(e.key==='Escape'){ e.preventDefault(); close(); anchor.focus({preventScroll:true}); }
+      });
+      const outside=e=>{if(!popup.contains(e.target)&&!anchor.contains(e.target))close();};
+      listen(window,'pointerdown',outside);
+      listen(window,'focusin',outside);
+      listen(list,'scroll',close);
+      listen(window,'resize',close);
+      listen(popup,'toggle',e=>{if(e.newState==='closed')close();});
+      anchor.setAttribute('aria-expanded','true');
+      popup.showPopover?.();
+      const r=anchor.getBoundingClientRect(), gap=6;
+      popup.style.left=Math.max(gap,Math.min(r.left,innerWidth-popup.offsetWidth-gap))+'px';
+      const below=innerHeight-r.bottom;
+      const down=below>=popup.offsetHeight+gap || below>=r.top;
+      popup.style.maxHeight=Math.min(360,(down?below:r.top)-2*gap)+'px';
+      popup.style.top=(down?r.bottom+gap:r.top-gap-popup.offsetHeight)+'px';
+    }
+    list.onpointerover=e=>{
+      const anchor=e.target.closest('.branchSignal');
+      if(anchor&&e.pointerType!=='touch')branchPopup(anchor);
+    };
     function draw() {
       if(pressed!==null){deferred=true;return;}
       deferred=false;
@@ -332,7 +399,7 @@
       if(order!=='name') for(const n of nodes) recent.set(n,n.items.reduce((max,p)=>Math.max(max,activity(p)),0));
       const words=query.value.trim().toLowerCase().replaceAll('\\','/').split(/\s+/).filter(Boolean);
       const matches=!words.length ? current.items : current.items.filter(p=>{
-        const search=[p.name,p.path,sync.branch(p),p.kind,p.provider].join(' ').toLowerCase().replaceAll('\\','/');
+        const search=[p.name,p.path,sync.branch(p),...(sync.branches?.(p)||[]).flatMap(b=>[b.name,b.author]),p.kind,p.provider].join(' ').toLowerCase().replaceAll('\\','/');
         return words.every(w=>search.includes(w));
       });
       sync.paint(current,matches);
@@ -381,18 +448,27 @@
       const html=order==='feed'?[...visible].sort(byRepo).map(p=>repoRow(p,0)).join(''):section(current,0);
       sync.visible(rows);
       const empty=model.busy?'ui.findingProjects':words.length||current.items.length?'ui.noResultsTryPartOf':model.scanned?'catalog.none':'catalog.empty';
+      if(list.querySelector('.branchSignal[aria-expanded=true]'))closeMenu?.();
+      const draft = list.querySelector('#newFolder');
+      const editing = draft?.contains(document.activeElement);
+      const keepDraft = draft && list.dataset.folder===current.path;
+      list.dataset.folder = current.path;
       list.innerHTML=html ? repoHeader()+html : (disk && markable(current) && !words.length && !current.items.length && !model.busy
         ? `<div class="empty"><div class="nextSteps"><button data-act="mkdir">${mark('folder')}${t('explorer.newFolder')}</button>
           <button data-act="init">${mark('plus')}${t('ui.initGit')}</button>
           <button data-act="clone">${mark('pull')}${t('ui.clone')}</button></div></div>`
         : `<div class="empty">${t(empty)}</div>`);
+      if (keepDraft) {
+        list.prepend(draft);
+        if (editing) draft.elements.name.focus({preventScroll:true});
+      }
       connectRows(list);
       if (focused?.dataset?.column) list.querySelector('[data-column="'+focused.dataset.column+'"]')?.focus({preventScroll:true});
       left.scrollTop=leftTop;
       list.scrollTop=listTop;
       if(focusedProject) {
         const index=rows.findIndex(p=>p.path===focusedProject.path);
-        const selector=focused.matches('input')?'input':focused.matches('.repoTitle')?'.repoTitle':'.mini[data-act="'+focused.dataset.act+'"]';
+        const selector=focused.matches('input')?'input':focused.matches('.repoTitle')?'.repoTitle':focused.matches('.branchSignal')?'.branchSignal':'.mini[data-act="'+focused.dataset.act+'"]';
         list.querySelector('[data-row="'+index+'"] '+selector)?.focus({preventScroll:true});
       } else if(focusArea && focused.dataset.act) {
         const which=focusNode?'[data-node="'+focusNode.dataset.node+'"] ':'';
@@ -568,13 +644,18 @@
       const line=e.target.closest('[data-row]');
       if(line){
         const repo=rows[line.dataset.row];
+        if(b?.dataset.act==='activity'){
+          branchPopup(b);
+          container.querySelector('.branchPopup')?.focus({preventScroll:true});
+          return;
+        }
         if(b?.dataset.act==='repoStar'){
           toggle(stars,repo.path);
           if(stars.has(repo.path)) rebuild();
           refreshMarks();
           return;
         }
-        if(!e.target.closest('label,input')) model.onOpen(repo,b?.dataset.act||'history');
+        if(!e.target.closest('label,input')) model.onOpen(repo,b?.dataset.act||'history',!b || b.matches?.('.repoTitle'));
         return;
       }
       if(!b){

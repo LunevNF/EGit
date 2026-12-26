@@ -111,19 +111,39 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, area: Rect, t: Palette) {
     let w = area.width as usize;
     let indent = |depth: usize| (depth * 2).min(w.saturating_sub(16));
     let rows = visible(app, area.height as usize);
+    // Resolve sibling continuations backwards within the visible page.
+    let mut pending = Vec::new();
+    let mut guides = Vec::with_capacity(rows.len());
+    for row in rows.iter().rev() {
+        let depth = match row {
+            Row::Folder(d, _) | Row::File(_, d, _) => indent(*d) / 2,
+            Row::Path(..) => 0,
+        };
+        pending.resize(depth + 1, false);
+        let mut line = String::new();
+        for (i, sibling) in pending.iter().enumerate().skip(1) {
+            line.push_str(match (i == depth, sibling) {
+                (true, true) => "├╌",
+                (true, false) => "└╌",
+                (false, true) => "╎ ",
+                (false, false) => "  ",
+            });
+        }
+        pending[depth] = true;
+        guides.push(line);
+    }
     let page = rows
         .iter()
         .filter(|row| matches!(row, Row::File(..)))
         .count()
         .max(1);
     let mut targets = Vec::new();
-    for (y, row) in rows.into_iter().enumerate() {
+    for (y, (row, guide)) in rows.into_iter().zip(guides.into_iter().rev()).enumerate() {
         let pos = Rect::new(area.x, area.y + y as u16, area.width, 1);
         let target_index = targets.len();
         let (n, line) = match row {
-            Row::Folder(depth, folder) => {
-                let pad = " ".repeat(2 + indent(depth));
-                let title = format!("{pad}▾ {folder}/");
+            Row::Folder(_, folder) => {
+                let title = format!("  {guide}▾ {folder}/");
                 frame.render_widget(fit(&title, w).fg(t.key), pos);
                 continue;
             }
@@ -137,14 +157,14 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, area: Rect, t: Palette) {
                 (n, Line::from(line.fg(t.dim)))
             }
             Row::File(n, depth, file) => {
-                let left = 2 + indent(depth);
+                let left = 2 + indent(depth) / 2 * 2;
                 let mut parts = vec![
                     if n == app.cursor[2] {
                         "▎".fg(t.key)
                     } else {
                         " ".into()
                     },
-                    " ".repeat(left - 1).into(),
+                    format!(" {guide}").fg(t.dim),
                 ];
                 let code = if app.comparison.active() {
                     app.patch.files[n].code

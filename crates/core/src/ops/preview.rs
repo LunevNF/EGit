@@ -50,5 +50,6 @@ pub(super) fn predict(path: &str, value: &str) -> Result<String, String> {
     let tree = fields.next().ok_or(text(NO_TREE))?;
     oid(tree)?;
     let files: Vec<_> = fields.filter(|name| !name.is_empty()).collect();
-    Ok(json!({"base":base, "head":head, "clean":clean, "files":files}).to_string())
+    let fast_forward = clean && run(path, &["merge-base", "--is-ancestor", &base, &head]).is_ok();
+    Ok(json!({"base":base, "head":head, "clean":clean, "files":files, "fast_forward":fast_forward}).to_string())
 }
