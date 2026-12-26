@@ -11,6 +11,9 @@ const read = file => fs.readFileSync(path.join(__dirname, '../crates/gui/ui', fi
 const scripts = [...read('terminal.html').matchAll(/<script (?:defer )?src="([^"]+)"/g)].map(m => m[1]);
 const normalize = text => text.replaceAll('\r\n','\n');
 assert.equal(normalize(read('terminal.css')), normalize(read('../../../prototype/terminal.css')));
+assert.doesNotMatch(read('terminal.html') + read('terminal.js') + read('terminal-projects.js'), /[⌘⚙⇄✓▁└]/);
+assert.match(read('terminal.js'), /icon\('swap',17\)/);
+assert.match(read('terminal.js'), /icon\(glyph,18\)/);
 // Structural checks only. Browser screenshots verify the resulting pixel grid.
 const controls = normalize(read('terminal-tools.css')).replace(/\/\*[\s\S]*?\*\//g, '');
 function sharedRule(selectors) {

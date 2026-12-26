@@ -173,10 +173,10 @@ function renderHistory() {
     '/' +
     repo.log.length;
   $('#remote').title = repo.historyFile || repo.upstream || repo.remote || '';
-  if (repo.historyFile) $('#remote').innerHTML = button('fullHistory', '× ' + escapeText(repo.historyFile));
+  if (repo.historyFile) $('#remote').innerHTML = button('fullHistory', icon('close',15) + escapeText(repo.historyFile));
   $('#pair').innerHTML =
     button('pinA', 'A ' + escapeText(repo.a?.hash.slice(0, 7) ?? t('term.start')), repo.a ? 'from' : '') +
-    button('swap', '⇄', 'swap') +
+    button('swap', icon('swap',17), 'swap') +
     button('pinB', 'B ' + escapeText(repo.b?.hash.slice(0, 7) ?? t('term.end')), repo.b ? 'to' : '') +
     button('clear', t('term.reset'), 'clear') +
     button('commitActions', icon('more', 15), 'termActions');
@@ -191,7 +191,8 @@ function renderHistory() {
       openCommitActions({ anchor: menu, hash: currentCommit().hash });
   };
   $('#pair .swap').disabled = !comparing();
-  $('#pair .swap').title = t('term.swapTitle');
+  $('#pair .swap').setAttribute('aria-label',t('term.swapTitle'));
+  $('#pair .swap').dataset.tip = t('term.swapTitle');
   $('#pair .clear').disabled = !repo.a && !repo.b;
   $('#pair [data-action=pinA]').title = t('term.startTitle');
   $('#pair [data-action=pinB]').title = t('term.endTitle');
@@ -204,7 +205,7 @@ function renderHistory() {
         const hash = escapeText(c.hash.slice(0, 7));
         const name = escapeText(c.title);
         return `<div data-history-hash="${esc(c.hash)}" class="historyRow${i === repo.commit ? ' selected' : ''}">
- <button type="button" class="marker ${marker === 'A' ? 'from' : marker === 'B' ? 'to' : ''}" aria-label="${escapeText(t('term.compareHash', { hash }))}" aria-pressed="${marker !== ' '}" title="${escapeText(t('term.choosePair'))}" data-action="pin-${i}">[${marker}]</button>
+ <button type="button" class="marker ${marker === 'A' ? 'from' : marker === 'B' ? 'to' : ''}" aria-label="${escapeText(t('term.compareHash', { hash }))}" aria-pressed="${marker !== ' '}" title="${escapeText(t('term.choosePair'))}" data-action="pin-${i}"><span class="termBox">${marker}</span></button>
  <button class="commit" data-action="commit-${i}">${graph(i)}<span class="hash">${hash}</span>${tag}<span class="clip" data-tip="${name}">${name}</span><small class="author" data-tip="${escapeText(c.author)}" data-tip-detail="${escapeText(c.email || '')}">${escapeText(c.author)}</small><small class="age">${escapeText(shortCommitDate(c.date))}</small></button></div>`;
       })
       .join('') ||
@@ -306,7 +307,7 @@ function renderFileRows(files, pair) {
       return `<button type="button" class="row file${selected}" data-action="${action}">${indent}${status}${label}<small class="ok">+${file.added}</small><small class="del">−${file.removed}</small></button>`;
     }
     const toggleLabel = file.conflict ? t('term.resolve') + ': ' + file.path : t('term.toggleIndex', { path: file.path });
-    const toggle = `<button type="button" class="toggle ${staged ? 'ok' : 'muted'}" data-action="stage-${index}" aria-pressed="${staged}" aria-label="${escapeText(toggleLabel)}">${staged ? '[x]' : '[ ]'}</button>`;
+    const toggle = `<button type="button" class="toggle ${staged ? 'ok' : 'muted'}" data-action="stage-${index}" aria-pressed="${staged}" aria-label="${escapeText(toggleLabel)}">${staged ? '<span class="termBox">'+icon('check',14)+'</span>' : '<span class="termBox"></span>'}</button>`;
     return `<div class="row file${selected}">${indent}${toggle}${status}${button(action, label + part, 'clip')}</div>`;
   }).join('') || '<p class="empty">' + t(pair ? 'term.same' : 'term.clean') + '</p>';
 }
@@ -382,7 +383,7 @@ function paint() {
 
   $('#location').title = displayPath(repo);
   $('#location').innerHTML =
-    `<b><bdi dir="ltr">${escapeText(displayPath(repo))}</bdi></b><br>└─ <span class="ok">${escapeText(repo.branch)}</span>`;
+    `<b><bdi dir="ltr">${escapeText(displayPath(repo))}</bdi></b><br><span class="ok termBranch">${icon('branch',14)}${escapeText(repo.branch)}</span>`;
   $('#mode').textContent = pro ? t('term.pro') : t('term.easy');
 
   $('#termSync').innerHTML = memory.has(repo.path) ? syncBar(repo, true) : '';
@@ -393,9 +394,10 @@ function paint() {
     const n = 20 - day + localDay(new Date(entry.date));
     if (n >= 0 && n <= 20) counts[n]++;
   }
+  const peak = Math.max(1,...counts);
   $('.activity').innerHTML =
-    t('term.activity') + '<b>' +
-    counts.map((n) => '▁▂▃▄▅▆▇█'[Math.round((n * 7) / Math.max(1, ...counts))]).join('') +
+    t('term.activity') + '<b aria-hidden="true">' +
+    counts.map(n=>'<i style="height:'+Math.max(2,Math.round(16*n/peak))+'px"></i>').join('') +
     '</b>';
   $('.activity').title = t('term.activityTitle', { count: counts.reduce((n, x) => n + x, 0) });
   $('nav').innerHTML = (
@@ -1099,9 +1101,14 @@ const clock = () => ($('time').textContent = new Date().toLocaleTimeString(uiLan
 clock();
 setInterval(clock, 1000);
 async function start() {
+  for (const [action, glyph] of [['palette','commands'],['settings','settings']]) {
+    $('header [data-action="'+action+'"]').innerHTML = icon(glyph,18);
+  }
   const picker = $('#theme');
   picker.innerHTML += window.egitPalettes.map(([id, name]) =>
     '<option value="' + id + '">' + name + '</option>').join('');
+  const standard = ['cyber','matrix','mono','paper'];
+  Array.from(picker.options).forEach((opt,i)=>{opt.dataset.palette = standard[i] || opt.value;});
   const saved = localStorage.terminalTheme;
   const valid = ['Кибер','Матрица','Чёрно-белая','Бело-чёрная',...window.egitPalettes.map(([id]) => id)];
   picker.value = document.documentElement.dataset.theme = valid.includes(saved) ? saved : 'Кибер';

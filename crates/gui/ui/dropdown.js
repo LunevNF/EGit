@@ -86,6 +86,13 @@
         item.setAttribute('aria-selected', String(opt.selected));
         item.innerHTML = window.explorerIcon('check', 15) + '<span dir="auto"></span>';
         item.lastElementChild.textContent = opt.label;
+        if (opt.dataset.palette) {
+          const sample = document.createElement('i');
+          sample.dataset.palette = opt.dataset.palette;
+          sample.className = 'themeSample';
+          sample.setAttribute('aria-hidden','true');
+          item.lastElementChild.before(sample);
+        }
         if (opt.lang) item.lang = opt.lang;
         item.onclick = event => {
           event.stopPropagation();
