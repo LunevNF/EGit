@@ -33,7 +33,7 @@ function projectCounters(r) {
       esc(t('term.cachedStatus')) + ' ' + count + '</small><small class="snapshotSync">' +
       syncCount(status,true) + syncCount(status,false) + '</small>' + hint;
   }
-  return '<small class="' + (count ? 'warn' : 'ok') + '">' + (count ? '± ' + count : '✓') +
+  return '<small class="' + (count ? 'warn' : 'ok') + '">' + (count ? icon('file',14) + count : icon('check',15)) +
     '</small><small>' + syncCount(status,true) + syncCount(status,false) + '</small>' + hint;
 }
 // Row order can change as the reader discovers recent edits. A folder action
