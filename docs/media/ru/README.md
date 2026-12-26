@@ -31,6 +31,14 @@
 | [![Проекты, репозитории и избранное](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/projects.jpg) | [![Сервер и синхронизация](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/server-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/server.jpg) |
 
 
+| Активность других веток | Git Flow |
+|---|---|
+| [![Активность других веток](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/activity-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/activity.jpg) | [![Git Flow](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/flow-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/flow.jpg) |
+
+| Действия с коммитом | Поиск по всей истории |
+|---|---|
+| [![Действия с коммитом](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/actions-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/actions.jpg) | [![Поиск по всей истории](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/search-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/gallery/docs/media/ru/search.jpg) |
+
 ## Файлы и коммиты
 
 | Индекс и сообщение коммита | Действия с файлом |
