@@ -26,6 +26,10 @@ The demo repository has 625 commits. History opens with 300 and loads more as yo
 |---|---|
 | [![Black background, muted graph colors](mono-thumb.webp)](mono.jpg) | [![White background in the console](console-paper-thumb.webp)](console-paper.jpg) |
 
+| Project audit | Audit in the built-in console |
+|---|---|
+| [![Project audit](audit-thumb.webp)](audit.jpg) | [![Audit in the built-in console](console-audit-thumb.webp)](console-audit.jpg) |
+
 | Projects, repositories and favorites | Remote and synchronization |
 |---|---|
 | [![Projects, repositories and favorites](projects-thumb.webp)](projects.jpg) | [![Remote and synchronization](server-thumb.webp)](server.jpg) |

@@ -26,6 +26,10 @@
 |---|---|
 | [![Чёрный фон и приглушённый граф](mono-thumb.webp)](mono.jpg) | [![Белый фон в консоли](console-paper-thumb.webp)](console-paper.jpg) |
 
+| Аудит проекта | Аудит во встроенной консоли |
+|---|---|
+| [![Аудит проекта](audit-thumb.webp)](audit.jpg) | [![Аудит во встроенной консоли](console-audit-thumb.webp)](console-audit.jpg) |
+
 | Проекты, репозитории и избранное | Сервер и синхронизация |
 |---|---|
 | [![Проекты, репозитории и избранное](projects-thumb.webp)](projects.jpg) | [![Сервер и синхронизация](server-thumb.webp)](server.jpg) |
