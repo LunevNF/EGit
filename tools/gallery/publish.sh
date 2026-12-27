@@ -10,8 +10,8 @@ for lang in gallery/docs/media gallery/docs/media/ru; do
   test -s "$lang/tour.gif"
   jpg=("$lang"/*.jpg)
   webp=("$lang"/*.webp)
-  test "${#jpg[@]}" = 26
-  test "${#webp[@]}" = 29
+  test "${#jpg[@]}" = 28
+  test "${#webp[@]}" = 31
 done
 
 git config user.name 'github-actions[bot]'

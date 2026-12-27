@@ -70,6 +70,7 @@ function explorerTools() {
   const closed = projectQuery ? closedMatches : closedProjects;
   const expand = explorerFolders.some(path=>closed.has(projectGroupKey({path})));
   const content = select('mode',explorerModes) + select('order',explorerSorts) +
+    (window.catalogExclusions?.button() || '') +
     (expand ? explorerButton('expand','unfold','term.unfoldAll') : explorerButton('collapse','fold','term.foldAll'));
   if (tools.dataset.content === content) return;
   tools.dataset.content = content;
@@ -151,21 +152,57 @@ function terminalFolderMenu(index) {
   const path=projectGroups[index]?.path;
   const anchor=$('#tree [data-action="folderMenu-'+index+'"]');
   if(!path || !anchor || !termDisk)return;
+  terminalProjectMenu(anchor,[
+    ['scan',t('projectAudit.title'),()=>window.openProjectAudit(path)],
+    ['folder',t('explorer.newFolder'),()=>termDisk.create(path)],
+    ['plus',t('ui.initGit'),()=>createRepository(path)],
+    ['pull',t('ui.clone'),()=>window.openClone(path)]
+  ]);
+}
+
+function terminalRepoMenu(row,event) {
+  const project=repos[row.dataset.repo];
+  if(!project)return;
+  const path=project.path;
+  const byPath=(r)=>r.path && projectKey(r.path)===projectKey(path);
+  const command=(name,items)=>()=>{
+    const index=items().findIndex(byPath);
+    if(index>=0)trigger(name+'-'+index);
+  };
+  const choices=[
+    ['repository',t('ui.open'),command('repo',()=>repos)],
+    ['scan',t('projectAudit.title'),()=>window.openProjectAudit(path)],
+    ['branch',t('ops.localBranches'),command('branches',()=>repos)],
+    ['star',t(projectMarks.get('stars').has(projectKey(path))?'term.dropStar':'term.addStar'),command('starRepo',()=>repos)]
+  ];
+  const group=projectGroups.find(byPath);
+  if(group){
+    choices.push(
+      ['folder-open',t(projectScope===projectGroupKey(group)?'term.allGroups':'term.onlyGroup'),command('scope',()=>projectGroups)],
+      ['graph',t('term.groupReport'),command('report',()=>projectGroups)],
+      ['project',t(projectMarks.get('roots').has(projectKey(path))?'term.dropRoot':'term.addRoot'),command('rootMark',()=>projectGroups)]
+    );
+  }
+  const exclusions=window.catalogExclusions;
+  if(exclusions)choices.push([exclusions.hidden(path)?'plus':'minus',exclusions.action(path),()=>exclusions.toggle(path).catch(failure)]);
+  terminalProjectMenu(row.querySelector('.row'),choices,event);
+}
+
+function terminalProjectMenu(anchor,choices,event) {
   const menu=document.createElement('div');
   menu.className='terminalFolderMenu';
   menu.popover='auto';
   menu.setAttribute('role','menu');
-  const choices=[
-    ['folder','explorer.newFolder',()=>termDisk.create(path)],
-    ['plus','ui.initGit',()=>createRepository(path)],
-    ['pull','ui.clone',()=>window.openClone(path)]
-  ];
   const close=()=>{menu.remove(); anchor.focus({preventScroll:true});};
   for(const [glyph,label,act] of choices) {
     const b=document.createElement('button');
     b.type='button';
     b.setAttribute('role','menuitem');
-    b.innerHTML=icon(glyph,15)+esc(t(label));
+    if(glyph==='scan'){
+      b.dataset.projectAudit='';
+      b.setAttribute('aria-haspopup','dialog');
+    }
+    b.innerHTML=icon(glyph,15)+esc(label);
     b.onclick=e=>{e.stopPropagation();close();act();};
     menu.append(b);
   }
@@ -175,7 +212,7 @@ function terminalFolderMenu(index) {
     if(e.key==='Escape'||e.key==='Tab')close();
     else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault();
-      menu.children[(i+(e.key==='ArrowDown'?1:2))%3].focus();
+      menu.children[(i+(e.key==='ArrowDown'?1:-1)+choices.length)%choices.length].focus();
     }
   };
   document.body.append(menu);
@@ -183,7 +220,7 @@ function terminalFolderMenu(index) {
   menu.onbeforetoggle=e=>{if(e.newState==='closed')menu.remove();};
   if(!menu.showPopover)menu.onfocusout=e=>{if(!menu.contains(e.relatedTarget))menu.remove();};
   const rect=anchor.getBoundingClientRect();
-  menu.style.left=Math.max(4,Math.min(rect.right+4,innerWidth-menu.offsetWidth-4))+'px';
-  menu.style.top=Math.max(4,Math.min(rect.top,innerHeight-menu.offsetHeight-4))+'px';
+  menu.style.left=Math.max(4,Math.min(event?.clientX || rect.right+4,innerWidth-menu.offsetWidth-4))+'px';
+  menu.style.top=Math.max(4,Math.min(event?.clientY || rect.top,innerHeight-menu.offsetHeight-4))+'px';
   menu.firstChild.focus();
 }

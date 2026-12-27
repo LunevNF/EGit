@@ -11,11 +11,18 @@ const projectArrow = icon('right',14);
 // A tree snapshot is display-only. The summary acquires its own tickets
 // after checking every repository in the chosen group.
 const projectSnapshots = new Map();
+let problemScope = [];
+function updateProjectProblems() {
+  const status = p => projectSnapshots.get(projectKey(p.path));
+  window.projectProblems($('#repos .problemCount'),problemScope,status,false,
+    items => openGroupReport({name:t('batch.problems'),items},true));
+}
 let treeStatusRevision = 0;
 function snapshotStatus(s, cached = false) {
-  const {branch,changed,conflicts,ahead,behind,upstream,upstream_gone,remote,filters_disabled,other_branches,activity} = s;
-  return {branch,changed,conflicts,ahead,behind,upstream,upstream_gone,remote,filters_disabled,other_branches,activity,
-    cached_at:cached ? s.cached_at ?? Math.floor(Date.now()/1000) : null};
+  const {branch,changed,conflicts,ahead,behind,upstream,upstream_gone,remote,has_remote,filters_disabled,other_branches,activity} = s;
+  const checked_at = s.checked_at ?? s.cached_at ?? Math.floor(Date.now()/1000);
+  return {branch,changed,conflicts,ahead,behind,upstream,upstream_gone,remote,has_remote,filters_disabled,other_branches,activity,
+    checked_at,cached_at:cached ? checked_at : null};
 }
 function cachedCaption(s) {
   const date = new Date(s.cached_at * 1000);
@@ -25,16 +32,23 @@ function projectCounters(r) {
   const snapshot = projectSnapshots.get(projectKey(r.path));
   const status = r.files ? r : snapshot;
   if (!status) return '';
+  const failure = snapshot?.error ? '<small class="warn" ' + window.projectErrorTip(snapshot) + '>!</small>' : '';
+  if (!r.files && status.changed == null) return failure;
   const count = r.files?.length ?? status.changed;
   const others = snapshot?.other_branches || [];
   const hint = others.length ? '<small title="' + esc(others.map(b=>b.name + ' (' + b.author + ')').join('\n')) + '">' + icon('branch',12) + others.length + '</small>' : '';
+  const state = window.trackingState(status);
+  const tracking = state && !failure ? '<small class="' + (state === 'synced' ? 'ok' : 'muted') + '" title="' +
+    esc(t(`batch.${state}`)) + '" aria-label="' + esc(t(`batch.${state}`)) + '">' +
+    icon(state === 'localOnly' ? 'folder' : state === 'synced' ? 'server' : 'branch',13) +
+    (state === 'gone' ? '!' : state === 'noBinding' ? '?' : '') + '</small>' : '';
   if (status.cached_at != null) {
     return '<small class="warn" title="' + esc(cachedCaption(status)) + '">' +
       esc(t('term.cachedStatus')) + ' ' + count + '</small><small class="snapshotSync">' +
-      syncCount(status,true) + syncCount(status,false) + '</small>' + hint;
+      syncCount(status,true) + syncCount(status,false) + '</small>' + failure + tracking + hint;
   }
   return '<small class="' + (count ? 'warn' : 'ok') + '">' + (count ? icon('file',14) + count : icon('check',15)) +
-    '</small><small>' + syncCount(status,true) + syncCount(status,false) + '</small>' + hint;
+    '</small><small>' + syncCount(status,true) + syncCount(status,false) + '</small>' + failure + tracking + hint;
 }
 // Row order can change as the reader discovers recent edits. A folder action
 // uses a numeric index, so recover it by path before restoring keyboard focus.
@@ -68,6 +82,10 @@ async function refreshTreeStatuses(list) {
   }
   function display(i,status) {
     const path = paths[i];
+    const prior = projectSnapshots.get(projectKey(path));
+    if (!status.error && prior?.failedAction === 'fetch' && (status.cached_at || status.remote === prior.remote)) {
+      status = status.cached_at ? prior : {...snapshotStatus(status,true),error:prior.error,failedAction:'fetch'};
+    }
     projectSnapshots.set(projectKey(path),status);
     const counter = $('#tree [data-counters="' + i + '"]');
     const item = repos[i];
@@ -104,9 +122,13 @@ async function refreshTreeStatuses(list) {
       const fresh = await invoke('project_status',{path:paths[i]});
       if (version !== treeStatusRevision) return;
       display(i,snapshotStatus(fresh));
-    } catch { /* Leave the dated snapshot visible. */ }
+    } catch (error) {
+      if (version !== treeStatusRevision) return;
+      display(i,{...projectSnapshots.get(projectKey(paths[i])),error:String(error)});
+    }
   }
   paintChanges();
+  updateProjectProblems();
 }
 
 function restoreProjectScope() {
@@ -198,10 +220,26 @@ function renderTree() {
   projectGroups = [];
   visibleProjectRows = [];
   const html = [];
+  function repoRow(r,lines,parent,full,toggle='',groupAction,expanded) {
+    const i = indices.get(r);
+    const actionId = 'repo-' + i;
+    visibleProjectRows.push({action:actionId, parent, repo:r, groupAction, expanded});
+    const name = full ? displayPath(r) : r.name;
+    const current = projectKey(r.path) === projectKey(repo.path);
+    const title = esc(displayPath(r));
+    const excluded=window.catalogExclusions?.hidden(r.path);
+    html.push('<div class="projectRow" data-repo="' + i + '">' + projectLines(lines) + toggle +
+      (excluded ? icon('minus',14) : '') +
+      '<button type="button" data-action="' + actionId + '" class="row' + (current ? ' selected' : '') +
+      '" title="' + title + '&#10;' + esc(r.branch || '') + '">' + icon(window.repoGlyph(r.provider),14) + '<span dir="ltr">' + esc(name) + '</span>' +
+      '<small class="projectCounters" data-counters="' + i + '">' + projectCounters(r) + '</small></button>' + projectDate(r) +
+      '<button class="repoBranch" data-action="branches-' + i + '" title="' + esc(t('ops.localBranches')) + ': ' +
+      esc(r.branch || '') + '">' + icon('branch',14) + '<span dir="ltr">' + esc(r.branch || '') + '</span></button>' +
+      termProjectMarks(r.path,i,false) + '</div>');
+  }
   function groupRows(group, lines, parent) {
     const own = r => !feed && group.path !== null && projectKey(r.path) === projectKey(group.path);
     const items = group.items.filter(matches);
-    const ordered = [...items].sort((a,b) => Number(own(b)) - Number(own(a)) || compare(a,b));
     if (!items.length && !scope && !(browse && group.path)) return;
     const index = projectGroups.push({...group, items}) - 1;
     const key = projectGroupKey(group);
@@ -210,9 +248,16 @@ function renderTree() {
     const action = 'group-' + index;
     const title = escapeText(group.path ?? group.name);
     const label = escapeText(group.name);
-    visibleProjectRows.push({action, parent, expanded});
-    html.push(`<div class="group" style="--level:0">${projectLines(lines)}
-      <button type="button" class="groupToggle" data-action="${action}" aria-expanded="${expanded}" aria-label="${title}">${projectArrow}</button>
+    const toggle=`<button type="button" class="groupToggle" data-action="${action}" aria-expanded="${expanded}" aria-label="${title}">${projectArrow}</button>`;
+    const checkout=items.find(own);
+    if(checkout) {
+      const nested=items.length>1;
+      repoRow(checkout,lines,parent,false,nested?toggle:'',action,nested?expanded:undefined);
+      if(!nested)return;
+    } else {
+      visibleProjectRows.push({action, parent, expanded});
+      html.push(`<div class="group" style="--level:0">${projectLines(lines)}
+      ${toggle}
       ${termFolderMark(group.path,index)}
       <button type="button" class="groupName" data-action="scope-${index}" aria-pressed="${scope === group}" title="${title}&#10;${escapeText(t(scope === group ? 'term.allGroups' : 'term.onlyGroup'))}">
         <span dir="auto">${label}</span><small>${items.length}</small>
@@ -222,25 +267,12 @@ function renderTree() {
       <button type="button" class="groupReport" data-action="report-${index}" title="${escapeText(t('term.groupReport'))} (U)" aria-label="${escapeText(t('term.groupReport'))}: ${title}"${items.length ? '' : ' disabled'}>
         ${icon('graph',15)}
       </button></div>`);
+    }
     if (!expanded) return;
     const children = feed ? [] : group.children.filter(child => browse || child.items.some(matches));
     const nested = new Set(children.flatMap(child => child.items));
-    const direct = ordered.filter(r => !nested.has(r));
-    direct.forEach((r,j) => {
-      const i = indices.get(r);
-      const actionId = 'repo-' + i;
-      visibleProjectRows.push({action:actionId, parent:action, repo:r});
-      const name = group === recent || feed ? displayPath(r) : r.name;
-      const current = projectKey(r.path) === projectKey(repo.path);
-      const title = esc(displayPath(r));
-      html.push('<div class="projectRow">' + projectLines([...lines,!children.length && j === direct.length - 1]) +
-        '<button type="button" data-action="' + actionId + '" class="row' + (current ? ' selected' : '') +
-        '" title="' + title + '&#10;' + esc(r.branch || '') + '">' + icon(window.repoGlyph(r.provider),14) + '<span dir="ltr">' + esc(name) + '</span>' +
-        '<small class="projectCounters" data-counters="' + i + '">' + projectCounters(r) + '</small></button>' + projectDate(r) +
-        '<button class="repoBranch" data-action="branches-' + i + '" title="' + esc(t('ops.localBranches')) + ': ' +
-        esc(r.branch || '') + '">' + icon('branch',14) + '<span dir="ltr">' + esc(r.branch || '') + '</span></button>' +
-        termProjectMarks(r.path,i,false) + '</div>');
-    });
+    const direct = items.filter(r => r!==checkout && !nested.has(r)).sort(compare);
+    direct.forEach((r,j) => repoRow(r,[...lines,!children.length && j === direct.length - 1],action,group === recent || feed));
     children.forEach((child,j) => groupRows(child,[...lines,j === children.length - 1],action));
   }
   if (scope) {
@@ -250,12 +282,19 @@ function renderTree() {
     groupRows(tree, []);
     groupRows(recent, []);
   }
-  const total = scope ? scope.items : included;
-  const count = total.filter(matches).length;
+  const total = scope ? scope.items : [...tree.items,...tree.outside];
+  problemScope = total.filter(matches);
+  const count = problemScope.length;
   $('#count').textContent = count + ' / ' + total.length;
-  if (!count) html.push('<p class="empty">' + t(!included.length && termExplorer.mode !== 'folders' ? 'term.noMarks' : 'term.noProjects') + '</p>');
+  updateProjectProblems();
+  if (!count) html.push('<p class="empty">' + t(!total.length && termExplorer.mode !== 'folders' ? 'term.noMarks' : 'term.noProjects') + '</p>');
   $('#tree').innerHTML = html.join('');
   $('#tree').oncontextmenu=event=>{
+    const row=event.target.closest('[data-repo]');
+    if(row){
+      event.preventDefault();
+      return terminalRepoMenu(row,event);
+    }
     const button=event.target.closest('.group')?.querySelector('[data-action^="folderMenu-"]');
     if(!button)return;
     event.preventDefault();
@@ -294,18 +333,19 @@ function selectProjectGroup(op, index) {
 }
 
 function navigateProjects(key, action) {
-  const i = visibleProjectRows.findIndex(row => row.action === action.replace(/^(scope|report|folderMenu|rootMark|starMark)-/, 'group-').replace(/^(branches|starRepo)-/,'repo-'));
+  const target = action.replace(/^(scope|report|folderMenu|rootMark|starMark)-/, 'group-').replace(/^(branches|starRepo)-/,'repo-');
+  const i = visibleProjectRows.findIndex(row => row.action===target || row.groupAction===target);
   const row = visibleProjectRows[i];
   if (!row) return;
   if (key === 'ArrowLeft') {
-    if (row.expanded) return trigger(row.action);
+    if (row.expanded) return trigger(row.groupAction || row.action);
     if (row.parent) return focusProjectRow(row.parent);
     if (projectScope) return trigger('allGroups');
     return;
   }
   if (key === 'ArrowRight') {
-    if (row.repo) return trigger(row.action);
-    if (!row.expanded) return trigger(row.action);
+    if (row.expanded===false) return trigger(row.groupAction || row.action);
+    if (row.expanded==null) return trigger(row.action);
   }
   const next = visibleProjectRows[i + (key === 'ArrowUp' ? -1 : 1)];
   if (!next) return;

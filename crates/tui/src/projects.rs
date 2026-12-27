@@ -90,26 +90,27 @@ impl App {
     pub(crate) fn scanned(&mut self, result: Result<Vec<Project>, String>) {
         match result {
             Ok(items) => {
-                let old = self
-                    .project_path()
-                    .map(|p| (p.to_owned(), self.project_folder()));
+                let old = self.project_path().map(Path::to_owned);
                 self.projects = items;
                 if self.summary.is_none() {
                     self.tree.load_status(&self.projects, !self.scanning());
                 }
                 self.filter(Panel::Projects);
-                if let Some((path, group)) = old {
-                    self.project_cursor(&path, group);
+                if let Some(path) = old {
+                    self.project_cursor(&path);
                 }
             }
             Err(e) => self.notice = e,
         }
     }
 
-    fn project_cursor(&mut self, path: &Path, group: bool) {
-        if let Some(i) = self.tree.rows.iter().position(|row| {
-            row.path(&self.projects) == path && matches!(row.entry, Entry::Folder { .. }) == group
-        }) {
+    fn project_cursor(&mut self, path: &Path) {
+        if let Some(i) = self
+            .tree
+            .rows
+            .iter()
+            .position(|row| row.path(&self.projects) == path)
+        {
             self.cursor[0] = i;
         }
     }
@@ -132,15 +133,22 @@ impl App {
         )
     }
 
+    pub fn project_group(&self) -> bool {
+        self.tree
+            .rows
+            .get(self.cursor[0])
+            .is_some_and(|row| row.closed().is_some())
+    }
+
     pub(crate) fn fold_group(&mut self, expand: Option<bool>) {
         let Some(row) = self.tree.rows.get(self.cursor[0]) else {
             return;
         };
         let parent = row.parent;
-        if let Entry::Folder { path, closed, .. } = &row.entry {
-            let path = path.clone();
-            let open = expand.unwrap_or(*closed);
-            if open != *closed {
+        if let Some(closed) = row.closed() {
+            let path = row.path(&self.projects).to_owned();
+            let open = expand.unwrap_or(closed);
+            if open != closed {
                 if open {
                     if self
                         .tree
@@ -164,7 +172,7 @@ impl App {
                     self.save_explorer();
                 }
                 self.filter(Panel::Projects);
-                self.project_cursor(&path, true);
+                self.project_cursor(&path);
                 return;
             }
         }
@@ -180,12 +188,12 @@ impl App {
     pub(crate) fn reset_scope(&mut self) {
         if let Some(path) = self.tree.scope.take() {
             self.filter(Panel::Projects);
-            self.project_cursor(&path, true);
+            self.project_cursor(&path);
         }
     }
 
     pub(crate) fn scope_group(&mut self) {
-        if !self.project_folder() {
+        if !self.project_group() {
             return;
         }
         let path = self.project_path().unwrap().to_owned();
@@ -211,12 +219,19 @@ pub enum Entry {
 
 pub struct Row {
     pub entry: Entry,
+    pub nested: Option<(bool, usize)>,
     pub depth: usize,
     pub last: bool,
     pub parent: Option<usize>,
 }
 impl Row {
-    fn path<'a>(&'a self, projects: &'a [Project]) -> &'a Path {
+    pub fn closed(&self) -> Option<bool> {
+        match self.entry {
+            Entry::Folder { closed, .. } => Some(closed),
+            Entry::Repo(_) => self.nested.map(|(closed, _)| closed),
+        }
+    }
+    pub(crate) fn path<'a>(&'a self, projects: &'a [Project]) -> &'a Path {
         match &self.entry {
             Entry::Folder { path, .. } => path,
             Entry::Repo(i) => Path::new(&projects[*i].path),
@@ -227,6 +242,9 @@ impl Row {
 #[derive(Default)]
 pub struct Tree {
     pub live_status: bool,
+    pub exclusions: catalog::Exclusions,
+    pub errors: BTreeMap<String, String>,
+    pub visible: usize,
     pub snapshots: BTreeMap<String, egit_core::ProjectStatus>,
     reader: Option<status::Reader>,
     pub menu: Option<explorer::Menu>,
@@ -309,7 +327,7 @@ impl Tree {
                 let Ok(relative) = path.strip_prefix(root) else {
                     continue;
                 };
-                if !self.includes(name)
+                if !self.includes(root, name)
                     || self
                         .scope
                         .as_ref()
@@ -334,6 +352,11 @@ impl Tree {
         self.rows.clear();
         // A repository can also be the workspace for nested repositories.
         self.append(top, projects, None, 0);
+        self.visible = self
+            .rows
+            .iter()
+            .filter(|row| matches!(row.entry, Entry::Repo(_)))
+            .count();
         let mut seen = HashSet::new();
         for row in self.rows.iter_mut().rev() {
             row.last = seen.insert(row.parent);
@@ -347,29 +370,26 @@ impl Tree {
         depth: usize,
     ) {
         let by_time = self.sorted_by_activity();
-        let own = parent.map(|i| self.rows[i].path(projects));
-        folder.repos.sort_by(|&a, &b| {
-            let priority = |i: usize| {
-                (
-                    Some(Path::new(&projects[i].path)) != own,
-                    std::cmp::Reverse(if by_time { projects[i].activity } else { 0 }),
-                    &projects[i].name,
-                )
-            };
-            priority(a).cmp(&priority(b))
+        folder.repos.sort_by_key(|&i| {
+            (
+                std::cmp::Reverse(if by_time { projects[i].activity } else { 0 }),
+                &projects[i].name,
+            )
         });
         for i in folder.repos {
-            if let Some(child) = folder.children.get_mut(Path::new(&projects[i].path)) {
-                child.repos.insert(0, i);
-                child.count += 1;
-                child.activity = child.activity.max(projects[i].activity);
-            } else {
-                self.rows.push(Row {
-                    last: false,
-                    entry: Entry::Repo(i),
-                    depth,
-                    parent,
-                });
+            let path = Path::new(&projects[i].path);
+            let child = folder.children.remove(path);
+            let closed = child.is_some() && self.folded().contains(&Self::fold_key(path));
+            let current = self.rows.len();
+            self.rows.push(Row {
+                last: false,
+                entry: Entry::Repo(i),
+                nested: child.as_ref().map(|group| (closed, group.count)),
+                depth,
+                parent,
+            });
+            if let Some(child) = child.filter(|_| !closed) {
+                self.append(child, projects, Some(current), depth + 1);
             }
         }
         let mut groups: Vec<_> = folder.children.into_iter().collect();
@@ -389,6 +409,7 @@ impl Tree {
             let current = self.rows.len();
             self.rows.push(Row {
                 last: false,
+                nested: None,
                 entry: Entry::Folder {
                     path,
                     closed,

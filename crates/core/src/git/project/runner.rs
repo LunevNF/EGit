@@ -1,6 +1,5 @@
-//! A bounded, noninteractive process for the project list. Never include a
-//! repository's stderr or config (which can contain credentials) in UI errors.
-use super::super::{installation, process};
+//! Bounded noninteractive Git for the catalog. Only filtered diagnostics may reach the UI.
+use super::super::{diagnostic, installation, process};
 use crate::i18n::{client, text};
 use std::{
     io::Read,
@@ -95,10 +94,15 @@ fn bounded(mut command: Command, deadline: Instant, error: &str) -> Result<Vec<u
     }
     let mut child = command
         .stdin(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
         .map_err(|e| e.to_string())?;
+    let stderr = child.stderr.take().unwrap();
+    let (errors, diagnostic_rx) = mpsc::sync_channel(1);
+    thread::spawn(move || {
+        let _ = errors.send(diagnostic::read_error(stderr));
+    });
     let stdout = child.stdout.take().unwrap();
     let (send, receive) = mpsc::sync_channel(1);
     thread::spawn(move || {
@@ -127,7 +131,16 @@ fn bounded(mut command: Command, deadline: Instant, error: &str) -> Result<Vec<u
     if outcome.is_err() && child.try_wait().ok().flatten().is_none() {
         terminate(&mut child);
     }
-    outcome.map_err(str::to_owned)
+    match outcome {
+        Err(reason) if reason == error => {
+            let wait = deadline
+                .saturating_duration_since(Instant::now())
+                .min(Duration::from_millis(100));
+            let raw = diagnostic_rx.recv_timeout(wait).unwrap_or_default();
+            Err(diagnostic::describe(&raw, reason, true))
+        }
+        other => other.map_err(str::to_owned),
+    }
 }
 
 fn terminate(child: &mut Child) {

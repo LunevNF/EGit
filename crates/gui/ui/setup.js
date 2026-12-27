@@ -364,7 +364,7 @@
             render('[name=path]');
           }
         } catch (e) {
-          form.querySelector('[role=alert]').textContent = String(e);
+          showErrorText(form.querySelector('[role=alert]'),e);
         }
         return;
       }
@@ -407,7 +407,7 @@
             form.elements.host.value = data.host;
           }
         } catch (e) {
-          if (data.provider === chosen) form.querySelector('[role=alert]').textContent = String(e);
+          if (data.provider === chosen) showErrorText(form.querySelector('[role=alert]'),e);
         }
       }
     };
@@ -490,7 +490,7 @@
           await openRepo(path, false, { view: 'changes' });
           state.log.unshift(...completed);
           failure(t('ops.completed', {action: completed.join(', ')}) + '. ' + String(e));
-        } else alert.textContent = String(e);
+        } else showErrorText(alert,e);
       } finally {
         busy = false;
         form.inert = false;

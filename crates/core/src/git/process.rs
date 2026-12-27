@@ -1,5 +1,5 @@
 //! Shared process boundary for all Git operations.
-use super::installation::selected;
+use super::{diagnostic, installation::selected};
 use crate::i18n::{client, text};
 use std::{
     io::Read,
@@ -127,14 +127,9 @@ fn capture(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("Git - {e}"))?;
-    let mut err = child.stderr.take().unwrap();
-    let errors = std::thread::spawn(move || {
-        let mut data = Vec::new();
-        let _ = err.by_ref().take(65536).read_to_end(&mut data);
-        let _ = std::io::copy(&mut err, &mut std::io::sink());
-        String::from_utf8_lossy(&data).trim().to_owned()
-    });
+        .map_err(|e| diagnostic::failure(&e.to_string()))?;
+    let err = child.stderr.take().unwrap();
+    let errors = std::thread::spawn(move || diagnostic::read_error(err));
     // git apply reads the patch before writing any stdout. stderr drains independently.
     if let Some(patch) = input {
         use std::io::Write;
@@ -161,7 +156,7 @@ fn capture(
         return Err(text(client::OUTPUT_LIMIT).into());
     }
     if !(status.success() || accept_one && status.code() == Some(1)) {
-        return Err(if error.is_empty() {
+        return Err(diagnostic::failure(&if error.is_empty() {
             format!(
                 "git {} - {status}\n{}",
                 args[0],
@@ -169,7 +164,7 @@ fn capture(
             )
         } else {
             error
-        });
+        }));
     }
     let text = if matches!(args[0], "status" | "ls-files" | "cat-file") || args.contains(&"-z") {
         String::from_utf8(data).map_err(|_| text(client::FILENAME_ENCODING))?

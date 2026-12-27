@@ -1,3 +1,5 @@
+#[path = "audit.rs"]
+pub mod audit;
 mod authors;
 pub use authors::{author_book, save_authors, AuthorBook, AuthorProfile};
 mod pages;
@@ -5,6 +7,8 @@ pub(crate) use pages::history_paths;
 pub use pages::{history_page, HistoryPage};
 mod installation;
 pub use installation::{git_check, git_info, git_save, GitInfo};
+mod diagnostic;
+pub use diagnostic::GIT_DETAIL;
 mod process;
 mod project;
 use crate::i18n::{client, text};

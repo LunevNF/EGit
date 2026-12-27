@@ -1,4 +1,4 @@
-use egit_core::catalog::{cached, indexed_scan, scan};
+use egit_core::catalog::{cached, indexed_scan, scan, Exclusions};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -119,6 +119,9 @@ fn sqlite_roundtrip() {
     let result = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "sqlite_roundtrip", "--nocapture"])
         .env("EGIT_TEST_CATALOG_CHILD", "1")
+        .env("APPDATA", root.join("profile"))
+        .env("HOME", root.join("profile"))
+        .env("XDG_CONFIG_HOME", root.join("profile"))
         .env("EGIT_CACHE_DIR", root.join("cache"))
         .current_dir(&root)
         .status()
@@ -133,6 +136,9 @@ fn cache_worker() {
     if std::env::var_os("EGIT_CACHE_DIR").as_deref() != Some(cache.as_os_str()) {
         return;
     }
+    for var in ["APPDATA", "HOME", "XDG_CONFIG_HOME"] {
+        assert_eq!(std::env::var_os(var).unwrap(), root.join("profile"));
+    }
     let dir = tempdir().unwrap();
     let root = local(dir.path());
     let first = root.join("one");
@@ -145,6 +151,25 @@ fn cache_worker() {
     let snapshot = scan(a).unwrap();
     assert!(!cache.exists());
     assert_eq!(indexed_scan(a).unwrap(), snapshot);
+    let nested = root.join("nested");
+    let base = nested.to_str().unwrap();
+    database(&nested.join("api/.git"));
+    database(&nested.join("api/obj/sample/.git"));
+    database(&nested.join("api/component/.git"));
+    assert_eq!(indexed_scan(base).unwrap().len(), 2);
+    let mut rules = Exclusions {
+        show: true,
+        ..Default::default()
+    };
+    rules.save().unwrap();
+    assert_eq!(indexed_scan(base).unwrap().len(), 3);
+    rules.show = false;
+    rules.toggle(nested.join("api").to_str().unwrap());
+    rules.save().unwrap();
+    let visible = cached(base).unwrap();
+    assert_eq!(visible.len(), 1);
+    assert_eq!(visible[0].name, "component");
+    assert_eq!(indexed_scan(base).unwrap(), visible);
     let other = indexed_scan(b).unwrap();
     fs::rename(&first, root.join("offline")).unwrap();
     assert!(indexed_scan(a).is_err());

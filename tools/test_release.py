@@ -5,7 +5,7 @@ import unittest
 from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
-from tools.release import REPO, assets, manifest, merged, publish, release_notes, should_mark_latest, next_version
+from tools.release import REPO, assets, manifest, merged, publish, release_notes, should_mark_latest, next_version, version
 
 
 class ReleaseTests(unittest.TestCase):
@@ -103,6 +103,13 @@ class ReleaseTests(unittest.TestCase):
             (path / "extra").touch()
             with self.assertRaises(ValueError):
                 manifest(path, value)
+
+    @patch("tools.release.subprocess.check_output", return_value="v1.3.0\n")
+    def test_version_source(self, git):
+        for event, ref in [("pull_request", "refs/remotes/origin/main"), ("push", "HEAD^1")]:
+            with patch.dict(os.environ, GITHUB_EVENT_NAME=event):
+                version()
+                self.assertEqual(git.call_args.args[0][3], ref)
 
     def test_version(self):
         tags = ["v0.2.66", "v1.30.5", "v1.3.1-rc1"]

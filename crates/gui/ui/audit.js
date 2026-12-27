@@ -69,7 +69,7 @@ function showAuditLog(entries=state.log) {
       if (!entry || !entry.toLowerCase().includes(query)) continue;
       const item = document.createElement('div');
       const body = document.createElement('pre');
-      body.textContent = entry;
+      showErrorText(body,entry);
       const copy = document.createElement('button');
       copy.type = 'button';
       copy.className = 'inlineIcon';

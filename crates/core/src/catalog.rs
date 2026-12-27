@@ -1,5 +1,7 @@
 //! Discovery reads only directory entries and bounded local Git metadata. It never runs Git.
 //! A cached project is a navigation hint, not permission to execute commands.
+mod exclusions;
+pub use exclusions::Exclusions;
 mod providers;
 use crate::i18n::{client, format_message, text};
 use providers::Providers;
@@ -97,7 +99,7 @@ fn root_path(root: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-fn folder_parent(parent: &str) -> Result<PathBuf, String> {
+pub(crate) fn folder_parent(parent: &str) -> Result<PathBuf, String> {
     let path = root_path(parent)?;
     if !plain_chain(&path) {
         return Err(format_message(client::FOLDER_LINK, &[&path.display()]));
@@ -415,6 +417,7 @@ impl Batch {
 }
 
 fn walk(
+    rules: &Exclusions,
     root: &Path,
     cancel: &AtomicBool,
     mut progress: impl FnMut(&[Project], usize, usize, usize),
@@ -436,10 +439,21 @@ fn walk(
         let level = std::mem::take(&mut pending);
         let workers = parallelism.min(level.len());
         let mut accept = |batch: Batch| {
-            pending.extend(batch.children);
+            pending.extend(batch.children.into_iter().filter(|p| {
+                rules.show
+                    || !p
+                        .file_name()
+                        .and_then(|v| v.to_str())
+                        .is_some_and(|n| rules.skip(n))
+            }));
             result.visited += batch.visited;
             result.skipped += batch.skipped;
-            result.projects.extend(batch.projects);
+            result.projects.extend(
+                batch
+                    .projects
+                    .into_iter()
+                    .filter(|p| rules.show || !rules.hidden(&p.path)),
+            );
             let found = result.projects.len();
             if (reported == 0 && found > 0)
                 || found - reported >= 64
@@ -519,7 +533,15 @@ pub fn scan_progress(
     cancel: &AtomicBool,
     progress: impl FnMut(&[Project], usize, usize, usize),
 ) -> Result<Scan, String> {
-    walk(&root_path(root)?, cancel, progress)
+    walk(
+        &Exclusions {
+            show: true,
+            ..Default::default()
+        },
+        &root_path(root)?,
+        cancel,
+        progress,
+    )
 }
 
 /// Enumerate local repositories without opening or updating the cache.
@@ -614,7 +636,7 @@ pub fn indexed_scan_progress(
     progress: impl FnMut(&[Project], usize, usize, usize),
 ) -> Result<Scan, String> {
     let root = root_path(root)?;
-    let result = walk(&root, cancel, progress)?;
+    let result = walk(&Exclusions::load(), &root, cancel, progress)?;
     if result.complete() {
         if let (Some(folder), Some(key)) = (cache_dir(), root.to_str()) {
             if let Err(e) = update(&folder, key, &result.projects) {
@@ -665,7 +687,10 @@ pub fn cached(root: &str) -> Result<Vec<Project>, String> {
             })
         })
         .map_err(|e| e.to_string())?;
-    rows.collect::<Result<Vec<_>, _>>()
+    let rules = Exclusions::load();
+    let base = root.to_string_lossy();
+    rows.filter(|r| rules.show || !r.as_ref().is_ok_and(|p| rules.excluded(&base, &p.path)))
+        .collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())
 }
 

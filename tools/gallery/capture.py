@@ -17,6 +17,7 @@ import websocket
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SCENES = {
+    "audit": ".commitMeta", "console-audit": "#commits .age",
     "mono": ".authorInfo", "console-paper": "#commits .age",
     "themes": ".authorInfo", "console-themes": "#commits .age",
     "settings": ".authorInfo", "authors": ".authorInfo",
@@ -95,7 +96,7 @@ class Chrome:
             self.ready('#commits .avatar.loaded')
         if terminal and self.evaluate("getComputedStyle(document.querySelector('#diff')).fontSize") != '14px':
             raise RuntimeError(f"Unexpected compact diff font size in {scene}")
-        if scene in ('projects', 'light', 'activity'):
+        if scene in ('projects', 'light', 'activity', 'audit'):
             self.evaluate("document.querySelector('#side [data-do=catalog]').click()")
             self.ready('.repoLine.active .repoTitle')
             self.ready('.repoLine .branchSignal')
@@ -107,6 +108,12 @@ class Chrome:
                 [...document.querySelectorAll('.repoLine[data-row]')].every(row=>
                     row.querySelector('time[data-tip]')?.textContent.trim())'''):
                 raise RuntimeError(f"Incomplete navigation or missing activity dates in {scene}")
+        if scene in ('audit','console-audit'):
+            self.evaluate("openProjectAudit('D:/Demo/Atlas')")
+            self.ready('.projectAudit .auditMetrics')
+            self.ready('.projectAudit [data-copy]:not([hidden])')
+            if self.evaluate("document.querySelectorAll('.projectAudit .auditSection').length") != 6:
+                raise RuntimeError('Incomplete project audit')
         if scene in ACTIONS:
             action, selector = ACTIONS[scene]
             self.evaluate(action)

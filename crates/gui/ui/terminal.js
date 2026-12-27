@@ -58,7 +58,11 @@ let repo = empty(session.path || sessionStorage.terminalPath || ''),
 let pro = localStorage.mode !== 'easy',
   panel = 3;
 const taskBox = $('#task');
-const message = (text) => ($('#message').textContent = text);
+function message(text) {
+  const {summary,detail} = splitGitError(text);
+  $('#message').textContent = summary;
+  if (detail) return auditResult(t('term.failure'),String(text));
+}
 
 const displayPath = (r) => r.path.replaceAll('\\', '/');
 const laneColors = ['hot', 'alt', 'ok', 'warn'];
@@ -224,7 +228,7 @@ function renderHistory() {
   $('#logOrder').value=repo.historySort ? repo.historySort.key+(repo.historySort.desc?'-desc':'-asc') : 'graph';
   $('#commitQuery').value = repo.query;
   $('#remote').textContent =
-    (repo.upstream_gone ? t('term.gone') : repo.upstream || (repo.remote ? t('term.untracked') : t('term.local'))) +
+    (repo.upstream_gone ? t('term.gone') : repo.upstream || t(`batch.${window.trackingState(repo)}`)) +
     ': ' +
     historyCount(pager,repo.log.length,filtered.length);
   $('#remote').title = repo.historyFile || repo.upstream || repo.remote || '';
@@ -512,7 +516,7 @@ function promptTask(title, content, accept, callback) {
       await callback(new FormData(form));
       taskBox.close();
     } catch (error) {
-      $('#error').textContent = String(error);
+      showErrorText($('#error'),error);
     } finally {
       busy = false;
       form.inert = false;
@@ -539,7 +543,7 @@ function synchronize(list = []) {
         ...(dirtyOnly ? [] : recent),
         ...(memory.has(repo.path) ? [repo] : []),
       ]
-        .filter((r) => r.path)
+        .filter((r) => r.path && window.catalogExclusions?.allowed(root,r.path) !== false)
         .map((r) => [projectKey(r.path), memory.get(r.path) || r])
         .filter(([,r]) => !dirtyOnly || r.files?.length),
     ).values(),
@@ -559,7 +563,7 @@ async function load(path, options = {}) {
   const [status, page, remote, branchIndex] = await Promise.all([
     invoke('status', { path }),
     historyRequest(path,historyFile),
-    invoke('action', { path, op: 'remotes', value: '' }).catch(() => ''),
+    invoke('action', { path, op: 'remotes', value: '' }).catch(() => null),
     readBranchIndex(path),
   ]);
   if (token !== request) return;
@@ -584,8 +588,9 @@ async function load(path, options = {}) {
     files: rows,
     log,
     staged: new Set(rows.filter((r) => r.mode === 'staged')),
-    remote: remote.split(/\r?\n/).includes('origin') ? 'origin' : '',
-    hasOrigin: remote.split(/\r?\n/).includes('origin'),
+    remote: remote?.split(/\r?\n/).includes('origin') ? 'origin' : '',
+    hasOrigin: remote?.split(/\r?\n/).includes('origin'),
+    has_remote: remote == null ? null : Boolean(remote.trim()),
     indices: new Map(log.map((c, i) => [c.hash, i])),
     laneWidth: Math.min(19, 63 / Math.max(1, ...log.map((c) => c.lane))),
     file: sameMode >= 0 ? sameMode : Math.max(0, rows.findIndex((r) => r.path === previousFile)),
@@ -729,7 +734,7 @@ async function renderDiff() {
       button('zoom', document.body.classList.contains('zoom') ? t('term.back') : t('term.zoom'));
   } catch (e) {
     if (token === diffRequest) {
-      diff.textContent = String(e);
+      showErrorText(diff,e);
       repo.comparison = [];
       if (pair) renderPairFiles();
     }
@@ -1085,8 +1090,8 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'KeyU' && panel === 1 && projectGroups.length) {
     e.preventDefault();
     const key = e.target.dataset.action?.replace(/^(branches|starRepo)-/,'repo-');
-    const parent = visibleProjectRows.find(row => row.action === key)?.parent;
-    const group = key?.startsWith('repo-') ? parent : key;
+    const row = visibleProjectRows.find(item => item.action === key);
+    const group = key?.startsWith('repo-') ? row?.groupAction || row?.parent : key;
     return trigger('report-' + (group?.split('-')[1] || 0));
   }
   const commandKey = {KeyG:'operations',KeyD:'manual',KeyL:'fileHistory',KeyV:'blame',KeyS:'server',KeyU:'hunk',KeyM:'parent'}[e.code];
