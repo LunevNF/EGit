@@ -66,7 +66,7 @@ function versionForm(path, hash, op, name) {
       if (form.isConnected) box.close();
     } catch (error) {
       form.querySelector('button').disabled = false;
-      form.querySelector('[role=alert]').textContent = String(error);
+      showErrorText(form.querySelector('[role=alert]'),error);
     }
   };
 }

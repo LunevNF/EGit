@@ -26,6 +26,10 @@ The demo repository has 625 commits. History opens with 300 and loads more as yo
 |---|---|
 | [![Black background, muted graph colors](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/mono-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/mono.jpg) | [![White background in the console](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/console-paper-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/console-paper.jpg) |
 
+| Project audit | Audit in the built-in console |
+|---|---|
+| [![Project audit](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/audit-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/audit.jpg) | [![Audit in the built-in console](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/console-audit-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/console-audit.jpg) |
+
 | Projects, repositories and favorites | Remote and synchronization |
 |---|---|
 | [![Projects, repositories and favorites](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/projects-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/projects.jpg) | [![Remote and synchronization](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/server-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/server.jpg) |

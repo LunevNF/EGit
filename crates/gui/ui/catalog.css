@@ -1,3 +1,5 @@
+@import url("project-problems.css");
+
 #body.full.catalogPage {
   display:flex;
   flex-direction:column;
@@ -163,7 +165,7 @@
 }
 .repoFacts span { white-space:nowrap; min-width:0; overflow:hidden; }
 .repoFacts svg { flex:none; }
-.repoFacts .noTracking { grid-column:span 2; display:block; text-overflow:ellipsis; }
+.repoFacts .noTracking { grid-column:span 2; display:block; white-space:normal; line-height:1.15; overflow-wrap:anywhere; }
 .repoFacts .repoClean,.repoFacts.placeholder,.repoFacts .noTracking,.repoFacts [data-zero=true] { color:var(--muted); }
 .repoFacts.placeholder { display:block; }
 .repoFacts .repoClean svg { color:var(--a); }

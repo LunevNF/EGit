@@ -1,5 +1,6 @@
 use crate::i18n::Label as L;
 mod app;
+mod audit;
 mod commands;
 mod conflict;
 mod diff;
@@ -178,6 +179,9 @@ fn main() -> io::Result<()> {
         app.poll_scan();
         app.poll_catalog();
         app.poll_summary();
+        if let Some(task) = &mut app.audit {
+            task.poll();
+        }
         app.poll_command();
         if let Some(h) = &mut app.hub {
             h.poll()
@@ -195,6 +199,7 @@ fn main() -> io::Result<()> {
                 .menu
                 .as_ref()
                 .is_some_and(projects::explorer::Menu::loading)
+            || app.audit.as_ref().is_some_and(audit::Audit::busy)
             || app.commands.busy()
             || app.hub.as_ref().is_some_and(hub::Hub::loading)
             || app.summary.as_ref().is_some_and(summary::Summary::busy)
@@ -213,7 +218,7 @@ fn main() -> io::Result<()> {
         match event::read()? {
             Event::Key(key) if key.kind == KeyEventKind::Press && app.key(key) => break,
             Event::Mouse(mouse) => app.mouse(mouse),
-            Event::Paste(value) if !app.about => {
+            Event::Paste(value) if !app.about && app.audit.is_none() => {
                 let text: String = value.chars().filter(|c| !c.is_control()).collect();
                 if let Some(menu) = app.tree.menu.as_mut() {
                     menu.paste(&text);

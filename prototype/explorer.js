@@ -49,6 +49,8 @@
     function register(n) {
       n.id=nodes.push(n)-1;
       n.children.forEach(register);
+      n.direct=n.items.filter(p=>!n.children.some(c=>c.items.includes(p)));
+      n.own=n.direct.find(p=>window.projectKey(p.path)===window.projectKey(n.path));
     }
     register(tree);
     const byPath=new Map(nodes.map(n=>[n.path,n]));
@@ -177,13 +179,18 @@
       bar.querySelector('[data-act=foldAll]').disabled=order==='feed'||!groups().length;
     }
 
-    function repoRow(p,level) {
+    function repoRow(p,level,group,count) {
       const i=rows.push(p)-1;
       const parent=p.path.slice(0,p.path.lastIndexOf('/'));
       const age=times.get(p.path) ?? 0;
       const converted=new Date(Date.now()-age*60000).toLocaleString('ru');
+      const open=group && !groupState().has(group.path);
+      const tip=count ? esc((open?'Свернуть ':'Развернуть ')+p.name+' ('+count+')') : '';
       return `<div class="repoLine ${order==='feed'?'inFeed':''}" data-row="${i}" style="--level:${level}">
-        <label><input type="checkbox" aria-label="Выбрать ${esc(p.path)}" ${sync.checked(p)?'checked':''}></label>
+        <div class="repoSelect">
+          ${count?`<button class="twisty" data-act="group" data-group="${group.id}" aria-expanded="${open}" aria-label="${tip}" data-tip="${tip}">${mark('down',14)}</button>`:''}
+          <label><input type="checkbox" aria-label="Выбрать ${esc(p.path)}" ${sync.checked(p)?'checked':''}></label>
+        </div>
         <button data-act="history" class="repoTitle" data-tip="${esc(p.path)}">
           ${mark(window.repoGlyph(p.provider),16)}<span class="ell">${esc(p.name)}${order==='feed'?`<small class="ell">${esc(parent)}</small>`:''}</span>
           <span class="catalogBranch" data-tip="${esc(sync.branch(p))}">${mark('branch',14)}<bdi class="ell">${esc(sync.branch(p))}</bdi></span>
@@ -203,9 +210,21 @@
       const byRepo=(a,b)=> (order==='name'?0:(times.get(a.path)??0)-(times.get(b.path)??0)) || names.compare(a.name,b.name);
       function section(n,level) {
         const children=[...n.children].sort(compare);
-        const direct=n.items.filter(p=>visible.has(p)&&!children.some(c=>c.items.includes(p)));
-        let result=direct.sort(byRepo).map(p=>repoRow(p,level)).join('');
+        const direct=n.direct.filter(p=>visible.has(p) && (n===current || p!==n.own));
+        const parents=new Map();
+        for(const child of children) if(visible.has(child.own)) {
+          parents.set(child.own,child);
+          direct.push(child.own);
+        }
+        let result='';
+        for(const p of direct.sort((a,b)=>Number(b===n.own)-Number(a===n.own)||byRepo(a,b))) {
+          const child=parents.get(p);
+          const count=child ? child.items.filter(r=>r!==p && visible.has(r)).length : 0;
+          result+=repoRow(p,level,child,count);
+          if(count && !groupState().has(child.path))result+=section(child,level+1);
+        }
         for(const child of children) {
+          if(parents.has(child.own)) continue;
           const count=child.items.filter(p=>visible.has(p)).length;
           if (!count) continue;
           const open=!groupState().has(child.path);
@@ -221,7 +240,7 @@
         return result;
       }
       const html=order==='feed'?[...visible].sort(byRepo).map(p=>repoRow(p,0)).join(''):section(current,0);
-      sync.visible(rows);
+      sync.visible(rows.length===visible.size ? rows : [...visible]);
       list.innerHTML=html || '<div class="empty">Нет подходящих репозиториев</div>';
       connectRows(list);
       for(const svg of container.querySelectorAll(':is(.ahead,.behind)>svg:not(.lucide)')){
@@ -352,6 +371,7 @@
       const b=e.target.closest('[data-act]');
       const line=e.target.closest('[data-row]');
       if(line){
+        if(b?.dataset.act==='group')return handle('group',nodes[b.dataset.group]);
         if(!e.target.closest('label,input')) model.onOpen(rows[line.dataset.row],b?.dataset.act||'history');
         return;
       }

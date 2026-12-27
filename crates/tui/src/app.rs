@@ -83,6 +83,8 @@ pub enum Target {
     HistoryMenu,
     HistoryOrder,
     ProjectScope(usize),
+    ProjectFold(usize),
+    Diagnostics,
     Themes,
     Languages,
     Language(usize),
@@ -135,12 +137,14 @@ pub struct App {
     pub(crate) history: crate::history::Pages,
     pub editor: Option<crate::conflict::Editor>,
     pub origin: bool,
+    pub has_remote: bool,
     pub activity: String,
     pub hub: Option<crate::hub::Hub>,
     pub commands: crate::commands::Commands,
     pub projects: Vec<Project>,
     pub scan: Option<crate::projects::ScanJob>,
     pub tree: crate::projects::Tree,
+    pub audit: Option<crate::audit::Audit>,
     pub summary: Option<crate::summary::Summary>,
     pub repo: Option<Repo>,
     pub comparison: Comparison,
@@ -178,12 +182,14 @@ impl App {
             root,
             editor: None,
             origin: false,
+            has_remote: false,
             activity: String::new(),
             hub: None,
             commands: Default::default(),
             projects: vec![],
             scan: None,
             tree: Default::default(),
+            audit: None,
             summary: None,
             repo: None,
             comparison: Comparison::default(),
@@ -216,6 +222,7 @@ impl App {
         let mut app = Self::new(root);
         app.file_tree = git::shell::file_view() == "tree";
         if dump {
+            app.tree.exclusions = catalog::Exclusions::load();
             app.scanned(catalog::indexed_scan(&app.root));
         } else {
             app.tree.restore();
@@ -238,6 +245,7 @@ impl App {
         self.tree.settings.mode = git::shell::ExplorerMode::Folders;
         self.tree.scope = None;
         self.tree.snapshots.clear();
+        self.tree.errors.clear();
         self.projects.clear();
         self.repo = None;
         self.history = Default::default();
@@ -247,6 +255,7 @@ impl App {
         self.cursor = Default::default();
         self.paths = None;
         self.origin = false;
+        self.has_remote = false;
         self.activity.clear();
         self.focus = Projects;
         self.zoom = false;
@@ -306,7 +315,8 @@ impl App {
                 .iter()
                 .enumerate()
                 .filter(|(_, p)| {
-                    self.tree.includes(&p.path) && matches(&[&p.name, &p.path, &p.branch])
+                    self.tree.includes(&self.root, &p.path)
+                        && matches(&[&p.name, &p.path, &p.branch])
                 })
                 .map(|(i, _)| i)
                 .collect()
@@ -407,8 +417,9 @@ impl App {
             self.notice = e;
             vec![]
         });
-        self.origin =
-            git::action(&path, "remotes", "").is_ok_and(|s| s.lines().any(|r| r == "origin"));
+        let remotes = git::action(&path, "remotes", "").unwrap_or_default();
+        self.origin = remotes.lines().any(|r| r == "origin");
+        self.has_remote = !remotes.trim().is_empty();
         self.branch_deltas = branch_deltas(&path);
         self.activity = crate::view::activity(&commits);
         self.repo = Some(Repo {
@@ -865,6 +876,10 @@ impl App {
 
     pub fn key(&mut self, key: KeyEvent) -> bool {
         use KeyCode::*;
+        if self.audit.is_some() {
+            self.audit_key(key.code);
+            return false;
+        }
         if self.tree.menu.is_some() {
             self.explorer_key(key.code);
             return false;
@@ -1021,6 +1036,7 @@ impl App {
             Char('n') => self.next_patch(),
             Char('v') if self.pro && self.focus == Files => self.blame(),
 
+            Char('!') if self.focus == Projects => self.open_diagnostics(),
             Char('u') if self.focus == Projects => self.open_summary(),
             Char('[' | ']' | 'u') if self.focus == Patch => {
                 if let Some(index) = self.hunk_index() {
@@ -1142,7 +1158,7 @@ impl App {
                     self.show_history(file.name.clone());
                 }
             }
-            Char(' ') if self.focus == Projects && self.project_folder() => self.scope_group(),
+            Char(' ') if self.focus == Projects && self.project_group() => self.scope_group(),
             Char(' ') if self.focus == Projects => self.explorer(),
             Char(' ') if self.focus == History => self.pin(self.cursor[1]),
             Char(' ') if !self.comparison.active() => self.stage(),
@@ -1160,7 +1176,7 @@ impl App {
             PageUp => self.select(current.saturating_sub(page)),
             PageDown => self.select(current + page),
             Left if self.focus == Projects => self.fold_group(Some(false)),
-            Right if self.focus == Projects && self.project_folder() => self.fold_group(Some(true)),
+            Right if self.focus == Projects && self.project_group() => self.fold_group(Some(true)),
             Backspace if self.focus == Projects => self.reset_scope(),
             Left if self.focus == Patch => self.patch.left = self.patch.left.saturating_sub(8),
             Right if self.comparison.active() && self.focus != Patch => self.next_patch(),
@@ -1172,6 +1188,9 @@ impl App {
         false
     }
     pub fn mouse(&mut self, event: MouseEvent) {
+        if self.audit.is_some() {
+            return self.audit_mouse(event);
+        }
         if self.hub.is_some() && self.commands.step == crate::commands::Step::Closed {
             return self.hub_mouse(event);
         }
@@ -1331,7 +1350,10 @@ impl App {
         };
         match event.kind {
             MouseEventKind::Down(MouseButton::Right) => {
-                if let Target::Row(Projects, row) | Target::ProjectScope(row) = target {
+                if let Target::Row(Projects, row)
+                | Target::ProjectScope(row)
+                | Target::ProjectFold(row) = target
+                {
                     self.focus = Projects;
                     self.select(row);
                     self.explorer();
@@ -1381,6 +1403,12 @@ impl App {
                 }
                 Target::HistoryTag(row, i) => self.tag_actions(row, i),
                 Target::Pin(n) => self.pin(n),
+                Target::Diagnostics => self.open_diagnostics(),
+                Target::ProjectFold(n) => {
+                    self.focus = Projects;
+                    self.select(n);
+                    self.fold_group(None);
+                }
                 Target::ProjectScope(n) => {
                     self.focus = Projects;
                     self.select(n);
@@ -1396,7 +1424,7 @@ impl App {
                     self.key(KeyCode::F(key).into());
                 }
                 Target::FileView(tree) => self.file_tree = tree,
-                Target::Key(' ') if self.focus == Projects && self.project_folder() => {
+                Target::Key(' ') if self.focus == Projects && self.project_group() => {
                     self.scope_group()
                 }
                 Target::Key(' ') if self.focus == Projects => self.explorer(),
@@ -1420,7 +1448,7 @@ impl App {
             },
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
                 let target = match target {
-                    Target::ProjectScope(_) => Target::Focus(Projects),
+                    Target::ProjectScope(_) | Target::ProjectFold(_) => Target::Focus(Projects),
                     Target::HistoryTag(..) => Target::Focus(History),
                     other => other,
                 };

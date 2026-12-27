@@ -11,8 +11,8 @@ from capture import ROOT, SCENES, capture
 from links import RAW, revision
 
 IMAGES = (*SCENES, "actions", "search")
-TOUR = ["projects", "activity", "history", "actions", "search", "branches", "changes", "menu", "compare",
-        "edit", "flow", "settings", "authors", "themes", "server", "console", "console-themes", "console-compare"]
+TOUR = ["projects", "audit", "activity", "history", "actions", "search", "branches", "changes", "menu", "compare",
+        "edit", "flow", "settings", "authors", "themes", "server", "console", "console-audit", "console-themes", "console-compare"]
 BASE = f"{RAW}{revision()}/docs/media/"
 
 

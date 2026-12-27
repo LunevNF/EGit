@@ -11,7 +11,7 @@ function demoStatus(p) {
     behind:p.name === 'backend' ? 3 : 0,
   };
   const changed = local?.dirty.length ?? p.changes ?? 0;
-  return {branch,changed,conflicts:0,ahead,behind,remote,upstream:remote && remote + '/' + branch,
+  return {branch,changed,conflicts:0,ahead,behind,remote,has_remote:Boolean(remote),upstream:remote && remote + '/' + branch,
     pull_id:remote && behind && !ahead && !changed ? p.path : null,
     push_id:remote && ahead && !behind ? p.path : null,
     fetch_id:remote ? p.path : null};

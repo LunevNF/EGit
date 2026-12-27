@@ -1,7 +1,7 @@
 use crate::{
     app::{App, Target},
     i18n::{self, Label as L},
-    projects::{status::snapshot, Entry},
+    projects::status::snapshot,
 };
 use crossterm::event::{KeyCode, MouseButton, MouseEvent, MouseEventKind};
 use egit_core::{self as git, ProjectStatus};
@@ -273,26 +273,36 @@ impl Summary {
 
 impl App {
     pub fn open_summary(&mut self) {
-        let selected = self
+        let group = self.tree.rows.get(self.cursor[0]).and_then(|row| {
+            if row.closed().is_some() {
+                Some(row)
+            } else {
+                row.parent.and_then(|i| self.tree.rows.get(i))
+            }
+        });
+        let root = group
+            .map(|row| row.path(&self.projects).to_owned())
+            .or_else(|| self.tree.scope.clone())
+            .unwrap_or_else(|| self.root.clone().into());
+        self.show_summary(root, false);
+    }
+
+    pub fn open_diagnostics(&mut self) {
+        let root = self
             .tree
-            .rows
-            .get(self.cursor[0])
-            .and_then(|row| match row.entry {
-                Entry::Folder { .. } => Some(row),
-                Entry::Repo(_) => row.parent.and_then(|i| self.tree.rows.get(i)),
-            });
-        let root = match selected.map(|r| &r.entry) {
-            Some(Entry::Folder { path, .. }) => path.clone(),
-            _ => self
-                .tree
-                .scope
-                .clone()
-                .unwrap_or_else(|| self.root.clone().into()),
-        };
+            .scope
+            .clone()
+            .unwrap_or_else(|| self.root.clone().into());
+        self.show_summary(root, true);
+    }
+
+    fn show_summary(&mut self, root: PathBuf, diagnostics: bool) {
         let items: Vec<_> = self.indices[0]
             .iter()
             .map(|i| &self.projects[*i])
-            .filter(|p| Path::new(&p.path).starts_with(&root))
+            .filter(|p| {
+                Path::new(&p.path).starts_with(&root) && (!diagnostics || self.tree.stale(&p.path))
+            })
             .map(|p| Item {
                 path: p.path.clone(),
                 branch: p.branch.clone(),
@@ -302,7 +312,7 @@ impl App {
                     .get(&p.path)
                     .cloned()
                     .map(|status| snapshot(status, true)),
-                error: None,
+                error: self.tree.errors.get(&p.path).cloned(),
                 selected: false,
                 outcome: None,
             })
@@ -311,16 +321,24 @@ impl App {
             self.notice = L::NoMatches.get().into();
             return;
         }
-        self.tree.cancel_status();
+        if !diagnostics {
+            self.tree.cancel_status();
+        }
         let mut report = Summary {
             root,
+            errors: items.iter().filter(|row| row.error.is_some()).count(),
             items,
             cursor: 0,
             page: 1,
             done: 0,
             total: 0,
-            errors: 0,
-            message: L::TrustGroup.get().into(),
+            message: if diagnostics {
+                L::RetryStatus
+            } else {
+                L::TrustGroup
+            }
+            .get()
+            .into(),
             confirming: false,
             action: Operation::Status,
             skipped: 0,
@@ -328,13 +346,16 @@ impl App {
             plan: vec![],
             job: None,
         };
-        if self.tree.live_status {
+        if self.tree.live_status && !diagnostics {
             report.begin();
         }
         self.summary = Some(report);
     }
 
     pub fn summary_key(&mut self, key: KeyCode) {
+        if matches!(key, KeyCode::F(5) | KeyCode::Enter) {
+            self.tree.cancel_status();
+        }
         if !self.summary.as_mut().is_some_and(|report| report.key(key)) {
             return;
         }
@@ -424,6 +445,7 @@ impl App {
                         project.activity = status.activity;
                         project.branch.clone_from(&status.branch);
                     }
+                    self.tree.errors.remove(&row.path);
                     row.error = None;
                     row.outcome = (report.action != Operation::Status).then_some(L::Done);
                     self.tree
@@ -437,6 +459,7 @@ impl App {
                         self.tree.snapshots.insert(row.path.clone(), status.clone());
                     }
                     row.outcome = None;
+                    self.tree.errors.insert(row.path.clone(), error.clone());
                     row.error = Some(error);
                     report.errors += 1;
                 }

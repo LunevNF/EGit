@@ -6,6 +6,7 @@ use egit_core::{
     Commit, Status,
 };
 use std::path::PathBuf;
+mod audit;
 mod discovery;
 mod window;
 
@@ -136,6 +137,9 @@ command!(open_telegram()->(),core::open_telegram());
 command!(language()->String,Ok(core::shell::startup_language()));
 command!(language_choice()->String,Ok(core::shell::language_choice()));
 command!(language_save(lang:String)->(),core::shell::set_language(&lang));
+command!(exclusions_load()->catalog::Exclusions,Ok(catalog::Exclusions::load()));
+command!(exclusions_defaults()->catalog::Exclusions,Ok(catalog::Exclusions::default()));
+command!(exclusions_save(settings:catalog::Exclusions)->(),settings.save());
 command!(explorer_load()->Option<core::shell::Explorer>,Ok(core::shell::explorer_load()));
 command!(explorer_save(settings:core::shell::Explorer)->(),core::shell::explorer_save(&settings));
 command!(file_view()->String,Ok(core::shell::file_view()));
@@ -272,12 +276,17 @@ fn main() {
         }
     }
     tauri::Builder::default()
+        .manage(audit::Audits::default())
+        .on_window_event(audit::on_close)
         .manage(discovery::Scans::default())
         .setup(window::setup)
         .on_page_load(window::page_loaded)
         .on_window_event(discovery::on_close)
         .on_window_event(window::track)
         .invoke_handler(tauri::generate_handler![
+            audit::audit_start,
+            audit::audit_cancel,
+            audit::audit_poll,
             window::window_control,
             root,
             seed,
@@ -289,6 +298,9 @@ fn main() {
             app_version,
             open_telegram,
             open_downloads,
+            exclusions_load,
+            exclusions_defaults,
+            exclusions_save,
             explorer_load,
             explorer_save,
             file_view,

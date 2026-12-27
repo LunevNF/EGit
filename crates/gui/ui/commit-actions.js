@@ -229,7 +229,7 @@ function worktreeAt({path,hash,sha}) {
       await openRepo(value,false,{view:'history',selectedSha:hash});
     } catch (error) {
       form.querySelector('button').disabled=false;
-      form.querySelector('[role=alert]').textContent=String(error);
+      showErrorText(form.querySelector('[role=alert]'),error);
     } finally {lock(false);}
   };
 }

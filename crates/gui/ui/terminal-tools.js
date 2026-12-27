@@ -29,7 +29,7 @@ function modal(title, content) {
 }
 function dialog(title, text, label) {
   box.returnValue = '';
-  modal(title, '<pre>' + esc(text) + '</pre>' +
+  modal(title, '<pre>' + errorHtml(text) + '</pre>' +
     (label ? '<form method="dialog" class="bottom"><button value="no">' + t('term.cancel') + '</button><button class="primary" value="yes">' +
       esc(label) + '</button></form>' : ''));
   return new Promise(resolve => {
@@ -43,7 +43,7 @@ function dialog(title, text, label) {
 }
 function failure(e) {
   if (String(e) === 'EGIT_NOT_ROOT') e = t('ui.gitRoot');
-  message(String(e));
+  $('#message').textContent = splitGitError(e).summary;
   return auditResult(t('term.failure'),String(e));
 }
 function frame(view) {
@@ -420,6 +420,7 @@ document.addEventListener('click', e => {
 });
 
 async function launchTerminal() {
+  await window.catalogExclusions?.init(() => { termDisk=undefined; return scanProjects(root,dirtyOnly,true); });
   if (!repo.path) repo = empty(await invoke('root'));
   const {view, file} = session;
   if (typeof session.search === 'string') $('#search').value = session.search;

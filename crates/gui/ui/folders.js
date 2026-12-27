@@ -39,8 +39,12 @@ window.folderBrowser = function (root, changed, discovered) {
     const ticket = {};
     pending.set(id,ticket);
     return invoke('folders',{parent}).then(result=>{
-      const [paths,projects]=Array.isArray(result?.[0]) ? result : [result,[]];
+      let [paths,projects]=Array.isArray(result?.[0]) ? result : [result,[]];
       if (pending.get(id)!==ticket || !Array.isArray(paths)) return;
+      if (window.catalogExclusions) {
+        paths=paths.filter(path=>window.catalogExclusions.allowed(root,path));
+        projects=projects.filter(p=>window.catalogExclusions.allowed(root,p.path));
+      }
       const previous = levels.get(id)?.slice(1);
       if (previous) for (const old of previous) {
         if (paths.includes(old)) continue;
@@ -88,7 +92,7 @@ window.folderBrowser = function (root, changed, discovered) {
         changed(path);
         read(parent,true);
       } catch(error) {
-        form.querySelector('[role=alert]').textContent = String(error);
+        showErrorText(form.querySelector('[role=alert]'),error);
         submit.disabled=false;
       }
     };
