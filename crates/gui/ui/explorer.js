@@ -302,7 +302,7 @@
         <div class="repoFacts">${field('changed')}${field('behind','behind')}${field('ahead','ahead')}</div>
         ${field('recent')}</div>`;
     }
-    function repoRow(p,level) {
+    function repoRow(p,level,group,count) {
       const i=rows.push(p)-1;
       const parent=parentPath(p.path);
       const stamp=activity(p);
@@ -313,10 +313,16 @@
       const preview=others.length ? `<button class="branchSignal" data-act="activity" data-tone="${tone}"
         aria-expanded="false" aria-label="${t('batch.other')} (${paired}), ${t('branch.remoteOnly')} (${others.length-paired})">${paired?mark('branch',14)+paired:''}${others.length>paired?`<span class="remoteOnly">${mark('server',13)}${others.length-paired}</span>`:''}</button>` : '';
       const converted=stamp ? dates.format(stamp*1000) : '';
+      const open=group && !groupState().has(group.path);
+      const tip=count ? esc(t(open?'explorer.collapse':'explorer.expand')+' '+p.name+' ('+count+')') : '';
+      const hidden=window.catalogExclusions?.hidden(p.path);
       return `<div class="repoLine ${model.active&&key(p.path)===key(model.active)?'active':''} ${order==='feed'?'inFeed':''}" data-row="${i}" style="--level:${level}">
-        <label><input type="checkbox" aria-label="${esc(t('explorer.select',{path:p.path}))}" ${sync.checked(p)?'checked':''}></label>
+        <div class="repoSelect">
+          ${count?`<button class="twisty" data-act="group" data-group="${group.id}" aria-expanded="${open}" aria-label="${tip}" data-tip="${tip}">${mark('down',14)}</button>`:''}
+          <label><input type="checkbox" aria-label="${esc(t('explorer.select',{path:p.path}))}" ${sync.checked(p)?'checked':''}></label>
+        </div>
         <div class="repoIdentity"><button data-act="history" class="repoTitle" data-tip="${esc(p.path)}">
-          ${mark(window.repoGlyph(p.provider),16)}<span class="ell">${esc(p.name)}${order==='feed'?`<small class="ell">${esc(parent)}</small>`:''}</span>
+          ${mark(window.repoGlyph(p.provider),16)}<span class="ell">${hidden?`<i class="excludedRepo" data-tip="${esc(window.catalogExclusions.action(p.path))}">${mark('minus',14)}</i>`:''}${esc(p.name)}${order==='feed'?`<small class="ell">${esc(parent)}</small>`:''}</span>
         </button>
           <span class="catalogBranch">${mark('branch',14)}<bdi class="ell" data-tip="${esc(sync.branch(p))}">${esc(sync.branch(p))}</bdi>${preview}</span>
         </div>
@@ -418,11 +424,21 @@
       };
       function section(n,level) {
         const children=[...n.children].sort(compare);
-        const direct=n.direct.filter(p=>visible.has(p));
-        for(const child of children) if(single(child) && visible.has(child.own)) direct.push(child.own);
-        let result=direct.sort(byRepo).map(p=>repoRow(p,level)).join('');
+        const direct=n.direct.filter(p=>visible.has(p) && (n===current || p!==n.own));
+        const parents=new Map();
+        for(const child of children) if(visible.has(child.own)) {
+          parents.set(child.own,child);
+          direct.push(child.own);
+        }
+        let result='';
+        for(const p of direct.sort((a,b)=>Number(b===n.own)-Number(a===n.own)||byRepo(a,b))) {
+          const child=parents.get(p);
+          const count=child ? child.items.filter(r=>r!==p && visible.has(r)).length : 0;
+          result+=repoRow(p,level,child,count);
+          if(count && !groupState().has(child.path))result+=section(child,level+1);
+        }
         for(const child of children) {
-          if(single(child)) continue;
+          if(parents.has(child.own)) continue;
           const count=child.items.filter(p=>visible.has(p)).length;
           if (!count) {
             if(disk && level===0 && !child.items.length && !sync.filtered() && words.every(w=>child.path.toLowerCase().replaceAll('\\','/').includes(w))) {
@@ -446,7 +462,8 @@
         return result;
       }
       const html=order==='feed'?[...visible].sort(byRepo).map(p=>repoRow(p,0)).join(''):section(current,0);
-      sync.visible(rows);
+      // Collapsing a group affects presentation only, never the scope of batch actions.
+      sync.visible(rows.length===visible.size ? rows : [...visible]);
       const empty=model.busy?'ui.findingProjects':words.length||current.items.length?'ui.noResultsTryPartOf':model.scanned?'catalog.none':'catalog.empty';
       if(list.querySelector('.branchSignal[aria-expanded=true]'))closeMenu?.();
       const draft = list.querySelector('#newFolder');
@@ -468,7 +485,7 @@
       list.scrollTop=listTop;
       if(focusedProject) {
         const index=rows.findIndex(p=>p.path===focusedProject.path);
-        const selector=focused.matches('input')?'input':focused.matches('.repoTitle')?'.repoTitle':focused.matches('.branchSignal')?'.branchSignal':'.mini[data-act="'+focused.dataset.act+'"]';
+        const selector=focused.matches('input')?'input':focused.matches('.repoTitle')?'.repoTitle':'[data-act="'+focused.dataset.act+'"]';
         list.querySelector('[data-row="'+index+'"] '+selector)?.focus({preventScroll:true});
       } else if(focusArea && focused.dataset.act) {
         const which=focusNode?'[data-node="'+focusNode.dataset.node+'"] ':'';
@@ -476,7 +493,7 @@
       }
     }
     let closeMenu;
-    function menu(n,anchor,point) {
+    function menu(n,anchor,point,repo) {
       if(!markable(n)) return;
       closeMenu?.();
       const popup=document.createElement('div');
@@ -484,15 +501,20 @@
       popup.popover='auto';
       popup.setAttribute('role','menu');
       popup.setAttribute('aria-label',name(n));
+      const exclusions=(repo || n.own) && window.catalogExclusions;
       popup.innerHTML=`
-        <button role="menuitem" data-menu="choose">${mark('folder-open')}${t('explorer.open')}</button>
-        ${disk?`<button role="menuitem" data-menu="mkdir">${mark('folder')}${t('explorer.newFolder')}</button>
+        ${repo?`<button role="menuitem" data-menu="history">${mark('clock')}${t('ui.history')}</button>
+        <button role="menuitem" data-menu="changes">${mark('file')}${t('ui.changes')}</button>`:''}
+        ${n.id!=null?`<button role="menuitem" data-menu="choose">${mark('folder-open')}${t('explorer.open')}</button>`:''}
+        <button role="menuitem" data-menu="audit" aria-haspopup="dialog">${mark('scan')}${t('projectAudit.title')}</button>
+        ${disk && !repo?`<button role="menuitem" data-menu="mkdir">${mark('folder')}${t('explorer.newFolder')}</button>
         <button role="menuitem" data-menu="init">${mark('plus')}${t('ui.initGit')}</button>
         <button role="menuitem" data-menu="clone">${mark('pull')}${t('ui.clone')}</button>`:''}
-        <button role="menuitem" data-menu="root">${mark('project')}${isRoot(n)?t('explorer.unmark'):t('explorer.makeRoot')}</button>
-        <button role="menuitem" data-menu="star">${mark('star')}${isStar(n)?t('explorer.unstar'):t('explorer.add')}</button>`;
+        ${n.id!=null?`<button role="menuitem" data-menu="root">${mark('project')}${isRoot(n)?t('explorer.unmark'):t('explorer.makeRoot')}</button>`:''}
+        <button role="menuitem" data-menu="star">${mark('star')}${isStar(n)?t('explorer.unstar'):t('explorer.add')}</button>
+        ${exclusions?`<button role="menuitem" data-menu="exclude">${mark(exclusions.hidden(n.path)?'plus':'minus')}${esc(exclusions.action(n.path))}</button>`:''}`;
       const rect=anchor.getBoundingClientRect();
-      const host=anchor.closest('[data-node]');
+      const host=anchor.closest('[data-node],[data-row]');
       const parent=host.parentElement;
       const selector='[data-node="'+n.id+'"] [data-act="menu"]';
       container.append(popup);
@@ -558,6 +580,18 @@
         e.stopPropagation();
         close();
         // A scan can rebuild the tree while the menu is open.
+        const act=item.dataset.menu;
+        if(act==='audit'){
+          anchor.focus({preventScroll:true});
+          return window.openProjectAudit(n.path);
+        }
+        if(act==='exclude')return exclusions.toggle(n.path).catch(failure);
+        if(repo){
+          const currentRepo=rows.find(p=>key(p.path)===key(repo.path));
+          if(!currentRepo)return;
+          if(act==='history'||act==='changes')return model.onOpen(currentRepo,act);
+          if(act==='star')return toggleRepoStar(currentRepo);
+        }
         const target=nodes.find(node=>key(node.path)===key(n.path));
         if(!target)return;
         handle(item.dataset.menu,target);
@@ -600,6 +634,11 @@
         case 'folders': mode='folders';save();drawLeft();break;
       }
     }
+    function toggleRepoStar(repo) {
+      toggle(stars,repo.path);
+      if(stars.has(repo.path)) rebuild();
+      refreshMarks();
+    }
     let dismissTrigger;
     container.onpointerdown=e=>{
       if(e.button===0 && e.isPrimary!==false && e.target.closest('[data-row]')) {
@@ -609,6 +648,14 @@
       dismissTrigger=e.target.closest('[data-act=menu][aria-expanded=true]');
     };
     container.oncontextmenu=e=>{
+      const row=e.target.closest('[data-row]');
+      if(row){
+        e.preventDefault();
+        const repo=rows[row.dataset.row];
+        const node=nodes.find(n=>n.own===repo);
+        menu(node||repo,row.querySelector('.repoTitle'),e.clientX||e.clientY?e:null,repo);
+        return;
+      }
       const target=e.target.closest('[data-node]');
       if(target){
         e.preventDefault();
@@ -644,17 +691,13 @@
       const line=e.target.closest('[data-row]');
       if(line){
         const repo=rows[line.dataset.row];
+        if(b?.dataset.act==='group')return handle('group',nodes[b.dataset.group]);
         if(b?.dataset.act==='activity'){
           branchPopup(b);
           container.querySelector('.branchPopup')?.focus({preventScroll:true});
           return;
         }
-        if(b?.dataset.act==='repoStar'){
-          toggle(stars,repo.path);
-          if(stars.has(repo.path)) rebuild();
-          refreshMarks();
-          return;
-        }
+        if(b?.dataset.act==='repoStar')return toggleRepoStar(repo);
         if(!e.target.closest('label,input')) model.onOpen(repo,b?.dataset.act||'history',!b || b.matches?.('.repoTitle'));
         return;
       }

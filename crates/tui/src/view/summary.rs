@@ -19,6 +19,9 @@ fn counts(item: &Item, t: Palette) -> Vec<Span<'static>> {
     };
     let mut parts =
         vec![format!("{}: {}", L::Files, s.changed).fg(if s.changed > 0 { t.warn } else { t.dim })];
+    if item.error.is_some() {
+        parts.insert(0, format!("{} ", L::Error).fg(t.del));
+    }
     if s.cached_at.is_some() {
         parts.insert(0, format!("{} ", L::CachedStatus).fg(t.warn));
     }
@@ -28,6 +31,9 @@ fn counts(item: &Item, t: Palette) -> Vec<Span<'static>> {
     if s.upstream.is_some() && !s.upstream_gone {
         parts.push(format!("  ↓ {}", s.behind).fg(t.key));
         parts.push(format!("  ↑ {}", s.ahead).fg(t.add));
+    }
+    if let Some(label) = crate::projects::status::tracking(s) {
+        parts.push(format!("  {label}").fg(t.warn));
     }
     if !s.other_branches.is_empty() {
         parts.push(format!("  ⎇ {}", s.other_branches.len()).fg(t.key));
@@ -175,12 +181,18 @@ pub(super) fn draw(
     let width = screen.width.min(150);
     let inner_width = width - 2;
     let selected = report.at(report.cursor);
-    let detail_height =
-        if screen.height >= 10 && (selected.status.is_some() || selected.error.is_some()) {
-            2
-        } else {
-            1
-        };
+    let detail_height = if screen.height >= 12
+        && selected
+            .error
+            .as_ref()
+            .is_some_and(|e| e.contains(egit_core::GIT_DETAIL))
+    {
+        3
+    } else if screen.height >= 10 && (selected.status.is_some() || selected.error.is_some()) {
+        2
+    } else {
+        1
+    };
     // Reserve room for at least one complete repository, even on an 8-line terminal.
     let hint_height = message_height(&report.message, inner_width)
         .min(screen.height - 4 - detail_height - row_height(selected, inner_width));
@@ -346,18 +358,17 @@ pub(super) fn draw(
     let item = report.at(report.cursor);
     let mut details = vec![Line::from(tail(&item.path, detail.width as usize).fg(t.fg))];
     if let Some(error) = &item.error {
-        details.push(Line::from(clean(error).fg(t.del)));
+        details.extend(super::diagnostic_lines(error, t));
     } else if let Some(s) = &item.status {
         let mut fields = vec![format!(
             "{}  {}",
             clean(&s.branch),
-            clean(s.remote.as_deref().unwrap_or(if s.cached_at.is_some() {
-                ""
-            } else {
-                L::Local.get()
-            }))
+            clean(s.remote.as_deref().unwrap_or_default())
         )
         .fg(t.alt)];
+        if let Some(label) = crate::projects::status::tracking(s) {
+            fields.push(format!("  {label}").fg(t.warn));
+        }
         for branch in &s.other_branches {
             let (counts, color) = match (branch.behind, branch.ahead) {
                 (Some(0), n) => (format!("↑ {n}"), t.add),
@@ -388,9 +399,7 @@ pub(super) fn draw(
                 .fg(t.warn),
             );
         }
-        if s.upstream_gone {
-            fields.push(format!("  {}", L::Gone).fg(t.warn));
-        } else if let Some(upstream) = &s.upstream {
+        if let Some(upstream) = &s.upstream {
             fields.push(format!("  {}", clean(upstream)).fg(t.dim));
         }
         if s.conflicts > 0 {

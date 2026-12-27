@@ -494,6 +494,7 @@ function chooseTheme() {
   };
 }
 async function start() {
+  await window.catalogExclusions?.init(() => scan(state.root,workspace.dirtyOnly,true));
   applyTheme(prefs.theme);
   if (await syncLanguage()) return;
   await loadFileLayout();

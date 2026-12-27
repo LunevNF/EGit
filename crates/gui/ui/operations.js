@@ -295,7 +295,7 @@ function hosting(initial = 'list') {
         ? (profile.connected ? t('ops.signedIn') : t('ops.signedOut'))
         : t('ops.configureProfile');
     } catch (e) {
-      if (service === provider.value) label.textContent = String(e);
+      if (service === provider.value) showErrorText(label,e);
     }
   }
   $('#accountSettings').onclick = () => {
@@ -362,7 +362,7 @@ function hosting(initial = 'list') {
       const result = await invoke('hosting', args);
       if (active()) output.textContent = result || (write ? t('ops.done') : t('ops.empty'));
     } catch (e) {
-      if (active()) output.textContent = String(e);
+      if (active()) showErrorText(output,e);
     } finally {
       if (locked) lock(false);
     }
@@ -402,7 +402,7 @@ async function reviews(id) {
         )
         .join('') || '<p>' + t('ops.noRequests') + '</p>';
   } catch (e) {
-    if (id === revision) $('.cards').textContent = String(e);
+    if (id === revision) showErrorText($('.cards'),e);
   }
 }
 async function showReview(i) {

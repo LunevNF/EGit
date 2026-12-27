@@ -106,10 +106,11 @@ function create(view, conflict = false, terminalPath = '') {
         if (context.holdStatus) return context.holdStatus;
       case 'project_sync':
       case 'project_fetch': {
+        if (command === 'project_fetch' && context.offline) throw Error('Server unavailable');
         if (args.path.endsWith('broken')) throw Error('Cannot read <x>');
         const tracked = !args.path.endsWith('local');
         return {branch:'main',changed:2,conflicts:1,ahead:3,behind:command==='project_fetch'?7:4,
-          upstream:tracked?'team/main':null,upstream_gone:false,remote:tracked?'team':null,
+          upstream:tracked?'team/main':null,upstream_gone:false,remote:tracked?'team':null,has_remote:tracked,
           pull_id:args.path.includes('/a/')?'pull-a':null,
           push_id:args.path.includes('/b/')?'push-b':null,
           fetch_id:tracked?'id'+args.path:null,filters_disabled:!tracked};
@@ -176,6 +177,14 @@ async function verifyProjects() {
   `);
   assert.equal(run('repos.length'),4);
   const rows = () => run("visibleProjectRows.filter(r => r.repo).map(r => r.repo.path).join(',')");
+  run(`
+    const savedRules=window.catalogExclusions;
+    window.catalogExclusions={...savedRules,allowed:(root,path)=>!path.endsWith('/deep')};
+    renderTree();
+  `);
+  assert.equal(element('#count').textContent,'3 / 3');
+  assert.doesNotMatch(rows(),/test\/deep/);
+  run('window.catalogExclusions=savedRules;renderTree()');
   assert.equal(rows(),'d:/Home/A/Test,D:/Home/B/test,D:/Home/B/test/deep,D:/Other/test');
   await run("run('group-1')");
   assert.doesNotMatch(rows(),/Home\/A/);
@@ -194,8 +203,15 @@ async function verifyProjects() {
   run("projectScope='';repo=empty('D:/Home/B/test');restoreProjectScope();renderTree()");
   assert.equal(rows(),'D:/Home/B/test,D:/Home/B/test/deep');
   assert.match(element('#tree').innerHTML,/Все группы/);
-  await run("navigateProjects('ArrowDown','group-1')");
+  await run("navigateProjects('ArrowDown','group-0')");
   assert.equal(run('repo.path'),'D:/Home/B/test');
+  await run("navigateProjects('ArrowLeft','group-1')");
+  assert.equal(rows(),'D:/Home/B/test');
+  assert.equal(run('projectGroups[1].items.length'),2);
+  await run("navigateProjects('ArrowRight','group-1')");
+  assert.equal(rows(),'D:/Home/B/test,D:/Home/B/test/deep');
+  await run("navigateProjects('ArrowDown','group-1')");
+  assert.equal(run('repo.path'),'D:/Home/B/test/deep');
   await run("run('repo-0')");
   assert.equal(run("prefs.projectFolder"),'D:/Home');
   assert.match(rows(),/Home\/A/);
@@ -345,6 +361,9 @@ async function verifyGroupReport() {
   assert.match(element('#groupRow0').innerHTML,/outgoing/);
   assert.match(element('#groupTotals').innerHTML,/Файлы: 6/);
   assert.match(element('#groupRow2').innerHTML,/Фильтры Git/);
+  assert.match(element('#groupRow2').innerHTML,/Локальный/);
+  assert.match(element('#repos .problemCount').title,/Ошибки репозиториев: 1/);
+  assert.match(run("projectCounters(repos.find(r=>r.path.endsWith('broken')))"),/Cannot read/);
   assert.match(element('#groupRow3').innerHTML,/Cannot read/);
   assert.doesNotMatch(element('#groupRow3').innerHTML,/<x>/);
   assert.equal(element('#groupAll').checked,false);
@@ -371,6 +390,16 @@ async function verifyGroupReport() {
   assert.equal(run('groupReport.skipped'),3);
   await run("window.job=runGroupReport(false);stopGroupReport();job");
   assert.equal(calls.filter(c=>c.command==='project_status').length,5);
+  await run("selectGroupRows(null,false);selectGroupRows(0,true);window.offline=true;runGroupReport('fetch')");
+  assert.match(element('#groupRow0').innerHTML,/Server unavailable/);
+  await run("window.offline=false;runGroupReport(null)");
+  assert.match(element('#groupRow0').innerHTML,/Server unavailable/);
+  assert.match(element('#groupReport .problemCount').title,/Ошибки репозиториев: 2/);
+  const before = calls.length;
+  await run("runGroupReport(null,false,[groupReport.rows[0]])");
+  assert.deepEqual(calls.slice(before).map(c=>c.command),['project_status','project_fetch']);
+  assert.doesNotMatch(element('#groupRow0').innerHTML,/Server unavailable/);
+  assert.match(element('#groupReport .problemCount').title,/Ошибки репозиториев: 1/);
 }
 
 async function verify() {

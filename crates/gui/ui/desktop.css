@@ -39,16 +39,16 @@
   --bg: #fff;
   --nav: #f4f6fb;
   --panel: #eef1f7;
-  --line: #d7deea;
-  --text: #192131;
-  --muted: #546179;
-  --a: #08765e;
-  --blue: #335dbe;
-  --purple: #8442ae;
-  --gold: #9c5100;
-  --red: #b51a45;
-  --active: #e5e5ff;
-  --hover: #e6ecf5;
+  --line: #bcc7d7;
+  --text: #101827;
+  --muted: #35425a;
+  --a: #00543f;
+  --blue: #163f92;
+  --purple: #67268e;
+  --gold: #783c00;
+  --red: #961137;
+  --active: #c4d3f0;
+  --hover: #d6e1f5;
 }
 * {
   box-sizing: border-box;

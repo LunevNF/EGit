@@ -1,5 +1,5 @@
 mod browse;
-use super::{App, Entry, Panel, Tree, L};
+use super::{App, Panel, Tree, L};
 use browse::{Browser, Choice};
 use crossterm::event::KeyCode;
 use egit_core::shell::{self, ExplorerMode as Mode, ExplorerOrder as Order};
@@ -34,6 +34,7 @@ fn toggle(paths: &mut Vec<String>, target: &Path) {
 impl Tree {
     pub fn restore(&mut self) {
         self.persist = true;
+        self.exclusions = egit_core::catalog::Exclusions::load();
         self.settings = shell::explorer_load().unwrap_or_default();
         self.closed = self
             .settings
@@ -42,7 +43,10 @@ impl Tree {
             .map(|s| key(Path::new(s)))
             .collect();
     }
-    pub fn includes(&self, path: &str) -> bool {
+    pub fn includes(&self, root: &str, path: &str) -> bool {
+        if !self.exclusions.show && self.exclusions.excluded(root, path) {
+            return false;
+        }
         let marks = match self.settings.mode {
             Mode::Folders => return true,
             Mode::Roots => &self.settings.roots,
@@ -97,11 +101,16 @@ enum Action {
     Root,
     Fold(bool),
     Summary,
+    Audit(PathBuf),
     Branches,
     Command(&'static str),
     Switch(String),
     View(Panel),
     Scope,
+    Hide,
+    ShowExcluded,
+    Rules,
+    Rule(String),
 }
 
 pub struct Menu {
@@ -145,13 +154,11 @@ impl App {
         if self.tree.persist {
             if let Some(saved) = shell::explorer_load() {
                 if self.tree.settings.roots != saved.roots {
-                    let old = self
-                        .project_path()
-                        .map(|p| (p.to_owned(), self.project_folder()));
+                    let old = self.project_path().map(Path::to_owned);
                     self.tree.settings.roots = saved.roots;
                     self.filter(Panel::Projects);
-                    if let Some((path, folder)) = old {
-                        self.project_cursor(&path, folder);
+                    if let Some(path) = old {
+                        self.project_cursor(&path);
                     }
                 }
             }
@@ -191,7 +198,8 @@ impl App {
                 menu.push(L::Worktrees, false, Action::Command("worktrees"));
                 menu.push(L::NewTree, false, Action::Command("worktree"));
             }
-        } else if menu.folder {
+        }
+        if self.project_group() {
             menu.push(
                 if self.tree.scope.is_some() {
                     L::AllGroups
@@ -203,6 +211,14 @@ impl App {
             );
         }
         menu.push(L::GroupTitle, false, Action::Summary);
+        menu.push(L::Audit, false, Action::Audit(menu.path.clone()));
+        if key(&menu.path) != key(Path::new(&self.root)) {
+            menu.push(
+                L::AuditWorkspace,
+                false,
+                Action::Audit(self.root.clone().into()),
+            );
+        }
         menu.push(
             format!("L  {}", L::BrowseFolders),
             false,
@@ -224,6 +240,17 @@ impl App {
         }
         menu.push(L::FoldAll, false, Action::Fold(true));
         menu.push(L::UnfoldAll, false, Action::Fold(false));
+        let rules = &self.tree.exclusions;
+        if self.selected_project().is_some() {
+            let hidden = rules.hidden(&menu.path.to_string_lossy());
+            menu.push(
+                if hidden { L::RestoreRepo } else { L::HideRepo },
+                false,
+                Action::Hide,
+            );
+        }
+        menu.push(L::ShowExcluded, rules.show, Action::ShowExcluded);
+        menu.push(L::ExcludeNames, false, Action::Rules);
         self.tree.menu = Some(menu);
     }
     pub(crate) fn explorer_key(&mut self, keycode: KeyCode) {
@@ -255,7 +282,7 @@ impl App {
     }
     fn explorer_action(&mut self, mut menu: Menu, action: Action) {
         let path = menu.path.to_string_lossy().into_owned();
-        self.project_cursor(&menu.path, menu.folder);
+        self.project_cursor(&menu.path);
         match action {
             Action::Browse(choice) => return self.browse_action(menu, choice),
             Action::Mode(mode) => {
@@ -265,22 +292,82 @@ impl App {
             Action::Order(order) => self.tree.settings.order = order,
             Action::Favorite => toggle(&mut self.tree.settings.stars, &menu.path),
             Action::Root => toggle(&mut self.tree.settings.roots, &menu.path),
+            Action::Rules => {
+                menu.labels.clear();
+                menu.actions.clear();
+                menu.cursor = 0;
+                menu.title = L::ExcludeNames;
+                let names = &self.tree.exclusions.names;
+                let mut options = names.clone();
+                if let Ok(relative) = menu.path.strip_prefix(&self.root) {
+                    for name in relative.iter().filter_map(|n| n.to_str()) {
+                        if !options.iter().any(|n| n == name) {
+                            options.push(name.to_owned());
+                        }
+                    }
+                }
+                for name in options {
+                    menu.push(&name, names.contains(&name), Action::Rule(name.clone()));
+                }
+                if menu.actions.is_empty() {
+                    self.notice = L::NoMatches.get().into();
+                } else {
+                    self.tree.menu = Some(menu);
+                }
+                return;
+            }
+            Action::Hide | Action::ShowExcluded | Action::Rule(_) => {
+                let mut rules = if self.tree.persist {
+                    egit_core::catalog::Exclusions::load()
+                } else {
+                    self.tree.exclusions.clone()
+                };
+                match action {
+                    Action::Hide => rules.toggle(&path),
+                    Action::ShowExcluded => rules.show = !rules.show,
+                    Action::Rule(name) => {
+                        if rules.names.contains(&name) {
+                            rules.names.retain(|n| *n != name);
+                        } else {
+                            rules.names.push(name);
+                        }
+                    }
+                    _ => unreachable!(),
+                }
+                if self.tree.persist {
+                    if let Err(error) = rules.save() {
+                        self.notice = error;
+                        return;
+                    }
+                    self.scan = None;
+                    self.rescan();
+                }
+                self.tree.exclusions = rules;
+                self.filter(Panel::Projects);
+                self.project_cursor(&menu.path);
+                return;
+            }
             Action::Fold(close) => {
                 if close {
                     let paths = self
                         .tree
                         .rows
                         .iter()
-                        .filter_map(|row| match &row.entry {
-                            Entry::Folder { path, .. } => Some(key(path)),
-                            _ => None,
-                        })
+                        .filter(|row| row.closed().is_some())
+                        .map(|row| key(row.path(&self.projects)))
                         .collect::<Vec<_>>();
                     self.tree.folded().extend(paths);
                 } else {
                     let scope = key(self.tree.scope.as_deref().unwrap_or(Path::new(&self.root)));
                     self.tree.folded().retain(|p| !p.starts_with(&scope));
                 }
+            }
+            Action::Audit(root) => {
+                match root.into_os_string().into_string() {
+                    Ok(path) => self.audit = Some(crate::audit::Audit::start(path)),
+                    Err(_) => self.notice = L::Utf8.to_string(),
+                }
+                return;
             }
             Action::Summary | Action::Scope => {
                 if self.project_path() != Some(&menu.path) || self.project_folder() != menu.folder {
@@ -342,6 +429,6 @@ impl App {
         }
         self.save_explorer();
         self.filter(Panel::Projects);
-        self.project_cursor(&menu.path, menu.folder);
+        self.project_cursor(&menu.path);
     }
 }

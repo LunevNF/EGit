@@ -1511,17 +1511,24 @@ fn nested_project_groups_preserve_selection_and_namesakes() {
         screen.contains("ПРОЕКТЫ 4 / 4") && screen.contains("Cinema") && screen.contains("Other"),
         "{screen}"
     );
-    assert_eq!(app.count(Panel::Projects), 6);
+    assert_eq!(app.count(Panel::Projects), 5);
+    assert!(app.project_group() && !app.project_folder());
+    assert_eq!(app.selected_project().unwrap().name, "Cinema");
     press(&mut app, KeyCode::Left);
     assert_eq!(app.count(Panel::Projects), 3);
+    assert_eq!(app.tree.visible, 2);
+    app.open_summary();
+    assert_eq!(app.summary.as_ref().unwrap().items.len(), 3);
+    press(&mut app, KeyCode::Char('a'));
+    assert_eq!(app.summary.as_ref().unwrap().selected(), 3);
+    press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Right);
     press(&mut app, KeyCode::Right);
-    assert_eq!(app.selected_project().unwrap().name, "Cinema");
+    assert_eq!(app.selected_project().unwrap().name, "api");
+    press(&mut app, KeyCode::Left);
     app.scanned(Ok(projects.to_vec()));
     assert_eq!(app.selected_project().unwrap().name, "Cinema");
     press(&mut app, KeyCode::Left);
-    assert!(app.project_folder());
-    press(&mut app, KeyCode::Enter);
     type_keys(&mut app, "/api");
     assert_eq!(app.tree.matches, 2);
     assert_eq!(app.selected_project().unwrap().path, "workspace/Cinema/api");
@@ -1539,7 +1546,7 @@ fn nested_project_groups_preserve_selection_and_namesakes() {
     let target = app
         .targets
         .iter()
-        .find(|(_, target)| matches!(target, app::Target::ProjectScope(0)))
+        .find(|(_, target)| matches!(target, app::Target::ProjectFold(0)))
         .unwrap()
         .0;
     app.mouse(MouseEvent {
@@ -1548,6 +1555,8 @@ fn nested_project_groups_preserve_selection_and_namesakes() {
         row: target.y,
         modifiers: KeyModifiers::NONE,
     });
+    assert_eq!(app.tree.visible, 4);
+    type_keys(&mut app, " ");
     assert_eq!(app.tree.matches, 3);
     let screen = snapshot(&mut app, 60, 21).unwrap();
     assert!(!screen.contains("Other"), "{screen}");
@@ -1873,6 +1882,7 @@ fn summary_fits_its_rows_while_resizing_and_loading() {
         if loaded {
             for row in &mut report.items {
                 row.status = Some(egit_core::ProjectStatus {
+                    has_remote: Some(true),
                     other_branches: vec![],
                     cached_at: None,
                     activity: 0,
@@ -1955,7 +1965,10 @@ fn explorer_filters_order_tree_lines_and_summary_share_selection() {
         .collect();
     app.scanned(Ok(projects));
     let frame = snapshot(&mut app, 128, 36).unwrap();
-    assert!(frame.contains("├╌") && frame.contains("└╌"), "{frame}");
+    assert!(
+        frame.contains("└╌▾ repo") && frame.contains("└╌  api"),
+        "{frame}"
+    );
     fn choose(app: &mut App, label: &str) {
         type_keys(app, "e");
         let text = snapshot(app, 78, 24).unwrap();
@@ -2277,4 +2290,102 @@ fn history_background_scroll_search_and_sort() {
     wait(&mut app);
     assert_eq!(app.indices[1][0], 604);
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn repository_hide_restore_and_folder_rules_work_without_hiding_children_by_accident() {
+    fn choose(app: &mut App, label: &str) {
+        let menu = app.tree.menu.as_mut().unwrap();
+        menu.cursor = menu.labels.iter().position(|v| v.ends_with(label)).unwrap();
+        press(app, KeyCode::Enter);
+    }
+    let mut app = russian_app("workspace".into());
+    let repos = ["repo", "repo/obj/temp", "repo/web"].map(|part| Project {
+        provider: None,
+        activity: 0,
+        path: format!("workspace/{part}"),
+        name: part.rsplit('/').next().unwrap().into(),
+        branch: "main".into(),
+        kind: "worktree".into(),
+    });
+    app.scanned(Ok(repos.to_vec()));
+    assert_eq!(app.tree.matches, 2);
+    app.explorer();
+    choose(&mut app, "Скрыть репозиторий");
+    assert_eq!(app.tree.matches, 1);
+    assert!(app.project_folder());
+    app.explorer();
+    choose(&mut app, "Показать исключённые репозитории");
+    assert_eq!(app.tree.matches, 3);
+    app.explorer();
+    choose(&mut app, "Вернуть репозиторий в список");
+    assert!(app.tree.exclusions.hidden.is_empty());
+    app.explorer();
+    choose(&mut app, "Исключать папки по имени во всех проектах");
+    choose(&mut app, "obj");
+    app.explorer();
+    choose(&mut app, "Показать исключённые репозитории");
+    assert_eq!(app.tree.matches, 3);
+}
+
+#[test]
+fn repository_diagnostics_keeps_failed_paths_and_distinguishes_tracking_states() {
+    let mut app = russian_app("workspace".into());
+    let repos = ["api", "remote", "web"].map(|part| Project {
+        provider: None,
+        activity: 0,
+        path: format!("workspace/{part}"),
+        name: part.into(),
+        branch: "main".into(),
+        kind: "worktree".into(),
+    });
+    app.scanned(Ok(repos.to_vec()));
+    for (i, p) in repos.iter().enumerate() {
+        app.tree.snapshots.insert(
+            p.path.clone(),
+            egit_core::ProjectStatus {
+                has_remote: Some(i != 0),
+                other_branches: vec![],
+                cached_at: (i == 2).then_some(100),
+                activity: 0,
+                branch: "main".into(),
+                changed: 0,
+                conflicts: 0,
+                ahead: 0,
+                behind: 0,
+                upstream: (i == 2).then(|| "origin/main".into()),
+                upstream_gone: false,
+                remote: None,
+                fetch_id: None,
+                pull_id: None,
+                push_id: None,
+                filters_disabled: false,
+            },
+        );
+    }
+    app.tree
+        .errors
+        .insert(repos[2].path.clone(), "offline".into());
+    let frame = snapshot(&mut app, 180, 48).unwrap();
+    for token in ["Локально", "Без привязки", "Ошибка 1"] {
+        assert!(frame.contains(token), "{frame}");
+    }
+    let hit = app
+        .targets
+        .iter()
+        .find(|(_, target)| matches!(target, app::Target::Diagnostics))
+        .unwrap()
+        .0;
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: hit.x,
+        row: hit.y,
+        modifiers: KeyModifiers::NONE,
+    });
+    let report = app.summary.as_ref().unwrap();
+    assert_eq!(report.items.len(), 1);
+    assert_eq!(report.items[0].path, repos[2].path);
+    assert!(!report.busy());
+    let frame = snapshot(&mut app, 100, 28).unwrap();
+    assert!(frame.contains("offline") && frame.contains("F5"), "{frame}");
 }

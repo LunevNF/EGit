@@ -33,7 +33,7 @@ async function advanced(kind, opts = {}) {
         await handler(key);
       } catch (error) {
         const node = block.querySelector('[role=alert]');
-        if (block.isConnected && node) node.textContent = String(error);
+        if (block.isConnected && node) showErrorText(node,error);
         else failure(error);
       } finally {
         block.inert = false;
@@ -192,7 +192,7 @@ async function advanced(kind, opts = {}) {
   let detail, comments;
   try {
     [detail,comments] = await Promise.all([api('detail'),api('comments')]);
-  } catch(e) { if(active())panel.textContent=String(e);return; }
+  } catch(e) { if(active())showErrorText(panel,e);return; }
   if (!active()) return;
   const sha = detail.split('\n')[1]?.match(/\b([0-9a-f]{40}|[0-9a-f]{64})\b/i)?.[0];
   const draftKey=JSON.stringify([provider,opts.project,head]);
@@ -248,7 +248,7 @@ async function advanced(kind, opts = {}) {
           output.textContent=result||t('ops.done');
         }else await render('reviews');
       } finally {lock(false);}
-    } catch (e) { if(active())output.textContent=String(e); }
+    } catch (e) { if(active())showErrorText(output,e); }
     finally {panel.inert=false;}
   };
 }

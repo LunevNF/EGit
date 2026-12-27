@@ -507,12 +507,16 @@ function detail() {
         if (token === detailToken && button.isConnected) button.append(' (' + files.length + ')');
       })
       .catch((e) => {
-        if (button.isConnected) button.title = String(e);
+        if (button.isConnected) {
+          const {summary,detail} = splitGitError(e);
+          button.dataset.tip = summary;
+          button.dataset.tipDetail = detail;
+        }
       });
   }
   const id = revision;
   loadDetail(c, token, id).catch((e) => {
-    if (token === detailToken && id === revision && $('#changed')) $('#changed').textContent = String(e);
+    if (token === detailToken && id === revision && $('#changed')) showErrorText($('#changed'),e);
   });
 }
 function pin(n) {
@@ -583,6 +587,6 @@ async function blameView() {
     };
     $('#enlarge').onclick = () => main.classList.toggle('expanded');
   } catch (error) {
-    if (id === revision) editor.innerHTML = `<pre class="empty">${esc(error)}</pre>`;
+    if (id === revision) editor.innerHTML = `<pre class="empty">${errorHtml(error)}</pre>`;
   }
 }

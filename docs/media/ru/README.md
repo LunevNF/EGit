@@ -26,6 +26,10 @@
 |---|---|
 | [![Чёрный фон и приглушённый граф](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/ru/mono-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/ru/mono.jpg) | [![Белый фон в консоли](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/ru/console-paper-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/ru/console-paper.jpg) |
 
+| Аудит проекта | Аудит во встроенной консоли |
+|---|---|
+| [![Аудит проекта](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/ru/audit-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/ru/audit.jpg) | [![Аудит во встроенной консоли](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/ru/console-audit-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/ru/console-audit.jpg) |
+
 | Проекты, репозитории и избранное | Сервер и синхронизация |
 |---|---|
 | [![Проекты, репозитории и избранное](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/ru/projects-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/ru/projects.jpg) | [![Сервер и синхронизация](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/ru/server-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/d2b59d483949f90e0643a8f5b10870b3fa50a086/docs/media/ru/server.jpg) |

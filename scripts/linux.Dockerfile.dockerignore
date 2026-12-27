@@ -27,6 +27,7 @@
 !docs/linux.md
 !scripts/package.sh
 !scripts/linux-deb.sh
+!scripts/linux-build.sh
 !scripts/nautilus.sh
 !scripts/egit-desktop
 !scripts/test-linux.py

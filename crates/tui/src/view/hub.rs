@@ -23,12 +23,18 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, t: Palette) {
     };
     let area = frame.area();
     let compact = area.width < 75;
+    let reason = if app.notice.is_empty() {
+        &h.data.error
+    } else {
+        &app.notice
+    };
+    let diagnostic = !h.editing && reason.contains(egit_core::GIT_DETAIL);
     let [header, mut nav, mut tools, main, status, mut footer] = Layout::vertical([
         Length(1),
         Length(1),
         Length(1),
         Min(0),
-        Length(1),
+        Length(if diagnostic { 3 } else { 1 }),
         Length(1),
     ])
     .areas(area);
@@ -171,6 +177,13 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, t: Palette) {
         }),
         status,
     );
+    if diagnostic {
+        frame.render_widget(Clear, status);
+        frame.render_widget(
+            Paragraph::new(diagnostic_lines(reason, t)).wrap(Default::default()),
+            status,
+        );
+    }
     let [left, right] = if area.width >= 90 {
         Layout::horizontal([Percentage(61), Min(0)])
             .spacing(1)

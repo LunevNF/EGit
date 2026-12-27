@@ -8,7 +8,7 @@ require('./test_clone');
 
 const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8').replaceAll('\r\n', '\n');
 const ui = file => read('crates/gui/ui/' + file);
-for (const file of ['catalog-view.js', 'catalog-sync.js', 'catalog.css', 'workspace.css', 'project-tree.js']) {
+for (const file of ['catalog-view.js', 'catalog-sync.js', 'catalog.css', 'workspace.css', 'project-tree.js','git-errors.js']) {
   assert.equal(read('prototype/' + file), ui(file), file);
 }
 const ctx = vm.createContext({window:{}, prefs:{}, state:{}, projects:[]});
@@ -16,6 +16,33 @@ vm.runInContext(ui('project-tree.js'), ctx);
 vm.runInContext(ui('catalog.js'), ctx);
 // Render the live toolbar both on startup and while a repository is open.
 // The scanner and normal repository actions must survive removal of file import.
+async function testExclusions() {
+  const values = {names:['obj'],hidden:['D:/app/hidden'],show:false};
+  const sandbox = vm.createContext({window:{},document:{addEventListener(){}},
+    invoke:async (cmd,args) => {
+      if(cmd==='exclusions_load') return values;
+      assert.equal(cmd,'exclusions_save');
+      Object.assign(values,args.settings);
+    }});
+  for (const name of ['project-tree.js','exclusions.js']) vm.runInContext(ui(name),sandbox);
+  const {catalogExclusions:rules, projectTree:tree} = sandbox.window;
+  await rules.init(()=>{});
+  const rows = ['hidden','OBJ/test','api','api/obj/stub','api/lib'].map(path=>({path:'D:/app/'+path}));
+  const current = () => tree('D:/app',rows,rows.map(r=>r.path));
+  assert.equal(current().items.length,2);
+  assert.equal(current().children.some(n=>n.name==='hidden'),false);
+  assert.equal(rules.allowed('D:/app/obj','D:/app/obj/lib'),true);
+  await rules.toggle('d:/app/HIDDEN');
+  assert.equal(current().items.length,3);
+  await rules.toggle('D:/app/api');
+  assert.equal(current().items.length,2);
+  assert.ok(current().items.includes(rows[4]));
+  values.show=true;
+  await rules.init(()=>{});
+  assert.equal(current().items.length,5);
+}
+testExclusions().catch(e=>{console.error(e);process.exitCode=1;});
+
 const controls = new Map();
 Object.assign(ctx, {
   main: {classList:{add(){}}},
@@ -102,14 +129,14 @@ async function verifyExplorer() {
   }
   const mount=element('#catalogMount'), left=element('.catalogNodes'), list=element('.catalogRows');
   const prefs={language:'ru',projectExplorer:JSON.stringify({stars:['D:\\SOURCES\\Studio'],order:'recent'})};
-  let visible, selected, opened, resumed=0, auto=0;
+  let visible, selected, opened, resumed=0, auto=0, filter=()=>true;
   const writes=[];
   mount.isConnected=true;
   const listeners={};
   const window={addEventListener:(type,fn)=>listeners[type]=fn,removeEventListener:type=>delete listeners[type],__TAURI__:{},repoGlyph:ctx.window.repoGlyph,projectTree,projectKey,catalogSync:()=>({
     paint(){},select(){},stop(){},auto(){auto++;},
     visible:rows=>{visible=Array.from(rows,p=>p.name);},
-    match:()=>true,checked:()=>false,branch:p=>p.branch,row:()=>'',
+    match:p=>filter(p),checked:()=>false,branch:p=>p.branch,row:()=>'',
     activity:p=>p.last || p.activity,metric:(p,key)=>p[key],
   })};
   const common=vm.createContext({window:{},document:{querySelectorAll:()=>[]}});
@@ -147,19 +174,39 @@ async function verifyExplorer() {
   assert.equal(left.scrollTop,144);
   assert.deepEqual(visible,['Studio','backend','player']);
   assert.match(list.innerHTML,/--level:2/);
+  const nestedToggle=()=>{
+    const group=list.innerHTML.match(/data-group="(\d+)"/)[1];
+    mount.onclick({target:{closest:s=>s==='[data-row]'?{dataset:{row:1}}:s==='[data-act]'?{dataset:{act:'group',group}}:null}});
+  };
+  nestedToggle();
+  assert.equal(opened,undefined);
+  assert.doesNotMatch(list.innerHTML,/>player<\/span>/);
+  assert.deepEqual(visible.slice().sort(),['Studio','backend','player']);
+  filter=p=>p.name==='player';
+  view.update({});
+  assert.deepEqual(visible,['player']);
+  filter=()=>true;
+  view.update({});
+  nestedToggle();
+  assert.match(list.innerHTML,/>player<\/span>/);
   assert.match(left.innerHTML,/marked/);
   list.scrollTop=92;
   click('root');
   assert.equal(list.scrollTop,92);
   assert.deepEqual(JSON.parse(prefs.projectExplorer).roots,['d:\\Sources\\Studio']);
   click('foldAll');
-  assert.deepEqual(visible,['Studio']);
+  assert.deepEqual(visible.slice().sort(),['Studio','backend','player']);
+  assert.equal((list.innerHTML.match(/data-row=/g)||[]).length,2);
+  assert.match(list.innerHTML,/data-act="group" data-group="\d+" aria-expanded="false"/);
+  assert.match(list.innerHTML,/>backend<\/span>/);
+  assert.doesNotMatch(list.innerHTML,/>player<\/span>|>backend<\/bdi>/);
   const closed=JSON.parse(prefs.projectExplorer).closed;
   const search=element('#query');
   search.value='player';search.oninput();
   assert.deepEqual(visible,['player']);
   search.value='';search.oninput();
-  assert.deepEqual(visible,['Studio']);
+  assert.deepEqual(visible.slice().sort(),['Studio','backend','player']);
+  assert.doesNotMatch(list.innerHTML,/>player<\/span>/);
   assert.deepEqual(JSON.parse(prefs.projectExplorer).closed,closed);
   const toggleButton=element('[data-act=treeFoldAll]');
   assert.equal(toggleButton['aria-label'],'Свернуть всё');
@@ -301,7 +348,18 @@ function verifyReturn() {
 verifyReturn();
 const batchContext = vm.createContext({window:{projectKey}, setTimeout, clearTimeout,
   t:k=>k, icon:k=>k, esc:s=>String(s), document:{}});
+vm.runInContext(ui('git-errors.js'),batchContext);
 vm.runInContext(ui('catalog-sync.js'),batchContext);
+const {trackingState} = batchContext.window;
+assert.equal(trackingState({has_remote:false}), 'localOnly');
+assert.equal(trackingState({has_remote:true}), 'noBinding');
+assert.equal(trackingState({remote:'team'}), 'noBinding');
+assert.equal(trackingState({has_remote:null}), 'untracked');
+assert.equal(trackingState({upstream:'team/dev',upstream_gone:true}), 'gone');
+assert.equal(trackingState({upstream:'team/dev',ahead:0,behind:0}), 'synced');
+assert.equal(trackingState({upstream:'team/dev',ahead:0,behind:0,cached_at:100}), '');
+assert.equal(trackingState({upstream:'team/dev',error:'offline',failedAction:'fetch'}), 'fetchFailed');
+
 async function verifyBatch() {
   const {catalogSync,runProjectQueue} = batchContext.window;
   const queue = {};
@@ -360,6 +418,30 @@ async function verifyBatch() {
   assert.equal(shown,0);
   assert.deepEqual(calls,['Cinema/backend','Cinema/frontend']);
   assert.match(sync.row(group.items[1]),/offline/);
+  assert.match(sync.row(group.items[1]),/batch.fetchFailed/);
+  const rawGit = 'Проверьте доступ.\nGit: fatal: <unsafe> & denied';
+  const markup = batchContext.errorHtml(rawGit);
+  assert.match(markup,/gitReason.*Проверьте доступ.*gitDetail.*Git: fatal:/);
+  const tip = batchContext.window.projectErrorTip({error:rawGit,failedAction:'fetch'});
+  assert.match(tip,/data-tip="ui.fetch: Проверьте доступ." data-tip-detail="Git: fatal:/);
+  assert.match(sync.row(group.items[1]),/data-tip="ui.fetch" data-tip-detail="offline/);
+  const problems = element('.problemCount');
+  assert.equal(problems.hidden,false);
+  assert.match(problems.title,/batch.problems: 1/);
+  const events = {addEventListener(){}};
+  Object.assign(batchContext,{AbortController,innerWidth:1000,innerHeight:650});
+  Object.assign(batchContext.window,events);
+  Object.assign(batchContext.document,events,{documentElement:{lang:'en'}});
+  Object.assign(dialog,events,{style:{},remove(){},focus(){}});
+  Object.assign(problems,{setAttribute(){},getBoundingClientRect:()=>({bottom:80,right:800})});
+  problems.onclick({stopPropagation(){}});
+  assert.match(dialog.innerHTML,/Cinema\/frontend/);
+  assert.doesNotMatch(dialog.innerHTML,/Cinema\/backend/);
+  assert.match(dialog.innerHTML,/offline/);
+  model.fetchProject = async (p,s) => { calls.push(s.fetch_id); return {...s,behind:5}; };
+  await dialog.onclick({target:{closest:()=>({dataset:{retry:'all'}})}});
+  assert.deepEqual(calls,['Cinema/backend','Cinema/frontend','Cinema/frontend']);
+  assert.equal(problems.hidden,true);
   calls.length=0;
   sync.toggle(group.items[0],true);
   await sync.refresh('fetch');
@@ -396,7 +478,8 @@ async function verifyCachedStatuses() {
   const container={isConnected:true,querySelector:()=>toolbar};
   const sandbox=vm.createContext({window:{projectKey},setTimeout,clearTimeout,uiLanguage:()=> 'en',
     icon:key=>key, t:key=>key, esc:String});
-  vm.runInContext(ui('catalog-sync.js'),sandbox);
+  vm.runInContext(ui('git-errors.js'),sandbox);
+vm.runInContext(ui('catalog-sync.js'),sandbox);
   const items=Array.from({length:191},(_,i)=>project('D:/Home/Team/app'+i));
   const home={path:'d:\\Home',items};
   const directory={path:'d:\\Home\\Team',items};

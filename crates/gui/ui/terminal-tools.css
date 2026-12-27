@@ -413,7 +413,7 @@ html[dir=rtl] #repos #tree .group { direction:rtl; }
   padding-block:0;
   color:var(--fg);
 }
-#tree :is(.group button,.allGroups) {
+#tree :is(.group button,.groupToggle,.allGroups) {
   height:var(--term-row);
   min-height:0;
   padding-inline:0;
@@ -501,7 +501,7 @@ html[dir=rtl] #repos #tree .group { direction:rtl; }
 }
 #projectTools {
   display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(0,1.19fr) auto;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.19fr) auto auto;
   align-items:center;
   gap:2px;
   padding:2px 6px;

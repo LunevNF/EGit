@@ -45,13 +45,14 @@
   --bg: white;
   --fg: black;
   --ink: white;
-  --muted: #555;
+  --muted: #363636;
+  --hover: #d8d8d8;
   --line: #888;
-  --hot: #395b80;
-  --alt: #695080;
-  --ok: #31664e;
-  --del: #8a404d;
-  --warn: #775021;
+  --hot: #214b78;
+  --alt: #56336f;
+  --ok: #145538;
+  --del: #872639;
+  --warn: #683b06;
 }
 * {
   box-sizing: border-box;
@@ -89,7 +90,7 @@ button:hover,
 a:hover,
 select:hover {
   color: var(--hot);
-  background: color-mix(in srgb, var(--hot) 10%, var(--bg));
+  background: var(--hover, color-mix(in srgb, var(--hot) 10%, var(--bg)));
 }
 :focus-visible {
   outline: 2px solid var(--hot);
@@ -493,7 +494,7 @@ form select {
   padding-left: 0.5rem;
 }
 .historyRow:hover {
-  background: color-mix(in srgb, var(--hot) 8%, var(--bg));
+  background: var(--hover, color-mix(in srgb, var(--hot) 8%, var(--bg)));
 }
 .historyRow .commit {
   flex: 1;

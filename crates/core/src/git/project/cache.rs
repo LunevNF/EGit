@@ -65,13 +65,20 @@ fn store(dir: &Path, path: &str, s: &ProjectStatus, started: SystemTime) -> Opti
         db.execute_batch("ALTER TABLE summary ADD COLUMN branches TEXT")
             .ok()?;
     }
+    if db
+        .prepare("SELECT has_remote FROM summary LIMIT 0")
+        .is_err()
+    {
+        db.execute_batch("ALTER TABLE summary ADD COLUMN has_remote INTEGER")
+            .ok()?;
+    }
     // A slow check from another window must not overwrite a newer result.
     db.execute(
-        "INSERT INTO summary VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+        "INSERT INTO summary VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(path) DO UPDATE SET checked=excluded.checked, branch=excluded.branch,
         changed=excluded.changed, activity=excluded.activity, conflicts=excluded.conflicts,
         ahead=excluded.ahead, behind=excluded.behind, upstream=excluded.upstream,
-        gone=excluded.gone, filters=excluded.filters, branches=excluded.branches WHERE excluded.checked >= summary.checked",
+        gone=excluded.gone, filters=excluded.filters, branches=excluded.branches, has_remote=excluded.has_remote WHERE excluded.checked >= summary.checked",
         params![
             id,
             timestamp,
@@ -83,7 +90,7 @@ fn store(dir: &Path, path: &str, s: &ProjectStatus, started: SystemTime) -> Opti
             s.behind as i64,
             s.upstream,
             s.upstream_gone,
-            s.filters_disabled, serde_json::to_string(&s.other_branches).ok()?
+            s.filters_disabled, serde_json::to_string(&s.other_branches).ok()?, s.has_remote
         ],
     )
     .ok()?;
@@ -100,6 +107,11 @@ pub fn cached_statuses(paths: &[String]) -> Vec<Option<ProjectStatus>> {
 fn load(dir: &Path, paths: &[String]) -> Option<Vec<Option<ProjectStatus>>> {
     let db = open(dir, false)?;
     let tx = db.unchecked_transaction().ok()?;
+    let remote = if tx.prepare("SELECT has_remote FROM summary LIMIT 0").is_ok() {
+        "has_remote"
+    } else {
+        "NULL"
+    };
     let branches = if tx.prepare("SELECT branches FROM summary LIMIT 0").is_ok() {
         "branches"
     } else {
@@ -108,7 +120,7 @@ fn load(dir: &Path, paths: &[String]) -> Option<Vec<Option<ProjectStatus>>> {
     let mut query = tx
         .prepare(&format!(
             "SELECT checked,branch,changed,activity,conflicts,ahead,
-        behind,upstream,gone,filters,{branches} FROM summary WHERE path=?"
+        behind,upstream,gone,filters,{branches},{remote} FROM summary WHERE path=?"
         ))
         .ok()?;
     Some(
@@ -133,6 +145,7 @@ fn load(dir: &Path, paths: &[String]) -> Option<Vec<Option<ProjectStatus>>> {
                             upstream_gone: row.get(8)?,
                             filters_disabled: row.get(9)?,
                             remote: None,
+                            has_remote: row.get(11)?,
                             fetch_id: None,
                             pull_id: None,
                             push_id: None,
@@ -161,6 +174,7 @@ fn offline_status_is_ordered_display_only_and_never_regresses() {
         upstream: Some("origin/a".into()),
         upstream_gone: false,
         remote: Some("private".into()),
+        has_remote: Some(true),
         fetch_id: Some("fetch-ticket".into()),
         pull_id: Some("pull-ticket".into()),
         push_id: Some("push-ticket".into()),
@@ -184,6 +198,7 @@ fn offline_status_is_ordered_display_only_and_never_regresses() {
     let rows = load(dir.path(), &paths).unwrap();
     assert!(rows[0].is_none());
     for r in rows[1..].iter().map(|v| v.as_ref().unwrap()) {
+        assert_eq!(r.has_remote, Some(true));
         assert_eq!(r.cached_at, Some(123));
         assert_eq!((r.changed, r.conflicts, r.ahead, r.behind), (3, 1, 2, 4));
         assert_eq!(r.branch, s.branch);

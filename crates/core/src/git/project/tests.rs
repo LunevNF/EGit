@@ -48,6 +48,23 @@ fn commit(dir: &Path, value: &str) {
 }
 
 #[test]
+fn remote_presence_is_independent_of_upstream_and_default_destination() {
+    let dir = fixture();
+    let path = dir.path().to_str().unwrap();
+    assert_eq!(project_status(path).unwrap().has_remote, Some(false));
+    for name in ["one", "two"] {
+        git(
+            dir.path(),
+            &["remote", "add", name, "https://example.invalid/repo"],
+        );
+    }
+    let status = project_status(path).unwrap();
+    assert_eq!(status.has_remote, Some(true));
+    assert!(status.upstream.is_none());
+    assert!(status.remote.is_none());
+}
+
+#[test]
 fn mailmap_updates_cached_history_and_keeps_raw_identity() {
     let temp = fixture();
     let dir = temp.path();

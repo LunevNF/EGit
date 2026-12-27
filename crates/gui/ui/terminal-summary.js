@@ -2,12 +2,12 @@
 
 let groupReport;
 
-function openGroupReport(group) {
+function openGroupReport(group,retry = false) {
   if (!group?.items.length) return;
   ++treeStatusRevision;
   const rows = group.items.map(({path,branch},index) => {
     const snapshot = projectSnapshots.get(projectKey(path));
-    return {path,branch,index,selected:false,status:snapshot && snapshotStatus(snapshot,true)};
+    return {path,branch,index,selected:false,status:snapshot?.changed != null ? snapshotStatus(snapshot,true) : null};
   });
   const version = frame('groupReport');
   groupReport = {rows, version, busy:false, stop:false};
@@ -18,6 +18,7 @@ function openGroupReport(group) {
     btn('groupStop',t('term.groupStop')) + '</div>' +
     '<div class="bar"><label><input id="groupAll" type="checkbox"> ' + esc(t('ui.selectAll')) +
     '</label><span id="groupSelection"></span><span role="status" id="groupProgress"></span>' +
+    '<button type="button" class="problemCount" aria-expanded="false" hidden></button>' +
     '<div id="groupTotals"></div></div><p id="groupAdvice" role="status">' + esc(t('term.scanWarning')) + '</p>' +
     '<div class="groupTable" tabindex="0"><table><thead><tr>' +
     ['catalog.repos','ui.branchName','ui.server','ui.filesLabel','ui.conflicts','ui.incoming','ui.outgoing']
@@ -30,7 +31,7 @@ function openGroupReport(group) {
     else if (e.target.dataset.groupItem !== undefined) selectGroupRows(Number(e.target.dataset.groupItem),e.target.checked);
   };
   updateGroupControls(groupReport);
-  const refresh = runGroupReport(null,true);
+  const refresh = runGroupReport(null,true,retry ? rows : null);
   $('#groupReport [data-do=groupStop]').focus();
   return refresh;
 }
@@ -61,6 +62,7 @@ function updateReportRow(row) {
 
 function reportCells(row) {
   const {path,status:s,error} = row;
+  const tip = error ? window.projectErrorTip({...s,error,failedAction:row.failedAction}) : '';
   const muted = '<td class="muted"></td>';
   const wrap = text => esc(text).replace(/[\\/]/g, '$&<wbr>');
   const branch = '<td dir="auto">' + wrap(s?.branch || row.branch || '') +
@@ -71,15 +73,15 @@ function reportCells(row) {
     (s?.cached_at != null ? '<div class="warn">' + esc(cachedCaption(s)) + '</div>' : '') +
     (row.outcome ? '<div class="outcome">' + esc(row.outcome) + '</div>' : '') +
     (s?.filters_disabled ? '<div class="warn">' + esc(t('term.filtersOff')) + '</div>' : '') +
-    (error ? '<div class="warn">' + esc(error) + '</div>' : '') + '</th>';
+    (error ? '<div class="warn" ' + tip + '>' + errorHtml(error) + '</div>' : '') + '</th>';
   if (!s) return name + branch + muted.repeat(5);
   const destination = s.upstream || s.remote;
-  const remote = '<td dir="auto">' + (destination ? wrap(destination) :
-    s.cached_at != null ? '' : '<span class="localOnly">' + esc(t('term.local')) + '</span>') + '</td>';
+  const remote = '<td dir="auto">' + (destination ? wrap(destination) : '') + '</td>';
   const files = '<td>' + s.changed + '</td><td class="' + (s.conflicts ? 'warn' : '') + '">' + s.conflicts + '</td>';
-  const sync = s.upstream && !s.upstream_gone
-    ? '<td>' + (syncCount(s,true) || '0') + '</td><td>' + (syncCount(s,false) || '0') + '</td>'
-    : '<td colspan="2" class="muted">' + esc(t(s.upstream_gone ? 'term.gone' : 'term.untracked')) + '</td>';
+  const tracking = row.error ? 'error' : window.trackingState(s);
+  const sync = !row.error && s.upstream && !s.upstream_gone
+    ? '<td title="' + esc(tracking ? t(`batch.${tracking}`) : '') + '">' + (syncCount(s,true) || '0') + '</td><td>' + (syncCount(s,false) || '0') + '</td>'
+    : '<td colspan="2" class="muted" ' + tip + '>' + esc(t(`batch.${tracking}`)) + '</td>';
   return name + branch + remote + files + sync;
 }
 
@@ -121,8 +123,9 @@ function updateGroupControls(report) {
   const summary = report.total ? report.label + ': ' + report.done + ' / ' + report.total : '';
   const skipped = report.skipped || 0;
   $('#groupProgress').textContent = (stop && !busy ? t('batch.stopped') + '. ' : '') + summary +
-    (skipped ? ', ' + t('catalog.skipped') + ': ' + skipped : '') +
-    (report.errors ? ', ' + t('term.groupErrors') + ': ' + report.errors : '');
+    (skipped ? ', ' + t('catalog.skipped') + ': ' + skipped : '');
+  window.projectProblems($('#groupReport .problemCount'),rows,row => projectSnapshots.get(projectKey(row.path)),busy,
+    targets => runGroupReport(null,false,targets));
 }
 
 function stopGroupReport() {
@@ -134,19 +137,22 @@ function stopGroupReport() {
 
 // Freeze both the project list and the remote names before confirmation.
 // Stop between repositories. An operation already dispatched to Git runs to completion.
-async function runGroupReport(action, hydrate = false) {
+async function runGroupReport(action, hydrate = false, retry = null) {
   const report = groupReport;
   const current = () => report?.version === revision && workspace.open && state.view === 'groupReport';
   if (!current() || report.busy) return;
   const fetchAll = action === 'fetch' && !report.rows.some(row => row.selected);
-  const selected = report.rows.filter(row => !action || fetchAll || row.selected);
-  const work = selected.map(row => ({row,index:row.index,remote:row.status?.remote,id:groupTicket(row.status,action)}))
-    .filter(item => !action || item.id);
+  const selected = retry || report.rows.filter(row => !action || fetchAll || row.selected);
+  const work = selected.map(row => {
+    const snapshot = projectSnapshots.get(projectKey(row.path));
+    const failure = snapshot?.failedAction === 'fetch' ? snapshot : null;
+    return {row,failure,remote:row.status?.remote,id:groupTicket(row.status,action)};
+  }).filter(item => !action || item.id);
   const skipped = selected.length - work.length;
   const label = action ? t({fetch:'ui.fetch',pull:'ui.pull',push:'ui.push'}[action]) : t('term.check');
   if (!work.length) return;
-  Object.assign(report,{busy:true,action,checking:!action,stop:false,total:work.length,done:0,errors:0,skipped,label:action ? label : t('batch.pending')});
-  for (const row of report.rows) {
+  Object.assign(report,{busy:true,action,checking:!action,stop:false,total:work.length,done:0,skipped,label:action ? label : t('batch.pending')});
+  for (const row of retry || report.rows) {
     row.outcome = action && (fetchAll || row.selected) && !groupTicket(row.status,action) ? t('catalog.skipped') : '';
     if (!action) {row.status = row.status && snapshotStatus(row.status,true);row.error = '';}
     updateReportRow(row);
@@ -162,28 +168,38 @@ async function runGroupReport(action, hydrate = false) {
         const row = report.rows[i];
         if (!row || !s) return;
         row.status = snapshotStatus(s,true);
-        projectSnapshots.set(projectKey(row.path),row.status);
+        if (!projectSnapshots.has(projectKey(row.path))) projectSnapshots.set(projectKey(row.path),row.status);
         updateReportRow(row);
       });
     }
-    for (const {row,index,remote,id} of work) {
+    for (const {row,failure,remote,id} of work) {
       if (!current() || report.stop) break;
       advice.textContent = label + ': ' + row.path;
       const path = row.path;
+      let operation = action;
       try {
-        const status = await (!action ? invoke('project_status',{path}) :
+        let status = await (!action ? invoke('project_status',{path}) :
           action === 'fetch' ? invoke('project_fetch',{path,remote,fetchId:id}) :
           invoke('project_sync',{path,action,syncId:id}));
         if (!current()) return;
+        if (!action && retry && failure?.remote === status.remote && status.fetch_id && status.remote && !report.stop) {
+          operation = 'fetch';
+          row.status = status;
+          advice.textContent = t('ui.fetch') + ': ' + path;
+          status = await invoke('project_fetch',{path,remote:status.remote,fetchId:status.fetch_id});
+          if (!current()) return;
+        }
         row.status = status;
-        projectSnapshots.set(projectKey(path),snapshotStatus(status));
+        const keepFailure = !operation && failure && failure.remote === status.remote;
+        projectSnapshots.set(projectKey(path),keepFailure ? {...snapshotStatus(status,true),error:failure.error,failedAction:'fetch'} : snapshotStatus(status));
         const project = repos.find(r => projectKey(r.path) === projectKey(path));
         if (project) {
           project.activity = status.activity || project.activity || 0;
           if (!memory.has(project.path)) project.branch = status.branch;
         }
         row.outcome = action ? t('term.done',{action:label}) : '';
-        row.error = '';
+        row.failedAction = keepFailure ? failure.failedAction : null;
+        row.error = keepFailure ? failure.error : '';
         if (memory.has(repo.path) && projectKey(path) === projectKey(repo.path) && status.branch === repo.branch) {
           const {ahead,behind,upstream,upstream_gone} = status;
           Object.assign(repo,{ahead,behind,upstream,upstream_gone});
@@ -192,12 +208,11 @@ async function runGroupReport(action, hydrate = false) {
           if (action === 'pull') await load(path).catch(error => {row.error = String(error);});
         }
       } catch (error) {
+        if (!current()) return;
+        row.failedAction = operation;
         row.error = String(error);
-        if (row.status) {
-          row.status = snapshotStatus(row.status,true);
-          projectSnapshots.set(projectKey(path),row.status);
-        }
-        report.errors++;
+        if (row.status) row.status = snapshotStatus(row.status,true);
+        projectSnapshots.set(projectKey(path),{...row.status,error:row.error,failedAction:operation});
       }
       if (!current()) return;
       updateReportRow(row);
