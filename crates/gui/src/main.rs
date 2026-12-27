@@ -160,6 +160,7 @@ command!(repo_profile(path:String)->core::RepoProfile,core::repo_profile(&path))
 command!(remote_catalog(provider:String,page:u32)->core::RemoteCatalog,core::remote_catalog(&provider,page));
 command!(scan(root:String)->Vec<Project>,catalog::indexed_scan(&root));
 command!(cached(root:String)->Vec<Project>,catalog::cached(&root));
+command!(removed_checkouts(paths:Vec<String>)->Vec<String>,Ok(paths.into_iter().filter(|p| catalog::removed_checkout(p)).collect()));
 command!(cached_statuses(paths:Vec<String>)->Vec<Option<core::ProjectStatus>>,Ok(core::cached_statuses(&paths)));
 command!(branch_refs(path:String)->Vec<core::BranchRef>,core::branch_refs(&path));
 command!(branch_sync(path:String,branch:String,upstream:String,head:String,action:String)->(),core::branch_sync(&path,&branch,&upstream,&head,&action));
@@ -327,6 +328,7 @@ fn main() {
             discovery::scan_start,
             discovery::scan_cancel,
             cached,
+            removed_checkouts,
             cached_statuses,
             project_status,
             project_fetch,

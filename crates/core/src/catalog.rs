@@ -651,6 +651,17 @@ pub fn indexed_scan(root: &str) -> Result<Vec<Project>, String> {
     Ok(indexed_scan_progress(root, &AtomicBool::new(false), |_, _, _, _| {})?.projects)
 }
 
+/// Only retire a checkout if the directory is accessible and its Git
+/// markers are definitely absent. Keep broken worktrees and offline paths
+/// so their last known state and diagnostics remain available.
+pub fn removed_checkout(path: &str) -> bool {
+    let Some(root) = local_path(Path::new(path)) else {
+        return false;
+    };
+    let absent = |name: &str| matches!(fs::symlink_metadata(root.join(name)), Err(e) if e.kind() == io::ErrorKind::NotFound);
+    plain_chain(&root) && absent(".git") && absent("HEAD") && fs::read_dir(root).is_ok()
+}
+
 /// A historic snapshot may be available even when the drive is disconnected.
 /// Reading the cache never creates it or traverses the search root.
 pub fn cached(root: &str) -> Result<Vec<Project>, String> {
@@ -698,6 +709,24 @@ pub fn cached(root: &str) -> Result<Vec<Project>, String> {
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[test]
+    fn deleted_marker_retires_only_the_checkout_not_children_or_offline_paths() {
+        let temp = tempdir().unwrap();
+        let root = temp.path();
+        let child = root.join("child");
+        fs::create_dir(&child).unwrap();
+        fs::write(child.join(".git"), "gitdir: ../metadata").unwrap();
+        let removed = |p: &Path| removed_checkout(p.to_str().unwrap());
+        fs::create_dir(root.join(".git")).unwrap();
+        assert!(!removed(root));
+        fs::remove_dir(root.join(".git")).unwrap();
+        assert!(removed(root));
+        assert!(!removed(&child));
+        assert!(!removed(&root.join("offline")));
+        fs::write(root.join("HEAD"), "ref: refs/heads/main").unwrap();
+        assert!(!removed(root));
+    }
 
     #[test]
     fn folders_without_repositories_are_browsable() {

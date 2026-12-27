@@ -534,7 +534,11 @@ async function start() {
   const saved = await cached;
   if (previousScan !== workspace.generation) return;
   workspace.indexState = saved ? 'ready' : 'unavailable';
-  projects = uniqueProjects(saved || []);
+  const restored = uniqueProjects(saved || []);
+  const missing = await window.EGitDiscovery.removed(restored);
+  if (previousScan !== workspace.generation) return;
+  window.EGitDiscovery.forget(missing);
+  projects = uniqueProjects(saved || []).filter(p => !missing.has(window.projectKey(p.path)));
   if (state.view === 'catalog') drawCatalog(true);
 }
 start().catch(failure);
