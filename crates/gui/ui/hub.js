@@ -80,7 +80,7 @@
         <code>${esc(sha)}</code><small dir="ltr">${esc(shortCommitDate(date.getTime()))}</small></div>`;
       }).join('') || '<p>'+t('term.emptyLog')+'</p>';
       if(combined.length===40)list.insertAdjacentHTML('beforeend','<small>'+t('hub.limit')+'</small>');
-    }catch(error){list.textContent=String(error)}
+    }catch(error){showErrorText(list,error)}
   }
 
   window.refreshHub=()=>{
@@ -144,7 +144,7 @@
         if (!form.isConnected) return;
         state.log.unshift(commands[op][0]);
         await openRepo(state.path,false,{view:'server'});
-      } catch (e) { error.textContent=String(e); }
+      } catch (e) { showErrorText(error,e); }
       finally { lock(false); }
     };
     form.querySelector('input').focus();

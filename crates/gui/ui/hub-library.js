@@ -98,7 +98,7 @@ window.hubLibrary = (() => {
     const tools = (list.error ? button('accounts',t('ops.accounts'),'user-round') : '') +
       button('refresh','','sync') + (pr ? '' : button('tag',t('ops.pushTag'),'up')) +
       button(pr?'create':'publish',pr?createLabel(binding):t('lib.new'),'plus','primary');
-    const empty = `<p role="status">${esc(list.error || t(list.items?'lib.empty':'ops.loading'))}</p>`;
+    const empty = `<p role="status">${errorHtml(list.error || t(list.items?'lib.empty':'ops.loading'))}</p>`;
     const body = `<div class="pad flex wrap">${tabs}${search}</div><div class="libRows">${html || empty}</div>${pages}`;
     return `<div class="columns library"><div>${pane(heading,tools,body)}</div><aside>${list.choice ? detail(list.choice,pr,gl) : ''}</aside></div>`;
   }
@@ -154,7 +154,7 @@ window.hubLibrary = (() => {
       timer=setTimeout(async()=>{
         if (!form.isConnected || !box.open || state.path!==path) return;
         const report=await previewRequest(path,{op:'create',head,base});
-        if (token===generation)status.textContent=report.text;
+        if (token===generation)showErrorText(status,report.text);
       },300);
     };
     if (!bound) fields.provider.onchange=()=>{
@@ -192,7 +192,7 @@ window.hubLibrary = (() => {
         else await render('reviews');
         message(result || submit.textContent);
       } catch (e) {
-        if (box.open && form.isConnected) error.textContent=String(e);
+        if (box.open && form.isConnected) showErrorText(error,e);
         else failure(e);
       } finally {
         box.removeEventListener('cancel',preventClose);
@@ -224,7 +224,7 @@ window.hubLibrary = (() => {
         if (state.path===path) perform('push-tag',form.elements.tag.value,path).catch(failure);
       };
       form.querySelector('select').focus();
-    } catch (e) { form.textContent=String(e); }
+    } catch (e) { showErrorText(form,e); }
   }
 
   async function choose(target) {
@@ -249,7 +249,7 @@ window.hubLibrary = (() => {
       info.hidden = false;
       info.textContent = t('ops.loadingChecks');
       try { info.textContent = await api(profile,'checks','',choice.sha) || t('ops.noChecks'); }
-      catch (e) { info.textContent = String(e); }
+      catch (e) { showErrorText(info,e); }
       return;
     }
     if (key === 'item') list.selected = target.dataset.entry;

@@ -1,0 +1,23 @@
+button[data-scan-rules] { display:inline-grid; place-items:center; padding-inline:6px; }
+button[data-scan-rules][aria-pressed=true] { color:var(--accent,var(--hot)); }
+dialog.scanRules {
+  background:var(--panel,var(--bg)); color:var(--text,var(--fg));
+  border:1px solid var(--line); border-radius:8px;
+  margin:auto; padding:20px; width:min(520px,94vw); max-height:90vh; overflow:auto;
+}
+.scanRules::backdrop { background:rgb(0 0 0 / 48%); }
+.scanRules form { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+.scanRules h2 { font-size:1.2em; margin:0; }
+.scanRules textarea { display:block; font:inherit; width:100%; margin-top:6px; padding:8px; resize:vertical; color:inherit; background:var(--bg); border:1px solid var(--line); }
+.scanRules label:has(input),.scanRules footer,.scanRules section div div { display:flex; align-items:center; gap:8px; }
+.scanRules input[type=checkbox] { width:15px; height:15px; flex:none; margin:0; }
+.scanRules form section { display:block; padding:8px; border:1px solid var(--line); }
+.scanRules form section[hidden] { display:none; }
+.scanRules section > div { max-height:28vh; overflow:auto; }
+.scanRules section div div { justify-content:space-between; margin-block:6px; }
+.scanRules bdi { overflow-wrap:anywhere; }
+.scanRules button { flex:none; padding:5px 10px; }
+.scanRules footer { flex-wrap:wrap; }
+.scanRules footer button:first-child { margin-inline-end:auto; }
+.scanRules [role=alert]:empty { display:none; }
+.scanRules [role=alert] { color:var(--red,var(--danger)); }

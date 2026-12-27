@@ -7,6 +7,7 @@ use crate::i18n::Label as L;
 use chrono::{DateTime, Local};
 use egit_core::{shell::CLASSIC_THEMES, themes::EXTRA_THEMES, Commit};
 mod about;
+mod audit;
 mod files;
 mod hub;
 mod summary;
@@ -45,7 +46,7 @@ const fn mono(name: &'static str, bg: Color, fg: Color, dim: Color, selection: C
     let [key, alt, add, del, warn] = if matches!(bg, Color::Black) {
         [0x89a9cf, 0xaf9ac8, 0x82b9a2, 0xd08f98, 0xccac7e]
     } else {
-        [0x395b80, 0x695080, 0x31664e, 0x8a404d, 0x775021]
+        [0x214b78, 0x56336f, 0x145538, 0x872639, 0x683b06]
     };
     Palette {
         name,
@@ -103,8 +104,8 @@ const THEMES: [Palette; CLASSIC_THEMES.len()] = [
         "white-black",
         Color::White,
         Color::Black,
-        rgb(0x555555),
-        rgb(0xdedede),
+        rgb(0x363636),
+        rgb(0xc8c8c8),
     ),
 ];
 
@@ -187,6 +188,17 @@ fn palette(index: usize) -> Palette {
 fn short(s: &str) -> String {
     s.chars().take(8).collect()
 }
+fn diagnostic_lines(value: &str, t: Palette) -> Vec<Line<'static>> {
+    let (summary, detail) = value
+        .split_once(egit_core::GIT_DETAIL)
+        .unwrap_or((value, ""));
+    let mut lines = vec![Line::from(clean(summary).fg(t.del))];
+    if !detail.is_empty() {
+        lines.extend(detail.lines().map(|line| Line::from(clean(line).fg(t.dim))));
+    }
+    lines
+}
+
 fn clean(s: &str) -> String {
     s.chars()
         .map(|c| if c.is_control() { '�' } else { c })
@@ -349,7 +361,13 @@ fn row(
                 }
             };
             let active = app.repo.as_ref().filter(|r| r.path == project.path);
-            parts.push(if active.is_some() {
+            parts.push(if let Some((closed, _)) = row.nested {
+                if closed {
+                    "▸ ".fg(t.key)
+                } else {
+                    "▾ ".fg(t.key)
+                }
+            } else if active.is_some() {
                 "▶ ".fg(t.key)
             } else {
                 "  ".fg(t.key)
@@ -362,6 +380,16 @@ fn row(
                 };
                 let mut suffix = vec![state];
                 let counts = sync_counts(r, t);
+                if r.upstream_gone || r.upstream.is_none() {
+                    let label = if r.upstream_gone {
+                        L::Gone
+                    } else if app.has_remote || app.origin {
+                        L::Untracked
+                    } else {
+                        L::Local
+                    };
+                    suffix.push(format!(" {label}").fg(t.warn));
+                }
                 if w >= 10 + suffix[0].width() + counts.iter().map(Span::width).sum::<usize>() {
                     suffix.extend(counts);
                 }
@@ -377,6 +405,9 @@ fn row(
                         format!("± {} ", status.changed).fg(t.warn)
                     });
                 }
+                if let Some(label) = crate::projects::status::tracking(status) {
+                    suffix.push(format!("{label} ").fg(t.warn));
+                }
                 let mut counts = vec![];
                 if !status.other_branches.is_empty() {
                     counts.push(format!("⎇ {} ", status.other_branches.len()).fg(t.alt));
@@ -389,7 +420,8 @@ fn row(
                         counts.push(format!("↑ {} ", status.ahead).fg(t.add));
                     }
                 }
-                let used = suffix[0].width() + counts.iter().map(Span::width).sum::<usize>();
+                let used = suffix.iter().map(Span::width).sum::<usize>()
+                    + counts.iter().map(Span::width).sum::<usize>();
                 let date = if app.tree.sorted_by_activity() && project.activity > 0 && w >= 28 {
                     6
                 } else {
@@ -404,6 +436,15 @@ fn row(
             } else {
                 vec![fit(&project.branch, 12.min(w / 3)).fg(t.dim)]
             };
+            if app.tree.errors.contains_key(&project.path) {
+                suffix.insert(0, "! ".fg(t.del).bold());
+            }
+            if app.tree.exclusions.show && app.tree.exclusions.excluded(&app.root, &project.path) {
+                suffix.insert(0, "× ".fg(t.warn));
+            }
+            if let Some((_, count)) = row.nested {
+                suffix.insert(0, format!("+{count} ").fg(t.key));
+            }
             let badge = app.tree.badge(std::path::Path::new(&project.path));
             if !badge.is_empty() {
                 suffix.insert(0, badge.fg(t.key));
@@ -423,7 +464,7 @@ fn row(
                 Some("forgejo") => "FJ ",
                 _ => "",
             };
-            let width = w.saturating_sub(4 + used + badge.len());
+            let width = w.saturating_sub(4 + used + badge.len()).max(7.min(w / 2));
             if !badge.is_empty() {
                 parts.push(badge.fg(t.dim));
             }
@@ -432,7 +473,11 @@ fn row(
             } else {
                 fit(&project.name, width)
             };
-            parts.push(label.into());
+            parts.push(if active.is_some() {
+                label.fg(t.key).bold()
+            } else {
+                label.into()
+            });
             parts.append(&mut suffix);
         }
         History => {
@@ -691,7 +736,7 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
             title.extend(counts);
         } else {
             title.push(
-                if app.origin {
+                if app.has_remote || app.origin {
                     L::Untracked.get()
                 } else {
                     L::Local.get()
@@ -1090,6 +1135,75 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
         }
     }
     if p == Projects && inside.height > 1 {
+        if app.tree.visible != app.tree.matches
+            || !app.tree.errors.is_empty()
+            || !app.tree.snapshots.is_empty()
+        {
+            let mut cached = 0;
+            let mut errors = 0;
+            for &i in &app.indices[0] {
+                let path = &app.projects[i].path;
+                if app
+                    .tree
+                    .scope
+                    .as_ref()
+                    .is_some_and(|scope| !std::path::Path::new(path).starts_with(scope))
+                {
+                    continue;
+                }
+                if app.tree.errors.contains_key(path) {
+                    errors += 1;
+                }
+                if app
+                    .tree
+                    .snapshots
+                    .get(path)
+                    .is_some_and(|s| s.cached_at.is_some())
+                {
+                    cached += 1;
+                }
+            }
+            let mut labels = vec![];
+            if errors > 0 {
+                labels.push(format!(" {} {errors}", L::Error).fg(t.del));
+            }
+            if cached > 0 {
+                labels.push(format!(" {} {cached}", L::CachedStatus).fg(t.warn));
+            }
+            let diagnostics = !labels.is_empty();
+            if diagnostics {
+                labels.insert(0, " !".fg(t.key).bold());
+                if app.focus == Projects {
+                    if let Some(reason) = app
+                        .selected_project()
+                        .and_then(|p| app.tree.errors.get(&p.path))
+                    {
+                        if !reason.contains(egit_core::GIT_DETAIL) {
+                            labels.insert(1, format!(" {} ", clean(reason)).fg(t.del));
+                        }
+                    }
+                }
+            }
+            if app.tree.visible != app.tree.matches {
+                labels.push(
+                    format!(
+                        " {} {}/{}",
+                        L::VisibleRepos,
+                        app.tree.visible,
+                        app.tree.matches
+                    )
+                    .fg(t.dim),
+                );
+            }
+            if !labels.is_empty() {
+                let [strip, body] = Layout::vertical([Length(1), Min(0)]).areas(inside);
+                frame.render_widget(Line::from(labels), strip);
+                if diagnostics {
+                    app.targets.push((strip, Target::Diagnostics));
+                }
+                inside = body;
+            }
+        }
         if let Some(scan) = &app.scan {
             let [strip, body] = Layout::vertical([Length(1), Min(0)]).areas(inside);
             let caption = format!(" F11 {}  {}", L::StopScan, scan.found);
@@ -1153,6 +1267,15 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
             }
             app.targets.push((area, Target::Row(p, n)));
             let hit = Rect::new(area.x + 1, area.y, 3, 1);
+            if p == Projects && app.tree.rows[n].nested.is_some() {
+                let left = 1 + 2 * app.tree.rows[n].depth.min(area.width as usize / 6) as u16;
+                if area.width >= left + 2 {
+                    app.targets.push((
+                        Rect::new(area.x + left, area.y, 2, 1),
+                        Target::ProjectFold(n),
+                    ));
+                }
+            }
             if p == Projects && matches!(app.tree.rows[n].entry, Entry::Folder { .. }) {
                 let left = 3 + 2 * app.tree.rows[n].depth.min(area.width as usize / 6) as u16;
                 if area.width > left {
@@ -1194,7 +1317,7 @@ fn panel(frame: &mut Frame, app: &mut App, p: Panel, area: Rect, t: Palette) {
             Files if !c.active() => L::NoChanges.get(),
             Files | Patch if app.diff.loading() => L::Loading.get(),
             Files | Patch if app.diff.error.is_some() => {
-                let error = clean(app.diff.error.as_deref().unwrap_or_default());
+                let error = diagnostic_lines(app.diff.error.as_deref().unwrap_or_default(), t);
                 frame.render_widget(
                     Paragraph::new(error).fg(t.warn).wrap(Default::default()),
                     inside,
@@ -1336,7 +1459,7 @@ fn dialog(frame: &mut Frame, app: &App, t: Palette, prompt: Prompt) {
             field,
         );
         frame.render_widget(
-            Paragraph::new(clean(&app.notice))
+            Paragraph::new(diagnostic_lines(&app.notice, t))
                 .fg(t.del)
                 .wrap(Default::default()),
             error,
@@ -1377,6 +1500,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         frame.render_widget(Paragraph::new(L::Minimum.get()).fg(t.key), area);
         return;
     }
+    if let Some(audit) = &mut app.audit {
+        audit::draw(frame, audit, &mut app.targets, t);
+        return;
+    }
     if let Some(editor) = &app.editor {
         conflict(frame, editor, &app.notice, t);
         return;
@@ -1389,10 +1516,26 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         return;
     }
     let big = area.height >= 31 && area.width >= 100;
+    let selected_error = (app.focus == Projects)
+        .then(|| app.selected_project())
+        .flatten()
+        .and_then(|p| app.tree.errors.get(&p.path));
+    let reason = if !app.notice.is_empty() {
+        Some(&app.notice)
+    } else {
+        selected_error
+    };
+    let diagnostic = reason
+        .filter(|s| s.contains(egit_core::GIT_DETAIL))
+        .map(|s| diagnostic_lines(s, t));
     let [header, main, status, buttons] = Layout::vertical([
         Length(if big { 3 } else { 2 }),
         Min(0),
-        Length(1),
+        Length(if diagnostic.is_some() && !app.zoom {
+            3
+        } else {
+            1
+        }),
         Length(1),
     ])
     .areas(area);
@@ -1576,9 +1719,13 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         } else {
             L::Idle.get().to_owned().fg(t.dim)
         };
-        frame.render_widget(notice, msg);
+        if let Some(lines) = diagnostic {
+            frame.render_widget(Paragraph::new(lines).wrap(Default::default()), msg);
+        } else {
+            frame.render_widget(notice, msg);
+        }
         frame.render_widget(Local::now().format("%H:%M:%S").to_string().fg(t.dim), clock);
-        let group = app.focus == Projects && app.project_folder();
+        let group = app.focus == Projects && app.project_group();
         let mut keys = if group {
             vec![
                 ('/', L::Find.get()),
@@ -1635,7 +1782,17 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             .buffer_mut()
             .set_style(area, Style::new().fg(t.dim).bg(t.bg));
         let width = area.width.min(78);
-        let height = area.height.min(menu.labels.len().min(4096) as u16 + 4);
+        let lines = if menu
+            .error()
+            .is_some_and(|s| s.contains(egit_core::GIT_DETAIL))
+        {
+            3
+        } else {
+            1
+        };
+        let height = area
+            .height
+            .min(menu.labels.len().min(4096) as u16 + 3 + lines);
         let rect = Rect::new(
             (area.width - width) / 2,
             (area.height - height) / 2,
@@ -1649,7 +1806,8 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         let inside = dialog.inner(rect);
         frame.render_widget(Clear, rect);
         frame.render_widget(dialog, rect);
-        let [path, list, status] = Layout::vertical([Length(1), Min(1), Length(1)]).areas(inside);
+        let [path, list, status] =
+            Layout::vertical([Length(lines), Min(1), Length(1)]).areas(inside);
         frame.render_widget(tail(&menu.context(), path.width as usize).fg(t.dim), path);
         let page = list.height as usize;
         let first = menu
@@ -1680,7 +1838,11 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             app.targets.push((status, Target::Escape));
         }
         if let Some(error) = menu.error() {
-            frame.render_widget(fit(&clean(error), path.width as usize).fg(t.del), path);
+            frame.render_widget(Clear, path);
+            frame.render_widget(
+                Paragraph::new(diagnostic_lines(error, t)).wrap(Default::default()),
+                path,
+            );
         }
         return;
     }
@@ -2152,7 +2314,7 @@ fn commands(frame: &mut Frame, app: &mut App, t: Palette) {
         Closed => return,
     };
     frame.render_widget(
-        Paragraph::new(clean(&app.notice))
+        Paragraph::new(diagnostic_lines(&app.notice, t))
             .fg(t.del)
             .wrap(Default::default()),
         error,
@@ -2286,6 +2448,13 @@ fn conflict(frame: &mut Frame, editor: &crate::conflict::Editor, notice: &str, t
         Some(false) => L::Discard.get(),
         None => L::EditorHelp.get(),
     };
+    if notice.contains(egit_core::GIT_DETAIL) {
+        frame.render_widget(
+            Paragraph::new(diagnostic_lines(notice, t)).wrap(Default::default()),
+            hint,
+        );
+        return;
+    }
     let text = if notice.is_empty() {
         label.to_owned()
     } else {

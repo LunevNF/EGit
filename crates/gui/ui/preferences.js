@@ -100,7 +100,7 @@ function gitPreferences(panel, save) {
         display(info);
       } catch (e) {
         locked = String(e).includes('EGIT_GIT');
-        find('#git-source').textContent = String(e);
+        showErrorText(find('#git-source'),e);
         showEditor(!locked);
       }
       if (locked) status.textContent = t('ui.updateOrRemoveEgitGit');
@@ -268,7 +268,7 @@ window.shellPreferences = async function () {
       if (changed) message(t('ui.gitPathSavedOpenA'));
     } catch (e) {
       error.hidden = false;
-      error.textContent = String(e);
+      showErrorText(error,e);
     } finally {
       panel.querySelector('.pBody').inert = cancel.disabled = save.disabled = false;
       panel.oncancel = null;

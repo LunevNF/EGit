@@ -1,0 +1,52 @@
+button.cacheCount:not([hidden]) {
+  display:inline-flex; align-items:center; gap:4px; padding:0 4px; height:26px;
+  font-size:12px; color:var(--muted); background:transparent; border:none;
+}
+button.cacheCount:hover { color:var(--text); }
+button.problemCount {
+  display:inline-flex; align-items:center; gap:4px; flex:none; margin-inline-start:4px;
+  padding:0 6px; height:26px; border:1px solid currentColor; border-radius:4px;
+  background:transparent; color:var(--gold,var(--warn)); font-size:12px; line-height:1;
+  font-variant-numeric:tabular-nums;
+}
+button.problemCount[hidden] { display:none; }
+#repos h2 .problemCount { vertical-align:middle; height:1.45rem; min-height:0; border-radius:0; }
+.projectProblems {
+  position:fixed; z-index:999; inset:auto; margin:0; padding:0;
+  width:min(440px,calc(100vw - 16px)); max-height:min(480px,65vh); overflow:auto;
+  border:1px solid var(--line); border-radius:6px; box-shadow:0 6px 20px #0004;
+  color:var(--text,var(--fg)); background:var(--bg); font-size:13px;
+  overscroll-behavior:contain; overflow-wrap:anywhere; line-height:1.45;
+}
+.problemHeader {
+  position:sticky; top:0; background:var(--panel,var(--bg)); padding:7px 10px;
+  display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:space-between;
+}
+.problemRow {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 8px;
+  padding:8px 10px; border-top:1px solid var(--line);
+}
+.problemRow bdi { font-weight:600; }
+.problemRow div,.problemRow time { grid-column:1/-1; }
+.problemRow div { white-space:pre-wrap; user-select:text; color:var(--gold,var(--warn)); }
+.problemRow time { color:var(--muted); font-size:12px; }
+.projectProblems button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:0 6px;
+  font:inherit; border:1px solid var(--line); background:var(--bg); height:28px;
+}
+button.problemCount:hover,.projectProblems button:enabled:hover {
+  background:color-mix(in srgb,currentColor 10%,var(--bg));
+}
+button.problemCount:focus-visible,.projectProblems button:focus-visible {
+  outline:2px solid var(--blue,var(--hot)); outline-offset:-2px;
+}
+
+.gitReason, .gitDetail { display:block; white-space:pre-wrap; overflow-wrap:anywhere; }
+.gitReason { font-weight:600; }
+.gitDetail {
+  margin-block-start:4px;
+  color:var(--muted,var(--dim));
+  font:400 max(11px,.88em)/1.4 ui-monospace,Consolas,monospace;
+  text-align:start;
+  user-select:text;
+}

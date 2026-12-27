@@ -1,4 +1,4 @@
-use super::{i18n, Project, Tree};
+use super::{i18n, Project, Tree, L};
 use egit_core::{self as git, ProjectStatus};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -8,7 +8,7 @@ use std::sync::{
 
 pub(super) struct Reader {
     stop: Arc<AtomicBool>,
-    updates: Receiver<(String, ProjectStatus)>,
+    updates: Receiver<(String, Result<ProjectStatus, String>)>,
 }
 impl Drop for Reader {
     fn drop(&mut self) {
@@ -27,7 +27,27 @@ pub(crate) fn snapshot(mut status: ProjectStatus, stale: bool) -> ProjectStatus 
     status
 }
 
+pub(crate) fn tracking(status: &ProjectStatus) -> Option<L> {
+    if status.upstream_gone {
+        Some(L::Gone)
+    } else if status.upstream.is_some() {
+        None
+    } else if status.has_remote == Some(false) {
+        Some(L::Local)
+    } else {
+        Some(L::Untracked)
+    }
+}
+
 impl Tree {
+    pub fn stale(&self, path: &str) -> bool {
+        self.errors.contains_key(path)
+            || self
+                .snapshots
+                .get(path)
+                .is_some_and(|s| s.cached_at.is_some())
+    }
+
     pub fn loading_status(&self) -> bool {
         self.reader.is_some()
     }
@@ -48,7 +68,7 @@ impl Tree {
             let mut known = vec![];
             for (path, status) in paths.into_iter().zip(statuses) {
                 if let Some(status) = status {
-                    if tx.send((path.clone(), snapshot(status, true))).is_err() {
+                    if tx.send((path.clone(), Ok(snapshot(status, true)))).is_err() {
                         return;
                     }
                     known.push(path);
@@ -62,10 +82,9 @@ impl Tree {
                 if flag.load(Ordering::Relaxed) {
                     return;
                 }
-                if let Ok(status) = git::project_status(&path) {
-                    if tx.send((path, snapshot(status, false))).is_err() {
-                        return;
-                    }
+                let result = git::project_status(&path).map(|s| snapshot(s, false));
+                if tx.send((path, result)).is_err() {
+                    return;
                 }
             }
         });
@@ -77,8 +96,14 @@ impl Tree {
         };
         loop {
             match reader.updates.try_recv() {
-                Ok((path, status)) => {
+                Ok((path, Ok(status))) => {
+                    if status.cached_at.is_none() {
+                        self.errors.remove(&path);
+                    }
                     self.snapshots.insert(path, status);
+                }
+                Ok((path, Err(error))) => {
+                    self.errors.insert(path, error);
                 }
                 Err(TryRecvError::Disconnected) => {
                     self.reader = None;

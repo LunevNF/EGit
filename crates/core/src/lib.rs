@@ -1,3 +1,5 @@
+mod audit_model;
+pub use audit_model::audit_project;
 pub mod catalog;
 mod git;
 pub mod i18n;

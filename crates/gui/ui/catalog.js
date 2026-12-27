@@ -54,7 +54,7 @@ function catalog() {
   const root = `
     <input id="root" dir="auto" aria-label="${t('ui.projectsFolder')}" value="${esc(state.root)}">
     ${btn('choose', t('ui.browse'), 'folder')}${btn('open', t('ui.open'), '', 'outline')}
-    <button id="scanButton" class="outline" data-do="scan">${icon('search')}${t('ui.findNested')}</button>`;
+    <button id="scanButton" class="outline" data-do="scan">${icon('search')}${t('ui.findNested')}</button>${window.catalogExclusions?.button() || ''}`;
   const actions =
     (state.path ? btn('history', t('ui.backToGraph'), 'clock') : '') +
     btn('clone', t('ui.clone'), 'pull') +
@@ -96,10 +96,10 @@ function catalog() {
 
 // Keep the previous index visible until the live scan finishes. Results remain
 // navigable while the scanner walks the rest of the selected directory.
-async function scan(input, dirty = false) {
+async function scan(input, dirty = false, force = false) {
   const root = input.trim();
   if (!root) return;
-  if (workspace.task && state.root === root) return;
+  if (!force && workspace.task && state.root === root) return;
   workspace.dirtyOnly=dirty;
   const previous = workspace.task;
   const generation = ++workspace.generation;

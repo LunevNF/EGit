@@ -13,6 +13,12 @@
   // Every folder represents a workspace. A repository that contains other
   // repositories can be both a workspace and an entry in its own list.
   function tree(root, projects, folders = [], pinned = []) {
+    const rules = window.catalogExclusions;
+    if (rules) {
+      projects = projects.filter(p => rules.allowed(root,p.path));
+      folders = folders.filter(path => rules.allowed(root,path));
+      pinned = pinned.filter(path => rules.allowed(root,path));
+    }
     const folder = (name, path) => ({name, path, children: [], items: []});
     const base = normalize(root);
     const prefix = key(root);

@@ -15,7 +15,7 @@ const sandbox = vm.createContext({
   failure:assert.fail, invoke:(command,args)=>new Promise(resolve=>calls.push({command,args,resolve})),
   esc:value=>String(value).replaceAll('<','&lt;').replaceAll('"','&quot;')
 });
-for (const file of ['i18n.js','lang-ui.js','lang-ops.js','lang-library.js','hub-library.js']) {
+for (const file of ['i18n.js','lang-ui.js','lang-ops.js','lang-library.js','git-errors.js','hub-library.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../crates/gui/ui',file),'utf8'),sandbox);
 }
 const library = sandbox.window.hubLibrary;

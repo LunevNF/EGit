@@ -81,7 +81,7 @@ function inspectMerge(ctx) {
     output.textContent=t('ops.checking');
     const report=await previewMerge(path,target===to?base:target,source===from?hash:source);
     if (current!==token || !panel.isConnected || path!==state.path || revision!==id) return;
-    if (!report.files) {output.textContent=report.text;return;}
+    if (!report.files) {showErrorText(output,report.text);return;}
     output.textContent=[t(report.clean?'ops.clean':'ops.risk'),
       t('ops.route',{from:report.head.slice(0,10),to:report.base.slice(0,10)}),t('ops.localPreview')].join('\n');
     for (const file of report.files) {

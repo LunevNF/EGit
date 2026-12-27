@@ -66,6 +66,68 @@
   window.__TAURI__={event:{listen:async()=>()=>{}}};
   window.invoke=async(cmd,p={})=>{
     switch(cmd) {
+      case 'audit_start': return 1;
+      case 'audit_poll': return {scanned:158, report:lang==='ru' ?
+`Репозитории 4    Папки 158    Пропущено 2
+В индексе 3    Вне индекса 5    Новые 49
+
+## Основные изменения (57 / 16.0 MiB)
+api/dist    36    14.0 MiB
+web/src    13    1.5 MiB
+mobile/android    8    512 KiB
+
+## Категории
+Сборки и бинарные файлы    36    14.0 MiB
+Исходный код    16    1.8 MiB
+Конфигурация и тексты    5    205 KiB
+
+## Локальные копии (1)
+api (+3) / api-backup (+0)
+main    Первая копия впереди.
+
+## Замечания (1)
+### [Внимание] Возможные файлы сборки и кеши (36)
+Проверьте содержимое и добавьте в .gitignore только воспроизводимые файлы.
+api/dist (файлов 36)
+
+## Структура
+### api (Независимый репозиторий)    36    14.0 MiB
+Ветка main    Отслеживание origin/main    Серверы origin
+
+## Пропущено (2)
+### dist (2)
+api/dist
+web/dist` : `Repositories 4    Folders 158    Skipped 2
+Staged 3    Unstaged 5    Untracked 49
+
+## Largest changes (57 / 16.0 MiB)
+api/dist    36    14.0 MiB
+web/src    13    1.5 MiB
+mobile/android    8    512 KiB
+
+## Categories
+Build outputs and binaries    36    14.0 MiB
+Source code    16    1.8 MiB
+Configuration and text    5    205 KiB
+
+## Local clones (1)
+api (+3) / api-backup (+0)
+main    The first copy is ahead.
+
+## Findings (1)
+### [Warning] Possible build outputs and caches (36)
+Inspect these files and add only reproducible outputs to .gitignore.
+api/dist (36 files)
+
+## Structure
+### api (Independent repository)    36    14.0 MiB
+Branch main    Upstream origin/main    Remotes origin
+
+## Skipped (2)
+### dist (2)
+api/dist
+web/dist`};
+      case 'audit_cancel': return;
       case 'history': {
         const offset=p.offset||0;
         return {offset,version:'demo',total:data.history.length,

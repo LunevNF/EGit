@@ -26,6 +26,7 @@ const kinds = ['feature', 'release', 'hotfix'];
 const fileName = (path) => path.split(/[\\/]/).filter(Boolean).pop() || path;
 const action = (op, value = '', path = state.path) => invoke('action', { path, op, value });
 function message(text) {
+  if (splitGitError(text).detail) return failure(text);
   $('#feedback').textContent = String(text);
   clearTimeout(timer);
   timer = setTimeout(() => ($('#feedback').textContent = ''), 3200);
@@ -47,8 +48,7 @@ function dialog(title, text, label) {
   modal(
     title,
     '<pre>' +
-      esc(text) +
-      '</pre>' +
+      errorHtml(text) + '</pre>' +
       (label
         ? '<form method="dialog" class="row"><button value="no">' + t('ui.cancel') + '</button><button class="primary spacer" value="yes">' +
           esc(label) +
