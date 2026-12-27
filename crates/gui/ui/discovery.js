@@ -29,5 +29,22 @@ window.EGitDiscovery = (() => {
     }
     return {id, result, cancel};
   }
-  return {start};
+  // A scan can omit excluded or inaccessible paths. Check the directory
+  // itself before removing anything from the shared recent list.
+  async function removed(items) {
+    const paths = [...new Set(items.map(p => p.path))];
+    if (!paths.length) return new Set();
+    const result = await invoke('removed_checkouts',{paths}).catch(() => []);
+    return new Set(Array.isArray(result) ? result.map(window.projectKey) : []);
+  }
+
+  function forget(keys) {
+    if (!keys.size) return;
+    try {
+      const list = JSON.parse(localStorage.recent || '[]');
+      const keep = list.filter(p => !p?.path || !keys.has(window.projectKey(p.path)));
+      if (keep.length !== list.length) localStorage.recent = JSON.stringify(keep);
+    } catch { /* Storage may be unavailable. Still update the live list. */ }
+  }
+  return {start,removed,forget};
 })();

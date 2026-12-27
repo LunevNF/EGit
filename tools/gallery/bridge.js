@@ -162,6 +162,7 @@ web/dist`};
       };
       case 'explorer_save': case 'folders': case 'folder_list': return [];
       case 'scan_start': return {projects:catalog,cancelled:false,visited:120,skipped:0};
+      case 'removed_checkouts': return [];
       case 'cached_statuses': return p.paths.map(path=>({...summary(path),cached_at:Math.floor(now/1000)-120}));
       case 'project_status': return summary(p.path);
       case 'repo_profile': return {provider:'github',project:'LunevNF/EGit'};

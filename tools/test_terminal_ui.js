@@ -101,6 +101,7 @@ function create(view, conflict = false, terminalPath = '') {
         return context.delayScan || {...payload,cancelled:false};
       }
       case 'scan_cancel': return true;
+      case 'removed_checkouts': return [];
       case 'cached_statuses': return args.paths.map(path=>context.statusCache?.[path] || null);
       case 'project_status':
         if (context.holdStatus) return context.holdStatus;

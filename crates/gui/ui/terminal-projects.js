@@ -71,6 +71,15 @@ function refreshProjectRows() {
 async function refreshTreeStatuses(list) {
   const version = ++treeStatusRevision;
   if (!list.length) return;
+  const missing = await EGitDiscovery.removed(list);
+  if (version !== treeStatusRevision || list !== repos) return;
+  if (missing.size) {
+    EGitDiscovery.forget(missing);
+    for (const id of missing) projectSnapshots.delete(id);
+    repos = list = list.filter(r => !missing.has(projectKey(r.path)));
+    renderTree();
+    if (!list.length) return;
+  }
   const paths = list.map(r => r.path);
   const cached = await invoke('cached_statuses',{paths}).catch(() => []);
   if (version !== treeStatusRevision || !Array.isArray(cached)) return;
