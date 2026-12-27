@@ -269,11 +269,12 @@ window.catalogSync = (container, model, redraw) => {
       token.total = batch.items.length;
       if (token.total) redraw();
     }
+    const failed = [];
     await window.runProjectQueue(batch.items, retry || action === 'fetch' ? 2 : action ? 1 : 4, token, async p => {
       if (!container.isConnected) { token.stopped = true; return; }
       let status;
       try { status = await model.readStatus(p); }
-      catch (error) { status = {error:String(error)}; }
+      catch (error) { failed.push(p); status = {error:String(error)}; }
       if (token !== job || !container.isConnected) return;
       if (!status || status.cached_at != null) status = {error:label('unknown')};
       const prior = get(p);
@@ -301,10 +302,15 @@ window.catalogSync = (container, model, redraw) => {
       timer ??= setTimeout(() => { timer = undefined; if (container.isConnected) redraw(); }, 100);
     });
     if (token !== job || !container.isConnected) return;
+    const missing = failed.length && model.removed ? await model.removed(failed) : new Set();
+    if (token !== job || !container.isConnected) return;
     clearTimeout(timer);
     timer = undefined;
     job = null;
-    redraw();
+    if (missing.size) {
+      for (const id of missing) { data.delete(id); selected.delete(id); }
+      model.onRemoved(missing);
+    } else redraw();
   }
   function stop() {
     if (job) job.stopped = true;

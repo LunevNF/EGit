@@ -69,6 +69,12 @@ function catalog() {
     root:state.root, items:projects, selected:workspace.selected, query:lastQuery,
     dirtyOnly:workspace.dirtyOnly, busy:Boolean(workspace.task), scanned:Boolean(workspace.report), indexState:workspace.indexState,
     readCached: paths => invoke('cached_statuses', {paths}),
+    removed: window.EGitDiscovery.removed,
+    onRemoved(keys) {
+      window.EGitDiscovery.forget(keys);
+      projects = projects.filter(p => !keys.has(window.projectKey(p.path)));
+      drawCatalog();
+    },
     readStatus: p => invoke('project_status', {path:p.path}),
     syncProject: (p,action,syncId) => invoke('project_sync', {path:p.path,action,syncId}),
     fetchProject: (p,s) => invoke('project_fetch', {path:p.path,remote:s.remote,fetchId:s.fetch_id}),
@@ -143,7 +149,11 @@ async function scan(input, dirty = false, force = false) {
     if (report.cancelled || cancelled) return;
     workspace.indexState = 'ready';
     if (!dirty) {
-      projects = uniqueProjects(report.projects);
+      const found = new Set(report.projects.map(p => window.projectKey(p.path)));
+      const missing = await window.EGitDiscovery.removed(recentProjects().filter(p => !found.has(window.projectKey(p.path))));
+      if (!current() || cancelled) return;
+      window.EGitDiscovery.forget(missing);
+      projects = uniqueProjects(report.projects).filter(p => !missing.has(window.projectKey(p.path)));
       if (state.path && state.status) {
         const active = projects.find(p => window.projectKey(p.path) === window.projectKey(state.path));
         if (active && state.view !== 'catalog') active.branch = state.branch;
