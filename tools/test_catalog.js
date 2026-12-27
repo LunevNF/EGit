@@ -13,6 +13,7 @@ for (const file of ['catalog-view.js', 'catalog-sync.js', 'catalog.css', 'worksp
 }
 const ctx = vm.createContext({window:{}, prefs:{}, state:{}, projects:[]});
 vm.runInContext(ui('project-tree.js'), ctx);
+vm.runInContext(ui('discovery.js'), ctx);
 vm.runInContext(ui('catalog.js'), ctx);
 // Render the live toolbar both on startup and while a repository is open.
 // The scanner and normal repository actions must survive removal of file import.
@@ -464,6 +465,17 @@ async function verifyBatch() {
   assert.deepEqual(calls[1],['backend','push','push-ticket']);
   sync.paint({...group,path:'Studio'});
   assert.equal(sync.checked(group.items[0]),false);
+  model.readStatus = async () => { throw Error('unavailable'); };
+  model.removed = async rows => {
+    assert.equal(rows.length,3);
+    return new Set([projectKey(group.items[0].path)]);
+  };
+  let retired;
+  model.onRemoved = keys => { retired = keys; };
+  await sync.refresh();
+  assert.ok(retired.has(projectKey(group.items[0].path)));
+  assert.match(sync.row(group.items[0]),/unknown/);
+  assert.match(sync.row(group.items[1]),/unavailable/);
   console.log('Project filters, direct sync, skipped remotes, partial failure and stop passed');
 }
 verifyBatch().catch(error=>{console.error(error);process.exitCode=1;});
