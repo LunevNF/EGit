@@ -95,12 +95,11 @@ body .jumps,body .editorTop,body .bar:not(.parents) { gap:var(--btn-gap); }
 body .editorTop .switch .on { background:var(--btn-selected); color:var(--text); }
 @media(max-width:1180px){
   body>header a[data-icon=terminal] {
-    width:30px; padding:0; font-size:0; gap:0;
+    width:var(--btn-h); padding:0; font-size:0; gap:0;
   }
 }
 @media(max-width:880px){
-  body>header button[data-do=theme],body>header #context .symbol { width:26px; }
-  body>header a[data-icon=terminal] { width:26px; }
+  body>header button[data-do=theme],body>header #context .symbol,body>header a[data-icon=terminal] { --btn-h:26px; width:var(--btn-h); height:var(--btn-h); }
   body>header #context { max-width:30vw; }
 }
 @media(prefers-reduced-motion:reduce){ body :is(button,a){transition:none;} }
@@ -234,6 +233,8 @@ body>header #context .host-gitlab,.badge .host-gitlab { color:var(--gold); }
 .commitSummary .pair .anchor { height:30px; min-width:0; }
 .commitSummary .pair .anchor code { overflow:hidden; text-overflow:ellipsis; }
 .commitSummary .pair .row button { height:26px; }
+.commitSummary .pair .row button.symbol { width:26px; }
+#body .commitSummary .bar > button.symbol { height:var(--btn-h); }
 #changed { container-type:inline-size; }
 #changed .commitActions { gap:6px; }
 #changed .commitActions button {
@@ -291,7 +292,7 @@ body>header #context .host-gitlab,.badge .host-gitlab { color:var(--gold); }
 }
 @container (max-width:510px) {
   .reader .compare.two > div:not(.jumps) { padding-inline:5px; gap:4px; }
-  .reader .compare.two .jumps .symbol { width:21px; }
+  .reader .compare.two .jumps .symbol { width:22px; height:22px; }
   .reader .compare.two .codeZoom { gap:0; margin:0; padding:0; }
 }
 .reader .compare .jumps { position:static; flex:none; padding-inline:6px; }
@@ -318,6 +319,7 @@ body>header #context .host-gitlab,.badge .host-gitlab { color:var(--gold); }
 .reader, .files { container-type:inline-size; }
 @container (max-width:640px) {
   .indexFile span { display:none; }
+  .jumps .indexFile { width:28px; padding:0; justify-content:center; flex:none; }
   .reader .compare .jumps { gap:2px; padding-inline:2px; }
   .codeZoom { margin-inline:2px; padding-inline-end:4px; }
 }

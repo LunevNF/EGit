@@ -63,6 +63,9 @@
   pointer-events:none;
 }
 #termSync .syncBadge { transform:translateY(-50%); }
+@media (max-width:780px), (max-height:590px) {
+  #termSync.syncIcons button { width:var(--term-control); height:var(--term-control); }
+}
 .syncAction:is([data-do=pull],[data-action=pull]) .syncBadge { background:var(--blue,var(--hot)); }
 
 #feedback:empty, footer:has(#feedback:not(:empty)) > span:first-child { display:none; }
