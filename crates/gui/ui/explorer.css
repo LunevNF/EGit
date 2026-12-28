@@ -35,7 +35,7 @@
 .crumb button:not(:last-child),.crumb svg { color:var(--muted); }
 .explorer .projectToggle { gap:6px; height:26px; padding:0 7px; color:var(--blue); }
 .explorer .projectToggle[aria-pressed=true] { color:var(--purple); background:color-mix(in srgb,var(--purple) 10%,transparent); }
-.explorer .mini { width:27px; height:26px; padding:0; color:var(--muted); justify-content:center; }
+.explorer .mini { width:26px; height:26px; padding:0; color:var(--muted); justify-content:center; }
 .explorer .mini.marked,.explorer .mini.marked:hover { color:var(--gold); }
 .explorer .marked svg { fill:currentColor; }
 .explorer .catalogNodes { padding:5px 6px; scrollbar-gutter:auto; }
@@ -138,9 +138,9 @@
   .explorerTabs button { font-size:11px; padding:0 3px; }
   .treeLine { grid-template-columns:16px minmax(0,1fr) 22px 22px; }
   .treeLine .treeName { font-size:12px; gap:4px; }
-  .treeLine .mini { width:22px; }
+  .explorer .treeLine .mini { width:22px; height:22px; }
   .repoLine { grid-template-columns:28px minmax(0,1fr) 118px 46px 23px 23px 23px; }
-  .repoLine .mini { width:23px; }
+  .explorer .repoLine .mini { width:23px; height:23px; }
   .repoLine .repoFacts { font-size:11px; grid-template-columns:minmax(0,1fr) 31px 31px; }
   .repoLine time { padding-inline-end:4px; }
   .catalogActions .arrange select { width:118px; }
@@ -173,7 +173,8 @@
   .explorerTabs [data-tab] { padding-inline:2px; }
 }
 @container (max-width:275px) {
-  .explorerTabs [data-tab] { font-size:0; gap:0; min-width:28px; }
+  .explorerTabs [data-tab] { font-size:0; gap:0; min-width:0; flex:0 0 30px; }
+  .explorerTabs .treeTools { margin-inline-start:auto; }
   .explorerTabs [data-tab] svg { display:block; }
 }
 .explorer .repoLine button[data-act=repoStar]:is(:hover,.marked) { color:var(--gold); }

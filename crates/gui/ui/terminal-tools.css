@@ -275,7 +275,7 @@ main > section > h2 {
   flex:none;
   display:grid;
   place-items:center;
-  width:28px;
+  width:24px;
   height:24px;
   min-height:0;
   padding:0;
@@ -374,7 +374,9 @@ main > section > h2 {
   display:grid;
   place-items:center;
   height:100%;
-  width:var(--term-control);
+  min-height:0;
+  width:auto;
+  aspect-ratio:1;
   flex:none;
   padding:0;
   border-inline-start:1px solid var(--line);
@@ -510,6 +512,7 @@ html[dir=rtl] #repos #tree .group { direction:rtl; }
   border-top:1px solid var(--line);
   font-size:12px;
 }
+#projectTools button:not(.egSelect) { width:var(--term-row); padding:0; }
 #projectTools :is(select,button) {
   min-width:0;
   max-width:100%;
@@ -593,7 +596,9 @@ html[dir=rtl] #repos #tree .group { direction:rtl; }
 
 #tree .projectCounters { display:inline-flex; align-items:center; gap:4px; }
 #tree .projectCounters:empty { display:none; }
-#tree .projectCounters small { font-size:inherit; }
+#tree .projectCounters small { display:inline-flex; align-items:center; font-size:inherit; }
+#tree .projectCounters small:empty { display:none; }
+#tree .projectCounters svg, #repos .repoBranch svg { width:14px; height:14px; flex:none; }
 
 #tree .projectRow { container-type:inline-size; }
 #tree .snapshotSync { display:inline-flex; gap:3px; }
@@ -632,7 +637,7 @@ header .tools button:is([data-action="palette"],[data-action="settings"]) svg {
 }
 .termBranch, #remote button[data-action="fullHistory"] { display:inline-flex; align-items:center; gap:5px; }
 .termBranch svg, #remote button svg { flex:none; }
-#tree small:is(.ok,.warn) svg { vertical-align:middle; margin-inline-end:3px; }
+#tree small.warn svg { margin-inline-end:3px; }
 #files button.toggle, .historyRow button.marker {
   display:inline-grid;
   place-items:center;

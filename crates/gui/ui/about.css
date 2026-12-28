@@ -111,5 +111,5 @@ footer .supportEgit span { max-width: none; }
 .about-info p + p { color: var(--muted); font-size: 13px; }
 @media (max-width: 1030px) {
   footer button.supportEgit span { display: none; }
-  footer button.supportEgit { width: 26px; }
+  footer button.supportEgit { width: 22px; height: 22px; padding: 0; justify-content: center; }
 }
