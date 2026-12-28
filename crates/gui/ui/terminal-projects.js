@@ -36,11 +36,11 @@ function projectCounters(r) {
   if (!r.files && status.changed == null) return failure;
   const count = r.files?.length ?? status.changed;
   const others = snapshot?.other_branches || [];
-  const hint = others.length ? '<small title="' + esc(others.map(b=>b.name + ' (' + b.author + ')').join('\n')) + '">' + icon('branch',12) + others.length + '</small>' : '';
+  const hint = others.length ? '<small title="' + esc(others.map(b=>b.name + ' (' + b.author + ')').join('\n')) + '">' + icon('graph',14) + others.length + '</small>' : '';
   const state = window.trackingState(status);
   const tracking = state && !failure ? '<small class="' + (state === 'synced' ? 'ok' : 'muted') + '" title="' +
     esc(t(`batch.${state}`)) + '" aria-label="' + esc(t(`batch.${state}`)) + '">' +
-    icon(state === 'localOnly' ? 'folder' : state === 'synced' ? 'server' : 'branch',13) +
+    icon(state === 'localOnly' ? 'folder' : state === 'synced' ? 'server' : 'unlink',14) +
     (state === 'gone' ? '!' : state === 'noBinding' ? '?' : '') + '</small>' : '';
   if (status.cached_at != null) {
     return '<small class="warn" title="' + esc(cachedCaption(status)) + '">' +
