@@ -14,11 +14,11 @@ EGit is <strong>free</strong> for personal and commercial use.</p>
   <a href="https://github.com/LunevNF/EGit/releases/latest"><img src="docs/media/linux.svg" height="42" alt="Linux x64 DEB / tar.gz"></a>
   <a href="#support"><img src="docs/media/support.svg" height="42" alt="Support EGit with USDT"></a></p>
 
-<p align="center"><a href="#install">Install</a> | <a href="#gallery">Gallery</a> | <a href="https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/tour.gif">Watch the tour</a> | <a href="docs/workflows.md#english">Guide</a> | <a href="#build">Build</a> | <a href="#russian">Русский</a></p>
+<p align="center"><a href="#install">Install</a> | <a href="#gallery">Gallery</a> | <a href="https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/tour.gif">Watch the tour</a> | <a href="docs/workflows.md#english">Guide</a> | <a href="#build">Build</a> | <a href="#russian">Русский</a></p>
 
 > 📣 **Find EGit useful?** I’d love it if you shared [EGit](https://github.com/LunevNF/EGit) in a blog post, team chat, or developer community.
 
-[![Project tree and repository status](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/projects-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/projects.jpg)
+[![Project tree and repository status](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/projects-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/projects.jpg)
 
 ## 🗂️ From a folder to a commit
 
@@ -26,7 +26,7 @@ Open a parent folder and choose **Find nested**. Mark a project root to keep rel
 
 | Task | How |
 |---|---|
-| 🔎 Investigate changes | Right-click a folder or repository and select [Audit project](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/audit.jpg). Compare local clones, review sizes and check ignore rules offline. |
+| 🔎 Investigate changes | Right-click a folder or repository and select [Audit project](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/audit.jpg). Compare local clones, review sizes and check ignore rules offline. |
 | Organize the tree | Expand nested repositories in the parent row. Exclusions hide generated folders in EGit only. Hover over an error for an explanation and the original Git message. |
 | Check a workspace | Fetch updates for the selected repositories. Filter by incoming or outgoing commits and inspect activity on other branches. |
 | Trace a change | Search the full history by author, message, SHA or path. Select A and B to compare revisions without switching branches. |
@@ -37,15 +37,15 @@ Open a parent folder and choose **Find nested**. Mark a project root to keep rel
 
 ## 🖼️ Gallery
 
-[![Desktop commit graph, branches and changed files](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/history-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/history.jpg)
+[![Desktop commit graph, branches and changed files](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/history-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/history.jpg)
 
 | Side-by-side diff | Built-in console |
 |---|---|
-| [![Compare two revisions](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/compare-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/compare.jpg) | [![Console with four panes](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console.jpg) |
+| [![Compare two revisions](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/compare-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/compare.jpg) | [![Console with four panes](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console.jpg) |
 | **55 desktop themes** | **54 console themes** |
-| [![Dark and light themes](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/themes.jpg) | [![Console theme picker](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-themes.jpg) |
+| [![Dark and light themes](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/themes.jpg) | [![Console theme picker](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-themes.jpg) |
 
-[**All 28 screenshots**](docs/media/README.md) | [🎬 Animated tour](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/tour.gif) | [Conflict editor](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-conflicts.jpg) | [Portrait layout](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/portrait.jpg)
+[**All 28 screenshots**](docs/media/README.md) | [🎬 Animated tour](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/tour.gif) | [Conflict editor](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-conflicts.jpg) | [Portrait layout](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/portrait.jpg)
 
 <a id="install"></a>
 
@@ -131,11 +131,11 @@ EGit можно <strong>бесплатно</strong> использовать в 
   <a href="https://github.com/LunevNF/EGit/releases/latest"><img src="docs/media/linux.svg" height="42" alt="Linux x64 DEB / tar.gz"></a>
   <a href="#donate-ru"><img src="docs/media/support-ru.svg" height="42" alt="Поддержать EGit"></a></p>
 
-<p align="center"><a href="#install-ru">Установка</a> | <a href="#gallery-ru">Галерея</a> | <a href="https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/tour.gif">Демо в GIF</a> | <a href="docs/workflows.md#russian">Руководство</a> | <a href="#build-ru">Сборка</a> | <a href="#english">English</a></p>
+<p align="center"><a href="#install-ru">Установка</a> | <a href="#gallery-ru">Галерея</a> | <a href="https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/tour.gif">Демо в GIF</a> | <a href="docs/workflows.md#russian">Руководство</a> | <a href="#build-ru">Сборка</a> | <a href="#english">English</a></p>
 
 > 📣 **Пользуетесь EGit?** Буду рад, если расскажете о [проекте](https://github.com/LunevNF/EGit) в статье, рабочем чате или сообществе разработчиков.
 
-[![Дерево проектов и состояние репозиториев](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/projects-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/projects.jpg)
+[![Дерево проектов и состояние репозиториев](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/projects-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/projects.jpg)
 
 ## 🗂️ От папки до коммита
 
@@ -143,7 +143,7 @@ EGit можно <strong>бесплатно</strong> использовать в 
 
 | Задача | Как сделать |
 |---|---|
-| 🔎 Разобраться в правках | Нажмите правой кнопкой на папку или репозиторий и выберите [Аудит проекта](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/audit.jpg). Сравните локальные копии, проверьте размеры и правила игнорирования без обращения к серверу. |
+| 🔎 Разобраться в правках | Нажмите правой кнопкой на папку или репозиторий и выберите [Аудит проекта](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/audit.jpg). Сравните локальные копии, проверьте размеры и правила игнорирования без обращения к серверу. |
 | Упорядочить дерево | Раскройте вложенные репозитории прямо в строке родителя. Фильтр исключений скрывает служебные папки только в EGit. Наведите курсор на ошибку, чтобы увидеть причину и исходное сообщение Git. |
 | Проверить проект | Нажмите «Извлечь» для выбранных репозиториев. Проверьте входящие, исходящие и активность в других ветках. |
 | Найти изменение | Ищите по автору, сообщению, SHA или пути во всей истории. Отметьте A и B для сравнения без переключения веток. |
@@ -156,15 +156,15 @@ EGit можно <strong>бесплатно</strong> использовать в 
 
 ## 🖼️ Галерея
 
-[![Граф коммитов, ветки и файлы в графическом клиенте](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/history-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/history.jpg)
+[![Граф коммитов, ветки и файлы в графическом клиенте](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/history-preview.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/history.jpg)
 
 | Сравнение версий | Встроенная консоль |
 |---|---|
-| [![Сравнение двух ревизий](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/compare-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/compare.jpg) | [![Четыре панели консоли](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/console-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/console.jpg) |
+| [![Сравнение двух ревизий](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/compare-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/compare.jpg) | [![Четыре панели консоли](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/console-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/console.jpg) |
 | **55 тем GUI** | **54 темы консоли** |
-| [![Тёмные и светлые темы](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/themes.jpg) | [![Выбор темы консоли](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/console-themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/console-themes.jpg) |
+| [![Тёмные и светлые темы](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/themes.jpg) | [![Выбор темы консоли](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/console-themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/console-themes.jpg) |
 
-[**Все 28 снимков**](docs/media/ru/README.md) | [🎬 Демонстрация в GIF](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/tour.gif) | [Конфликты](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/console-conflicts.jpg) | [Вертикальный экран](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/portrait.jpg)
+[**Все 28 снимков**](docs/media/ru/README.md) | [🎬 Демонстрация в GIF](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/tour.gif) | [Конфликты](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/console-conflicts.jpg) | [Вертикальный экран](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/ru/portrait.jpg)
 
 <a id="install-ru"></a>
 

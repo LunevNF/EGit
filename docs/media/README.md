@@ -2,7 +2,7 @@
 
 # EGit gallery
 
-[Watch the tour](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/tour.gif)
+[Watch the tour](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/tour.gif)
 
 Explore a sample workspace in the desktop app and its built-in console. Select a thumbnail for the original 1920 x 1080 or 1080 x 1920 screenshot.
 
@@ -12,68 +12,68 @@ The demo repository has 625 commits. History opens with 300 and loads more as yo
 
 | Commit graph and working tree | Built-in console |
 |---|---|
-| [![Commit graph and working tree](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/history-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/history.jpg) | [![Built-in console](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console.jpg) |
+| [![Commit graph and working tree](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/history-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/history.jpg) | [![Built-in console](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console.jpg) |
 
 | Settings | Author profiles |
 |---|---|
-| [![Settings](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/settings-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/settings.jpg) | [![Author profiles](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/authors-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/authors.jpg) |
+| [![Settings](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/settings-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/settings.jpg) | [![Author profiles](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/authors-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/authors.jpg) |
 
 | Desktop themes | Console themes |
 |---|---|
-| [![Desktop themes](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/themes.jpg) | [![Console themes](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-themes.jpg) |
+| [![Desktop themes](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/themes.jpg) | [![Console themes](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-themes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-themes.jpg) |
 
 | Black background, muted graph colors | White background in the console |
 |---|---|
-| [![Black background, muted graph colors](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/mono-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/mono.jpg) | [![White background in the console](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-paper-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-paper.jpg) |
+| [![Black background, muted graph colors](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/mono-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/mono.jpg) | [![White background in the console](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-paper-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-paper.jpg) |
 
 | Project audit | Audit in the built-in console |
 |---|---|
-| [![Project audit](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/audit-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/audit.jpg) | [![Audit in the built-in console](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-audit-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-audit.jpg) |
+| [![Project audit](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/audit-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/audit.jpg) | [![Audit in the built-in console](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-audit-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-audit.jpg) |
 
 | Projects, repositories and favorites | Remote and synchronization |
 |---|---|
-| [![Projects, repositories and favorites](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/projects-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/projects.jpg) | [![Remote and synchronization](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/server-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/server.jpg) |
+| [![Projects, repositories and favorites](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/projects-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/projects.jpg) | [![Remote and synchronization](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/server-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/server.jpg) |
 
 
 | Activity on other branches | Git Flow |
 |---|---|
-| [![Activity on other branches](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/activity-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/activity.jpg) | [![Git Flow](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/flow-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/flow.jpg) |
+| [![Activity on other branches](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/activity-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/activity.jpg) | [![Git Flow](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/flow-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/flow.jpg) |
 
 | Commit actions | Full history search |
 |---|---|
-| [![Commit actions](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/actions-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/actions.jpg) | [![Full history search](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/search-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/search.jpg) |
+| [![Commit actions](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/actions-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/actions.jpg) | [![Full history search](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/search-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/search.jpg) |
 
 ## Files and commits
 
 | Stage changes and write a commit | File actions |
 |---|---|
-| [![Stage changes and write a commit](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/changes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/changes.jpg) | [![File actions](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/menu-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/menu.jpg) |
+| [![Stage changes and write a commit](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/changes-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/changes.jpg) | [![File actions](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/menu-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/menu.jpg) |
 
 | Two commits side by side | Edit a commit locally |
 |---|---|
-| [![Two commits side by side](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/compare-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/compare.jpg) | [![Edit a commit locally](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/edit-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/edit.jpg) |
+| [![Two commits side by side](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/compare-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/compare.jpg) | [![Edit a commit locally](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/edit-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/edit.jpg) |
 
 
 ## Conflicts
 
 | Resolve a conflict | Conflict editor in the console |
 |---|---|
-| [![Resolve a conflict](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/conflicts-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/conflicts.jpg) | [![Conflict editor in the console](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-conflicts-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-conflicts.jpg) |
+| [![Resolve a conflict](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/conflicts-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/conflicts.jpg) | [![Conflict editor in the console](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-conflicts-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-conflicts.jpg) |
 
 
 ## Display options
 
 | Expanded graph rows | Compare in the Matrix theme |
 |---|---|
-| [![Expanded graph rows](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/original-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/original.jpg) | [![Compare in the Matrix theme](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-compare-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/console-compare.jpg) |
+| [![Expanded graph rows](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/original-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/original.jpg) | [![Compare in the Matrix theme](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-compare-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/console-compare.jpg) |
 
 | Branch picker | Projects in the light theme |
 |---|---|
-| [![Branch picker](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/branches-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/branches.jpg) | [![Projects in the light theme](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/light-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/light.jpg) |
+| [![Branch picker](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/branches-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/branches.jpg) | [![Projects in the light theme](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/light-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/light.jpg) |
 
 | Portrait desktop | Portrait console |
 |---|---|
-| [![Portrait desktop](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/portrait-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/portrait.jpg) | [![Portrait console](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/terminal-portrait-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/terminal-portrait.jpg) |
+| [![Portrait desktop](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/portrait-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/portrait.jpg) | [![Portrait console](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/terminal-portrait-thumb.webp)](https://raw.githubusercontent.com/LunevNF/EGit/32ce87178cf63385488cb5bdd16c55bc6ed23146/docs/media/terminal-portrait.jpg) |
 
 
 ## File Explorer
