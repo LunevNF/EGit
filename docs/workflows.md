@@ -23,7 +23,7 @@ The graphical diff remembers side-by-side or inline view, wrapping, focus mode a
 
 ### Editing a published commit
 
-[Edit commit](https://raw.githubusercontent.com/LunevNF/EGit/9e2d60456f5e62e9a9b822e53601cde233f498a4/docs/media/edit.jpg) changes the message, author and email. Only the tip of the current branch can also include staged changes. The selected commit must be among the last 300 first-parent commits. The range through HEAD must be linear and unsigned. Active merges, rebases and signing requirements can block editing.
+[Edit commit](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/edit.jpg) changes the message, author and email. Only the tip of the current branch can also include staged changes. The selected commit must be among the last 300 first-parent commits. The range through HEAD must be linear and unsigned. Active merges, rebases and signing requirements can block editing.
 
 Saving changes the SHA of the edited commit and its descendants. EGit keeps the previous tip under `refs/egit/undo/`. Publishing is a separate confirmation and sends the entire branch, including local commits. Coordinate with collaborators first. EGit checks the expected upstream SHA with `--force-with-lease`. If it changed, inspect the remote history before proceeding.
 
@@ -46,7 +46,7 @@ The interface follows the system language and falls back to English. Choose Engl
 
 ## Branches, reviews and releases
 
-Use the merge preview before integrating branches, inspect the predicted conflicts and resolve individual files in the [conflict editor](https://raw.githubusercontent.com/LunevNF/EGit/9e2d60456f5e62e9a9b822e53601cde233f498a4/docs/media/conflicts.jpg). For Git Flow, create `develop` from `main` first. Finishing a release merges locally and creates a tag. Push the branches and tag before publishing.
+Use the merge preview before integrating branches, inspect the predicted conflicts and resolve individual files in the [conflict editor](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/conflicts.jpg). For Git Flow, create `develop` from `main` first. Finishing a release merges locally and creates a tag. Push the branches and tag before publishing.
 
 ## Connect a hosting account
 
@@ -59,7 +59,7 @@ egit hosting github _ whoami
 
 GitHub.com and GitLab.com have built-in public client IDs. For your own server provide its HTTPS address and public client ID. OAuth authorizes the REST API for reviews and releases. Configure SSH or a Git credential helper separately for clone, fetch and push. See [profiles and logout](native.md#hosting-services), [Forgejo build settings](build.md#forgejo-profile-at-build-time) and [provider support](hosting.md).
 
-Use the [server view](https://raw.githubusercontent.com/LunevNF/EGit/9e2d60456f5e62e9a9b822e53601cde233f498a4/docs/media/server.jpg) for pull requests, merge requests, checks and releases. Keep API profiles, Git transport credentials and commit author identity separate. See the [client guide](native.md) for rebase, review and optional AI assistance.
+Use the [server view](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/server.jpg) for pull requests, merge requests, checks and releases. Keep API profiles, Git transport credentials and commit author identity separate. See the [client guide](native.md) for rebase, review and optional AI assistance.
 
 <a id="explorer"></a>
 
@@ -98,7 +98,7 @@ Choose the default interface in Settings (`Ctrl+,`). **Use GUI once** and **Use 
 
 ### Правка опубликованного коммита
 
-Команда [«Изменить коммит»](https://raw.githubusercontent.com/LunevNF/EGit/9e2d60456f5e62e9a9b822e53601cde233f498a4/docs/media/ru/edit.jpg) позволяет изменить сообщение, имя автора и почту. В последний коммит ветки можно также включить изменения из индекса. Выберите один из последних 300 коммитов по первому родителю. В отрезке от него до HEAD не должно быть слияний и подписанных коммитов. Незавершённые операции и обязательная подпись могут блокировать правку.
+Команда [«Изменить коммит»](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/edit.jpg) позволяет изменить сообщение, имя автора и почту. В последний коммит ветки можно также включить изменения из индекса. Выберите один из последних 300 коммитов по первому родителю. В отрезке от него до HEAD не должно быть слияний и подписанных коммитов. Незавершённые операции и обязательная подпись могут блокировать правку.
 
 При сохранении меняются SHA выбранного и последующих коммитов. Прежняя вершина остаётся в `refs/egit/undo/`. Отправка на сервер требует отдельного подтверждения и включает все локальные коммиты ветки. Сначала договоритесь с коллегами. EGit проверяет ожидаемый SHA серверной ветки через `--force-with-lease`. Если ветка изменилась, проверьте её историю.
 
@@ -121,7 +121,7 @@ EGit выбирает язык системы. Если он не поддерж
 
 ## Ветки, ревью и выпуски
 
-Перед слиянием проверьте прогноз конфликтов. Для отдельных файлов доступен [редактор конфликтов](https://raw.githubusercontent.com/LunevNF/EGit/9e2d60456f5e62e9a9b822e53601cde233f498a4/docs/media/ru/conflicts.jpg). Для Git Flow сначала создайте `develop` от `main`. Завершение релиза выполняет локальное слияние и создаёт тег. Перед публикацией отправьте ветки и тег на сервер.
+Перед слиянием проверьте прогноз конфликтов. Для отдельных файлов доступен [редактор конфликтов](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/conflicts.jpg). Для Git Flow сначала создайте `develop` от `main`. Завершение релиза выполняет локальное слияние и создаёт тег. Перед публикацией отправьте ветки и тег на сервер.
 
 ## Подключить аккаунт
 
@@ -129,7 +129,7 @@ EGit выбирает язык системы. Если он не поддерж
 
 Для GitHub.com и GitLab.com в клиенте уже есть публичные идентификаторы приложений. Для своего сервера укажите HTTPS-адрес и открытый Client ID. Подключение даёт доступ к REST API, включая PR/MR и релизы. Для clone, fetch и push настройте SSH или помощник учётных данных Git. [Профили, хранение и выход](native.md#серверы), [Настройки Forgejo при сборке](build.md#профиль-forgejo-при-сборке).
 
-В разделе [«Сервер»](https://raw.githubusercontent.com/LunevNF/EGit/9e2d60456f5e62e9a9b822e53601cde233f498a4/docs/media/ru/server.jpg) доступны PR, MR, проверки и релизы. Профиль API, доступ Git и автор коммитов настраиваются отдельно. [Руководство](native.md) описывает rebase, ревью и подключение ИИ.
+В разделе [«Сервер»](https://raw.githubusercontent.com/LunevNF/EGit/733b29261f8c483ee0c677fde19f3507fea6f182/docs/media/ru/server.jpg) доступны PR, MR, проверки и релизы. Профиль API, доступ Git и автор коммитов настраиваются отдельно. [Руководство](native.md) описывает rebase, ревью и подключение ИИ.
 
 <a id="explorer-ru"></a>
 

@@ -34,8 +34,8 @@ body:has(#commitActions):not(:has(#rows .current)) #commitActions {
 .commitMenu button:disabled {opacity:.55;}
 .commitMenu button bdi {min-width:0;}
 .commitForm .restoreList {max-height:42vh; overflow:auto; border-block:1px solid var(--line);}
-dialog .commitForm label:has(input[type=checkbox]) {display:flex;flex-flow:row;align-items:center;gap:8px;min-height:28px;overflow-wrap:anywhere;cursor:pointer;}
-dialog .commitForm input[type=checkbox] {width:15px;height:15px;flex:none;}
+dialog :is(.commitForm,.rewriteForm) label:has(input[type=checkbox]) {display:flex;flex-flow:row;align-items:center;gap:8px;min-height:28px;overflow-wrap:anywhere;cursor:pointer;}
+dialog :is(.commitForm,.rewriteForm) input[type=checkbox] {width:15px;height:15px;flex:none;}
 dialog .commitForm input[name=path] {width:100%;margin-block-start:6px;}
 .commitForm [role=alert] {color:var(--red);}
 .commitForm [role=alert]:empty {display:none;}

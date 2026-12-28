@@ -238,9 +238,9 @@ function renderTree() {
     const title = esc(displayPath(r));
     const excluded=window.catalogExclusions?.hidden(r.path);
     html.push('<div class="projectRow" data-repo="' + i + '">' + projectLines(lines) + toggle +
-      (excluded ? icon('minus',14) : '') +
       '<button type="button" data-action="' + actionId + '" class="row' + (current ? ' selected' : '') +
       '" title="' + title + '&#10;' + esc(r.branch || '') + '">' + icon(window.repoGlyph(r.provider),14) + '<span dir="ltr">' + esc(name) + '</span>' +
+      (excluded ? icon('minus',14) : '') +
       '<small class="projectCounters" data-counters="' + i + '">' + projectCounters(r) + '</small></button>' + projectDate(r) +
       '<button class="repoBranch" data-action="branches-' + i + '" title="' + esc(t('ops.localBranches')) + ': ' +
       esc(r.branch || '') + '">' + icon('branch',14) + '<span dir="ltr">' + esc(r.branch || '') + '</span></button>' +

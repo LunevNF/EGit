@@ -177,7 +177,7 @@ web/dist`};
             : data.history.slice(0,p.value==='outgoing'?4:10);
           return rows.map(c=>[c.hash.slice(0,7),c.title,c.author,Math.floor(Date.parse(c.date)/1000)].join('\0')).join('\n');
         }
-        if(p.op==='rewrite-plan') return JSON.stringify({branch:'main',target:p.value,count:1,author:data.history[0].author,email:data.history[0].email,message:data.history[0].title,index:'tree',staged:[]});
+        if(p.op==='rewrite-plan') return JSON.stringify({branch:'main',target:p.value,count:1,author:data.history[0].author,email:data.history[0].email,message:data.history[0].title,index:null,staged:[]});
         return data.action[p.op]||'';
       default:
         if(Object.hasOwn(data,cmd)) return data[cmd];
