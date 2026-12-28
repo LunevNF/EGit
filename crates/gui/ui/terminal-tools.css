@@ -419,7 +419,7 @@ html[dir=rtl] #repos #tree .group { direction:rtl; }
   padding-inline:0;
   font:inherit;
 }
-#tree { --project-step:20px; }
+#tree { --project-step:14px; }
 :is(#tree,#files) { --tree-rail:color-mix(in srgb,var(--muted) 55%,transparent); }
 #tree .groupToggle { flex:none; justify-content:center; width:var(--project-step); }
 #tree .groupToggle[aria-expanded=true] svg { transform:rotate(90deg); }
@@ -539,7 +539,7 @@ html[dir=rtl] #repos #tree .group { direction:rtl; }
 #tree .treeLines + .row::before { border-top:1px dashed var(--tree-rail); }
 #repos #tree .group > .groupToggle + :is(.explorerButton,svg),
 #repos #tree .projectRow .row > svg:first-child {
-  width:var(--project-step);
+  width:16px;
   margin-inline:0;
 }
 #repos #tree .groupName, #repos #tree .projectRow .row > span { padding-inline-start:4px; }
