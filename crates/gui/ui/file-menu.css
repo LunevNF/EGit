@@ -75,6 +75,8 @@
   .files .fileTitle:has(.layoutSwitch) .stats { display:none; }
   .files .fileTools:has([data-pick-all]) button.outline svg { display:block; }
   .files .fileTools:has([data-pick-all]) button.outline span { display:none; }
+  .files .fileTools:has([data-pick-all]) button.outline { flex:0 0 28px; }
+  .files .fileTools:has([data-pick-all]) { justify-content:space-between; }
 }
 
 .files .fileTools[aria-busy=true] { position:relative; cursor:progress; }

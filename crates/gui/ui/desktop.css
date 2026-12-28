@@ -1034,10 +1034,12 @@ header > [data-do='theme'] {
 }
 @media (max-width: 1210px) {
   .search {
-    width: auto;
+    width: var(--btn-h);
+    flex: none;
+    justify-content: center;
     font-size: 0;
     gap: 0;
-    padding: 8px;
+    padding: 0;
   }
   .search kbd {
     display: none;
@@ -1067,6 +1069,7 @@ header > [data-do='theme'] {
     gap: 0;
   }
   .editorTop .switch button {
+    width: 26px;
     font-size: 0;
     gap: 0;
     padding: 5px;

@@ -319,6 +319,9 @@ async function verifyCachedStatuses() {
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(calls.filter(c=>c.command==='project_status').length,1);
   assert.equal(calls.find(c=>c.command==='project_status').args.path,'/root/known');
+  const untracked = run("projectCounters({path:'/untracked',files:[],branch:'main'})");
+  assert.match(untracked,/lucide-unlink/);
+  assert.doesNotMatch(untracked,/lucide-git-branch/);
   assert.match(run("projectCounters(repos[0])"),/Кеш/);
   assert.match(run("projectCounters(repos[0])"),/incoming/);
   assert.match(run("projectCounters(repos[0])"),/outgoing/);

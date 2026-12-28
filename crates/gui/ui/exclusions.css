@@ -1,4 +1,4 @@
-button[data-scan-rules] { display:inline-grid; place-items:center; padding-inline:6px; }
+button[data-scan-rules] { display:inline-grid; place-items:center; padding:0; flex:none; width:var(--btn-h,var(--term-row)); }
 button[data-scan-rules][aria-pressed=true] { color:var(--accent,var(--hot)); }
 dialog.scanRules {
   background:var(--panel,var(--bg)); color:var(--text,var(--fg));
