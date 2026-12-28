@@ -419,7 +419,9 @@ html[dir=rtl] #repos #tree .group { direction:rtl; }
   padding-inline:0;
   font:inherit;
 }
-#tree .groupToggle { flex:none; justify-content:center; width:var(--term-row); }
+#tree { --project-step:20px; }
+:is(#tree,#files) { --tree-rail:color-mix(in srgb,var(--muted) 55%,transparent); }
+#tree .groupToggle { flex:none; justify-content:center; width:var(--project-step); }
 #tree .groupToggle[aria-expanded=true] svg { transform:rotate(90deg); }
 #tree .groupToggle[aria-expanded=false]:dir(rtl) svg, #tree .allGroups:dir(rtl) svg { transform:scaleX(-1); }
 #tree .groupName { flex:1; text-align:start; }
@@ -526,8 +528,22 @@ html[dir=rtl] #repos #tree .group { direction:rtl; }
 #repos #tree .projectRow .row {
   flex:1;
   min-width:0;
-  padding-inline:5px 3px;
+  padding-inline:0 3px;
+  gap:0;
 }
+/* Keep the disclosure column on leaves and extend the elbow across it. */
+#tree .projectRow > .row:first-child::before, #tree .treeLines + .row::before {
+  content:"";
+  flex:0 0 var(--project-step);
+}
+#tree .treeLines + .row::before { border-top:1px dashed var(--tree-rail); }
+#repos #tree .group > .groupToggle + :is(.explorerButton,svg),
+#repos #tree .projectRow .row > svg:first-child {
+  width:var(--project-step);
+  margin-inline:0;
+}
+#repos #tree .groupName, #repos #tree .projectRow .row > span { padding-inline-start:4px; }
+#tree .projectCounters:not(:empty) { margin-inline-start:4px; }
 #repos .projectRow:has(.selected) { background:color-mix(in srgb,var(--hot) 11%,transparent); }
 #repos :is(.explorerButton,.repoBranch) {
   display:flex;
@@ -550,19 +566,26 @@ html[dir=rtl] #repos #tree .group { direction:rtl; }
   height:var(--term-row);
 }
 :is(#tree,#files) .treeLines i { width:13px; position:relative; }
+#tree .treeLines {
+  overflow:hidden;
+  justify-content:flex-end;
+  --rail-axis:50%;
+  --rail-length:50%;
+}
+#tree .treeLines i { flex:0 0 var(--project-step); }
 :is(#tree,#files) .treeLines .through:before, :is(#tree,#files) .treeLines .last.bend:before, :is(#tree,#files) .treeLines .bend:after {
   content:"";
   position:absolute;
-  inset-inline-start:calc(50% + 3px);
+  inset-inline-start:var(--rail-axis,calc(50% + 3px));
   inset-block:0;
-  border-inline-start:1px dashed color-mix(in srgb,var(--muted) 55%,transparent);
+  border-inline-start:1px dashed var(--tree-rail);
 }
 :is(#tree,#files) .treeLines .last.bend:before { inset-block-end:50%; }
 :is(#tree,#files) .treeLines .bend:after {
   inset-block-start:50%;
   border-inline-start:0;
-  width:5px;
-  border-top:1px dashed color-mix(in srgb,var(--muted) 55%,transparent);
+  width:var(--rail-length,5px);
+  border-top:1px dashed var(--tree-rail);
 }
 
 #projectTools button.egSelect { gap:2px; padding-inline:3px 1px; }
