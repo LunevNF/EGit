@@ -55,7 +55,7 @@ async function advanced(kind, opts = {}) {
     finally { lock(false); }
     if (path !== state.path) return;
     const impact = t('ops.rewriteImpact',{n:plan.count}) + (plan.upstream ? ' '+t('ops.rewriteWarn') : '');
-    const files = plan.index ? '<label><input type="checkbox" id="includeIndex"> ' +
+    const files = plan.index && plan.staged.length ? '<label><input type="checkbox" id="includeIndex"> ' +
       t('ops.editIndex') + ' (' + plan.staged.length + ')</label><pre>' + esc(plan.staged.join('\n')) + '</pre>' : '';
     show(title, '<section class="rewriteForm"><code>' + esc(plan.branch + ' / ' + plan.target.slice(0,10)) +
       '</code><label>' + t('ui.commitMessage') + '<textarea rows="4" id="editMessage"></textarea></label>' +
